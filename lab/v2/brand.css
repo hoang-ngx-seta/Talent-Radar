@@ -1,0 +1,26 @@
+:root {
+  --humora-navy: #090f42;
+  --humora-blue: #253ad5;
+  --humora-link: #2844c6;
+  --humora-violet: #5826d5;
+  --humora-tint: #edeaff;
+}
+
+.humora-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--humora-navy);
+  font: 700 20px/1 system-ui, sans-serif;
+  letter-spacing: 0.045em;
+}
+
+/* Show the 300px square at (221, 286) in the original 1672 × 941 artwork. */
+.humora-wordmark::before {
+  content: "";
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  background: url("./humora.png") 16.108% 44.618% / 557.333% auto no-repeat;
+  mix-blend-mode: multiply;
+}

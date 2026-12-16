@@ -67,7 +67,7 @@ it('audits sample navigation, dialogs, empty states and language variants', () =
         const node = view.container;
         if (path.includes('modal=')) expect(node.querySelector('dialog'), path).toBeTruthy();
         if (role === 'member' && path === 'settings')
-          expect(document.title).toBe(lang === 'vi' ? 'Tổng quan | SETA' : 'Overview | SETA');
+          expect(document.title).toBe(lang === 'vi' ? 'Tổng quan | HUMORA' : 'Overview | HUMORA');
         const values = new Set();
         const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
         while (walker.nextNode()) {
