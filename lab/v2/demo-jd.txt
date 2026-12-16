@@ -1,0 +1,10 @@
+Vị trí cần tuyển: Platform Engineer
+Cấp bậc: Senior
+Dự án: Aeris
+Loại hợp đồng: Toàn thời gian
+Kỹ năng: Go, AWS, Kubernetes
+Mô tả công việc: Phát triển nền tảng dữ liệu cho nhóm thương mại điện tử.
+Trách nhiệm: Thiết kế dịch vụ Go và vận hành hệ thống trên AWS.
+Yêu cầu công việc: Có kinh nghiệm triển khai Kubernetes và theo dõi hiệu năng dịch vụ.
+Điểm cộng: Có thể trao đổi kỹ thuật với đối tác bằng tiếng Anh.
+Phúc lợi: Bảo hiểm sức khỏe và ngân sách chứng chỉ.

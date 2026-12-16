@@ -1,0 +1,997 @@
+import { flushSync } from 'react-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { Plus, Copy, Trash2, ArrowRight, X } from 'lucide-react';
+import { useLanguage } from '../i18n.js';
+import { date, split } from '../model.js';
+import { choices, regions, managers, jdLabels } from '../Intake.jsx';
+import { initialValues, saveIntake } from './submission.js';
+import { UploadJD } from './IntakePanel.jsx';
+import { Shortlist, profiles } from './Shortlist.jsx';
+import { grades, term } from './matching.js';
+import './builder.css';
+const uid = () => crypto.randomUUID();
+const shared = ['client', 'am', 'projectStart', 'projectEnd', 'hmId'];
+const copyable = [
+  'title',
+  'client',
+  'city',
+  'contract',
+  'contractRef',
+  'grade',
+  'skills',
+  'bonus',
+  'qty',
+  'purpose',
+  'priority',
+  'am',
+  'minimum',
+  'bonusCriteria',
+  'attachment',
+  ...Object.keys(jdLabels),
+];
+function blank(d, template) {
+  const data = template
+    ? Object.fromEntries(copyable.filter((k) => template[k] != null).map((k) => [k, template[k]]))
+    : {};
+  if (template) template.skills.forEach((_, i) => (data['years' + i] = template['years' + i]));
+  return initialValues(d, {
+    id: uid(),
+    gate: 'Hiring Manager',
+    title: '',
+    city: '',
+    client: '',
+    due: date(14),
+    qty: 1,
+    demandType: 'Pipeline',
+    skills: [],
+    hmId: 'hiring_manager',
+    ...data,
+  });
+}
+function change(v, o) {
+  const next = { ...v, ...o };
+  for (const [parent, child] of [
+    ['projectStart', 'due'],
+    ['projectEnd', 'endDate'],
+    ['due', 'billingStart'],
+    ['endDate', 'billingEnd'],
+  ]) {
+    if (
+      (parent !== 'projectStart' || next.projectStart) &&
+      next[parent] !== v[parent] &&
+      !(child in o) &&
+      (!v[child] ||
+        v[child] === v[parent] ||
+        (parent === 'projectStart' && next.projectStart && !v.projectStart && v.due === date(14)))
+    )
+      next[child] = parent === 'projectStart' && next[parent] < date() ? v.due : next[parent];
+  }
+  if (o.client && o.client !== v.client && v.client)
+    Object.assign(next, { contractRef: '', billingStart: '', billingEnd: '', months: '' });
+  if (o.client === 'N/A' && v.client !== 'N/A')
+    Object.assign(next, {
+      projectStart: '',
+      projectEnd: '',
+      am: '',
+      contractRef: '',
+      billingStart: '',
+      billingEnd: '',
+      months: '',
+    });
+  return next;
+}
+function dates(v) {
+  const billingStart = v.billingStart || v.due,
+    billingEnd = v.billingEnd || v.endDate;
+  return {
+    billingStart,
+    billingEnd,
+    months: term(billingStart, billingEnd) || v.months || '',
+    allocationMonths: term(v.due, v.endDate) || '',
+  };
+}
+function ids(v) {
+  return [...v.hmInternal.map((id) => 'i' + id), ...v.hmTalent.map((id) => 't' + id)];
+}
+function fieldError(tab, message) {
+  return Object.assign(new Error(message), { tab });
+}
+function prepare(d, v, t) {
+  if (v.pending)
+    throw fieldError(
+      0,
+      t('Áp dụng hoặc hủy tệp JD trước khi gửi.', 'Apply or cancel the pending JD.'),
+    );
+  if (
+    split(v.bonus || '').some((x) =>
+      split(v.skills).some((y) => y.toLowerCase() === x.toLowerCase()),
+    )
+  )
+    throw fieldError(
+      0,
+      t('Chỉ chọn một loại cho mỗi kỹ năng.', 'Choose one requirement type per skill.'),
+    );
+  if (
+    !v.title.trim() ||
+    !v.client ||
+    !v.city ||
+    !split(v.skills).length ||
+    !v.due ||
+    v.due < date() ||
+    !Number.isInteger(+v.qty) ||
+    +v.qty < 1
+  )
+    throw fieldError(
+      !v.title.trim() ||
+        !v.city ||
+        !split(v.skills).length ||
+        !Number.isInteger(+v.qty) ||
+        +v.qty < 1
+        ? 0
+        : 1,
+      t(
+        'Kiểm tra tên vị trí, kỹ năng, số lượng, địa điểm, dự án và ngày cần người.',
+        'Check title, skills, headcount, location, project and start date.',
+      ),
+    );
+  const x = { ...v, ...dates(v), matchingVersion: 2 };
+  const timeline = [
+    x.projectStart,
+    x.due,
+    x.billingStart,
+    x.billingEnd,
+    x.endDate,
+    x.projectEnd,
+  ].filter(Boolean);
+  if (timeline.some((s, i) => i && s < timeline[i - 1]))
+    throw fieldError(
+      1,
+      t(
+        'Thời gian tính phí phải nằm trong thời gian phân bổ và phân bổ phải nằm trong dự án.',
+        'Billing must fall within the allocation and the allocation within the project.',
+      ),
+    );
+  if (x.client === 'N/A') {
+    x.billingStart = '';
+    x.billingEnd = '';
+  }
+  if (x.client === 'N/A' && !x.purpose.trim())
+    throw fieldError(
+      1,
+      t('Nhập lý do tuyển khi chưa có dự án.', 'Enter a reason for hiring without a project.'),
+    );
+  if (x.kind === 'backfill' && !x.vacancy?.trim())
+    throw fieldError(0, t('Nhập mã vị trí cần thay thế.', 'Enter the vacancy ID.'));
+  if (
+    x.inputRate &&
+    (+x.inputRate <= 0 ||
+      (x.currency === 'VND' && !(+x.fx > 0)) ||
+      (x.unit === 'Day' && !(+x.daysPerMonth >= 1 && +x.daysPerMonth <= 31)))
+  )
+    throw fieldError(1, 'Check the budget.');
+  const list = profiles(d, x),
+    selected = ids(v).map((k) => list.find((r) => r.key === k));
+  if (selected.length > +v.qty || selected.some((r) => !r))
+    throw fieldError(
+      2,
+      t(
+        'Kiểm tra lại danh sách đã chọn sau khi thay đổi yêu cầu.',
+        'Review the shortlist after changing requirements.',
+      ),
+    );
+  x.suggestions = selected
+    .filter((r) => !r.ready)
+    .map((r) => ({ id: r.p.id, internal: r.internal }));
+  for (const field of ['hmInternal', 'hmTalent'])
+    x[field] = selected.filter((r) => r.ready && r.field === field).map((r) => r.p.id);
+  if (
+    (x.suggestions.length ||
+      (x.external &&
+        selected.length < +x.qty &&
+        list.some((r) => r.internal && r.ready && !x.hmInternal.includes(r.p.id)))) &&
+    !x.hmReason?.trim()
+  )
+    throw fieldError(2, 'Reason required');
+  x.external = x.external && selected.length < +x.qty;
+  return x;
+}
+export function Builder({ d, original }) {
+  const l = useLanguage(),
+    { tr, locale } = l,
+    t = (vi, en) => (l.lang === 'vi' ? vi : en);
+  const storage = 'seta-hiring-draft-v3/' + d.access.identity + '/' + (original?.id || 'new');
+  const [tab, pickTab] = useState(0);
+  function showTab(index) {
+    pickTab(index);
+    form.current?.querySelector('.jdBody')?.scrollTo?.(0, 0);
+  }
+  const [saved] = useState(() => {
+    try {
+      const draft = JSON.parse(localStorage.getItem(storage));
+      return draft?.rows?.length &&
+        draft.rev === (original?.history?.length || 0) &&
+        !draft.rows.some((v) => !original && d.jobs.some((j) => j.id === v.id))
+        ? draft
+        : null;
+    } catch {
+      return null;
+    }
+  });
+  const [rows, update] = useState(
+      () => saved?.rows || [original ? initialValues(d, original) : blank(d)],
+    ),
+    [active, select] = useState(saved?.active || 0),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(''),
+    [message, notify] = useState(saved ? 'restored' : ''),
+    [filter, search] = useState('');
+  const dirty = useRef(!!saved),
+    form = useRef(null);
+  const v = rows[active],
+    ready = !busy && !v.pending;
+  const list = profiles(d, v),
+    taken = new Set(rows.flatMap((x, i) => (i === active ? [] : ids(x))));
+  const pending = ids(v).filter((k) => !list.some((r) => r.key === k));
+  const projects = [
+    ...new Set(
+      [
+        'N/A',
+        ...choices(d.db, 'Project'),
+        ...d.jobs.flatMap((j) => [j.client, j.project]),
+        v.client,
+      ].filter(Boolean),
+    ),
+  ];
+  const canRate = d.hm || d.access.field('rate') === 2;
+  const managersList = [
+    { id: 'hiring_manager', name: 'Hiring Manager' },
+    ...(d.db.directory || []).filter((u) => !u.disabled && u.roles?.includes('hiring_manager')),
+  ];
+  const options = d.jobs.filter(
+    (j) =>
+      j.requesterId === d.access.identity ||
+      j.submittedBy === d.access.identity ||
+      (d.hm && !j.requesterId && j.client === 'Aeris'),
+  );
+  function save() {
+    try {
+      const fields = new Set([
+        ...copyable,
+        ...shared,
+        'id',
+        'gate',
+        'due',
+        'endDate',
+        'billingStart',
+        'billingEnd',
+        'kind',
+        'vacancy',
+        'demandType',
+        'inputRate',
+        'currency',
+        'fx',
+        'daysPerMonth',
+        'unit',
+        'months',
+        'pending',
+        'levels',
+        'experience',
+        'hmInternal',
+        'hmTalent',
+        'hmReason',
+        'external',
+      ]);
+      const safe = rows.map((x) =>
+        Object.fromEntries(Object.entries(x).filter(([k]) => fields.has(k))),
+      );
+      localStorage.setItem(
+        storage,
+        JSON.stringify({ rows: safe, active, rev: original?.history?.length || 0 }),
+      );
+      notify('saved');
+    } catch {
+      notify('failed');
+    }
+  }
+  useEffect(() => {
+    if (dirty.current) save();
+  }, [rows, active]);
+  function modify(next) {
+    dirty.current = true;
+    update(next);
+    fail('');
+  }
+  function patch(o) {
+    const common = Object.fromEntries(Object.entries(o).filter(([k]) => shared.includes(k)));
+    modify(rows.map((r, i) => change(r, i === active ? o : common)));
+  }
+  function switchTo(i) {
+    showTab(0);
+    select(i);
+    search('');
+    fail('');
+    form.current?.scrollTo?.(0, 0);
+  }
+  function add(copy) {
+    const base = blank(d);
+    const next = {
+      ...(copy ? v : base),
+      ...Object.fromEntries(shared.map((k) => [k, v[k]])),
+      id: base.id,
+      hmInternal: [],
+      hmTalent: [],
+      hmReason: '',
+      external: false,
+      kind: 'new',
+      vacancy: '',
+    };
+    if (!copy)
+      Object.assign(next, {
+        city: v.city,
+        due: v.projectStart && v.projectStart >= date() ? v.projectStart : v.due,
+        endDate: v.projectEnd,
+      });
+    modify([...rows, next]);
+    switchTo(rows.length);
+  }
+  function submit(e) {
+    e.preventDefault();
+    if (!ready) return;
+    const prepared = [],
+      used = new Set(),
+      vacancies = new Set();
+    for (const [i, row] of rows.entries()) {
+      try {
+        const x = prepare(d, row, t);
+        for (const k of ids(row)) {
+          if (used.has(k))
+            throw fieldError(
+              2,
+              t(
+                'Một người chỉ được đề xuất cho một vị trí.',
+                'A person can only be proposed once.',
+              ),
+            );
+          used.add(k);
+        }
+        if (x.kind === 'backfill') {
+          const key = x.vacancy.trim().toLowerCase();
+          if (vacancies.has(key)) throw Error('Position already requested.');
+          vacancies.add(key);
+        }
+        prepared.push(x);
+      } catch (err) {
+        switchTo(i);
+        showTab(err.tab ?? 0);
+        fail((row.title || '#' + (i + 1)) + ' — ' + tr(err.message));
+        return;
+      }
+    }
+    const batch = original?.requestGroup || uid();
+    d.write(
+      ['Submitted', prepared.map((x) => x.title).join(', ')],
+      (db) => {
+        for (const x of prepared) {
+          const row = original
+            ? db.jobs.find((r) => r.id === original.id)
+            : { id: x.id, gate: 'Hiring Manager' };
+          if (
+            !row ||
+            row.gate !== 'Hiring Manager' ||
+            (!original && db.jobs.some((r) => r.id === x.id))
+          )
+            throw Error('Record changed or unavailable. Refresh and review.');
+          saveIntake(db, row, x, t, d, !original);
+          row.requestGroup = batch;
+          if (!original) db.jobs.push(row);
+        }
+      },
+      () => {
+        dirty.current = false;
+        localStorage.removeItem(storage);
+        d.nav('demand', { modal: 'job', id: prepared[0].id });
+      },
+    );
+  }
+  const field = (k, label, type = 'text', opts = {}) => {
+    const attr = {
+      name: k === 'inputRate' ? 'monthly' : k,
+      value: v[k] ?? '',
+      onChange: (e) => patch({ [k]: e.target.value }),
+      ...opts,
+    };
+    return (
+      <label>
+        {label}
+        {Array.isArray(type) ? (
+          <select {...attr}>
+            {type.map((option) => {
+              const [val, text] = Array.isArray(option) ? option : [option, tr(option)];
+              return (
+                <option key={val} value={val}>
+                  {text}
+                </option>
+              );
+            })}
+          </select>
+        ) : type === 'area' ? (
+          <textarea rows={2} {...attr} />
+        ) : (
+          <input type={type} {...attr} />
+        )}
+      </label>
+    );
+  };
+  const selected = ids(v).length,
+    open = Math.max(0, +v.qty - selected),
+    review = list.some((r) => !r.ready && ids(v).includes(r.key));
+  const period = dates(v);
+  const revenue = +v.inputRate * (v.unit === 'Day' ? +v.daysPerMonth : 1) * +v.qty * period.months;
+  const skills = split(v.skills),
+    bonus = split(v.bonus || '').filter((s) => !skills.includes(s));
+  const catalog = [
+    ...new Set(
+      [...d.people, ...d.candidates, ...d.jobs]
+        .flatMap((x) => x.skills || [])
+        .concat(choices(d.db, 'Skill')),
+    ),
+  ].sort();
+  const keys = [...skills, ...bonus];
+  function updateSkill(s, kind) {
+    const other = keys.filter((k) => k !== s);
+    const keep = skills.filter((k) => k !== s),
+      extra = other.filter((k) => !keep.includes(k));
+    if (kind === 'required') keep.push(s);
+    if (kind === 'bonus') extra.push(s);
+    patch({ skills: keep.join(', '), bonus: extra.join(', ') });
+  }
+  const missingReason =
+    review ||
+    (!!v.external &&
+      open > 0 &&
+      list.some((r) => r.internal && r.ready && !v.hmInternal.includes(r.p.id)));
+  return (
+    <form
+      className="jdBuilder"
+      ref={form}
+      onSubmit={submit}
+      onInvalidCapture={(e) => {
+        const section = e.target.closest('[data-part]');
+        if (!section) return;
+        if (form.current.querySelector(':invalid') !== e.target) {
+          e.preventDefault();
+          return;
+        }
+        flushSync(() => pickTab(+section.dataset.part));
+        const detail = e.target.closest('details');
+        if (detail) detail.open = true;
+        e.target.focus();
+      }}
+    >
+      <div
+        className="requestTabs"
+        role="tablist"
+        aria-label={t('Nội dung yêu cầu', 'Request sections')}
+      >
+        {[
+          t('Mô tả công việc', 'Job description'),
+          t('Dự án', 'Project details'),
+          t('Nhân sự phù hợp', 'Matching people'),
+        ].map((label, i) => (
+          <button
+            type="button"
+            key={i}
+            id={'part-tab-' + i}
+            role="tab"
+            aria-selected={tab === i}
+            aria-controls={'part-' + i}
+            tabIndex={i === tab ? 0 : -1}
+            onClick={() => showTab(i)}
+            onKeyDown={(e) => {
+              if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) {
+                e.preventDefault();
+                const n =
+                  e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? 2
+                      : (i + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+                showTab(n);
+                form.current.querySelector('#part-tab-' + n).focus();
+              }
+            }}
+          >
+            {label}
+            {i === 2 && <span>{list.length}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="jdBody">
+        {original?.reason && <blockquote>{original.reason}</blockquote>}
+        <div className="jdTop" hidden={tab !== 0}>
+          {!original && (
+            <>
+              <select
+                aria-label={t('Nhân bản yêu cầu', 'Duplicate request')}
+                value=""
+                disabled={busy}
+                onChange={(e) => {
+                  const old = options.find((j) => j.id === e.target.value);
+                  if (!old) return;
+                  if (
+                    dirty.current &&
+                    !window.confirm(
+                      t('Thay nội dung bản nháp bằng bản sao?', 'Replace this draft with a copy?'),
+                    )
+                  )
+                    return;
+                  const batch = old.requestGroup
+                    ? options.filter((j) => j.requestGroup === old.requestGroup && !j.parent)
+                    : [old];
+                  modify((batch.length ? batch : [old]).map((j) => blank(d, j)));
+                  switchTo(0);
+                }}
+              >
+                <option value="">{t('Nhân bản yêu cầu cũ', 'Duplicate a request')}</option>
+                {options.map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.title} / {j.client}
+                  </option>
+                ))}
+              </select>
+              <button disabled={!ready} type="button" onClick={() => add(false)}>
+                <Plus size={16} />
+                {t('Thêm vị trí', 'Add position')}
+              </button>
+              <button disabled={!ready} type="button" onClick={() => add(true)}>
+                <Copy size={15} />
+                {t('Sao chép vị trí', 'Copy position')}
+              </button>
+            </>
+          )}
+          <small role="status">
+            {message === 'restored'
+              ? t('Đã mở lại bản nháp', 'Draft restored')
+              : message === 'failed'
+                ? t('Không đủ dung lượng lưu nháp', 'Draft storage unavailable')
+                : message
+                  ? t('Đã lưu nháp trên máy', 'Draft saved locally')
+                  : ''}
+          </small>
+          {message && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(t('Xóa bản nháp này?', 'Discard this draft?'))) {
+                  dirty.current = false;
+                  localStorage.removeItem(storage);
+                  update([original ? initialValues(d, original) : blank(d)]);
+                  switchTo(0);
+                  notify('');
+                }
+              }}
+            >
+              {t('Bỏ bản nháp', 'Discard draft')}
+            </button>
+          )}
+        </div>
+        {rows.length > 1 && (
+          <div className="jdSwitch">
+            {rows.map((x, i) => (
+              <button
+                type="button"
+                key={x.id}
+                disabled={busy}
+                aria-pressed={active === i}
+                onClick={() => switchTo(i)}
+              >
+                {x.pending ? 'JD! ' : ''}
+                {i + 1}. {x.title || t('Vị trí mới', 'New position')} ({x.qty})
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm(t('Xóa vị trí đang chọn?', 'Remove this position?'))) {
+                  modify(rows.filter((_, i) => i !== active));
+                  switchTo(Math.max(0, active - 1));
+                }
+              }}
+            >
+              <Trash2 size={15} />
+              {t('Bỏ vị trí', 'Remove position')}
+            </button>
+          </div>
+        )}
+        <div className="jdSheet" key={v.id}>
+          <section
+            role="tabpanel"
+            id="part-0"
+            aria-labelledby="part-tab-0"
+            data-part="0"
+            hidden={tab !== 0}
+          >
+            <UploadJD {...{ v, patch, t, l, busy, wait }} />
+            <div className="jdFields">
+              {field('title', tr('Position title'), 'text', { required: true })}
+              {field('grade', t('Cấp bậc', 'Grade'), [
+                ['', t('Không yêu cầu', 'Any')],
+                ...new Set([...grades, ...d.jobs.map((x) => x.grade), v.grade].filter(Boolean)),
+              ])}
+              {field('qty', t('Số người cần tuyển', 'Headcount'), 'number', {
+                required: true,
+                min: 1,
+                readOnly: v.kind === 'backfill',
+              })}
+              {field(
+                'city',
+                tr('Work location'),
+                [['', t('Chọn địa điểm', 'Choose location')], ...Object.keys(regions).sort()],
+                { required: true },
+              )}
+              {field('priority', tr('Priority'), ['High', 'Medium', 'Low'])}
+              {field(
+                'kind',
+                tr('Hiring type'),
+                [
+                  ['new', t('Tuyển mới', 'New hire')],
+                  ['backfill', t('Tuyển thay thế', 'Backfill')],
+                ],
+                {
+                  onChange: (e) =>
+                    patch({
+                      kind: e.target.value,
+                      qty: e.target.value === 'backfill' ? 1 : v.qty,
+                      demandType: 'Confirmed',
+                    }),
+                },
+              )}
+              {v.kind === 'backfill' &&
+                field('vacancy', tr('Vacant position ID'), 'text', { required: true })}
+              {field('contract', t('Loại hợp đồng', 'Contract type'), [
+                ['', '—'],
+                ...new Set(
+                  ['Full-time', 'Part-time', 'Contract', 'Internship', v.contract].filter(Boolean),
+                ),
+              ])}
+              {field(
+                'demandType',
+                tr('Demand type'),
+                ['Confirmed', 'Pipeline', 'Strategic', 'Internal', 'Backfill'].filter(
+                  (k) => k !== 'Backfill' || v.kind === 'backfill',
+                ),
+                { disabled: v.kind === 'backfill' },
+              )}
+            </div>
+            <div className="jdFields jdSkillInput">
+              {field('skills', t('Kỹ năng bắt buộc', 'Required skills'), 'text', {
+                required: true,
+                'aria-label': tr('Required skills, separated by commas'),
+                placeholder: t('Ví dụ Go, AWS', 'e.g. Go, AWS'),
+              })}
+              {field('bonus', t('Kỹ năng ưu tiên', 'Preferred skills'), 'text', {
+                placeholder: t('Phân cách bằng dấu phẩy', 'Separate with commas'),
+              })}
+              <label>
+                {t('Tìm kỹ năng', 'Search skills')}
+                <input list="jdCatalog" value={filter} onChange={(e) => search(e.target.value)} />
+                <datalist id="jdCatalog">
+                  {catalog.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              </label>
+              <button
+                type="button"
+                disabled={!filter.trim() || keys.includes(filter.trim())}
+                onClick={() => {
+                  updateSkill(filter.trim(), 'required');
+                  search('');
+                }}
+              >
+                <Plus size={14} />
+                {t('Thêm kỹ năng', 'Add skill')}
+              </button>
+            </div>
+            {keys.length > 0 && (
+              <div className="jdScroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        tr('Skills'),
+                        t('Phân loại', 'Requirement'),
+                        t('Cấp độ tối thiểu', 'Minimum level'),
+                        t('Kinh nghiệm tối thiểu', 'Minimum experience'),
+                        '',
+                      ].map((k) => (
+                        <th key={k}>{k}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {keys.map((s, i) => (
+                      <tr key={s}>
+                        <th>{s}</th>
+                        <td>
+                          <select
+                            aria-label={s}
+                            value={i < skills.length ? 'required' : 'bonus'}
+                            onChange={(e) => updateSkill(s, e.target.value)}
+                          >
+                            <option value="required">{t('Bắt buộc', 'Required')}</option>
+                            <option value="bonus">{t('Ưu tiên', 'Preferred')}</option>
+                          </select>
+                        </td>
+                        {['levels', 'experience'].map((k, n) => (
+                          <td key={k}>
+                            <select
+                              name={(n ? 'years' : 'level') + i}
+                              aria-label={s + ' / ' + (n ? t('năm', 'years') : t('cấp', 'level'))}
+                              value={v[k]?.[s] || (n ? 0 : 1)}
+                              onChange={(e) => patch({ [k]: { ...v[k], [s]: e.target.value } })}
+                            >
+                              {(n
+                                ? [0, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+                                : [1, 2, 3, 4, 5]
+                              ).map((x) => (
+                                <option value={x} key={x}>
+                                  {n
+                                    ? x === 0
+                                      ? t('Không yêu cầu', 'Any')
+                                      : x === 0.5
+                                        ? t('6 tháng', '6 months')
+                                        : x === 11
+                                          ? t('Trên 10 năm', 'Over 10 years')
+                                          : x + t(' năm', ' years')
+                                    : x +
+                                      ' – ' +
+                                      [
+                                        t('Cơ bản', 'Basic'),
+                                        t('Có hướng dẫn', 'Assisted'),
+                                        t('Độc lập', 'Proficient'),
+                                        t('Nâng cao', 'Advanced'),
+                                        t('Chuyên gia', 'Expert'),
+                                      ][x - 1]}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        ))}
+                        <td>
+                          <button
+                            type="button"
+                            aria-label={t('Xóa ', 'Remove ') + s}
+                            onClick={() => updateSkill(s, '')}
+                          >
+                            <X size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <details className="jdDescriptions">
+              <summary>
+                {t(
+                  'Mô tả chi tiết, yêu cầu và phúc lợi',
+                  'Responsibilities, requirements and benefits',
+                )}
+              </summary>
+              <div className="jdText">
+                {Object.entries(jdLabels).map(([k, n]) => (
+                  <React.Fragment key={k}>{field(k, l.tr(n), 'area')}</React.Fragment>
+                ))}
+              </div>
+            </details>
+          </section>
+          <section
+            role="tabpanel"
+            id="part-1"
+            aria-labelledby="part-tab-1"
+            data-part="1"
+            hidden={tab !== 1}
+          >
+            {rows.length > 1 && (
+              <small>
+                {t(
+                  'Tên và thời gian dự án áp dụng cho mọi vị trí',
+                  'Project and project dates apply to all positions',
+                )}
+              </small>
+            )}
+            <div className="jdFields">
+              {field('client', tr('Project'), [['', tr('Choose a project')], ...projects], {
+                required: true,
+                onChange: (e) => {
+                  const client = e.target.value,
+                    old = d.jobs.find((j) => j.client === client && j.projectEnd >= date());
+                  patch({
+                    client,
+                    am: old?.am || managers[client] || '',
+                    projectStart: old?.projectStart || '',
+                    projectEnd: old?.projectEnd || '',
+                  });
+                },
+              })}
+              {v.client !== 'N/A' && field('am', 'Account Manager')}
+              {v.client !== 'N/A' && field('contractRef', t('Mã hợp đồng', 'Contract reference'))}
+              {d.rec &&
+                field(
+                  'hmId',
+                  tr('Confirming hiring manager'),
+                  managersList.map((u) => [u.id, tr(u.name)]),
+                  { required: true },
+                )}
+              {field('purpose', t('Lý do tuyển', 'Justification'), 'text', {
+                required: v.client === 'N/A',
+              })}
+            </div>
+            <div className="jdDates">
+              {[
+                [t('Dự án', 'Project'), 'projectStart', 'projectEnd'],
+                [t('Phân bổ nhân sự', 'Allocation'), 'due', 'endDate'],
+                [t('Tính phí khách hàng', 'Billing'), 'billingStart', 'billingEnd'],
+              ]
+                .filter(([, a]) => a === 'due' || v.client !== 'N/A')
+                .map(([label, a, b]) => (
+                  <div key={a}>
+                    <strong>{label}</strong>
+                    {field(a, t('Bắt đầu', 'Start'), 'date', {
+                      'aria-label': label + ' / ' + t('Bắt đầu', 'Start'),
+                      required: a === 'due',
+                      min: a === 'due' ? date() : a === 'billingStart' ? v.due : undefined,
+                      value: a === 'billingStart' ? period.billingStart : v[a] || '',
+                    })}
+                    {field(b, t('Kết thúc', 'End'), 'date', {
+                      'aria-label': label + ' / ' + t('Kết thúc', 'End'),
+                      min: v[a] || v.due,
+                      value: b === 'billingEnd' ? period.billingEnd || '' : v[b] || '',
+                    })}
+                  </div>
+                ))}
+            </div>
+            {canRate && (
+              <div className="jdFields">
+                {field(
+                  'inputRate',
+                  t('Giá bán mỗi người (tùy chọn)', 'Rate per person (optional)'),
+                  'number',
+                  {
+                    min: 0.01,
+                    step: 'any',
+                    'aria-label': tr('Monthly selling rate (USD, optional)'),
+                  },
+                )}
+                {field('currency', t('Tiền tệ', 'Currency'), ['USD', 'VND'])}
+                {field('unit', t('Đơn vị', 'Unit'), ['Month', 'Day'])}
+                {v.currency === 'VND' &&
+                  field('fx', 'VND / USD', 'number', { min: 1, required: !!v.inputRate })}
+                {v.unit === 'Day' &&
+                  field('daysPerMonth', t('Ngày làm việc mỗi tháng', 'Days per month'), 'number', {
+                    min: 1,
+                    max: 31,
+                    required: true,
+                  })}
+                {field('months', t('Số tháng tính phí', 'Billable months'), 'number', {
+                  min: 0,
+                  step: 'any',
+                  value: period.billingEnd
+                    ? period.months
+                      ? Number(period.months).toFixed(2)
+                      : ''
+                    : v.months || '',
+                  readOnly: !!period.billingEnd,
+                })}
+                {revenue > 0 && (
+                  <div className="jdRevenue">
+                    {t('Doanh thu dự kiến', 'Estimated revenue')}
+                    <strong>
+                      {revenue.toLocaleString(locale, { maximumFractionDigits: 2 })} {v.currency}
+                    </strong>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+          <section
+            role="tabpanel"
+            id="part-2"
+            aria-labelledby="part-tab-2"
+            data-part="2"
+            hidden={tab !== 2}
+          >
+            <Shortlist {...{ d, v, patch, t, l, rows: list, used: taken }} />
+            {pending.length > 0 && (
+              <p role="alert">
+                {t(
+                  'Có người không còn phù hợp với yêu cầu mới.',
+                  'Some selections no longer match.',
+                )}{' '}
+                <button
+                  type="button"
+                  onClick={() =>
+                    patch({
+                      hmInternal: v.hmInternal.filter((id) => !pending.includes('i' + id)),
+                      hmTalent: v.hmTalent.filter((id) => !pending.includes('t' + id)),
+                    })
+                  }
+                >
+                  {t('Bỏ lựa chọn không còn phù hợp', 'Remove stale selections')}
+                </button>
+              </p>
+            )}
+            <div className="jdSource">
+              {open > 0 && (
+                <label>
+                  <input
+                    type="checkbox"
+                    name="external"
+                    aria-label={tr('Request external recruitment')}
+                    checked={!!v.external}
+                    onChange={(e) => patch({ external: e.target.checked })}
+                  />
+                  {t('Đề nghị tuyển ngoài cho ', 'Recruit externally for ')}
+                  {open}
+                  {t(' người còn thiếu', open === 1 ? ' remaining hire' : ' remaining hires')}
+                </label>
+              )}
+              {open > 0 && !v.external && (
+                <small>
+                  {t(
+                    'Quản lý tuyển dụng sẽ chọn nguồn cho phần còn thiếu.',
+                    'The TA Manager will decide how to fill the gap.',
+                  )}
+                </small>
+              )}
+              {field(
+                'hmReason',
+                tr('Proposal rationale') + (missingReason ? t(' (bắt buộc)', ' (required)') : ''),
+                'text',
+                { required: missingReason, 'aria-label': tr('Proposal rationale') },
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
+      <footer className="jdFoot">
+        {error && <p role="alert">{error}</p>}
+        <div>
+          <b>
+            {rows.length} {t('vị trí', rows.length === 1 ? 'role' : 'roles')} /{' '}
+            {rows.reduce((n, x) => n + (+x.qty || 0), 0)}{' '}
+            {t('người', rows.reduce((n, x) => n + (+x.qty || 0), 0) === 1 ? 'person' : 'people')}
+          </b>
+          <small>
+            {t('Nội bộ ', 'Internal ')}
+            {rows.reduce((n, x) => n + x.hmInternal.length, 0)} / Talent Pool{' '}
+            {rows.reduce((n, x) => n + x.hmTalent.length, 0)} / {t('Tuyển ngoài ', 'External ')}
+            {rows.reduce(
+              (n, x) => n + (x.external ? Math.max(0, x.qty - ids(x).length) : 0),
+              0,
+            )} / {t('Chờ đề xuất ', 'Undecided ')}
+            {rows.reduce((n, x) => n + (!x.external ? Math.max(0, x.qty - ids(x).length) : 0), 0)}
+          </small>
+        </div>
+        <button type="button" onClick={save} disabled={busy}>
+          {t('Lưu nháp', 'Save draft')}
+        </button>
+        {tab < 2 ? (
+          <button type="button" key="next" className="primary" onClick={() => showTab(tab + 1)}>
+            {t('Tiếp tục', 'Continue')}
+            <ArrowRight size={16} />
+          </button>
+        ) : (
+          <button key="send" type="submit" className="primary" disabled={!ready}>
+            {tr(d.rec ? 'Request HM confirmation' : 'Send to TA Manager')}
+            <ArrowRight size={16} />
+          </button>
+        )}
+      </footer>
+    </form>
+  );
+}

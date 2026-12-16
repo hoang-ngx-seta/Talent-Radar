@@ -1,0 +1,3034 @@
+diff --git a/apps/hiring/package.json b/apps/hiring/package.json
+index ea43078e..b66c104b 100644
+--- a/apps/hiring/package.json
++++ b/apps/hiring/package.json
+@@ -35,7 +35,9 @@
+     "@tanstack/react-query": "^5.101.4",
+     "@tanstack/react-router": "^1.170.20",
+     "lucide-react": "^1.28.0",
++    "mammoth": "^1.12.0",
+     "react": "^19.2.8",
+-    "react-dom": "^19.2.8"
++    "react-dom": "^19.2.8",
++    "unpdf": "^1.8.0"
+   }
+ }
+diff --git a/apps/hiring/src/pages/candidate-page.tsx b/apps/hiring/src/pages/candidate-page.tsx
+index 9c7d0028..dbad1e46 100644
+--- a/apps/hiring/src/pages/candidate-page.tsx
++++ b/apps/hiring/src/pages/candidate-page.tsx
+@@ -7,10 +7,11 @@ import {
+ import { useMutation, useQuery } from '@tanstack/react-query';
+ import { Link, useParams } from '@tanstack/react-router';
+ import { Download } from 'lucide-react';
+-import { days, daysSince, shortDate } from '../lib/format.ts';
++import { activityText, relativeDate } from '../lib/candidate-view.ts';
++import { shortDate } from '../lib/format.ts';
+ import { keys } from '../lib/keys.ts';
++import { FitBar } from '../ui/fit-bar.tsx';
+ import { Block, Failed, Loading, PageHeader } from '../ui/kit.tsx';
+-import { FitBar } from './candidates-page.tsx';
+ 
+ const RAIL = ['New', 'Screening', 'Interview', 'Offer', 'Hired'] as const;
+ const STAGE_AT = { new: 0, screening: 1, interview: 2, offer: 3 } as const;
+@@ -82,9 +83,9 @@ export function CandidatePage() {
+                       aria-hidden
+                     />
+                     <span className="flex flex-wrap items-baseline justify-between gap-2">
+-                      <span>{e.summary}</span>
++                      <span>{activityText(e.summary, applications)}</span>
+                       <span className="text-sm text-secondary tabular-nums" title={e.created_at}>
+-                        {shortDate(e.created_at)} · {days(daysSince(e.created_at))} ago
++                        {shortDate(e.created_at)} · {relativeDate(e.created_at)}
+                       </span>
+                     </span>
+                   </li>
+@@ -149,7 +150,7 @@ function ApplicationRow({ a }: { a: CandidateApplication }) {
+         </Link>
+         <span className="text-sm text-secondary">
+           Applied {shortDate(a.applied_at)}
+-          {a.rating !== null && ` · rated ${a.rating}`}
++          {a.rating !== null && ` · rated ${a.rating}/5`}
+         </span>
+       </div>
+       <div className="flex flex-wrap items-center justify-between gap-3">
+diff --git a/apps/hiring/src/pages/candidates-page.tsx b/apps/hiring/src/pages/candidates-page.tsx
+index c8c41cd6..34c2136b 100644
+--- a/apps/hiring/src/pages/candidates-page.tsx
++++ b/apps/hiring/src/pages/candidates-page.tsx
+@@ -1,28 +1,27 @@
+-import { Avatar, Input, SegmentedControl, SegmentedControlItem } from '@seta/shared-ui';
+-import {
+-  type CandidateListItem,
+-  type CandStage,
+-  type Fit,
+-  fetchCandidateStageCounts,
+-  fetchCandidates,
+-  fetchRejectedCandidates,
+-} from '@seta/web-hiring';
++import { Avatar } from '@seta/shared-ui';
++import { type CandidateListItem, fetchCandidates, fetchRejectedCandidates } from '@seta/web-hiring';
++import { useSession } from '@seta/web-identity';
+ import { useQuery } from '@tanstack/react-query';
+-import { Link } from '@tanstack/react-router';
+-import { useEffect, useState } from 'react';
++import { useNavigate, useSearch } from '@tanstack/react-router';
++import { ChevronRight, Search, X } from 'lucide-react';
++import { lazy, Suspense, useEffect, useState } from 'react';
++import {
++  candidateSearch,
++  matches,
++  nextAction,
++  relativeDate,
++  stages,
++  type Tab,
++  tabs,
++  type View,
++} from '../lib/candidate-view.ts';
+ import { days, daysSince } from '../lib/format.ts';
+ import { keys } from '../lib/keys.ts';
+-import { Empty, Failed, Loading, PageHeader } from '../ui/kit.tsx';
+-
+-export const STAGE_LABEL: Record<CandStage, string> = {
+-  new: 'New',
+-  screening: 'Screening',
+-  interview: 'Interview',
+-  offer: 'Offer',
+-};
+-const TABS = ['all', 'new', 'screening', 'interview', 'offer', 'rejected'] as const;
+-type Tab = (typeof TABS)[number];
++import { FitBar } from '../ui/fit-bar.tsx';
++import { Empty, Failed, Loading, Mark } from '../ui/kit.tsx';
++import { CandidateDrawer, type Sample } from './candidate-drawer.tsx';
+ 
++const Preview = import.meta.env.DEV ? lazy(() => import('./candidate-preview.tsx')) : null;
+ export function useDebounced(value: string, ms = 250) {
+   const [v, setV] = useState(value);
+   useEffect(() => {
+@@ -32,136 +31,426 @@ export function useDebounced(value: string, ms = 250) {
+   return v;
+ }
+ 
+-export function CandidatesPage() {
+-  const [tab, setTab] = useState<Tab>('all');
+-  const [q, setQ] = useState('');
+-  const dq = useDebounced(q.trim());
+-  const rejected = tab === 'rejected';
+-  // The active pipeline and rejected applications are separate endpoints.
+-  const { data, isLoading, error } = useQuery({
+-    queryKey: rejected ? keys.rejectedCandidates(dq) : keys.candidates(dq),
+-    queryFn: () => (rejected ? fetchRejectedCandidates(dq) : fetchCandidates(dq)),
+-  });
+-  const { data: counts } = useQuery({
+-    queryKey: keys.stageCounts(),
+-    queryFn: fetchCandidateStageCounts,
+-  });
+-  const rows = (data ?? []).filter((c) => tab === 'all' || rejected || c.stage === tab);
+-  const label = (t: Tab) => {
+-    if (t === 'all') return 'All';
+-    if (t === 'rejected') return 'Rejected';
+-    return `${STAGE_LABEL[t]}${counts ? ` ${counts[t]}` : ''}`;
++export type Navigation = { view: View; go: (v: View, push?: boolean) => void };
++export function CandidatesRoute() {
++  const session = useSession();
++  const rawSearch = useSearch({ strict: false });
++  const view = candidateSearch(rawSearch);
++  const navigate = useNavigate({ from: '/candidates' });
++  const go = (search: View, push = false) => {
++    void navigate({
++      to: '/candidates',
++      search: () => ({ ...search }),
++      replace: !push,
++      resetScroll: false,
++    });
+   };
++  if ('preview' in rawSearch && (!Preview || !view.preview))
++    return (
++      <Empty title="Preview unavailable">
++        <a href="/candidates" className="underline">
++          Open live candidates
++        </a>
++      </Empty>
++    );
++  if (Preview && view.preview)
++    return (
++      <Suspense fallback={<Loading />}>
++        <Preview view={view} go={go} />
++      </Suspense>
++    );
++  if (!session.permissions.includes('hiring.candidate.read'))
++    return <Empty title="No access to candidates">Ask your TA Manager for access.</Empty>;
+   return (
+-    <>
+-      <PageHeader
+-        eyebrow="Work"
+-        title="Candidates"
+-        meta={
+-          counts && (
+-            <span>
+-              {counts.hired} hired ·{' '}
+-              {counts.new + counts.screening + counts.interview + counts.offer} in the pipeline
+-            </span>
+-          )
+-        }
+-      />
+-      <div className="flex flex-wrap items-center justify-between gap-3">
+-        <SegmentedControl label="Stage" value={tab} onChange={(v) => setTab(v as Tab)}>
+-          {TABS.map((t) => (
+-            <SegmentedControlItem key={t} value={t} label={label(t)} />
+-          ))}
+-        </SegmentedControl>
+-        <Input
+-          label="Search candidates"
+-          isLabelHidden
+-          placeholder="Search name, position, skill"
+-          value={q}
+-          onChange={setQ}
+-          width={260}
+-        />
+-      </div>
+-      {error ? (
+-        <Failed error={error} />
+-      ) : isLoading ? (
+-        <Loading rows={6} height={56} />
+-      ) : rows.length ? (
+-        <CandidateList rows={rows} rejected={rejected} />
+-      ) : (
+-        <Empty title={rejected ? 'No rejected candidates' : 'No candidates here'}>
+-          {dq ? 'Nothing matches your search.' : 'Candidates you can see will show up here.'}
+-        </Empty>
+-      )}
+-    </>
++    <CandidatesPage
++      view={view}
++      go={go}
++      manage={session.permissions.includes('hiring.candidate.manage')}
++    />
++  );
++}
++
++export function CandidatesPage({ view, go, manage }: Navigation & { manage: boolean }) {
++  const active = useQuery({ queryKey: keys.candidates(), queryFn: () => fetchCandidates('') });
++  const rejected = useQuery({
++    queryKey: keys.rejectedCandidates(),
++    queryFn: () => fetchRejectedCandidates(''),
++    enabled: view.stage === 'rejected',
++  });
++  const result = view.stage === 'rejected' ? rejected : active;
++  return (
++    <CandidateBoard
++      view={view}
++      go={go}
++      manage={manage}
++      active={active.data}
++      rejected={rejected.data}
++      pending={result.isLoading}
++      error={result.error}
++      retry={() => void result.refetch()}
++    />
+   );
+ }
+ 
+-const COLS = 'grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_7rem_minmax(0,1fr)_4rem_6rem]';
++const labels: Record<Tab, string> = { all: 'All', ...stages, hired: 'Hired', rejected: 'Rejected' };
++const tones = {
++  new: 'idle',
++  screening: 'warn',
++  interview: 'idle',
++  offer: 'ok',
++  rejected: 'bad',
++  hired: 'ok',
++} as const;
++const field =
++  'h-10 min-w-0 rounded-sm border border-border-strong bg-card px-3 text-base text-primary focus-visible:outline-2 focus-visible:outline-offset-2';
+ 
+-function CandidateList({ rows, rejected }: { rows: CandidateListItem[]; rejected: boolean }) {
++function Filter({
++  label,
++  options,
++  value,
++  onChange,
++}: {
++  label: string;
++  options: Map<string, string>;
++  value?: string;
++  onChange: (s: string) => void;
++}) {
+   return (
+-    <div className="overflow-hidden rounded-md border border-border bg-card">
+-      <div
+-        className={`grid ${COLS} gap-4 border-b border-border px-4 py-2 text-xs font-medium uppercase tracking-wider text-secondary`}
+-      >
+-        <span>Candidate</span>
+-        <span>Position</span>
+-        <span>Stage</span>
+-        <span>Skill fit</span>
+-        <span>Rating</span>
+-        <span className="text-right">Applied</span>
+-      </div>
+-      <ul className="divide-y divide-border">
+-        {rows.map((c) => (
+-          <li key={c.application_id}>
+-            <Link
+-              to="/candidates/$id"
+-              params={{ id: c.candidate_id }}
+-              className={`grid ${COLS} items-center gap-4 px-4 py-3 hover:bg-overlay-hover`}
+-            >
+-              <span className="flex min-w-0 items-center gap-3">
+-                <Avatar name={c.name} size={32} />
+-                <span className="flex min-w-0 flex-col">
+-                  <span className="truncate font-medium">{c.name}</span>
+-                  <span className="truncate text-sm text-secondary">
+-                    {[c.seniority, c.source].filter(Boolean).join(' · ') || '—'}
+-                  </span>
+-                </span>
+-              </span>
+-              <span className="truncate">{c.requisition_title}</span>
+-              <span className={`text-sm ${rejected ? 'text-secondary' : ''}`}>
+-                {c.status === 'hired' ? 'Hired' : rejected ? 'Rejected' : STAGE_LABEL[c.stage]}
+-              </span>
+-              <FitBar fit={c.fit} />
+-              <span className="text-sm tabular-nums">{c.rating ?? '—'}</span>
+-              <span className="text-right text-sm text-secondary tabular-nums">
+-                {days(daysSince(c.applied_at))} ago
+-              </span>
+-            </Link>
+-          </li>
++    <select
++      aria-label={label}
++      value={value ?? ''}
++      className={`${field} w-full truncate`}
++      onChange={(e) => onChange(e.target.value)}
++    >
++      <option value="">All {label.toLowerCase()}s</option>
++      {value && !options.has(value) && (
++        <option value={value}>Unavailable {label.toLowerCase()}</option>
++      )}
++      {[...options]
++        .sort((a, b) => a[1].localeCompare(b[1]))
++        .map(([id, name]) => (
++          <option key={id} value={id}>
++            {name}
++          </option>
+         ))}
+-      </ul>
+-    </div>
++    </select>
+   );
+ }
+ 
+-export function FitBar({ fit }: { fit: Fit }) {
+-  if (!fit.required) return <span className="text-sm text-secondary">No skills set</span>;
++export function CandidateBoard({
++  view,
++  go,
++  manage,
++  active,
++  rejected,
++  pending,
++  error,
++  retry,
++  sample,
++}: Navigation & {
++  manage: boolean;
++  active?: CandidateListItem[];
++  rejected?: CandidateListItem[];
++  pending?: boolean;
++  error?: unknown;
++  retry?: () => void;
++  sample?: Sample;
++}) {
++  const tab = view.stage ?? 'all';
++  const pool = (tab === 'rejected' ? rejected : active) ?? [];
++  const rows = pool.filter((c) => matches(c, view));
++  const selected = rows.findIndex((c) => c.application_id === view.profile);
++  const pipeline = active?.filter((c) => c.status === 'active');
++  const fresh = pipeline?.filter((c) => c.stage === 'new').length;
++  const filtered = !!(view.q || view.source || view.position || view.skill);
++  const reset = { preview: view.preview };
++  const update = (change: View) => go({ ...view, profile: undefined, ...change });
++  const options = [...(active ?? []), ...(rejected ?? [])];
++  const count = (t: Tab) =>
++    t === 'rejected'
++      ? rejected?.length
++      : t === 'all'
++        ? active?.length
++        : t === 'hired'
++          ? active?.filter((c) => c.status === 'hired').length
++          : pipeline?.filter((c) => c.stage === t).length;
+   return (
+-    <span
+-      className="flex items-center gap-2"
+-      title={`${fit.met} of ${fit.required} required skills`}
+-    >
+-      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-track" aria-hidden>
+-        <span
+-          className="block h-full rounded-full bg-accent"
+-          style={{ width: `${(fit.met / fit.required) * 100}%` }}
++    <div className="flex min-w-0 flex-col gap-5">
++      <header className="flex flex-wrap items-center justify-between gap-3">
++        <div>
++          <h1 className="text-3xl font-semibold tracking-tight">Candidates</h1>
++          <p className="mt-1 text-base text-secondary">
++            {pipeline
++              ? `${pipeline.length} in pipeline · ${count('hired')} hired`
++              : 'Application pipeline'}
++            <span className="mx-2" aria-hidden>
++              ·
++            </span>
++            {manage ? 'Manage applications' : 'View only'}
++          </p>
++        </div>
++        {!!fresh && (
++          <button
++            type="button"
++            className="flex items-center gap-2 rounded-sm bg-accent px-4 py-2.5 font-medium text-on-accent"
++            onClick={() => go({ ...reset, stage: 'new' })}
++          >
++            Review {fresh} new {fresh === 1 ? 'application' : 'applications'}{' '}
++            <ChevronRight className="size-4" />
++          </button>
++        )}
++      </header>
++      <div className="flex flex-col overflow-hidden rounded-md border border-border bg-card">
++        <div
++          className="flex gap-1 overflow-x-auto border-b border-border px-3"
++          role="radiogroup"
++          aria-label="Stage"
++        >
++          {tabs.map((t) => (
++            <label
++              key={t}
++              className={
++                'relative flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-3 py-3 text-base has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 ' +
++                (tab === t
++                  ? 'border-accent font-semibold'
++                  : 'border-transparent text-secondary hover:bg-overlay-hover')
++              }
++            >
++              <input
++                type="radio"
++                className="sr-only"
++                name="stage"
++                checked={tab === t}
++                onChange={() => update({ stage: t === 'all' ? undefined : t })}
++              />
++              {labels[t]}
++              {count(t) !== undefined && (
++                <span
++                  className={
++                    'rounded-full px-1.5 text-sm tabular-nums ' +
++                    (tab === t ? 'bg-accent text-on-accent' : 'bg-body')
++                  }
++                >
++                  {count(t)}
++                </span>
++              )}
++            </label>
++          ))}
++        </div>
++        <div className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_1fr_1fr]">
++          <div className="relative col-span-2 lg:col-span-1">
++            <Search aria-hidden className="absolute top-3 left-3 size-4 text-secondary" />
++            <input
++              aria-label="Search candidates"
++              placeholder="Search name, position or skill"
++              className={`${field} w-full pr-9 pl-9`}
++              value={view.q ?? ''}
++              onChange={(e) => update({ q: e.target.value || undefined })}
++            />
++            {view.q && (
++              <button
++                type="button"
++                aria-label="Clear search"
++                className="absolute top-0 right-0 p-3"
++                onClick={() => update({ q: undefined })}
++              >
++                <X className="size-4" />
++              </button>
++            )}
++          </div>
++          <Filter
++            label="Position"
++            options={new Map(options.map((c) => [c.requisition_id, c.requisition_title]))}
++            value={view.position}
++            onChange={(v) => update({ position: v || undefined })}
++          />
++          <Filter
++            label="Source"
++            options={
++              new Map(options.flatMap((c) => (c.source ? [[c.source, c.source] as const] : [])))
++            }
++            value={view.source}
++            onChange={(v) => update({ source: v || undefined })}
++          />
++          <Filter
++            label="Skill"
++            options={
++              new Map(
++                options.flatMap((c) => c.skills.map((s) => [s.skill_name, s.skill_name] as const)),
++              )
++            }
++            value={view.skill}
++            onChange={(v) => update({ skill: v || undefined })}
++          />
++        </div>
++        <div className="flex items-center justify-between gap-2 px-4 pb-3 text-sm text-secondary">
++          <span role="status">
++            {pending
++              ? 'Loading applications…'
++              : error
++                ? 'Unable to load applications'
++                : rows.length +
++                  ' of ' +
++                  pool.length +
++                  ' applications' +
++                  (tab === 'all' ? ' · Excludes rejected' : ` · ${labels[tab]}`)}
++          </span>
++          {(filtered || tab !== 'all') && (
++            <button
++              type="button"
++              className="font-medium text-primary underline underline-offset-2"
++              onClick={() => go(reset)}
++            >
++              Reset filters
++            </button>
++          )}
++        </div>
++        {error ? (
++          <div className="p-4">
++            <Failed error={error} />
++            <button type="button" className="mt-3 underline" onClick={retry}>
++              Try again
++            </button>
++          </div>
++        ) : pending ? (
++          <Loading rows={6} height={60} />
++        ) : !rows.length ? (
++          <div className="p-4">
++            <Empty title={filtered ? 'No matching applications' : 'No applications in this stage'}>
++              {filtered
++                ? 'Try a different name, position or skill.'
++                : 'Choose another stage to see more applications.'}
++            </Empty>
++            {filtered && (
++              <button
++                type="button"
++                className="mt-3 underline"
++                onClick={() => go({ ...reset, stage: view.stage })}
++              >
++                Clear search and filters
++              </button>
++            )}
++          </div>
++        ) : (
++          <div className="overflow-x-auto">
++            <table className="w-full md:min-w-[940px] table-fixed text-left text-base">
++              <thead className="max-md:sr-only border-y border-border bg-body text-sm text-secondary">
++                <tr>
++                  {[
++                    'Candidate',
++                    'Position',
++                    'Stage',
++                    'Skill fit',
++                    'Rating',
++                    'Next action',
++                    'Applied',
++                  ].map((name, i) => (
++                    <th
++                      key={name}
++                      scope="col"
++                      className={
++                        'px-3 py-2.5 font-medium ' +
++                        [
++                          'w-[22%] pl-4',
++                          'w-[20%]',
++                          'w-[14%]',
++                          'w-[12%]',
++                          'w-[9%]',
++                          'w-[14%]',
++                          'w-[9%]',
++                        ][i]
++                      }
++                    >
++                      {name}
++                    </th>
++                  ))}
++                </tr>
++              </thead>
++              <tbody className="divide-y divide-border">
++                {rows.map((c) => {
++                  const stage =
++                    c.status === 'active' ? c.stage : c.status === 'hired' ? 'hired' : 'rejected';
++                  const since = c.stage_since ?? (stage === 'new' ? c.applied_at : null);
++                  return (
++                    <tr
++                      key={c.application_id}
++                      className="relative max-md:grid max-md:grid-cols-2 max-md:py-2 hover:bg-overlay-hover focus-within:bg-overlay-hover"
++                    >
++                      <th
++                        scope="row"
++                        className="max-md:col-span-2 py-3 pr-2 pl-4 text-left font-normal"
++                      >
++                        <div className="flex items-center gap-2.5">
++                          <span aria-hidden>
++                            <Avatar name={c.name} size={32} />
++                          </span>
++                          <div className="min-w-0">
++                            <button
++                              type="button"
++                              aria-haspopup="dialog"
++                              onClick={() => go({ ...view, profile: c.application_id }, true)}
++                              className="cursor-pointer text-left font-semibold wrap-anywhere after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
++                            >
++                              {c.name}
++                            </button>
++                            <div className="text-sm text-secondary">
++                              {[c.seniority, c.source].filter(Boolean).join(' · ')}
++                            </div>
++                          </div>
++                        </div>
++                      </th>
++                      <td className="max-md:col-span-2 px-3 py-2 wrap-anywhere">
++                        {c.requisition_title}
++                      </td>
++                      <td className="px-3 py-2">
++                        <span className="inline-flex rounded-full border border-border px-2 py-0.5 font-medium">
++                          <Mark tone={tones[stage]}>{labels[stage]}</Mark>
++                        </span>
++                        {c.status === 'active' && since && (
++                          <div className="mt-0.5 pl-1 text-sm text-secondary">
++                            {daysSince(since) === 0 ? '< 1 day' : days(daysSince(since))} in stage
++                          </div>
++                        )}
++                      </td>
++                      <td className="px-3 py-2">
++                        <span className="md:hidden text-sm text-secondary">Skill fit </span>
++                        <FitBar fit={c.fit} />
++                      </td>
++                      <td className="px-3 py-2 text-sm tabular-nums">
++                        <span className="md:hidden text-secondary">Rating </span>
++                        {c.rating === null ? (
++                          <span className="text-secondary">Unrated</span>
++                        ) : (
++                          `${c.rating}/5`
++                        )}
++                      </td>
++                      <td className="px-3 py-2 text-sm font-medium">{nextAction(c, manage)}</td>
++                      <td className="px-3 py-2 text-sm text-secondary">
++                        <span className="md:hidden">Applied </span>
++                        {relativeDate(c.applied_at)}
++                      </td>
++                    </tr>
++                  );
++                })}
++              </tbody>
++            </table>
++          </div>
++        )}
++      </div>
++      {selected >= 0 && (
++        <CandidateDrawer
++          rows={rows}
++          index={selected}
++          manage={manage}
++          sample={sample}
++          choose={(profile) => update({ profile })}
+         />
+-      </span>
+-      <span className="text-sm tabular-nums">
+-        {fit.met}/{fit.required}
+-      </span>
+-      {fit.strong && <span className="text-sm font-medium">Strong</span>}
+-    </span>
++      )}
++      {view.profile && selected < 0 && !pending && !error && (
++        <button type="button" onClick={() => update({})}>
++          Application unavailable. Return to results
++        </button>
++      )}
++    </div>
+   );
+ }
+diff --git a/apps/hiring/src/router.tsx b/apps/hiring/src/router.tsx
+index 5def2905..34379d41 100644
+--- a/apps/hiring/src/router.tsx
++++ b/apps/hiring/src/router.tsx
+@@ -9,7 +9,7 @@ import {
+ } from '@tanstack/react-router';
+ import { ApprovalsPage } from './pages/approvals-page.tsx';
+ import { CandidatePage } from './pages/candidate-page.tsx';
+-import { CandidatesPage } from './pages/candidates-page.tsx';
++import { CandidatesRoute } from './pages/candidates-page.tsx';
+ import { DeskPage } from './pages/desk-page.tsx';
+ import { InterviewsPage } from './pages/interviews-page.tsx';
+ import { NewPositionPage } from './pages/new-position-page.tsx';
+@@ -70,7 +70,7 @@ const routeTree = root.addChildren([
+     page('/positions', PositionsPage),
+     page('/positions/new', NewPositionPage),
+     page('/positions/$id', PositionPage),
+-    page('/candidates', CandidatesPage),
++    page('/candidates', CandidatesRoute),
+     page('/candidates/$id', CandidatePage),
+     page('/talent', TalentPage),
+     page('/interviews', InterviewsPage),
+diff --git a/apps/hiring/src/shell/app-shell.tsx b/apps/hiring/src/shell/app-shell.tsx
+index 1c9cc723..6f736581 100644
+--- a/apps/hiring/src/shell/app-shell.tsx
++++ b/apps/hiring/src/shell/app-shell.tsx
+@@ -2,7 +2,7 @@ import { Button } from '@seta/shared-ui';
+ import { fetchHiringDashboard } from '@seta/web-hiring';
+ import { useSession } from '@seta/web-identity';
+ import { useQuery } from '@tanstack/react-query';
+-import { Link, Outlet } from '@tanstack/react-router';
++import { Link, Outlet, useRouterState } from '@tanstack/react-router';
+ import {
+   BarChart3,
+   Briefcase,
+@@ -16,7 +16,7 @@ import {
+   Users,
+   UsersRound,
+ } from 'lucide-react';
+-import type { ComponentType, ReactNode } from 'react';
++import { type ComponentType, type ReactNode, useState } from 'react';
+ import { keys } from '../lib/keys.ts';
+ import { Empty } from '../ui/kit.tsx';
+ import { PERSONA_LABEL, personaOf } from './persona.ts';
+@@ -30,17 +30,41 @@ type NavItem = {
+ };
+ 
+ async function signOut() {
+-  await fetch('/api/auth/sign-out', {
++  const response = await fetch('/api/auth/sign-out', {
+     method: 'POST',
+     credentials: 'include',
+     headers: { 'Content-Type': 'application/json' },
+     body: '{}',
+   });
+-  window.location.assign('/login');
++  if (!response.ok) {
++    window.alert('Could not sign out. Please try again.');
++    return;
++  }
++  window.location.assign(
++    import.meta.env.DEV ? '/login?reason=switch-account&redirect=/candidates' : '/login',
++  );
+ }
+ 
+ export function AppShell() {
++  const preview = useRouterState({
++    select: (s) =>
++      s.location.pathname === '/candidates' &&
++      new URLSearchParams(s.location.searchStr).has('preview'),
++  });
++  if (import.meta.env.DEV && preview)
++    return (
++      <main className="min-h-dvh bg-body text-primary">
++        <div className="mx-auto max-w-6xl p-5">
++          <Outlet />
++        </div>
++      </main>
++    );
++  return <LiveShell />;
++}
++
++function LiveShell() {
+   const session = useSession();
++  const [menuOpen, setMenuOpen] = useState(false);
+   const can = (p: string) => session.permissions.includes(p);
+   const approver = can('hiring.requisition.approve_hrm') || can('hiring.requisition.approve_ceo');
+   const canRead = can('hiring.requisition.read');
+@@ -99,8 +123,20 @@ export function AppShell() {
+   ];
+ 
+   return (
+-    <div className="flex h-dvh bg-body text-primary">
+-      <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface">
++    <div className="flex h-dvh max-md:flex-col bg-body text-primary">
++      <button
++        className="flex items-center justify-between border-b border-border bg-surface px-4 py-3 font-semibold md:hidden"
++        aria-expanded={menuOpen}
++        aria-controls="hiring-nav"
++        type="button"
++        onClick={() => setMenuOpen(!menuOpen)}
++      >
++        Hiring <span>{menuOpen ? 'Close menu' : 'Menu'}</span>
++      </button>
++      <aside
++        id="hiring-nav"
++        className={`flex w-60 shrink-0 flex-col border-r border-border bg-surface max-md:w-full max-md:max-h-[70dvh] ${menuOpen ? '' : 'max-md:hidden'}`}
++      >
+         <div className="flex items-center gap-2.5 px-5 pt-5 pb-4">
+           <span className="grid size-8 place-items-center rounded-md bg-accent text-on-accent">
+             <Briefcase className="size-4" aria-hidden />
+@@ -119,6 +155,14 @@ export function AppShell() {
+           <span className="truncate text-sm text-secondary">{session.display_name}</span>
+         </div>
+ 
++        {import.meta.env.DEV && (
++          <a
++            href="/candidates?preview=recruiter"
++            className="mx-5 mb-4 text-sm font-medium underline underline-offset-4"
++          >
++            Test candidate roles
++          </a>
++        )}
+         <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4" aria-label="Hiring">
+           {groups.map((g) => {
+             const items = g.items.filter((i) => i.show);
+@@ -129,7 +173,7 @@ export function AppShell() {
+                   {g.title}
+                 </span>
+                 {items.map((i) => (
+-                  <NavLink key={i.to} item={i} />
++                  <NavLink key={i.to} item={i} onSelect={() => setMenuOpen(false)} />
+                 ))}
+               </div>
+             );
+@@ -140,7 +184,7 @@ export function AppShell() {
+           <Button
+             variant="ghost"
+             size="sm"
+-            label="Sign out"
++            label={import.meta.env.DEV ? 'Switch account' : 'Sign out'}
+             icon={<LogOut className="size-3.5" />}
+             onClick={() => void signOut()}
+           />
+@@ -148,7 +192,7 @@ export function AppShell() {
+       </aside>
+ 
+       <main className="min-w-0 flex-1 overflow-y-auto">
+-        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-8 py-8">
++        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-6 md:px-8 md:py-8">
+           {canRead ? <Outlet /> : <NoAccess />}
+         </div>
+       </main>
+@@ -156,10 +200,11 @@ export function AppShell() {
+   );
+ }
+ 
+-function NavLink({ item }: { item: NavItem }): ReactNode {
++function NavLink({ item, onSelect }: { item: NavItem; onSelect: () => void }): ReactNode {
+   const Icon = item.icon;
+   return (
+     <Link
++      onClick={onSelect}
+       to={item.to}
+       activeOptions={{ exact: item.to === '/' }}
+       className="flex items-center gap-2.5 rounded-sm px-2 py-1.5 text-sm text-secondary hover:bg-overlay-hover hover:text-primary"
+diff --git a/apps/hiring/tests/unit/candidates-page.test.tsx b/apps/hiring/tests/unit/candidates-page.test.tsx
+index de408b92..825441d0 100644
+--- a/apps/hiring/tests/unit/candidates-page.test.tsx
++++ b/apps/hiring/tests/unit/candidates-page.test.tsx
+@@ -2,8 +2,9 @@ import type { CandidateListItem } from '@seta/web-hiring';
+ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+ import { render, screen } from '@testing-library/react';
+ import userEvent from '@testing-library/user-event';
+-import type { ReactNode } from 'react';
++import { type ReactNode, useState } from 'react';
+ import { describe, expect, it, vi } from 'vitest';
++import type { View } from '../../src/lib/candidate-view.ts';
+ 
+ const fetchCandidates = vi.fn();
+ const fetchRejectedCandidates = vi.fn();
+@@ -47,16 +48,42 @@ function cand(over: Partial<CandidateListItem>): CandidateListItem {
+   };
+ }
+ 
++function Harness() {
++  const [view, go] = useState<View>({});
++  return <CandidatesPage view={view} go={go} manage={false} />;
++}
+ function renderPage() {
+   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+   render(
+     <QueryClientProvider client={qc}>
+-      <CandidatesPage />
++      <Harness />
+     </QueryClientProvider>,
+   );
+ }
+ 
+ describe('CandidatesPage', () => {
++  it('combines position search with skills and preserves stage on clear', async () => {
++    fetchCandidates.mockResolvedValue([
++      cand({
++        name: 'Mai',
++        stage: 'interview',
++        requisition_title: 'UI/UX Designer',
++        skills: [{ skill_id: 's1', skill_name: 'Figma', level: null }],
++      }),
++      cand({ name: 'Kim', stage: 'new', application_id: 'a2' }),
++    ]);
++    renderPage();
++    await screen.findByRole('button', { name: 'Mai' });
++    await userEvent.click(screen.getByRole('radio', { name: /Interview/ }));
++    await userEvent.type(screen.getByRole('textbox'), 'designer');
++    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Skill' }), 'Figma');
++    expect(screen.getByRole('button', { name: 'Mai' })).toBeVisible();
++    await userEvent.type(screen.getByRole('textbox'), 'zz');
++    expect(screen.getByText('No matching applications')).toBeVisible();
++    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
++    expect(screen.getByRole('button', { name: 'Mai' })).toBeVisible();
++    expect(screen.queryByText('Kim')).toBeNull();
++  });
+   it('filters by stage and switches to the rejected endpoint', async () => {
+     fetchCandidates.mockResolvedValue([
+       cand({}),
+diff --git a/apps/hiring/vite.config.ts b/apps/hiring/vite.config.ts
+index c1d06343..e302cd7a 100644
+--- a/apps/hiring/vite.config.ts
++++ b/apps/hiring/vite.config.ts
+@@ -1,3 +1,5 @@
++import { existsSync } from 'node:fs';
++import { fileURLToPath } from 'node:url';
+ import stylex from '@stylexjs/unplugin';
+ import tailwindcss from '@tailwindcss/vite';
+ import react from '@vitejs/plugin-react';
+@@ -9,7 +11,9 @@ import { defineConfig } from 'vite';
+ const API = 'http://localhost:3000';
+ const PUBLIC_URL = process.env.PUBLIC_URL ?? 'http://localhost:5173';
+ 
+-export default defineConfig({
++const baseline = fileURLToPath(new URL('./lab/baseline', import.meta.url));
++export default defineConfig(({command}) => ({
++  ...(command === 'serve' && existsSync(baseline) ? { root: baseline } : {}),
+   plugins: [
+     stylex.vite({
+       useCSSLayers: {
+@@ -39,4 +43,4 @@ export default defineConfig({
+       '/api': { target: API, changeOrigin: true, headers: { origin: PUBLIC_URL } },
+     },
+   },
+-});
++}));
+diff --git a/packages/hiring/package.json b/packages/hiring/package.json
+index f151b735..7fe9be04 100644
+--- a/packages/hiring/package.json
++++ b/packages/hiring/package.json
+@@ -21,7 +21,6 @@
+     "db:check": "drizzle-kit check"
+   },
+   "devDependencies": {
+-    "@seta/identity": "workspace:*",
+     "@seta/shared-config": "workspace:^",
+     "@seta/shared-testing": "workspace:^",
+     "@types/pg": "^8.20.0",
+@@ -33,6 +32,7 @@
+   "dependencies": {
+     "@seta/agent-sdk": "workspace:^",
+     "@seta/core": "workspace:^",
++    "@seta/identity": "workspace:*",
+     "@seta/knowledge": "workspace:^",
+     "@seta/notifications": "workspace:*",
+     "@seta/pm": "workspace:^",
+diff --git a/packages/hiring/src/backend/agent-tools.ts b/packages/hiring/src/backend/agent-tools.ts
+index 03d23ff3..e0356f3d 100644
+--- a/packages/hiring/src/backend/agent-tools.ts
++++ b/packages/hiring/src/backend/agent-tools.ts
+@@ -1,3 +1,68 @@
+-import type { AgentTool } from '@seta/agent-sdk';
++import { actorFromContext, defineAgentTool } from '@seta/agent-sdk';
++import { buildActorSession } from '@seta/identity';
++import { z } from 'zod';
++import { MAX_JOB_TITLE_LENGTH, openRequisitionInput } from '../contracts.ts';
++import { openRequisition } from './domain/open-requisition.ts';
++import { listRequisitions } from './domain/read-requisitions.ts';
++import { HiringError } from './rbac.ts';
+ 
+-export const hiringAgentTools: AgentTool[] = [];
++const listOpenRoles = defineAgentTool({
++  id: 'hiring_listOpenRoles',
++  name: 'List open hiring positions',
++  description:
++    'Read approved positions with remaining openings in the current user’s scope. Returns no applicant names, contact information or compensation.',
++  input: z.object({ search: z.string().trim().max(100).optional() }),
++  output: z.object({
++    roles: z.array(z.object({ title: z.string(), open: z.number(), due: z.string().nullable() })),
++  }),
++  rbac: 'hiring.requisition.read',
++  execute: async (input, ctx) => {
++    const session = await buildActorSession(actorFromContext(ctx));
++    if (ctx.requestContext?.get('tenant_id') !== session.tenant_id)
++      throw new HiringError('FORBIDDEN', 'Organization mismatch');
++    const rows = await listRequisitions(session);
++    return {
++      roles: rows
++        .filter(
++          (r) =>
++            r.status === 'open' &&
++            r.approval_status === 'approved' &&
++            r.openings_open > 0 &&
++            r.title.toLowerCase().includes(input.search?.toLowerCase() ?? ''),
++        )
++        .slice(0, 50)
++        .map((r) => ({ title: r.title, open: r.openings_open, due: r.due_date })),
++    };
++  },
++});
++const draftRequisition = defineAgentTool({
++  id: 'hiring_draftRequisition',
++  name: 'Create a hiring draft',
++  description:
++    'Ask for human confirmation before saving one unlinked hiring draft. This does not submit, approve, or publish the position. Use only when the user requests a draft with title, quantity, description and deadline.',
++  input: z
++    .object({
++      title: z.string().trim().min(1).max(MAX_JOB_TITLE_LENGTH),
++      headcount: z.number().int().min(1).max(9),
++      description: z.string().trim().min(1).max(4000),
++      deadline: z.iso.date(),
++    })
++    .strict(),
++  output: z.object({ requisition_id: z.string().uuid(), state: z.literal('draft') }),
++  rbac: 'hiring.requisition.open',
++  needsApproval: true,
++  execute: async (input, ctx) => {
++    const session = await buildActorSession(actorFromContext(ctx));
++    if (ctx.requestContext?.get('tenant_id') !== session.tenant_id)
++      throw new HiringError('FORBIDDEN', 'Organization mismatch');
++    const fields = openRequisitionInput.parse({
++      title: input.title,
++      headcount: input.headcount,
++      note: input.description,
++      due_date: input.deadline,
++    });
++    const result = await openRequisition({ ...fields, session });
++    return { ...result, state: 'draft' as const };
++  },
++});
++export const hiringAgentTools = [listOpenRoles, draftRequisition];
+diff --git a/packages/hiring/src/backend/domain/interviews.ts b/packages/hiring/src/backend/domain/interviews.ts
+index 52bcaa3d..43157a1d 100644
+--- a/packages/hiring/src/backend/domain/interviews.ts
++++ b/packages/hiring/src/backend/domain/interviews.ts
+@@ -1,7 +1,7 @@
+ import type { SessionScope } from '@seta/core';
+ import { emit, withEmit } from '@seta/core/events';
+ import { tenantScoped } from '@seta/shared-rbac';
+-import { and, asc, eq, ilike, inArray, or } from 'drizzle-orm';
++import { and, asc, eq, ilike, inArray, lt, ne, or, sql } from 'drizzle-orm';
+ import type {
+   CompleteInterviewInput,
+   InterviewOutcomeReasonInput,
+@@ -17,6 +17,8 @@ import { hiringDb } from '../db/client.ts';
+ import { application, candidate, interview, interviewPanelist, requisition } from '../db/schema.ts';
+ import { HiringError, requirePermission } from '../rbac.ts';
+ import { assertApplicationRequisitionNotOnHold, recordCandidateEvent } from './candidates.ts';
++import { advanceStageInTransaction } from './pipeline.ts';
++import { createRoom } from './rooms.ts';
+ import { buildCandidateScope } from './scope.ts';
+ 
+ type Tx = Parameters<Parameters<typeof withEmit>[1]>[0];
+@@ -169,12 +171,67 @@ async function replacePanel(
+   }
+ }
+ 
++async function reserveTime(
++  tx: Tx,
++  session: SessionScope,
++  candidateId: string,
++  input: RescheduleInterviewInput,
++  except?: string,
++) {
++  const ids = input.panel.map((p) => p.user_id);
++  if (
++    !ids.length ||
++    new Set(ids).size !== ids.length ||
++    Date.parse(input.scheduled_at) <= Date.now() ||
++    (input.mode === 'onsite' && input.meeting_link)
++  )
++    throw new HiringError(
++      'VALIDATION',
++      'Choose a future time and at least one distinct interviewer.',
++    );
++  // Serialize bookings for each participant. Sorted lock keys also cover overlapping panels.
++  for (const key of [candidateId, ...ids].sort()) {
++    await tx.execute(
++      sql`select pg_advisory_xact_lock(hashtextextended(${`${session.tenant_id}:hiring:${key}`}::text,0))`,
++    );
++  }
++  const end = new Date(Date.parse(input.scheduled_at) + input.duration_minutes * 60000);
++  const [conflict] = await tx
++    .select({ id: interview.id })
++    .from(interview)
++    .leftJoin(
++      interviewPanelist,
++      and(
++        eq(interviewPanelist.interview_id, interview.id),
++        eq(interviewPanelist.tenant_id, interview.tenant_id),
++      ),
++    )
++    .where(
++      and(
++        tenantScoped(interview.tenant_id, session),
++        eq(interview.status, 'scheduled'),
++        except ? ne(interview.id, except) : undefined,
++        or(eq(interview.candidate_id, candidateId), inArray(interviewPanelist.user_id, ids)),
++        lt(interview.scheduled_at, end),
++        sql`${interview.scheduled_at} + ${interview.duration_minutes} * interval '1 minute' > ${input.scheduled_at}::timestamptz`,
++      ),
++    )
++    .limit(1);
++  if (conflict) throw new HiringError('CONFLICT', 'An attendee has an overlapping interview.');
++}
+ export async function scheduleInterview(
+-  input: ScheduleInterviewInput & { session: SessionScope },
++  input: ScheduleInterviewInput & {
++    session: SessionScope;
++    workforce?: boolean;
++    roomProvider?: 'meet' | 'teams';
++  },
+ ): Promise<{ interview_id: string; version: number }> {
+   const { session } = input;
+   requirePermission(session, 'hiring.candidate.manage');
+ 
++  if (input.workforce) requirePermission(session, 'hiring.candidate.read');
++  const scope =
++    input.workforce || input.roomProvider ? await buildCandidateScope(session) : undefined;
+   const [app] = await hiringDb()
+     .select({
+       id: application.id,
+@@ -183,7 +240,11 @@ export async function scheduleInterview(
+     })
+     .from(application)
+     .where(
+-      and(eq(application.id, input.application_id), tenantScoped(application.tenant_id, session)),
++      and(
++        scope ?? undefined,
++        eq(application.id, input.application_id),
++        tenantScoped(application.tenant_id, session),
++      ),
+     )
+     .limit(1);
+   if (!app) throw new HiringError('NOT_FOUND', 'application not found');
+@@ -195,11 +256,53 @@ export async function scheduleInterview(
+   if (!app.candidate_id) throw new HiringError('VALIDATION', 'application has no candidate');
+   await assertApplicationRequisitionNotOnHold(input.application_id, session);
+   const candidateId = app.candidate_id;
+-
+   let result!: { interview_id: string; version: number };
+   await withEmit(
+     { actor: { userId: session.user_id, tenantId: session.tenant_id } },
+     async (tx) => {
++      if (input.workforce) {
++        await reserveTime(tx, session, candidateId, input);
++        const [current] = await tx
++          .select({
++            stage: application.stage,
++            version: application.version,
++            candidate_id: application.candidate_id,
++            requisition_id: application.requisition_id,
++          })
++          .from(application)
++          .innerJoin(
++            requisition,
++            and(
++              eq(requisition.id, application.requisition_id),
++              eq(requisition.tenant_id, application.tenant_id),
++            ),
++          )
++          .where(
++            and(
++              scope ?? undefined,
++              tenantScoped(application.tenant_id, session),
++              eq(application.id, input.application_id),
++              eq(application.status, 'active'),
++              eq(application.candidate_id, candidateId),
++              eq(requisition.status, 'open'),
++              eq(requisition.approval_status, 'approved'),
++            ),
++          )
++          .for('update');
++        if (!current || current.stage === 'offer')
++          throw new HiringError('CONFLICT', 'Application is not eligible for scheduling.');
++        if (current.stage !== 'interview')
++          await advanceStageInTransaction(tx, input.application_id, current, 'interview', session);
++      }
++      const meetingLink = input.roomProvider
++        ? await createRoom(
++            session.tenant_id,
++            input.roomProvider,
++            input.scheduled_at,
++            input.duration_minutes,
++          )
++        : input.meeting_link;
++
+       const [created] = await tx
+         .insert(interview)
+         .values({
+@@ -209,7 +312,7 @@ export async function scheduleInterview(
+           scheduled_at: new Date(input.scheduled_at),
+           duration_minutes: input.duration_minutes,
+           mode: input.mode,
+-          meeting_link: input.meeting_link || null,
++          meeting_link: meetingLink || null,
+           note: input.note || null,
+         })
+         .returning({ id: interview.id, version: interview.version });
+@@ -261,6 +364,7 @@ export async function rescheduleInterview(input: {
+   interview_id: string;
+   expected_version?: number;
+   input: RescheduleInterviewInput;
++  workforce?: boolean;
+   session: SessionScope;
+ }): Promise<{ version: number }> {
+   const { session, interview_id } = input;
+@@ -276,6 +380,23 @@ export async function rescheduleInterview(input: {
+   await withEmit(
+     { actor: { userId: session.user_id, tenantId: session.tenant_id } },
+     async (tx) => {
++      if (input.workforce) {
++        requirePermission(session, 'hiring.candidate.read');
++        const scope = await buildCandidateScope(session);
++        const [visible] = await tx
++          .select({ id: application.id })
++          .from(application)
++          .where(
++            and(
++              tenantScoped(application.tenant_id, session),
++              eq(application.id, cur.application_id),
++              eq(application.status, 'active'),
++              scope ?? undefined,
++            ),
++          );
++        if (!visible) throw new HiringError('NOT_FOUND', 'application not found');
++        await reserveTime(tx, session, cur.candidate_id, input.input, interview_id);
++      }
+       const updated = await tx
+         .update(interview)
+         .set({
+diff --git a/packages/hiring/src/backend/domain/pipeline.ts b/packages/hiring/src/backend/domain/pipeline.ts
+index d76a9599..d12e715e 100644
+--- a/packages/hiring/src/backend/domain/pipeline.ts
++++ b/packages/hiring/src/backend/domain/pipeline.ts
+@@ -59,93 +59,105 @@ export async function moveApplicationStage(input: {
+   await withEmit(
+     { actor: { userId: session.user_id, tenantId: session.tenant_id } },
+     async (tx) => {
+-      const updated = await tx
+-        .update(application)
+-        .set({ stage: input.to, version: next, updated_at: new Date() })
+-        .where(
+-          and(
+-            eq(application.id, application_id),
+-            eq(application.version, cur.version),
+-            eq(application.status, 'active'),
+-          ),
+-        )
+-        .returning({ id: application.id });
+-      if (updated.length === 0)
+-        throw new HiringError('CONFLICT', 'application was modified concurrently');
++      await advanceStageInTransaction(tx, application_id, cur, input.to, session);
++    },
++  );
++  return { version: next };
++}
+ 
+-      // Auto-advance requisition.stage (AC2: FUT-325): when a candidate reaches a pipeline
+-      // stage ahead of the requisition's current stage, bump the requisition to match so
+-      // both the Board and List views report the same most-advanced stage.
+-      const targetReqStage = APP_TO_REQ_STAGE[input.to];
+-      if (cur.requisition_id && targetReqStage) {
+-        const [req] = await tx
+-          .select({
+-            stage: requisition.stage,
+-            version: requisition.version,
+-            status: requisition.status,
+-          })
+-          .from(requisition)
+-          .where(eq(requisition.id, cur.requisition_id))
+-          .limit(1);
+-        if (req) {
+-          const targetIdx = REQ_STAGE_ORDER.indexOf(
+-            targetReqStage as (typeof REQ_STAGE_ORDER)[number],
+-          );
+-          const curIdx = REQ_STAGE_ORDER.indexOf(req.stage as (typeof REQ_STAGE_ORDER)[number]);
+-          if (targetIdx > curIdx && req.status === 'open') {
+-            // Version-gated update inside the tx — concurrent hold/close between
+-            // assertApplicationRequisitionNotOnHold and withEmit would change the version
+-            // or status, making the WHERE miss and returning 0 rows — safe no-op.
+-            const updatedReq = await tx
+-              .update(requisition)
+-              .set({ stage: targetReqStage, version: req.version + 1, updated_at: new Date() })
+-              .where(
+-                and(
+-                  eq(requisition.id, cur.requisition_id),
+-                  eq(requisition.version, req.version),
+-                  eq(requisition.status, 'open'),
+-                ),
+-              )
+-              .returning({ id: requisition.id });
+-            if (updatedReq.length > 0) {
+-              await emit({
+-                tenantId: session.tenant_id,
+-                aggregateType: 'hiring.requisition',
+-                aggregateId: cur.requisition_id,
+-                eventType: HIRING_REQUISITION_UPDATED,
+-                eventVersion: 1,
+-                payload: {
+-                  requisition_id: cur.requisition_id,
+-                  tenant_id: session.tenant_id,
+-                  fields: ['stage'],
+-                },
+-              });
+-            }
+-          }
++export async function advanceStageInTransaction(
++  tx: Parameters<Parameters<typeof withEmit>[1]>[0],
++  application_id: string,
++  cur: Pick<
++    typeof application.$inferSelect,
++    'version' | 'stage' | 'candidate_id' | 'requisition_id'
++  >,
++  to: typeof application.$inferSelect.stage,
++  session: SessionScope,
++) {
++  const next = cur.version + 1;
++  const updated = await tx
++    .update(application)
++    .set({ stage: to, version: next, updated_at: new Date() })
++    .where(
++      and(
++        eq(application.id, application_id),
++        eq(application.version, cur.version),
++        eq(application.status, 'active'),
++      ),
++    )
++    .returning({ id: application.id });
++  if (updated.length === 0)
++    throw new HiringError('CONFLICT', 'application was modified concurrently');
++
++  // Auto-advance requisition.stage (AC2: FUT-325): when a candidate reaches a pipeline
++  // stage ahead of the requisition's current stage, bump the requisition to match so
++  // both the Board and List views report the same most-advanced stage.
++  const targetReqStage = APP_TO_REQ_STAGE[to];
++  if (cur.requisition_id && targetReqStage) {
++    const [req] = await tx
++      .select({
++        stage: requisition.stage,
++        version: requisition.version,
++        status: requisition.status,
++      })
++      .from(requisition)
++      .where(eq(requisition.id, cur.requisition_id))
++      .limit(1);
++    if (req) {
++      const targetIdx = REQ_STAGE_ORDER.indexOf(targetReqStage as (typeof REQ_STAGE_ORDER)[number]);
++      const curIdx = REQ_STAGE_ORDER.indexOf(req.stage as (typeof REQ_STAGE_ORDER)[number]);
++      if (targetIdx > curIdx && req.status === 'open') {
++        // Version-gated update inside the tx — concurrent hold/close between
++        // assertApplicationRequisitionNotOnHold and withEmit would change the version
++        // or status, making the WHERE miss and returning 0 rows — safe no-op.
++        const updatedReq = await tx
++          .update(requisition)
++          .set({ stage: targetReqStage, version: req.version + 1, updated_at: new Date() })
++          .where(
++            and(
++              eq(requisition.id, cur.requisition_id),
++              eq(requisition.version, req.version),
++              eq(requisition.status, 'open'),
++            ),
++          )
++          .returning({ id: requisition.id });
++        if (updatedReq.length > 0) {
++          await emit({
++            tenantId: session.tenant_id,
++            aggregateType: 'hiring.requisition',
++            aggregateId: cur.requisition_id,
++            eventType: HIRING_REQUISITION_UPDATED,
++            eventVersion: 1,
++            payload: {
++              requisition_id: cur.requisition_id,
++              tenant_id: session.tenant_id,
++              fields: ['stage'],
++            },
++          });
+         }
+       }
++    }
++  }
+ 
+-      if (cur.candidate_id) {
+-        await recordCandidateEvent(tx, {
+-          session,
+-          candidate_id: cur.candidate_id,
+-          application_id,
+-          kind: 'stage_changed',
+-          summary: `Moved ${cur.stage} → ${input.to}`,
+-          detail: { from: cur.stage, to: input.to },
+-        });
+-      }
+-      await emit({
+-        tenantId: session.tenant_id,
+-        aggregateType: 'hiring.application',
+-        aggregateId: application_id,
+-        eventType: HIRING_APPLICATION_STAGE_CHANGED,
+-        eventVersion: 1,
+-        payload: { application_id, tenant_id: session.tenant_id, from: cur.stage, to: input.to },
+-      });
+-    },
+-  );
+-  return { version: next };
++  if (cur.candidate_id) {
++    await recordCandidateEvent(tx, {
++      session,
++      candidate_id: cur.candidate_id,
++      application_id,
++      kind: 'stage_changed',
++      summary: `Moved ${cur.stage} → ${to}`,
++      detail: { from: cur.stage, to: to },
++    });
++  }
++  await emit({
++    tenantId: session.tenant_id,
++    aggregateType: 'hiring.application',
++    aggregateId: application_id,
++    eventType: HIRING_APPLICATION_STAGE_CHANGED,
++    eventVersion: 1,
++    payload: { application_id, tenant_id: session.tenant_id, from: cur.stage, to: to },
++  });
+ }
+ 
+ export async function rejectApplication(input: {
+diff --git a/packages/hiring/src/backend/domain/read-candidates.ts b/packages/hiring/src/backend/domain/read-candidates.ts
+index 1367ab5e..0e81b775 100644
+--- a/packages/hiring/src/backend/domain/read-candidates.ts
++++ b/packages/hiring/src/backend/domain/read-candidates.ts
+@@ -50,6 +50,7 @@ export interface CandidateListRow {
+   rating: number | null;
+   version: number;
+   applied_at: Date;
++  stage_since: Date | null;
+   skills: CandidateSkillBrief[];
+   // The requisition's required skills (name + min level) — powers the card's "n/m skills" hover,
+   // the same list the detail drawer shows. `level` carries requisition_skill.min_level.
+@@ -169,6 +170,14 @@ async function listApplicationRows(
+       rating: application.rating,
+       version: application.version,
+       applied_at: application.created_at,
++      // A rating or note also updates updated_at. Only a move starts a new stage.
++      stage_since: sql<Date | null>`coalesce((
++        select max(e.created_at) from ${candidateEvent} e
++        where e.tenant_id = ${application.tenant_id}
++          and e.application_id = ${application.id} and e.kind = 'stage_changed'
++      ), case when ${application.stage} = 'new' then ${application.created_at} end)`.mapWith(
++        application.created_at,
++      ),
+     })
+     .from(application)
+     .innerJoin(candidate, eq(candidate.id, application.candidate_id))
+diff --git a/packages/hiring/src/backend/http/interviews.ts b/packages/hiring/src/backend/http/interviews.ts
+index ee431f7d..bf0806ca 100644
+--- a/packages/hiring/src/backend/http/interviews.ts
++++ b/packages/hiring/src/backend/http/interviews.ts
+@@ -15,13 +15,75 @@ import {
+   rescheduleInterview,
+   scheduleInterview,
+ } from '../../index.ts';
++import { availableRooms } from '../domain/rooms.ts';
++import { requirePermission } from '../rbac.ts';
+ 
+ const version = z.object({ expected_version: z.number().int().positive().optional() });
+-const rescheduleBody = version.extend({ input: rescheduleInterviewInput });
++const rescheduleBody = version.extend({
++  workforce: z.boolean().optional(),
++  input: rescheduleInterviewInput,
++});
+ const completeBody = version.extend({ input: completeInterviewInput });
+ const outcomeReasonBody = version.extend({ input: interviewOutcomeReasonInput });
+ 
+ export function registerHiringInterviewRoutes(app: Hono<SessionEnv>): void {
++  app.get('/api/hiring/v1/interviews/providers', (c) => {
++    const session = c.get('user');
++    requirePermission(session, 'hiring.candidate.manage');
++    return c.json({ providers: availableRooms(session.tenant_id) });
++  });
++  const online = scheduleInterviewInput
++    .omit({ meeting_link: true, mode: true })
++    .extend({
++      workforce: z.boolean().optional(),
++      provider: z.enum(['meet', 'teams']),
++      scheduled_at: z
++        .string()
++        .datetime()
++        .refine((v) => Date.parse(v) > Date.now()),
++    })
++    .strict();
++  app.post('/api/hiring/v1/interviews/online', async (c) => {
++    const parsed = online.safeParse(await c.req.json().catch(() => null));
++    if (!parsed.success) return c.json({ error: 'VALIDATION' }, 400);
++    const { provider, ...data } = parsed.data;
++    const session = c.get('user');
++    requirePermission(session, 'hiring.candidate.read');
++    return c.json(
++      await scheduleInterview({
++        ...data,
++        mode: 'online',
++        roomProvider: provider,
++        workforce: true,
++        session,
++      }),
++      201,
++    );
++  });
++  app.post('/api/hiring/v1/interviews/booking', async (c) => {
++    const parsed = scheduleInterviewInput.safeParse(await c.req.json().catch(() => null));
++    if (!parsed.success) return c.json({ error: 'VALIDATION' }, 400);
++    const data = parsed.data;
++    if (data.mode === 'online') {
++      try {
++        const link = new URL(data.meeting_link || '');
++        if (
++          link.protocol !== 'https:' ||
++          link.username ||
++          link.password ||
++          link.pathname === '/' ||
++          !['teams.microsoft.com', 'teams.cloud.microsoft', 'meet.google.com'].includes(link.host)
++        )
++          throw Error();
++      } catch {
++        return c.json({ error: 'VALIDATION' }, 400);
++      }
++    }
++    return c.json(
++      await scheduleInterview({ ...data, session: c.get('user'), workforce: true }),
++      201,
++    );
++  });
+   app.get('/api/hiring/v1/interviews', async (c) =>
+     c.json({ interviews: await listInterviews(c.get('user'), c.req.query('q')) }),
+   );
+diff --git a/packages/hiring/src/register.ts b/packages/hiring/src/register.ts
+index 9879bae0..ec3c6e05 100644
+--- a/packages/hiring/src/register.ts
++++ b/packages/hiring/src/register.ts
+@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
+ import type { ContributionRegistry, ErrorMapper } from '@seta/core';
+ import { getLifecycleEntries, registerLifecycle } from '@seta/shared-db';
+ import type { ContentfulStatusCode } from 'hono/utils/http-status';
++import { hiringAgentTools } from './backend/agent-tools.ts';
+ import * as schema from './backend/db/schema.ts';
+ import { buildHiringRoutes } from './backend/http/index.ts';
+ import { HiringError } from './backend/rbac.ts';
+@@ -52,6 +53,7 @@ export function registerHiringContributions(reg: ContributionRegistry): void {
+     migrationsDir: resolve(__dirname, '../drizzle/migrations'),
+     events: HIRING_EVENTS,
+     rbac: hiringRbac,
++    agentTools: hiringAgentTools,
+     subscribers: hiringSubscribers(),
+     errorMapper: hiringErrorMapper,
+     routes: { mountAt: '/', build: buildHiringRoutes },
+diff --git a/packages/hiring/tests/integration/interviews.test.ts b/packages/hiring/tests/integration/interviews.test.ts
+index 2df5d1b8..7d31b92a 100644
+--- a/packages/hiring/tests/integration/interviews.test.ts
++++ b/packages/hiring/tests/integration/interviews.test.ts
+@@ -26,6 +26,43 @@ const PANEL = [{ user_id: crypto.randomUUID(), display_name: 'Panelist One' }];
+ const SOON = new Date(Date.now() + 86_400_000).toISOString();
+ 
+ describe('interview lifecycle (FUT-487)', () => {
++  it('does not save a linkless interview when the organizer is not configured for this tenant', async () => {
++    await withTestDb(ctx, async ({ pool, databaseUrl }) => {
++      resetCoreDb();
++      resetHiringDb();
++      initPools({ databaseUrl });
++      try {
++        const { adminSession: session } = await seedTenant(pool);
++        const { requisition_id } = await openApprovedRequisition({
++          title: 'Designer',
++          kind: 'new',
++          headcount: 1,
++          session,
++        });
++        const { application_id } = await addCandidate({
++          requisition_id,
++          name: 'Test Candidate',
++          session,
++        });
++        for (const roomProvider of ['teams', 'meet'] as const) {
++          await expect(
++            scheduleInterview({
++              application_id,
++              scheduled_at: SOON,
++              duration_minutes: 30,
++              mode: 'online',
++              panel: [],
++              session,
++              roomProvider,
++            }),
++          ).rejects.toThrow('ROOM_NOT_CONFIGURED');
++        }
++        expect(await listInterviews(session)).toHaveLength(0);
++      } finally {
++        await closePools();
++      }
++    });
++  });
+   it('AC1: schedules with status Scheduled and result Pending, and appears in the control table', async () => {
+     await withTestDb(ctx, async ({ pool, databaseUrl }) => {
+       resetCoreDb();
+@@ -567,3 +604,78 @@ describe('interview lifecycle (FUT-487)', () => {
+     });
+   });
+ });
++
++describe('Workforce booking', () => {
++  it('QA10–12 validates attendance, advances both stages and serializes concurrent bookings', async () => {
++    await withTestDb(ctx, async ({ pool, databaseUrl }) => {
++      resetCoreDb();
++      resetHiringDb();
++      initPools({ databaseUrl });
++      try {
++        const { adminSession: session } = await seedTenant(pool);
++        const { requisition_id } = await openApprovedRequisition({
++          title: 'Engineer',
++          kind: 'new',
++          headcount: 2,
++          session,
++        });
++        const { application_id } = await addCandidate({ requisition_id, name: 'One', session });
++        const second = await addCandidate({ requisition_id, name: 'Two', session });
++        const input = {
++          session,
++          application_id,
++          panel: PANEL,
++          mode: 'onsite' as const,
++          scheduled_at: SOON,
++          duration_minutes: 60,
++          workforce: true,
++          note: 'Hanoi',
++        };
++        await expect(scheduleInterview({ ...input, panel: [] })).rejects.toMatchObject({
++          code: 'VALIDATION',
++        });
++        await expect(
++          scheduleInterview({ ...input, meeting_link: 'https://meet.google.com/example' }),
++        ).rejects.toMatchObject({ code: 'VALIDATION' });
++        const bookings = await Promise.allSettled([
++          scheduleInterview(input),
++          scheduleInterview({ ...input, application_id: second.application_id }),
++        ]);
++        expect(bookings.filter((b) => b.status === 'fulfilled')).toHaveLength(1);
++        const [meeting] = await listInterviews(session);
++        expect(meeting?.meeting_link).toBeNull();
++        const rows = await pool.query(
++          'SELECT a.id,a.stage,r.stage AS role_stage FROM hiring.application a JOIN hiring.requisition r ON r.id=a.requisition_id WHERE a.requisition_id=$1',
++          [requisition_id],
++        );
++        expect(rows.rows.find((r) => r.id === meeting?.application_id)).toMatchObject({
++          stage: 'interview',
++          role_stage: 'interview',
++        });
++        expect(rows.rows.find((r) => r.id !== meeting?.application_id).stage).toBe('new');
++        const later = new Date(Date.parse(SOON) + 3600000).toISOString();
++        await scheduleInterview({ ...input, scheduled_at: later });
++        expect(await listInterviews(session)).toHaveLength(2);
++        if (!meeting) throw Error('Expected booked interview');
++        await expect(
++          rescheduleInterview({
++            session,
++            interview_id: meeting.id,
++            workforce: true,
++            input: { ...input, scheduled_at: later },
++          }),
++        ).rejects.toMatchObject({ code: 'CONFLICT' });
++        await expect(
++          rescheduleInterview({
++            session,
++            interview_id: meeting.id,
++            workforce: true,
++            input: { ...input, scheduled_at: new Date(Date.parse(later) + 3600000).toISOString() },
++          }),
++        ).resolves.toMatchObject({ version: 2 });
++      } finally {
++        await closePools();
++      }
++    });
++  });
++});
+diff --git a/packages/web-hiring/src/api/hiring-client.ts b/packages/web-hiring/src/api/hiring-client.ts
+index 684f9186..3f4c8042 100644
+--- a/packages/web-hiring/src/api/hiring-client.ts
++++ b/packages/web-hiring/src/api/hiring-client.ts
+@@ -490,6 +490,7 @@ export interface CandidateListItem {
+   rating: number | null;
+   version: number;
+   applied_at: string;
++  stage_since?: string | null;
+   skills: CandidateSkillRow[];
+   /** The requisition's required skills (name + min level) — backs the card's "n/m skills" hover. */
+   required_skills: CandidateSkillRow[];
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 6c3a8c34..b7f5b3b7 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -159,12 +159,18 @@ importers:
+       lucide-react:
+         specifier: ^1.28.0
+         version: 1.28.0(react@19.2.8)
++      mammoth:
++        specifier: ^1.12.0
++        version: 1.12.0
+       react:
+         specifier: ^19.2.8
+         version: 19.2.8
+       react-dom:
+         specifier: ^19.2.8
+         version: 19.2.8(react@19.2.8)
++      unpdf:
++        specifier: ^1.8.0
++        version: 1.8.0
+     devDependencies:
+       '@seta/shared-config':
+         specifier: workspace:^
+@@ -832,6 +838,9 @@ importers:
+       '@seta/core':
+         specifier: workspace:^
+         version: link:../core
++      '@seta/identity':
++        specifier: workspace:*
++        version: link:../identity
+       '@seta/knowledge':
+         specifier: workspace:^
+         version: link:../knowledge
+@@ -869,9 +878,6 @@ importers:
+         specifier: ^4.4.3
+         version: 4.4.3
+     devDependencies:
+-      '@seta/identity':
+-        specifier: workspace:*
+-        version: link:../identity
+       '@seta/shared-config':
+         specifier: workspace:^
+         version: link:../shared-config
+@@ -16871,7 +16877,7 @@ snapshots:
+       obug: 2.1.4
+       std-env: 4.2.0
+       tinyrainbow: 3.1.1
+-      vitest: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@26.1.1)(@vitest/coverage-v8@4.1.10)(happy-dom@20.11.1)(msw@2.15.0(@types/node@26.1.1)(typescript@6.0.3))(vite@8.2.0(@types/node@26.1.1)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.8)(yaml@2.9.0))
++      vitest: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@26.1.1)(@vitest/coverage-v8@4.1.10)(happy-dom@20.11.1)(msw@2.15.0(@types/node@26.1.2)(typescript@6.0.3))(vite@8.2.0(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.8)(yaml@2.9.0))
+ 
+   '@vitest/expect@3.2.4':
+     dependencies:
+diff --git a/apps/hiring/src/lib/candidate-view.ts b/apps/hiring/src/lib/candidate-view.ts
+new file mode 100644
+index 00000000..dc9569e7
+--- /dev/null
++++ b/apps/hiring/src/lib/candidate-view.ts
+@@ -0,0 +1,86 @@
++import type { CandidateListItem, CandStage } from '@seta/web-hiring';
++import { days } from './format.ts';
++
++export const stages = {
++  new: 'New',
++  screening: 'Screening',
++  interview: 'Interview',
++  offer: 'Offer',
++} satisfies Record<CandStage, string>;
++export const tabs = ['all', 'new', 'screening', 'interview', 'offer', 'hired', 'rejected'] as const;
++export type Tab = (typeof tabs)[number];
++export type View = {
++  stage?: Tab;
++  q?: string;
++  position?: string;
++  source?: string;
++  skill?: string;
++  profile?: string;
++  preview?: string;
++};
++
++export function candidateSearch(s: Record<string, unknown>): View {
++  const v: View = {};
++  for (const key of ['q', 'position', 'source', 'skill', 'profile', 'preview'] as const) {
++    if (typeof s[key] === 'string' || typeof s[key] === 'number') v[key] = String(s[key]);
++  }
++  if (tabs.includes(s.stage as Tab)) v.stage = s.stage as Tab;
++  return v;
++}
++
++export function matches(c: CandidateListItem, v: View) {
++  const q = v.q?.trim().toLowerCase();
++  return (
++    (!v.stage || v.stage === 'all' || (c.status === 'active' ? c.stage : c.status) === v.stage) &&
++    (!v.position || c.requisition_id === v.position) &&
++    (!v.source || c.source === v.source) &&
++    (!v.skill || c.skills.some((s) => s.skill_name === v.skill)) &&
++    (!q ||
++      [c.name, c.requisition_title, ...c.skills.map((s) => s.skill_name)].some((value) =>
++        value.toLowerCase().includes(q),
++      ))
++  );
++}
++
++export function relativeDate(iso: string) {
++  const date = new Date(iso),
++    now = new Date();
++  const midnight = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
++  const n = (midnight(now) - midnight(date)) / 86400000;
++  return n === 0
++    ? 'Today'
++    : n === 1
++      ? 'Yesterday'
++      : n < 0
++        ? date.toLocaleDateString()
++        : `${days(n)} ago`;
++}
++
++export function activityText(
++  summary: string,
++  apps: { requisition_id: string; requisition_title: string }[],
++) {
++  return summary.replace(
++    /requisition ([a-f0-9-]{36})/gi,
++    (_, id) => apps.find((a) => a.requisition_id === id)?.requisition_title ?? 'a position',
++  );
++}
++
++export function nextAction(c: CandidateListItem, manage: boolean) {
++  if (c.status !== 'active') return 'View history';
++  if (c.requisition_status !== 'open')
++    return c.requisition_status === 'on_hold' ? 'Position on hold' : 'View position';
++  if (!manage)
++    return {
++      new: 'Review profile',
++      screening: 'Review skills',
++      interview: 'Review activity',
++      offer: 'Review offer stage',
++    }[c.stage];
++  return {
++    new: 'Review application',
++    screening: c.rating === null ? 'Rate candidate' : 'Review screening',
++    interview: 'Check interview',
++    offer: 'Check offer',
++  }[c.stage];
++}
+diff --git a/apps/hiring/src/pages/candidate-drawer.tsx b/apps/hiring/src/pages/candidate-drawer.tsx
+new file mode 100644
+index 00000000..0f0cb394
+--- /dev/null
++++ b/apps/hiring/src/pages/candidate-drawer.tsx
+@@ -0,0 +1,256 @@
++import {
++  type CandidateDetail,
++  type CandidateListItem,
++  fetchCandidate,
++  setApplicationRating,
++} from '@seta/web-hiring';
++import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
++import { Link } from '@tanstack/react-router';
++import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
++import { useEffect, useRef, useState } from 'react';
++import { activityText, nextAction, relativeDate, stages } from '../lib/candidate-view.ts';
++import { keys } from '../lib/keys.ts';
++import { Failed, Loading } from '../ui/kit.tsx';
++
++export type Sample = {
++  detail: (c: CandidateListItem) => CandidateDetail;
++  rate: (id: string, rating: number) => void;
++};
++type Props = {
++  rows: CandidateListItem[];
++  index: number;
++  choose: (id?: string) => void;
++  manage: boolean;
++  sample?: Sample;
++};
++const icon = 'rounded-sm p-2 hover:bg-overlay-hover disabled:opacity-30';
++
++export function CandidateDrawer({ rows, index, choose, manage, sample }: Props) {
++  const ref = useRef<HTMLDialogElement>(null);
++  const c = rows[index];
++  useEffect(() => {
++    const dialog = ref.current;
++    if (!dialog) return;
++    dialog.showModal();
++    return () => dialog.close();
++  }, []);
++  if (!c) return null;
++  return (
++    <dialog
++      ref={ref}
++      aria-label="Application details"
++      onCancel={(e) => {
++        e.preventDefault();
++        choose();
++      }}
++      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-xl overflow-hidden border-l border-border bg-card text-primary shadow-xl backdrop:bg-black/25"
++    >
++      <div className="flex h-full flex-col">
++        <div className="flex items-center gap-2 border-b border-border px-4 py-3">
++          {sample && <strong className="text-sm">Sample data</strong>}
++          <button
++            type="button"
++            className={icon}
++            aria-label="Previous application"
++            disabled={index === 0}
++            onClick={() => choose(rows[index - 1]?.application_id)}
++          >
++            <ChevronLeft className="size-5" />
++          </button>
++          <span className="text-sm tabular-nums" aria-live="polite">
++            {index + 1} of {rows.length}
++          </span>
++          <button
++            type="button"
++            className={icon}
++            aria-label="Next application"
++            disabled={index === rows.length - 1}
++            onClick={() => choose(rows[index + 1]?.application_id)}
++          >
++            <ChevronRight className="size-5" />
++          </button>
++          <button
++            type="button"
++            className={`${icon} ml-auto`}
++            aria-label="Close details"
++            onClick={() => choose()}
++          >
++            <X className="size-5" />
++          </button>
++        </div>
++        <Details key={c.application_id} c={c} manage={manage} sample={sample} />
++      </div>
++    </dialog>
++  );
++}
++
++function Details({
++  c,
++  manage,
++  sample,
++}: {
++  c: CandidateListItem;
++  manage: boolean;
++  sample?: Sample;
++}) {
++  const qc = useQueryClient();
++  const detail = useQuery({
++    queryKey: keys.candidate(c.candidate_id),
++    queryFn: () => fetchCandidate(c.candidate_id),
++    enabled: !sample,
++  });
++  const data = sample ? sample.detail(c) : detail.data;
++  const [rating, setRating] = useState(String(c.rating ?? ''));
++  const save = useMutation({
++    mutationFn: async (value: number) => {
++      if (sample) {
++        sample.rate(c.application_id, value);
++        return;
++      }
++      await setApplicationRating(c.application_id, { expected_version: c.version, rating: value });
++      await qc.invalidateQueries({ queryKey: keys.all });
++    },
++  });
++  const current = data?.applications.find((a) => a.application_id === c.application_id);
++  return (
++    <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-6">
++      <header>
++        <h2 className="text-2xl font-semibold">{c.name}</h2>
++        <p className="mt-1 text-lg">{c.requisition_title}</p>
++        <p className="mt-1 text-secondary">
++          {c.status === 'active' ? stages[c.stage] : c.status} · Applied{' '}
++          {relativeDate(c.applied_at)}
++          {c.source && ` · ${c.source}`}
++        </p>
++      </header>
++      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border py-4">
++        <div>
++          <p className="text-sm text-secondary">Next action</p>
++          <strong>{nextAction(c, manage)}</strong>
++        </div>
++        {!sample && (
++          <Link
++            className="inline-flex items-center gap-1 font-medium underline"
++            to="/positions/$id"
++            params={{ id: c.requisition_id }}
++          >
++            View position <ArrowUpRight className="size-4" />
++          </Link>
++        )}
++      </div>
++      {data ? (
++        <>
++          <section>
++            <h3 className="mb-2 text-lg font-semibold">Skills</h3>
++            <p className="mb-2 text-sm text-secondary">
++              {c.fit.required
++                ? `${c.fit.met} of ${c.fit.required} required skills matched`
++                : 'No required skills set'}
++            </p>
++            <div className="flex flex-wrap gap-2">
++              {data.skills.length
++                ? data.skills.map((s) => (
++                    <span key={s.skill_id} className="rounded-sm bg-body px-2 py-1">
++                      {s.skill_name}
++                      {s.level !== null ? ` · Level ${s.level}` : ''}
++                    </span>
++                  ))
++                : 'No skills recorded'}
++            </div>
++            {!!c.required_skills.length && (
++              <p className="mt-2 text-sm text-secondary">
++                Required skills include {c.required_skills.map((s) => s.skill_name).join(', ')}.
++              </p>
++            )}
++          </section>
++          <section>
++            <h3 className="mb-2 text-lg font-semibold">Rating</h3>
++            {manage && current && c.status === 'active' && c.requisition_status === 'open' ? (
++              <>
++                <div className="flex items-center gap-3">
++                  <select
++                    aria-label="Application rating"
++                    value={rating}
++                    disabled={save.isPending}
++                    onChange={(e) => {
++                      save.reset();
++                      setRating(e.target.value);
++                    }}
++                    className="rounded-sm border border-border-strong bg-card px-3 py-2"
++                  >
++                    <option disabled value="">
++                      Unrated
++                    </option>
++                    {[0, 1, 2, 3, 4, 5].map((n) => (
++                      <option key={n} value={n}>
++                        {n}/5
++                      </option>
++                    ))}
++                  </select>
++                  <button
++                    type="button"
++                    disabled={rating === '' || Number(rating) === c.rating || save.isPending}
++                    className="rounded-sm bg-accent px-3 py-2 text-on-accent disabled:opacity-50"
++                    onClick={() => save.mutate(Number(rating))}
++                  >
++                    {save.isPending ? 'Saving…' : 'Save rating'}
++                  </button>
++                </div>
++                {save.error && <Failed error={save.error} />}
++                {save.isSuccess && (
++                  <p role="status" className="mt-2">
++                    {sample ? 'Sample rating updated' : 'Rating saved'}
++                  </p>
++                )}
++              </>
++            ) : c.rating === null ? (
++              'Unrated'
++            ) : (
++              `${c.rating}/5`
++            )}
++          </section>
++          {current?.note && (
++            <section>
++              <h3 className="text-lg font-semibold">Notes</h3>
++              <p className="whitespace-pre-line">{current.note}</p>
++            </section>
++          )}
++          <section>
++            <h3 className="mb-2 text-lg font-semibold">Candidate activity</h3>
++            <ol className="divide-y divide-border">
++              {[...data.timeline].reverse().map((e) => (
++                <li className="flex justify-between gap-4 py-2" key={e.id}>
++                  <span className="wrap-anywhere">
++                    {activityText(e.summary, data.applications)}
++                  </span>
++                  <span className="shrink-0 text-sm text-secondary">
++                    {relativeDate(e.created_at)}
++                  </span>
++                </li>
++              ))}
++            </ol>
++            {!data.timeline.length && 'No activity recorded yet.'}
++          </section>
++          {!sample && (
++            <Link
++              className="inline-flex items-center gap-1 font-medium underline"
++              to="/candidates/$id"
++              params={{ id: c.candidate_id }}
++            >
++              Open full profile <ArrowUpRight className="size-4" />
++            </Link>
++          )}
++        </>
++      ) : detail.error ? (
++        <div>
++          <Failed error={detail.error} />
++          <button type="button" className="mt-2 underline" onClick={() => void detail.refetch()}>
++            Try again
++          </button>
++        </div>
++      ) : (
++        <Loading />
++      )}
++    </div>
++  );
++}
+diff --git a/apps/hiring/src/pages/candidate-preview.tsx b/apps/hiring/src/pages/candidate-preview.tsx
+new file mode 100644
+index 00000000..99d34eac
+--- /dev/null
++++ b/apps/hiring/src/pages/candidate-preview.tsx
+@@ -0,0 +1,168 @@
++import { getDefaultRegistry, IMPLICIT_PERMISSIONS, resolvePermissions } from '@seta/shared-rbac';
++import type { CandidateDetail, CandidateListItem, CandStage, CandStatus } from '@seta/web-hiring';
++import { useState } from 'react';
++import { PERSONA_LABEL, type Persona } from '../shell/persona.ts';
++import { Empty } from '../ui/kit.tsx';
++import { CandidateBoard, type Navigation } from './candidates-page.tsx';
++
++const roles: Record<Persona, string> = {
++  ceo: 'hiring.ceo',
++  cpo: 'hiring.hrm',
++  ta_manager: 'hiring.manager',
++  recruiter: 'hiring.recruiter',
++  hiring_manager: 'hiring.viewer',
++  super_admin: 'org.admin',
++  member: 'member',
++};
++export function previewPermissions(role: Persona) {
++  return resolvePermissions(getDefaultRegistry(), [roles[role]], IMPLICIT_PERMISSIONS);
++}
++function fixture(
++  id: number,
++  name: string,
++  position: string,
++  stage: CandStage,
++  skills: string[],
++  rating: number | null,
++  status: CandStatus = 'active',
++): CandidateListItem {
++  const ago = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
++  const skill = (skill_name: string) => ({ skill_name, skill_id: skill_name, level: null });
++  const required =
++    position === 'Design'
++      ? ['Figma', 'UX research', 'Prototyping']
++      : ['TypeScript', 'React', 'SQL'];
++  const met = required.filter((s) => skills.includes(s)).length;
++  return {
++    application_id: `app-${id}`,
++    candidate_id: `sample-${id}`,
++    name,
++    seniority: id % 2 ? 'Senior' : 'Mid',
++    source: id % 2 ? 'Referral' : 'LinkedIn',
++    requisition_id: position,
++    requisition_title: position === 'Design' ? 'UI/UX Designer' : 'Frontend Engineer',
++    requisition_status: 'open',
++    stage,
++    status,
++    rating,
++    version: 1,
++    applied_at: ago(stage === 'new' ? 0 : id + 4),
++    stage_since: ago(stage === 'new' ? 0 : id),
++    skills: skills.map(skill),
++    required_skills: required.map(skill),
++    fit: { required: 3, met, score: met / 3, strong: met === 3 },
++  };
++}
++function samples() {
++  return [
++    fixture(1, 'Minh Nguyen', 'Design', 'new', ['Figma', 'UX research'], null),
++    fixture(2, 'Alex Le', 'Engineering', 'screening', ['TypeScript', 'React'], null),
++    fixture(3, 'Mai Tran', 'Design', 'interview', ['Figma', 'Prototyping', 'UX research'], 4),
++    fixture(4, 'Robin Pham', 'Engineering', 'offer', ['TypeScript', 'SQL', 'React'], 5),
++    fixture(5, 'An Vu', 'Design', 'screening', ['Figma'], 3),
++    fixture(6, 'Kim Ho', 'Engineering', 'offer', ['React', 'SQL'], 4, 'hired'),
++    fixture(7, 'Sam Do', 'Design', 'screening', ['Prototyping'], 2, 'rejected'),
++  ];
++}
++function detail(c: CandidateListItem): CandidateDetail {
++  return {
++    candidate: {
++      ...c,
++      id: c.candidate_id,
++      contact: null,
++      segment: null,
++      dob: null,
++      gender: null,
++      cv_storage_key: null,
++    },
++    skills: c.skills,
++    applications: [{ ...c, account_id: null, tags: [], note: null }],
++    timeline: [
++      {
++        id: 'applied',
++        kind: 'created',
++        summary: `Applied for ${c.requisition_title}`,
++        created_at: c.applied_at,
++        actor_user_id: null,
++      },
++    ],
++  };
++}
++
++export default function CandidatePreview({ view, go }: Navigation) {
++  const role = Object.hasOwn(roles, view.preview ?? '') ? (view.preview as Persona) : 'recruiter';
++  const perms = previewPermissions(role);
++  const manage = perms.has('hiring.candidate.manage');
++  const read = perms.has('hiring.candidate.read');
++  const [rows, setRows] = useState(samples);
++  const visible = rows.filter((c) =>
++    role === 'hiring_manager'
++      ? c.requisition_id === 'Design'
++      : role === 'recruiter'
++        ? c.requisition_id === 'Engineering'
++        : true,
++  );
++  return (
++    <div className="flex flex-col gap-6">
++      <div className="flex flex-wrap items-center gap-4 border-b border-border pb-4">
++        <label className="flex items-center gap-3 font-semibold">
++          Test role
++          <select
++            value={role}
++            onChange={(e) => go({ preview: e.target.value })}
++            className="rounded-sm border border-border-strong bg-card px-3 py-2"
++          >
++            {Object.entries(PERSONA_LABEL).map(([k, v]) => (
++              <option key={k} value={k}>
++                {v}
++              </option>
++            ))}
++          </select>
++        </label>
++        <div className="flex-1 text-sm">
++          <strong>Sample data only</strong>
++          <p>
++            {!read
++              ? 'No candidate access'
++              : role === 'recruiter'
++                ? 'Engineering assignments'
++                : role === 'hiring_manager'
++                  ? 'Design assignments'
++                  : 'All sample positions'}{' '}
++            · Changes stay in this tab.
++          </p>
++        </div>
++        <button
++          type="button"
++          className="underline"
++          onClick={() => {
++            setRows(samples());
++            go({ preview: role });
++          }}
++        >
++          Reset sample
++        </button>
++        <a className="font-medium underline" href="/candidates">
++          Exit preview
++        </a>
++      </div>
++      {read ? (
++        <CandidateBoard
++          key={role}
++          view={view}
++          go={go}
++          manage={manage}
++          active={visible.filter((c) => c.status !== 'rejected')}
++          rejected={visible.filter((c) => c.status === 'rejected')}
++          sample={{
++            detail,
++            rate: (id, rating) =>
++              setRows((prev) => prev.map((c) => (c.application_id === id ? { ...c, rating } : c))),
++          }}
++        />
++      ) : (
++        <Empty title="No access to candidates">Ask your TA Manager for access.</Empty>
++      )}
++    </div>
++  );
++}
+diff --git a/apps/hiring/src/ui/fit-bar.tsx b/apps/hiring/src/ui/fit-bar.tsx
+new file mode 100644
+index 00000000..0e03f7e2
+--- /dev/null
++++ b/apps/hiring/src/ui/fit-bar.tsx
+@@ -0,0 +1,20 @@
++import type { Fit } from '@seta/web-hiring';
++export function FitBar({ fit }: { fit: Fit }) {
++  if (!fit.required) return <span className="text-sm text-secondary">No skills set</span>;
++  return (
++    <span
++      className="flex items-center gap-2"
++      title={`${fit.met} of ${fit.required} required skills`}
++    >
++      <span className="h-1.5 w-10 overflow-hidden rounded-full bg-track" aria-hidden>
++        <span
++          className="block h-full rounded-full bg-accent"
++          style={{ width: `${(fit.met / fit.required) * 100}%` }}
++        />
++      </span>
++      <span className="text-sm tabular-nums">
++        {fit.met}/{fit.required}
++      </span>
++    </span>
++  );
++}
+diff --git a/apps/hiring/tests/unit/candidate-preview.test.tsx b/apps/hiring/tests/unit/candidate-preview.test.tsx
+new file mode 100644
+index 00000000..eea50a7f
+--- /dev/null
++++ b/apps/hiring/tests/unit/candidate-preview.test.tsx
+@@ -0,0 +1,62 @@
++import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
++import { render, screen, within } from '@testing-library/react';
++import userEvent from '@testing-library/user-event';
++import { useState } from 'react';
++import { describe, expect, it, vi } from 'vitest';
++import type { View } from '../../src/lib/candidate-view.ts';
++import CandidatePreview from '../../src/pages/candidate-preview.tsx';
++
++function Harness({ role }: { role: string }) {
++  const [view, go] = useState<View>({ preview: role });
++  return <CandidatePreview view={view} go={go} />;
++}
++
++describe('Candidate preview', () => {
++  it.each([
++    ['ceo', 'Minh Nguyen', false],
++    ['cpo', 'Minh Nguyen', false],
++    ['ta_manager', 'Minh Nguyen', true],
++    ['recruiter', 'Alex Le', true],
++    ['hiring_manager', 'Minh Nguyen', false],
++    ['super_admin', 'Minh Nguyen', true],
++    ['member', '', false],
++  ] as const)('isolates %s from live data', async (role, name, manage) => {
++    const network = vi
++      .spyOn(globalThis, 'fetch')
++      .mockRejectedValue(new Error('Unexpected request'));
++    try {
++      render(
++        <QueryClientProvider client={new QueryClient()}>
++          <Harness role={role} />
++        </QueryClientProvider>,
++      );
++      if (!name) {
++        expect(screen.getByText('No access to candidates')).toBeVisible();
++        expect(screen.queryByRole('table')).toBeNull();
++      } else {
++        if (role === 'recruiter')
++          expect(screen.queryByRole('button', { name: 'Minh Nguyen' })).toBeNull();
++        if (role === 'hiring_manager')
++          expect(screen.queryByRole('button', { name: 'Alex Le' })).toBeNull();
++        await userEvent.click(screen.getByRole('button', { name }));
++        const panel = within(screen.getByRole('dialog'));
++        if (manage) {
++          await userEvent.selectOptions(panel.getByRole('combobox'), '4');
++          await userEvent.click(panel.getByRole('button', { name: 'Save rating' }));
++          expect(await panel.findByText('Sample rating updated')).toBeVisible();
++        } else expect(panel.queryByRole('button', { name: 'Save rating' })).toBeNull();
++        await userEvent.click(panel.getByRole('button', { name: 'Next application' }));
++        expect(panel.queryByRole('heading', { name })).toBeNull();
++        await userEvent.click(panel.getByRole('button', { name: 'Close details' }));
++        await userEvent.selectOptions(
++          screen.getByRole('combobox', { name: 'Test role' }),
++          'member',
++        );
++        expect(screen.queryByRole('table')).toBeNull();
++      }
++      expect(network).not.toHaveBeenCalled();
++    } finally {
++      network.mockRestore();
++    }
++  });
++});
+diff --git a/packages/hiring/src/backend/domain/rooms.ts b/packages/hiring/src/backend/domain/rooms.ts
+new file mode 100644
+index 00000000..74f05e3f
+--- /dev/null
++++ b/packages/hiring/src/backend/domain/rooms.ts
+@@ -0,0 +1,65 @@
++import { HiringError } from '../rbac.ts';
++
++type Provider = 'meet' | 'teams';
++type Env = Record<string, string | undefined>;
++const tokenKeys = { meet: 'HIRING_MEET_ACCESS_TOKEN', teams: 'HIRING_TEAMS_ACCESS_TOKEN' } as const;
++
++export function availableRooms(tenant: string, env: Env = process.env): Provider[] {
++  if (!tenant || env.HIRING_ROOM_TENANT !== tenant) return [];
++  return (['meet', 'teams'] as const).filter((p) => env[tokenKeys[p]]?.trim());
++}
++export function roomRequest(provider: Provider, id: string, start: string, duration: number) {
++  if (provider === 'meet') return { url: 'https://meet.googleapis.com/v2/spaces', body: {} };
++  const from = new Date(start);
++  return {
++    url: 'https://graph.microsoft.com/v1.0/me/onlineMeetings/createOrGet',
++    body: {
++      externalId: id,
++      subject: 'Interview',
++      startDateTime: from.toISOString(),
++      endDateTime: new Date(from.getTime() + duration * 60000).toISOString(),
++    },
++  };
++}
++export function roomUrl(provider: Provider, response: Record<string, unknown>) {
++  const value = provider === 'meet' ? response.meetingUri : response.joinWebUrl;
++  const url = typeof value === 'string' ? new URL(value) : null;
++  const allowed =
++    provider === 'meet' ? ['meet.google.com'] : ['teams.microsoft.com', 'teams.cloud.microsoft'];
++  if (
++    url?.protocol !== 'https:' ||
++    !allowed.includes(url.host) ||
++    url.username ||
++    url.password ||
++    url.pathname === '/' ||
++    url.href.length > 2000
++  )
++    throw Error('Invalid room');
++  return url.href;
++}
++export async function createRoom(
++  tenant: string,
++  provider: Provider,
++  start: string,
++  duration: number,
++) {
++  if (!availableRooms(tenant).includes(provider))
++    throw new HiringError('VALIDATION', 'ROOM_NOT_CONFIGURED');
++  const { url, body } = roomRequest(provider, crypto.randomUUID(), start, duration);
++  try {
++    const response = await fetch(url, {
++      method: 'POST',
++      redirect: 'error',
++      signal: AbortSignal.timeout(12000),
++      headers: {
++        Authorization: `Bearer ${process.env[tokenKeys[provider]]}`,
++        'Content-Type': 'application/json',
++      },
++      body: JSON.stringify(body),
++    });
++    if (!response.ok) throw Error('Provider rejected room');
++    return roomUrl(provider, await response.json());
++  } catch {
++    throw new HiringError('CONFLICT', 'ROOM_CREATION_FAILED');
++  }
++}
+diff --git a/packages/hiring/tests/unit/agent-tools.test.ts b/packages/hiring/tests/unit/agent-tools.test.ts
+new file mode 100644
+index 00000000..aa69358f
+--- /dev/null
++++ b/packages/hiring/tests/unit/agent-tools.test.ts
+@@ -0,0 +1,15 @@
++import { requiredPermissionFor } from '@seta/agent-sdk';
++import { expect, it } from 'vitest';
++import { hiringAgentTools } from '../../src/backend/agent-tools.ts';
++
++it('QA31: scopes the read tool and makes the requisition draft approval-only', () => {
++  const read = hiringAgentTools.find((t) => 'id' in t && t.id === 'hiring_listOpenRoles');
++  const draft = hiringAgentTools.find((t) => 'id' in t && t.id === 'hiring_draftRequisition');
++  expect(read).toBeDefined();
++  expect(draft).toBeDefined();
++  if (!read || !draft) throw Error('missing hiring tools');
++  expect(requiredPermissionFor(read)).toBe('hiring.requisition.read');
++  expect(requiredPermissionFor(draft)).toBe('hiring.requisition.open');
++  expect('requireApproval' in draft && draft.requireApproval).toBe(true);
++  expect('requireApproval' in read && read.requireApproval).toBe(false);
++});
+diff --git a/packages/hiring/tests/unit/rooms.test.ts b/packages/hiring/tests/unit/rooms.test.ts
+new file mode 100644
+index 00000000..3dbef387
+--- /dev/null
++++ b/packages/hiring/tests/unit/rooms.test.ts
+@@ -0,0 +1,32 @@
++import { expect, it } from 'vitest';
++import { availableRooms, roomRequest, roomUrl } from '../../src/backend/domain/rooms.ts';
++
++it('only exposes configured providers to the organizer tenant', () => {
++  expect(
++    availableRooms('other', { HIRING_ROOM_TENANT: 'one', HIRING_MEET_ACCESS_TOKEN: 'test' }),
++  ).toEqual([]);
++  expect(
++    availableRooms('one', { HIRING_ROOM_TENANT: 'one', HIRING_MEET_ACCESS_TOKEN: 'test' }),
++  ).toEqual(['meet']);
++});
++it('accepts provider links only', () => {
++  expect(roomUrl('meet', { meetingUri: 'https://meet.google.com/abc-defg-hij' })).toContain(
++    'meet.google.com',
++  );
++  expect(
++    roomUrl('teams', { joinWebUrl: 'https://teams.microsoft.com/l/meetup-join/123' }),
++  ).toContain('teams.microsoft.com');
++  expect(() =>
++    roomUrl('teams', { joinWebUrl: 'https://teams.microsoft.com.example.org/a' }),
++  ).toThrow();
++  expect(() => roomUrl('meet', {})).toThrow();
++});
++it('sets the duration in UTC without sending a candidate name', () => {
++  const request = roomRequest('teams', 'id', '2026-12-22T09:30:00+07:00', 45);
++  expect(request.body).toMatchObject({
++    externalId: 'id',
++    startDateTime: '2026-12-22T02:30:00.000Z',
++    endDateTime: '2026-12-22T03:15:00.000Z',
++  });
++  expect(roomRequest('meet', 'id', '2026-12-22T09:30:00+07:00', 45).body).toEqual({});
++});
+diff --git a/packages/web-hiring/src/pages/margin-mock-data.ts b/packages/web-hiring/src/pages/margin-mock-data.ts
+new file mode 100644
+index 00000000..c46ce0f3
+--- /dev/null
++++ b/packages/web-hiring/src/pages/margin-mock-data.ts
+@@ -0,0 +1,226 @@
++// MOCK ONLY (FE preview of the margin-controlled hiring flow). No backend behind this yet;
++// every number here is invented. Delete when hiring.offer / margin_snapshot ship.
++
++export type Band = 'green' | 'amber' | 'red';
++export type Gate = 1 | 2 | 3;
++
++export interface MarginPolicy {
++  grade: string;
++  target_pct: number;
++  amber_tolerance_pts: number;
++  overhead_pct: number;
++}
++
++export const POLICY: MarginPolicy[] = [
++  { grade: 'J1', target_pct: 35, amber_tolerance_pts: 5, overhead_pct: 30 },
++  { grade: 'S3', target_pct: 30, amber_tolerance_pts: 5, overhead_pct: 30 },
++  { grade: 'L1', target_pct: 30, amber_tolerance_pts: 5, overhead_pct: 30 },
++  { grade: 'L2', target_pct: 28, amber_tolerance_pts: 5, overhead_pct: 30 },
++];
++
++export function marginPct(billMonth: number, salary: number, overheadPct: number, sourceCost = 0) {
++  const cost = salary * (1 + overheadPct / 100) + sourceCost / 12;
++  return Math.round(((billMonth - cost) / billMonth) * 1000) / 10;
++}
++
++export function bandFor(pct: number, policy: MarginPolicy): Band {
++  if (pct >= policy.target_pct) return 'green';
++  if (pct >= policy.target_pct - policy.amber_tolerance_pts) return 'amber';
++  return 'red';
++}
++
++export interface PositionRow extends Record<string, unknown> {
++  id: string;
++  title: string;
++  account: string;
++  project: string;
++  grade: string;
++  bill_month: number;
++  planned_salary: number;
++  offered_salary: number | null;
++  actual_salary: number | null;
++  stage: 'sourcing' | 'screening' | 'interview' | 'offer' | 'filled';
++  recruiter: string;
++  days_open: number;
++}
++
++export const POSITIONS: PositionRow[] = [
++  {
++    id: 'p1',
++    title: 'Senior Backend Engineer #1',
++    account: 'ADEX',
++    project: 'ADEX Governance',
++    grade: 'S3',
++    bill_month: 4200,
++    planned_salary: 1900,
++    offered_salary: 2000,
++    actual_salary: 2000,
++    stage: 'filled',
++    recruiter: 'Huong Nguyen',
++    days_open: 31,
++  },
++  {
++    id: 'p2',
++    title: 'Senior Backend Engineer #2',
++    account: 'ADEX',
++    project: 'ADEX Governance',
++    grade: 'S3',
++    bill_month: 4200,
++    planned_salary: 1900,
++    offered_salary: 2400,
++    actual_salary: null,
++    stage: 'offer',
++    recruiter: 'Huong Nguyen',
++    days_open: 38,
++  },
++  {
++    id: 'p3',
++    title: 'QA Lead',
++    account: 'ADEX',
++    project: 'ADEX Governance',
++    grade: 'L1',
++    bill_month: 3000,
++    planned_salary: 1700,
++    offered_salary: 2100,
++    actual_salary: null,
++    stage: 'offer',
++    recruiter: 'Hang Mai',
++    days_open: 52,
++  },
++  {
++    id: 'p4',
++    title: 'Frontend Engineer',
++    account: 'SMTech',
++    project: 'SMTech Portal',
++    grade: 'S3',
++    bill_month: 3800,
++    planned_salary: 1800,
++    offered_salary: null,
++    actual_salary: null,
++    stage: 'interview',
++    recruiter: 'Hang Mai',
++    days_open: 19,
++  },
++  {
++    id: 'p5',
++    title: 'Data Engineer',
++    account: 'WorkVerity',
++    project: 'WV Analytics',
++    grade: 'L2',
++    bill_month: 5200,
++    planned_salary: 2600,
++    offered_salary: null,
++    actual_salary: null,
++    stage: 'screening',
++    recruiter: 'Huong Pham',
++    days_open: 12,
++  },
++  {
++    id: 'p6',
++    title: 'Junior Tester',
++    account: 'SMTech',
++    project: 'SMTech Portal',
++    grade: 'J1',
++    bill_month: 1900,
++    planned_salary: 900,
++    offered_salary: null,
++    actual_salary: null,
++    stage: 'sourcing',
++    recruiter: 'Huong Pham',
++    days_open: 6,
++  },
++  {
++    id: 'p7',
++    title: 'Tech Lead',
++    account: 'WorkVerity',
++    project: 'WV Analytics',
++    grade: 'L2',
++    bill_month: 5200,
++    planned_salary: 3400,
++    offered_salary: null,
++    actual_salary: null,
++    stage: 'sourcing',
++    recruiter: 'Huong Nguyen',
++    days_open: 44,
++  },
++];
++
++export type OfferStatus = 'draft' | 'needs_approval' | 'sent' | 'accepted' | 'declined';
++
++export interface OfferRow extends Record<string, unknown> {
++  id: string;
++  position_id: string;
++  candidate: string;
++  salary: number;
++  start_date: string;
++  status: OfferStatus;
++  reason: string | null;
++  approver: string | null;
++}
++
++export const OFFERS: OfferRow[] = [
++  {
++    id: 'o1',
++    position_id: 'p1',
++    candidate: 'Tran Minh Quan',
++    salary: 2000,
++    start_date: '2026-11-02',
++    status: 'accepted',
++    reason: null,
++    approver: null,
++  },
++  {
++    id: 'o2',
++    position_id: 'p2',
++    candidate: 'Le Thi Thu',
++    salary: 2400,
++    start_date: '2027-01-05',
++    status: 'sent',
++    reason: 'Co kinh nghiem domain tai chinh, rut ngan onboarding',
++    approver: null,
++  },
++  {
++    id: 'o3',
++    position_id: 'p3',
++    candidate: 'Pham Duc Anh',
++    salary: 2100,
++    start_date: '2027-01-12',
++    status: 'needs_approval',
++    reason: null,
++    approver: 'Finance',
++  },
++  {
++    id: 'o4',
++    position_id: 'p4',
++    candidate: 'Nguyen Hoai Nam',
++    salary: 1850,
++    start_date: '2027-01-19',
++    status: 'draft',
++    reason: null,
++    approver: null,
++  },
++];
++
++export const FUNNEL = [
++  { label: 'New', count: 148 },
++  { label: 'Screening', count: 92 },
++  { label: 'Interview', count: 37 },
++  { label: 'Offer', count: 11 },
++  { label: 'Hired', count: 8 },
++];
++
++export const SOURCES = [
++  { label: 'Referral', hires: 3, cost: 900 },
++  { label: 'LinkedIn', hires: 2, cost: 2400 },
++  { label: 'TopCV', hires: 2, cost: 1100 },
++  { label: 'Headhunt', hires: 1, cost: 3200 },
++];
++
++export const KPIS = [
++  { key: 'ttf', label: 'Time to fill', value: '34 d', target: '≤ 35 d', ok: true },
++  { key: 'tth', label: 'Time to hire', value: '23 d', target: '≤ 21 d', ok: false },
++  { key: 'oar', label: 'Offer acceptance', value: '82%', target: '≥ 80%', ok: true },
++  { key: 'cph', label: 'Cost per hire', value: '$950', target: 'trend', ok: true },
++  { key: 'ovr', label: 'Margin override rate', value: '18%', target: '< 20%', ok: true },
++  { key: 'qoh', label: 'Quality of hire (90d)', value: '87%', target: '≥ 85%', ok: true },
++];
+diff --git a/packages/web-hiring/src/pages/margin-reports-page.tsx b/packages/web-hiring/src/pages/margin-reports-page.tsx
+new file mode 100644
+index 00000000..e7102358
+--- /dev/null
++++ b/packages/web-hiring/src/pages/margin-reports-page.tsx
+@@ -0,0 +1,333 @@
++import {
++  Badge,
++  BreadcrumbItem,
++  Breadcrumbs,
++  Card,
++  ChartCard,
++  HStack,
++  Layout,
++  LayoutContent,
++  LayoutHeader,
++  pixel,
++  proportional,
++  StackedBarChart,
++  Tab,
++  TabList,
++  Table,
++  type TableColumn,
++  Text,
++  VStack,
++} from '@seta/shared-ui';
++import { useMemo, useState } from 'react';
++import {
++  type Band,
++  bandFor,
++  FUNNEL,
++  KPIS,
++  type MarginPolicy,
++  marginPct,
++  OFFERS,
++  type OfferRow,
++  POLICY,
++  POSITIONS,
++  type PositionRow,
++  SOURCES,
++} from './margin-mock-data.ts';
++
++// MOCK ONLY: FE preview of margin gates + recruiting metrics. Reads margin-mock-data.ts, no API.
++
++type TabKey = 'overview' | 'positions' | 'offers';
++
++const BAND_VARIANT: Record<Band, 'success' | 'warning' | 'error'> = {
++  green: 'success',
++  amber: 'warning',
++  red: 'error',
++};
++const BAND_LABEL: Record<Band, string> = { green: 'Pass', amber: 'Pass w/ reason', red: 'Blocked' };
++
++const policyOf = (grade: string): MarginPolicy =>
++  (POLICY.find((p) => p.grade === grade) ?? POLICY[0]) as MarginPolicy;
++
++function MarginBadge({ pct, grade }: { pct: number | null; grade: string }) {
++  if (pct === null) return <Text color="secondary">—</Text>;
++  const band = bandFor(pct, policyOf(grade));
++  return <Badge variant={BAND_VARIANT[band]} label={`${pct}% · ${BAND_LABEL[band]}`} />;
++}
++
++const money = (n: number) => `$${n.toLocaleString('en-US')}`;
++
++function KpiTiles() {
++  return (
++    <HStack gap={3} className="flex-wrap">
++      {KPIS.map((k) => (
++        <Card key={k.key} padding={3} className="min-w-[160px] flex-1">
++          <VStack gap={1}>
++            <Text size="xsm" color="secondary">
++              {k.label}
++            </Text>
++            <HStack gap={2} vAlign="end">
++              <Text size="lg" weight="semibold">
++                {k.value}
++              </Text>
++              <Badge variant={k.ok ? 'success' : 'warning'} label={k.target} />
++            </HStack>
++          </VStack>
++        </Card>
++      ))}
++    </HStack>
++  );
++}
++
++function OverviewTab() {
++  const funnelRows = FUNNEL.map((f) => ({ label: f.label, count: f.count }));
++  const sourceRows = SOURCES.map((s) => ({
++    label: s.label,
++    cost_per_hire: Math.round(s.cost / s.hires),
++  }));
++  return (
++    <VStack gap={4}>
++      <KpiTiles />
++      <HStack gap={4} className="flex-wrap">
++        <ChartCard
++          title="Pipeline funnel"
++          subtitle="Applications by furthest stage, last 90 days"
++          className="min-w-[320px] flex-1"
++        >
++          <StackedBarChart
++            rows={funnelRows}
++            series={[
++              { key: 'count', name: 'Applications', color: 'var(--color-chart-1, #0f5c6e)' },
++            ]}
++            orientation="horizontal"
++            labelWidth={80}
++            height={220}
++          />
++        </ChartCard>
++        <ChartCard
++          title="Cost per hire by source"
++          subtitle="USD, last 90 days"
++          className="min-w-[320px] flex-1"
++        >
++          <StackedBarChart
++            rows={sourceRows}
++            series={[
++              { key: 'cost_per_hire', name: 'Cost / hire', color: 'var(--color-chart-2, #9a6400)' },
++            ]}
++            orientation="horizontal"
++            labelWidth={80}
++            height={220}
++          />
++        </ChartCard>
++      </HStack>
++    </VStack>
++  );
++}
++
++function PositionsTab() {
++  const columns = useMemo<TableColumn<PositionRow>[]>(
++    () => [
++      {
++        key: 'title',
++        header: 'Position',
++        width: proportional(2),
++        renderCell: (r) => <Text weight="medium">{r.title}</Text>,
++      },
++      { key: 'account', header: 'Account', width: pixel(110) },
++      { key: 'grade', header: 'Grade', width: pixel(70) },
++      {
++        key: 'stage',
++        header: 'Stage',
++        width: pixel(110),
++        renderCell: (r) => <Badge variant="neutral" label={r.stage} />,
++      },
++      {
++        key: 'bill_month',
++        header: 'Bill / month',
++        width: pixel(110),
++        renderCell: (r) => money(r.bill_month),
++      },
++      {
++        key: 'gate1',
++        header: 'Gate 1 · planned',
++        width: pixel(150),
++        renderCell: (r) => (
++          <MarginBadge
++            pct={marginPct(r.bill_month, r.planned_salary, policyOf(r.grade).overhead_pct)}
++            grade={r.grade}
++          />
++        ),
++      },
++      {
++        key: 'gate2',
++        header: 'Gate 2 · offered',
++        width: pixel(150),
++        renderCell: (r) => (
++          <MarginBadge
++            pct={
++              r.offered_salary === null
++                ? null
++                : marginPct(r.bill_month, r.offered_salary, policyOf(r.grade).overhead_pct)
++            }
++            grade={r.grade}
++          />
++        ),
++      },
++      {
++        key: 'gate3',
++        header: 'Gate 3 · actual',
++        width: pixel(150),
++        renderCell: (r) => (
++          <MarginBadge
++            pct={
++              r.actual_salary === null
++                ? null
++                : marginPct(r.bill_month, r.actual_salary, policyOf(r.grade).overhead_pct)
++            }
++            grade={r.grade}
++          />
++        ),
++      },
++      {
++        key: 'days_open',
++        header: 'Days open',
++        width: pixel(90),
++        renderCell: (r) => (
++          <Text style={r.days_open > 45 ? { color: 'var(--color-text-error)' } : undefined}>
++            {r.days_open}
++          </Text>
++        ),
++      },
++      { key: 'recruiter', header: 'Recruiter', width: pixel(130) },
++    ],
++    [],
++  );
++  return (
++    <VStack gap={3}>
++      <Text size="sm" color="secondary">
++        Target margin by grade: {POLICY.map((p) => `${p.grade} ${p.target_pct}%`).join(' · ')}.
++        Amber = within 5 pts of target, red = below that and blocked until Finance overrides.
++      </Text>
++      <Table data={POSITIONS} columns={columns} idKey="id" />
++    </VStack>
++  );
++}
++
++const OFFER_VARIANT: Record<
++  OfferRow['status'],
++  'neutral' | 'warning' | 'info' | 'success' | 'error'
++> = {
++  draft: 'neutral',
++  needs_approval: 'warning',
++  sent: 'info',
++  accepted: 'success',
++  declined: 'error',
++};
++
++function OffersTab() {
++  const columns = useMemo<TableColumn<OfferRow>[]>(() => {
++    const pos = (r: OfferRow) => POSITIONS.find((p) => p.id === r.position_id);
++    return [
++      {
++        key: 'candidate',
++        header: 'Candidate',
++        width: proportional(1.5),
++        renderCell: (r) => <Text weight="medium">{r.candidate}</Text>,
++      },
++      {
++        key: 'position',
++        header: 'Position',
++        width: proportional(2),
++        renderCell: (r) => pos(r)?.title ?? '',
++      },
++      {
++        key: 'salary',
++        header: 'Offered salary',
++        width: pixel(120),
++        renderCell: (r) => money(r.salary),
++      },
++      {
++        key: 'margin',
++        header: 'Margin at offer',
++        width: pixel(160),
++        renderCell: (r) => {
++          const p = pos(r);
++          return p ? (
++            <MarginBadge
++              pct={marginPct(p.bill_month, r.salary, policyOf(p.grade).overhead_pct)}
++              grade={p.grade}
++            />
++          ) : null;
++        },
++      },
++      {
++        key: 'status',
++        header: 'Status',
++        width: pixel(130),
++        renderCell: (r) => (
++          <Badge variant={OFFER_VARIANT[r.status]} label={r.status.replace('_', ' ')} />
++        ),
++      },
++      { key: 'start_date', header: 'Start', width: pixel(110) },
++      {
++        key: 'reason',
++        header: 'Reason / approver',
++        width: proportional(2),
++        renderCell: (r) => (
++          <Text size="sm" color="secondary">
++            {r.reason ?? (r.approver ? `Waiting for ${r.approver}` : '')}
++          </Text>
++        ),
++      },
++    ];
++  }, []);
++  return <Table data={OFFERS} columns={columns} idKey="id" />;
++}
++
++export function MarginReportsPage() {
++  const [tab, setTab] = useState<TabKey>('overview');
++  return (
++    <Layout
++      height="fill"
++      header={
++        <LayoutHeader hasDivider padding={4}>
++          <VStack gap={2}>
++            <Breadcrumbs variant="supporting">
++              <BreadcrumbItem href="/hiring">Hiring Management</BreadcrumbItem>
++              <BreadcrumbItem isCurrent>Reports</BreadcrumbItem>
++            </Breadcrumbs>
++            <HStack hAlign="between" vAlign="center" gap={2}>
++              <HStack gap={2} vAlign="center">
++                <Text as="h1" size="lg" weight="semibold">
++                  Margin &amp; recruiting metrics
++                </Text>
++                <Badge variant="warning" label="Mock data" />
++              </HStack>
++            </HStack>
++            <TabList value={tab} onChange={(t) => setTab(t as TabKey)} aria-label="Report sections">
++              <Tab value="overview" label="Overview" />
++              <Tab
++                value="positions"
++                label="Positions"
++                endContent={<Badge variant="neutral" label={POSITIONS.length} />}
++              />
++              <Tab
++                value="offers"
++                label="Offers"
++                endContent={<Badge variant="neutral" label={OFFERS.length} />}
++              />
++            </TabList>
++          </VStack>
++        </LayoutHeader>
++      }
++      content={
++        <LayoutContent padding={0}>
++          <div className="p-6">
++            {tab === 'overview' && <OverviewTab />}
++            {tab === 'positions' && <PositionsTab />}
++            {tab === 'offers' && <OffersTab />}
++          </div>
++        </LayoutContent>
++      }
++    />
++  );
++}

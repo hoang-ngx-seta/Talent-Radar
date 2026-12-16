@@ -1,0 +1,351 @@
+.recruiting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.hirePair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.recruiting .title {
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.recruiting h2 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.hiringQueue h2 span {
+  font-weight: 400;
+  color: var(--muted);
+  padding-left: 6px;
+}
+.hiringQueue .workItem {
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  justify-content: flex-start;
+  text-align: left;
+  gap: 14px;
+}
+.workItem span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workItem svg {
+  margin-left: auto;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.workItem small,
+.hiringGrid td small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.workItem time {
+  color: var(--accent-ink);
+  font-size: 16px;
+}
+.hireScroll {
+  overflow: auto;
+  margin-inline: -24px;
+}
+.hiringGrid td {
+  white-space: nowrap;
+  padding: 14px 12px;
+}
+.hiringGrid th {
+  padding-inline: 12px;
+}
+.hiringGrid td:first-child,
+.hiringGrid th:first-child {
+  padding-left: 24px;
+}
+.hiringGrid progress {
+  display: block;
+  accent-color: var(--primary);
+  width: 84px;
+  height: 6px;
+  margin-top: 5px;
+}
+.hiringGrid .met {
+  color: var(--success);
+}
+.hiringGrid td .riskText {
+  color: var(--warning);
+}
+.hiringGrid > small {
+  display: block;
+  margin-top: 14px;
+}
+.targetForm {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.targetForm form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.targetForm label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.recruiting > .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 980px) {
+  .hirePair {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 740px) {
+  .hireScroll {
+    margin-inline: -16px;
+  }
+  .recruiting,
+  .hirePair {
+    gap: 12px;
+  }
+}
+.hiringGrid th {
+  white-space: normal;
+  min-width: 88px;
+  vertical-align: bottom;
+}
+.hiringGrid td:first-child {
+  min-width: 148px;
+}
+.hiringGrid td .link {
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+}
+.hiringGrid td:last-child .link {
+  white-space: nowrap;
+}
+.hiringGrid td:nth-child(n + 2) {
+  padding-inline: 10px;
+}
+.hiringGrid th:last-child,
+.hiringGrid td:last-child {
+  padding-right: 22px;
+}
+.approvalRules .intake .workpair {
+  gap: 12px;
+}
+.approvalRules .intake .workpair label {
+  display: grid;
+  gap: 5px;
+  align-content: end;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .approvalRules .intake .workpair {
+    grid-template-columns: 1fr;
+  }
+}
+
+.workProgress,
+.workPipeline {
+  margin: 0 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px 22px;
+  flex-wrap: wrap;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.workPipeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.workPipeline button {
+  border: 0;
+  background: none;
+  display: flex;
+  padding: 4px 0;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.workPipeline button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.workProgress progress,
+.workPipeline progress,
+.resultFlow progress {
+  accent-color: #526e92;
+  flex: 1;
+  height: 10px;
+  min-width: 60px;
+  width: 100px;
+}
+.workProgress b {
+  margin-left: 4px;
+}
+.chartKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: center;
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.chartKey span,
+.resultFlow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.resultFlow {
+  font-size: 13px;
+  padding: 8px 0;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.resultFlow progress {
+  max-width: 120px;
+}
+.handoff {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  background: #f7f9fc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.handoff h3,
+.handoff p,
+.handoff dl {
+  margin: 0;
+}
+.handoffLine,
+.onboardRead li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.handoff button.handoffLine {
+  background: white;
+  min-height: 42px;
+  height: auto;
+  padding: 10px 12px;
+  text-align: left;
+}
+.handoff button.handoffLine span:last-child {
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+.handoffNotes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.handoff .stepTrack {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stepTrack li,
+.handoff .stepTrack button {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 6px;
+  height: auto;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.stepTrack li[aria-current='step'],
+.handoff .stepTrack button:hover {
+  color: var(--accent-ink);
+  border-color: #8ea9de;
+  background: #edf3fd;
+}
+.stepTrack li[aria-current='step'] {
+  font-weight: 650;
+}
+.handoff .stepTrack b {
+  font-size: 19px;
+  font-weight: 600;
+}
+.handoff details form {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+}
+.handoff .verifySkills {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.handoff .verifySkills label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.handoff .verifySkills input {
+  width: 16px;
+  height: 16px;
+}
+.onboardRead {
+  padding: 0;
+}
+.onboardRead li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 650px) {
+  .handoff .stepTrack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .handoff .stepTrack li:last-child,
+  .handoff .stepTrack button:last-child {
+    grid-column: 1/-1;
+  }
+  .handoff .jobFacts {
+    grid-template-columns: 1fr;
+  }
+}
+.handoff ol.stepTrack {
+  grid-template-columns: 0.78fr 1.22fr 1.18fr 0.86fr 0.96fr;
+}
+.handoff ol.stepTrack li {
+  padding: 9px 5px;
+  text-align: center;
+  font-size: 12px;
+  overflow-wrap: normal;
+}
+.handoff ol.stepTrack small {
+  font-size: 11px;
+}
+.handoff .handoffNotes {
+  margin: 6px 0;
+}
+@media (max-width: 510px) {
+  .handoff ol.stepTrack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

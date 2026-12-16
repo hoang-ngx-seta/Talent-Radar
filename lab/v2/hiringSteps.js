@@ -1,0 +1,81 @@
+import { date, gap, readyForOffer } from './model.js';
+export const deadlineFor = (j) => j.targetDate || j.due;
+export function nextRound(c, j) {
+  return (j.rounds || ['Technical']).find(
+    (round) =>
+      ![...(c.previousMeetings || []), c].some(
+        (m) => m.round === round && m.status === 'completed' && m.result === 'pass',
+      ),
+  );
+}
+export function nextStep(c, j) {
+  const o = c.offer;
+  if (c.stage === 'Rejected') return 'View history';
+  if (c.stage === 'Pool') return 'Review fit';
+  if (c.stage === 'Hired')
+    return c.onboarding?.status === 'Completed' ? 'View hire' : 'Review onboarding';
+  if (!j || j.gate !== 'Approved' || gap(j) < 1) return 'Recruitment on hold';
+  if (c.consent === 'Pending') return 'Review consent';
+  if (c.stage === 'New') return 'Review CV';
+  if (c.stage === 'Screening') {
+    if (c.screen?.decision === 'Proceed') return 'Arrange interview';
+    if (c.screen?.follow && c.screen.follow <= date()) return 'Screening follow-up due';
+    return 'Assess skills';
+  }
+  if (c.stage === 'Interview') {
+    if (readyForOffer(c, j)) return 'Prepare offer';
+    if (!c.meeting || ['cancelled', 'no_show'].includes(c.status)) return 'Check schedule';
+    if (c.status === 'completed') {
+      if (!c.panel?.length || c.panel.some((p) => !c.cards?.[p.user_id]))
+        return 'Collect scorecards';
+      if (c.result === 'pass' && nextRound(c, j)) return 'Arrange next round';
+      return 'Review feedback';
+    }
+    return Date.parse(c.meeting) + (c.duration || 60) * 60000 < Date.now()
+      ? 'Record interview outcome'
+      : 'View schedule';
+  }
+  if (c.stage === 'Offer') {
+    if (['Draft', 'Sent', 'Approved'].includes(o?.state) && o.expires < date())
+      return 'Offer expired';
+    return (
+      {
+        Draft: o?.overLimit ? 'Awaiting CEO approval' : 'Awaiting CPO or CEO approval',
+        Returned: 'Revise offer',
+        Expired: 'Offer expired',
+        Approved: 'Send approved offer',
+        Sent: 'Follow up on offer',
+        Counter: 'Review counteroffer',
+        Declined: 'Close or revise offer',
+        Accepted: 'Checks pending',
+      }[o?.state] || 'Prepare offer'
+    );
+  }
+  return 'View profile';
+}
+export function acknowledge(db, id, owner) {
+  const j = db.jobs.find((x) => x.id === id);
+  if (!j || j.gate !== 'Approved' || gap(j) < 1 || j.owner !== owner || j.receivedBy === owner)
+    throw Error('Access denied.');
+  j.receivedBy = owner;
+  j.receivedAt = Date.now();
+}
+export function saveScreen(db, id, v, actor) {
+  const c = db.candidates.find((x) => x.id === id);
+  const j = db.jobs.find((x) => x.id === c?.job);
+  if (!j || j.gate !== 'Approved' || gap(j) < 1 || !['New', 'Screening'].includes(c.stage))
+    throw Error('This application is no longer open.');
+  if (!v.summary?.trim() || !['Proceed', 'Verify', 'Hold'].includes(v.decision))
+    throw Error('Reason required');
+  const skills = j.skills.filter((s, i) => v['verified' + i]);
+  c.screen = {
+    decision: v.decision,
+    skills,
+    summary: v.summary.trim(),
+    available: v.available || '',
+    follow: v.follow || '',
+    actor,
+    at: date(),
+  };
+  c.events.unshift('Screening saved');
+}

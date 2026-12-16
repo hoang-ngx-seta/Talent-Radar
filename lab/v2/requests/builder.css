@@ -1,0 +1,588 @@
+.requestDialog:has(.jdBuilder) {
+  background: var(--canvas);
+}
+.requestDialog .jdBuilder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  scroll-padding-bottom: 100px;
+  line-height: 1.5;
+  color: var(--ink);
+  font-size: 14px;
+}
+.jdBody {
+  width: min(1560px, 100%);
+  padding: 16px clamp(14px, 3vw, 48px) 32px;
+  margin: 0 auto;
+}
+.jdTop,
+.jdSwitch,
+.jdFilter,
+.jdHead,
+.jdFile,
+.jdTabs,
+.jdFoot,
+.jdBuilder .drop,
+.jdBuilder .tools,
+.jdSource {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.jdBuilder button,
+.jdFile button,
+.jdPopup button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 34px;
+  height: auto;
+  padding: 7px 12px;
+  line-height: 1.35;
+}
+.jdBuilder .jdTop select:not([multiple]) {
+  width: auto;
+  max-width: min(100%, 320px);
+}
+.jdTop small,
+.jdFilter details,
+.jdTabs a {
+  margin-left: auto;
+}
+.jdSheet {
+  margin-top: 14px;
+  background: white;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.jdBuilder .jdSheet section {
+  margin: 0;
+  min-width: 0;
+  padding: 0 24px 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 17px;
+  border-top: 1px solid var(--control);
+}
+.jdBuilder .jdSheet section:first-child {
+  border: 0;
+}
+.jdSheet section h2 {
+  background: #f8fafc;
+  margin: 0 -24px;
+  padding: 15px 24px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-size: 18px;
+  flex-wrap: wrap;
+}
+.jdSheet h2 span {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.jdSheet h2 small {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.jdSwitch {
+  padding-top: 14px;
+}
+.jdSwitch button,
+.jdFilter button,
+.jdTabs button,
+.jdBuilder .jdName,
+.jdFile button {
+  background: none;
+  border: 0;
+  color: var(--secondary);
+}
+.jdSwitch button[aria-pressed='true'],
+.jdFilter button[aria-pressed='true'],
+.jdTabs button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--primary);
+  font-weight: 600;
+}
+.jdFields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 20px;
+  align-items: end;
+}
+.jdBuilder label {
+  min-width: 0;
+  color: var(--secondary);
+}
+.jdBuilder :is(input:not([type='checkbox']), select, textarea) {
+  border: 1px solid var(--control);
+  background: white;
+  border-radius: 6px;
+  min-height: 38px;
+  padding: 8px 10px;
+  color: var(--ink);
+  width: 100%;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.jdBuilder :is(input[readonly], select:disabled) {
+  background: var(--canvas);
+  color: var(--secondary);
+}
+.jdBuilder input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.jdSkillInput {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  grid-template-columns: 1.4fr 1.1fr 1fr auto;
+}
+.jdText {
+  border-block: 1px solid var(--line);
+}
+.jdBuilder .jdText label {
+  display: grid;
+  grid-template-columns: minmax(140px, 18%) minmax(0, 1fr);
+  align-items: start;
+  padding: 8px 0;
+  line-height: 2.7;
+}
+.jdText label + label {
+  border-top: 1px solid var(--line);
+}
+.jdBuilder textarea {
+  min-height: 52px;
+  resize: vertical;
+  field-sizing: content;
+}
+.jdBuilder .drop {
+  background: var(--canvas);
+  border-radius: 7px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--small-text);
+}
+.jdBuilder .drop .tools {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.jdBuilder .drop:has(.jdFile) .tools {
+  order: 1;
+  margin-left: auto;
+}
+.jdBuilder .drop:has(.jdFile) .tools:has(.primary) {
+  order: 2;
+}
+.jdFile {
+  max-width: 100%;
+  min-width: 0;
+  color: var(--secondary);
+}
+.jdFile a {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-weight: 500;
+}
+.jdBuilder .jdName,
+.jdFile button {
+  color: var(--accent);
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+}
+.jdScroll {
+  overflow: auto;
+  max-height: 465px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.jdScroll table,
+.jdPopup table {
+  border-spacing: 0;
+  width: 100%;
+  text-align: left;
+  line-height: 1.55;
+}
+.jdScroll :is(th, td),
+.jdPopup :is(th, td) {
+  min-width: 0;
+  padding: 11px 14px;
+  vertical-align: top;
+  white-space: normal;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  height: auto;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.jdScroll tbody th,
+.jdPopup th {
+  background: #fafbfc;
+  font-weight: 500;
+  position: static;
+  color: var(--ink);
+  vertical-align: middle;
+}
+.jdScroll th:first-child,
+.jdScroll td:first-child {
+  min-width: 42px;
+}
+.jdScroll thead th {
+  position: sticky;
+  top: 0;
+  background: #f4f6f9;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jdScroll tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+.jdScroll .jdPeople {
+  min-width: 795px;
+}
+.jdPeople td:nth-child(2) {
+  width: 16%;
+}
+.jdPeople td:nth-child(3) {
+  width: 18%;
+}
+.jdPeople td:last-child {
+  width: 29%;
+}
+.jdPeople [data-active='true'] {
+  background: #f1f6fb;
+}
+.jdPeople ul,
+.jdPopup ul {
+  padding: 0 0 0 16px;
+  margin: 0;
+}
+.jdHidden {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.jdDates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+}
+.jdDates > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.jdDates strong {
+  grid-column: 1/-1;
+  font-weight: 600;
+}
+.jdRevenue strong {
+  display: block;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.jdBuilder .jdSource label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+}
+.jdSource label:last-child {
+  flex: 1;
+  min-width: 240px;
+}
+.jdFoot {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  border-top: 1px solid var(--control);
+  padding: 14px max(3vw, calc(50% - 732px));
+  margin-top: auto;
+  z-index: 3;
+}
+.jdFoot > div {
+  margin-right: auto;
+}
+.jdFoot small {
+  margin-top: 4px;
+}
+.jdBuilder [role='alert'] {
+  width: 100%;
+  color: #a03429;
+}
+dialog.jdPopup {
+  margin: auto;
+  padding: 0;
+  inset: 0;
+  max-height: 88dvh;
+  height: fit-content;
+  width: min(960px, 94vw);
+  border: none;
+  border-radius: 12px;
+  overflow: auto;
+  background: white;
+  color: var(--ink);
+  font-size: 14px;
+}
+dialog.jdDrawer {
+  width: min(530px, 96vw);
+  margin-right: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 12px 0 0 12px;
+}
+.jdPopup > div {
+  padding: 0 26px 26px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.jdHead {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 3;
+  padding: 20px 0 14px;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+.jdHead h2 {
+  overflow-wrap: anywhere;
+  max-width: 85%;
+}
+.jdPopup .jdHead button {
+  padding: 6px;
+  border: 0;
+}
+.jdTabs a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.jdPopup table {
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.jdPopup th {
+  width: 26%;
+  vertical-align: top;
+}
+.jdPopup td,
+.jdPopup pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.jdPopup pre {
+  font: inherit;
+  line-height: 1.65;
+  margin: 0;
+}
+.jdPopup iframe {
+  width: 100%;
+  height: 63dvh;
+  border: none;
+}
+@media (max-width: 1110px) {
+  .jdDates {
+    grid-template-columns: 1fr;
+  }
+  .jdDates > div {
+    grid-template-columns: 1fr 1fr 1fr;
+    align-items: end;
+  }
+  .jdDates strong {
+    grid-column: auto;
+    align-self: center;
+  }
+  .jdFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .jdFields,
+  .jdBuilder .jdText label {
+    grid-template-columns: 1fr;
+  }
+  .jdBuilder .jdText label {
+    line-height: 1.5;
+  }
+  .jdSheet section h2 {
+    font-size: 16px;
+  }
+  .jdDates > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .jdDates strong {
+    grid-column: 1/-1;
+  }
+  .jdFoot {
+    gap: 6px;
+    padding: 10px;
+  }
+  .jdFoot > div {
+    width: 100%;
+  }
+  .jdFoot small {
+    font-size: 11px;
+  }
+  .jdBuilder .jdSheet section {
+    padding-inline: 12px;
+  }
+  .jdScroll table {
+    min-width: 640px;
+  }
+  .jdScroll .jdPeople {
+    min-width: 795px;
+  }
+  .jdFilter details {
+    margin-left: 0;
+  }
+  .jdFilter {
+    gap: 4px;
+  }
+  .jdTop small {
+    margin: 0;
+  }
+  .jdBuilder input[type='date'] {
+    font-size: 12px;
+  }
+}
+
+dialog.requestDialog:has(.jdBuilder) {
+  width: min(960px, 96vw);
+  height: min(666px, 92dvh);
+  background: white;
+}
+.requestDialog form.jdBuilder {
+  overflow: hidden;
+}
+.jdBuilder .jdBody {
+  padding: 16px 24px;
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+.jdBuilder .jdSheet {
+  border: 0;
+  margin-top: 15px;
+  overflow: visible;
+}
+.jdBuilder .jdSheet section[role='tabpanel'] {
+  border: 0;
+  padding: 0;
+  gap: 14px;
+}
+.jdBuilder .jdSheet section[hidden],
+.jdBuilder .jdTop[hidden] {
+  display: none;
+}
+.requestTabs {
+  display: flex;
+  gap: 24px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+  overflow: auto;
+}
+.jdBuilder .requestTabs button {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: white;
+  color: var(--secondary);
+  border-radius: 0;
+  white-space: nowrap;
+}
+.jdBuilder .requestTabs button[aria-selected='true'] {
+  color: var(--primary);
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+.requestTabs span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.jdBuilder .jdDescriptions {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.jdDescriptions summary {
+  cursor: pointer;
+  font-weight: 550;
+  font-size: 14px;
+}
+.jdDescriptions .jdText {
+  margin-top: 12px;
+}
+.jdBuilder .jdFoot {
+  padding: 12px 24px;
+  flex: none;
+}
+.jdBuilder .jdFields {
+  gap: 12px;
+}
+.jdBuilder .jdTop {
+  gap: 8px;
+}
+.jdBuilder .jdTop button {
+  background: none;
+  border: none;
+  color: var(--primary);
+  padding: 6px;
+}
+@media (max-width: 650px) {
+  .jdBuilder .jdBody,
+  .jdBuilder .jdFoot,
+  .requestTabs {
+    padding-inline: 14px;
+  }
+  .requestTabs {
+    gap: 14px;
+  }
+  .jdBuilder .jdFoot small {
+    display: none;
+  }
+}
+
+.jdScroll .jdPeople :is(th, td) {
+  padding: 10px 8px;
+  font-size: 13px;
+  overflow-wrap: break-word;
+}
+.jdScroll .jdPeople td:nth-child(6) {
+  min-width: 78px;
+}
+.jdScroll .jdPeople td:last-child {
+  width: 28%;
+}
+.jdScroll .jdPeople td small {
+  font-size: 12px;
+}
+.jdBuilder .jdFoot small {
+  word-spacing: 1px;
+}

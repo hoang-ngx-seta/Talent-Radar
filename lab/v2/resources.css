@@ -1,0 +1,189 @@
+.resourceView {
+  font-variant-numeric: tabular-nums;
+}
+.resourceSummary,
+.raLegend,
+.raNav,
+.raLegend span,
+.resourceSummary label,
+.raCaption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.resourceSummary {
+  padding: 18px 22px;
+  gap: 16px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.resourceSummary strong {
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+.resourceSummary p,
+.resourceSummary label,
+.raCaption,
+.raLegend span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.resourceSummary p {
+  margin: 5px 0 0;
+}
+.raLegend {
+  gap: 15px;
+}
+.raLegend span {
+  font-size: 12px;
+  gap: 6px;
+}
+.raLegend i,
+.raBars i {
+  display: block;
+  background: #e8edf4;
+  border-radius: 2px;
+  height: 10px;
+  width: 10px;
+}
+.resourceView i[data-tone='part'] {
+  background: #9aafd9;
+}
+.resourceView i[data-tone='busy'] {
+  background: #4669a9;
+}
+.resourceView i[data-tone='held'] {
+  background: #cc963f;
+}
+.resourceView i[data-tone='unknown'] {
+  background: repeating-linear-gradient(135deg, #c8ced6 0 2px, white 2px 4px);
+}
+.resourceView i[data-tone='over'] {
+  background: #bd473e;
+}
+.resourceSummary input[type='number'] {
+  width: 100px;
+}
+.raCaption {
+  padding: 14px 22px;
+  gap: 20px;
+}
+.raCaption b {
+  color: var(--text);
+}
+.resourceView .scroll table {
+  min-width: 900px;
+}
+.resourceView .scroll td {
+  white-space: normal;
+  padding: 12px 10px;
+  vertical-align: middle;
+}
+.resourceView .scroll td:first-child,
+.resourceView .scroll th:first-child {
+  padding-left: 22px;
+  min-width: 165px;
+}
+.resourceView .scroll td small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+.resourceView .raWeek {
+  display: grid;
+  gap: 7px;
+  min-width: 73px;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  justify-items: start;
+  justify-content: stretch;
+  border: 1px solid transparent;
+  padding: 7px 5px;
+  height: auto;
+  background: transparent;
+}
+.resourceView .raWeek:hover,
+.resourceView .raWeek[aria-expanded='true'] {
+  border-color: #9aafd9;
+  background: #f1f5fc;
+}
+.raBars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  width: 100%;
+}
+.raBars i {
+  width: 100%;
+  height: 9px;
+}
+.raDays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  background: #f8fafd;
+}
+.raDays > div {
+  padding: 12px;
+  border-right: 1px solid var(--line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.raDays strong {
+  display: block;
+  margin-top: 10px;
+}
+.resourceView button.raMatch {
+  display: block;
+  text-align: left;
+  height: auto;
+  padding: 3px 0;
+  white-space: normal;
+}
+.raMatch svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+.raCheck {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: #f5f7fb;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 13px;
+}
+.raCheck > div {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.raCheck .warning {
+  color: #9f3a22;
+}
+.raCheck p {
+  margin: 0;
+}
+.raCheck button.link {
+  height: auto;
+}
+.raRelease {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.resourceView td:last-child > button.link:not(.raMatch) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  min-width: max-content;
+}
+.resourceView .scroll td:last-child,
+.resourceView .scroll th:last-child {
+  padding-right: 20px;
+}

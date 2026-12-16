@@ -1,0 +1,139 @@
+.taQueue .tabs,
+.taQueue .tools,
+.taTasks > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.taQueue .tabs {
+  padding: 14px 18px 0;
+}
+.taQueue .tools label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.taScroll {
+  overflow: auto;
+  max-width: 100%;
+}
+.taQueue tbody tr {
+  cursor: pointer;
+}
+.taQueue tbody tr:hover {
+  background: #f4f7fc;
+}
+.taQueue small,
+.taTasks span {
+  display: block;
+  color: #56647a;
+  font-size: 12px;
+  font-weight: 400;
+}
+.taTasks > button {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  width: 100%;
+  height: auto;
+  padding: 14px 0;
+  border: 0;
+  border-top: 1px solid #e7ebef;
+  border-radius: 0;
+}
+.taLate,
+.taLate small,
+.taTasks span.taLate {
+  color: #a3321a;
+}
+.requestDialog .requestWorkspace article:has(.sourcing) {
+  max-width: 1480px;
+}
+.requestDialog .requestWorkspace .taBrief {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  padding: 16px 0;
+  gap: 16px;
+}
+.taBrief b,
+.taBrief small {
+  display: block;
+}
+.taVerdict {
+  padding: 12px;
+  background: #f4f6fa;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.taVerdict[data-level='Meets target'] {
+  color: #136348;
+  background: #eff9f4;
+}
+.taVerdict[data-level='Below target'] {
+  color: #9b331d;
+  background: #fff2ec;
+}
+.taVerdict[data-level='Review needed'] {
+  color: #83500c;
+  background: #fffaea;
+}
+.requestWorkspace .taTeam table {
+  min-width: 450px;
+}
+.requestWorkspace .taTeam td {
+  white-space: normal;
+}
+.requestWorkspace .taTeam button.link {
+  padding: 0;
+  border: 0;
+  color: #2954a3;
+  text-align: left;
+}
+.requestWorkspace .taTeam summary {
+  cursor: pointer;
+}
+.requestDialog .requestWorkspace footer {
+  flex-wrap: wrap;
+}
+.taProfile > div {
+  display: grid;
+  gap: 5px;
+  border-bottom: 1px solid #e8ebf0;
+  padding: 14px 0;
+}
+.taProfile small {
+  color: #52617a;
+}
+.requestDialog .requestWorkspace .taDetails {
+  border: 0;
+  padding: 0 0 0 26px;
+  background: none;
+  color: #2853a5;
+  font-size: 12px;
+}
+.taQueue td:last-child {
+  min-width: 118px;
+}
+.taQueue td:last-child small {
+  white-space: nowrap;
+}
+.taQueue td:first-child {
+  min-width: 150px;
+}
+.taQueue .tools .search {
+  flex: 1 1 240px;
+}
+.taResearch {
+  margin: 15px 0;
+}
+.taResearch > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid #e8ebf0;
+}

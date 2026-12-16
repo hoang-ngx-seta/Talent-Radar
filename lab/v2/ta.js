@@ -1,0 +1,119 @@
+import { date } from './model.js';
+import { roster } from './recruiting.js';
+
+// Vietnam office hours, Monday–Friday, 08–12 and 13–17.
+export function deadline(start, hours) {
+  const offset = 7 * 3600000;
+  let d = new Date(start + offset),
+    left = hours * 3600000;
+  if (!Number.isFinite(+d) || !(hours > 0 && hours <= 720)) return null;
+  while (left > 0) {
+    const day = d.getUTCDay(),
+      h = d.getUTCHours();
+    if (day === 0 || day === 6 || h >= 17) {
+      d.setUTCHours(32, 0, 0, 0);
+      continue;
+    }
+    if (h < 8) d.setUTCHours(8, 0, 0, 0);
+    if (h === 12) d.setUTCHours(13, 0, 0, 0);
+    const end = new Date(d).setUTCHours(d.getUTCHours() < 12 ? 12 : 17, 0, 0, 0);
+    const use = Math.min(left, end - d);
+    left -= use;
+    d = new Date(+d + use);
+  }
+  return +d - offset;
+}
+export function timing(j, rules = {}, now = Date.now()) {
+  const last = j.history?.findLast((e) => !e.assignment);
+  if (j.gate !== 'TA Manager' || !last?.time) return {};
+  const accept = deadline(last.time, rules.taAccept || 24),
+    submit = deadline(last.time, rules.taSubmit || 48);
+  const due = j.taAccepted ? submit : Math.min(accept, submit);
+  return { accept, submit, due, late: now > due, returned: last.role === 'CPO' };
+}
+export function transfers(db, j, ids) {
+  return db.people
+    .filter((p) => ids.includes(p.id))
+    .flatMap((p) =>
+      (p.assignments || [])
+        .filter((a) => a.start <= date() && a.end >= date() && a.project !== j.client)
+        .map((a) => {
+          const source = db.jobs.find((x) => x.id === a.job);
+          const manager =
+            a.managerId ||
+            source?.requesterId ||
+            db.organization?.[a.project]?.managerId ||
+            'hiring_manager';
+          const key = JSON.stringify([
+            j.id,
+            p.id,
+            a.id,
+            a.end,
+            j.due,
+            j.endDate,
+            manager,
+            j.history?.filter((e) => !e.assignment).length,
+          ]);
+          return {
+            key,
+            manager,
+            pid: p.id,
+            person: p.name,
+            project: a.project,
+            destination: j.client,
+            title: j.title,
+            start: j.due,
+            job: j.id,
+            state: db.releases?.find((r) => r.key === key)?.state || 'pending',
+          };
+        }),
+    );
+}
+export function saveTA(db, id, v, actor) {
+  const j = db.jobs.find((x) => x.id === id);
+  if (j?.gate !== 'TA Manager') throw Error('Access denied.');
+  j.taAccepted ||= Date.now();
+  j.taDraft = Object.fromEntries(
+    [
+      'selected',
+      'talentIds',
+      'reason',
+      'owner',
+      'low',
+      'high',
+      'poolPay',
+      'targetDate',
+      'scout',
+    ].map((k) => [k, v[k]]),
+  );
+  j.taDraft.actor = actor;
+  const requests = transfers(db, j, v.selected);
+  db.releases = [...(db.releases || []).filter((r) => r.job !== id), ...requests];
+}
+export function staffing(db, j) {
+  return roster(db, j)
+    .map((name) => {
+      const owned = db.jobs.filter((x) => x.owner === name),
+        open = owned.filter((x) => x.gate === 'Approved' && x.filled < x.qty);
+      const late = open.filter((x) => x.due && x.due < date()).length;
+      const skills = [...new Set(owned.flatMap((x) => x.skills))];
+      const days = db.candidates
+        .filter((c) => c.stage === 'Hired' && owned.some((x) => x.id === c.job))
+        .map((c) => (Date.parse(c.since) - Date.parse(c.applied)) / 86400000)
+        .filter((n) => n >= 0);
+      const avg = days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : null;
+      return {
+        name,
+        open: open.length,
+        late,
+        skills,
+        avg,
+        score:
+          j.skills.filter((s) => skills.includes(s)).length * 5 -
+          open.length -
+          late * 2 -
+          (avg ?? 30) / 10,
+      };
+    })
+    .sort((a, b) => b.score - a.score);
+}

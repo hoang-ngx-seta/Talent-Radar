@@ -1,0 +1,365 @@
+.bi {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+.biTools,
+.biMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.biTools > *:last-child,
+.biMeta span {
+  margin-left: auto;
+}
+.biTools select,
+.biTools button {
+  padding: 7px 10px;
+  font-size: 13px;
+  max-width: 185px;
+  height: 36px;
+}
+.biTools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.biMeta {
+  font-size: 13px;
+  color: var(--small-text);
+}
+.biMeta label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.biMeta input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.bi p,
+.biDialog p {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 8px 0 0;
+  color: var(--small-text);
+}
+.bi h2 {
+  line-height: 1.35;
+}
+.biPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.biScroll {
+  overflow: auto;
+  margin-top: 14px;
+  max-height: 430px;
+}
+.biScroll table {
+  width: 100%;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+.biScroll :is(th, td) {
+  padding: 12px 10px;
+  white-space: nowrap;
+  height: auto;
+  text-align: right;
+}
+.biScroll :is(th, td):first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.biScroll th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+  font-size: 12px;
+}
+.biScroll button,
+.biRisk button,
+.biBars button,
+.biStage {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  height: auto;
+  color: var(--accent);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.biScroll button:hover,
+.biRisk button:hover {
+  text-decoration: underline;
+}
+.biRisk button {
+  margin-right: 10px;
+}
+.biStage:hover,
+.biBars button:hover {
+  background: var(--selected);
+}
+.biBars {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  margin-top: 18px;
+  height: 185px;
+  background: repeating-linear-gradient(to top, transparent 0 43px, var(--line) 43px 44px);
+}
+.biBars button {
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-size: 12px;
+  color: var(--secondary);
+}
+.biBars i {
+  background: #b5c6d8;
+  width: 72%;
+  max-width: 38px;
+  border-radius: 3px 3px 0 0;
+}
+.biBars button[aria-pressed='true'] i,
+.biBars button:hover i {
+  background: var(--accent);
+}
+.biStage {
+  display: grid;
+  grid-template-columns: minmax(85px, 1fr) 1.6fr 34px 44px;
+  width: 100%;
+  text-align: right;
+  padding: 9px 0;
+  color: var(--ink);
+  gap: 8px;
+}
+.biStage:first-of-type {
+  margin-top: 12px;
+}
+.biStage span {
+  text-align: left;
+  white-space: normal;
+}
+.biStage i,
+.biStage em {
+  height: 10px;
+  display: block;
+  background: var(--soft);
+  border-radius: 2px;
+}
+.biStage em {
+  background: #526e92;
+}
+.bi summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.bi details .panel {
+  border: 0;
+  padding: 20px 0;
+}
+dialog.biDialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1040px, 94vw);
+  max-width: 94vw;
+  max-height: 88dvh;
+  padding: 18px;
+  border: none;
+  border-radius: 12px;
+  overflow: auto;
+  color: var(--ink);
+}
+.biDialog .panel {
+  margin-top: 12px;
+}
+.biDialog output {
+  display: block;
+  margin: 12px;
+  font-size: 13px;
+}
+@media (max-width: 1050px) {
+  .biPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .bi .panel,
+  .biDialog .panel {
+    padding: 14px;
+  }
+  .biTools select {
+    max-width: 44%;
+  }
+  .biMeta span {
+    margin-left: 0;
+  }
+  .biBars button,
+  .biBars small {
+    font-size: 10px;
+  }
+  .biStage {
+    gap: 4px;
+  }
+}
+.biStage.biWide {
+  grid-template-columns: minmax(115px, 1fr) 1.4fr 55px;
+}
+.biStage.biWide span {
+  overflow-wrap: anywhere;
+}
+.biDialog {
+  height: fit-content;
+}
+.bi .biFinding {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  height: auto;
+  padding: 8px 0 0;
+  border: 0;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: normal;
+  text-align: left;
+}
+.biDialog .biScroll td:first-child,
+.bi .biScroll td:first-child {
+  min-width: 110px;
+}
+.bi .biBars button {
+  min-width: 0;
+  padding: 0;
+}
+.biBars strong {
+  font-size: clamp(10px, 0.84vw, 13px);
+}
+@media (max-width: 600px) {
+  .biBars {
+    min-width: 355px;
+  }
+  .bi .biPair .panel:has(.biBars) {
+    overflow-x: auto;
+  }
+}
+
+.biStage.projectBar {
+  grid-template-columns: minmax(85px, 1fr) 1.7fr auto 44px;
+}
+.biStage.projectBar i,
+.slaBar {
+  background: repeating-linear-gradient(135deg, #eef1f5 0 4px, #dde4ec 4px 6px);
+}
+.slaBar {
+  margin: 18px 0 10px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.slaBar i {
+  display: block;
+  background: #526e92;
+  height: 12px;
+}
+.slaChart .biWide {
+  grid-template-columns: 1.6fr 1fr 24px;
+}
+.slaChart .biWide em {
+  background: #ac7950;
+}
+.trendCaption {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--small-text);
+  margin-top: 12px;
+}
+.trendCaption button.link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  height: auto;
+  font-size: 13px;
+}
+.trendCaption b {
+  font-size: 17px;
+}
+.biRisk:empty {
+  display: none;
+}
+.viewOptions,
+.sectionLead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.viewOptions {
+  margin-top: -8px;
+}
+.viewOptions button {
+  border: 0;
+  font-size: 13px;
+  background: none;
+  color: var(--secondary);
+  padding: 7px 10px;
+}
+.viewOptions button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--primary);
+  font-weight: 600;
+}
+.sectionLead {
+  margin-top: 10px;
+}
+.sectionLead h2 {
+  font-size: 22px;
+}
+.sectionLead span,
+.sectionLead label {
+  font-size: 13px;
+  color: var(--small-text);
+}
+.sectionLead select {
+  font-size: 13px;
+  margin-left: 8px;
+}
+.slaChart .biWide[aria-pressed='true'] {
+  background: var(--selected);
+}
+.slaChart .slaBar i {
+  background: #ac7950;
+}
+.biScroll td,
+.biScroll th {
+  max-width: 290px;
+  white-space: normal;
+  min-width: 95px;
+}
+.biScroll button {
+  white-space: normal;
+  text-align: left;
+}
+.biScroll button svg {
+  flex-shrink: 0;
+}
+.formGuide {
+  font-size: 13px;
+  line-height: 1.55;
+}

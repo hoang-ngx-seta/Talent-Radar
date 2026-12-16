@@ -1,0 +1,393 @@
+dialog.requestDialog {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0;
+  background: #f5f7fb;
+  overflow: hidden;
+}
+dialog.requestDialog .modalhead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: flex-end;
+}
+dialog.requestDialog .modalhead h2 {
+  margin-right: auto;
+}
+dialog.requestDialog > .inside {
+  display: contents;
+}
+.requestWorkspace {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  font:
+    14px / 1.5 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  color: #17243b;
+}
+.requestDialog .requestWorkspace form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: auto;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+}
+.requestDialog .requestWorkspace .grid {
+  display: grid;
+  gap: 18px;
+}
+.requestDialog .requestWorkspace section {
+  margin: 0;
+  display: grid;
+  padding: clamp(18px, 2.5cqw, 30px);
+  gap: 17px;
+  border: 1px solid #dfe5ed;
+}
+.requestDialog .requestWorkspace h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.requestDialog .requestWorkspace label:not(.pick, .row, .talent label) {
+  display: grid;
+  gap: 6px;
+}
+.requestDialog .requestWorkspace label.pick {
+  display: flex;
+  justify-content: flex-start;
+  width: auto;
+}
+.requestDialog .requestWorkspace footer {
+  display: flex;
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+}
+.requestDialog .requestWorkspace [hidden] {
+  display: none;
+}
+.requestDialog .requestWorkspace .sheet table {
+  min-width: 0;
+}
+.requestDialog .requestWorkspace .sheet td,
+.requestDialog .requestWorkspace .sheet th {
+  position: static;
+  height: auto;
+}
+.requestDialog .requestWorkspace input:not([type='checkbox']),
+.requestDialog .requestWorkspace select {
+  height: auto;
+}
+.requestDialog .requestWorkspace .talent input {
+  width: 17px;
+}
+.requestDialog .requestWorkspace button {
+  height: auto;
+}
+.requestDialog .requestWorkspace .options button {
+  white-space: nowrap;
+}
+.requestDialog .requestWorkspace .financeSlot {
+  min-width: 0;
+}
+
+dialog.requestDialog {
+  width: min(1180px, 96vw);
+  height: min(850px, 93dvh);
+  margin: auto;
+  inset: 0;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 16px 60px #1a253026;
+}
+dialog.requestDialog .modalhead {
+  padding: 10px 24px;
+}
+dialog.requestDialog .modalhead h2 {
+  font-size: 19px;
+}
+.reviewSplit {
+  display: grid;
+  grid-template-columns: clamp(215px, 21vw, 278px) minmax(0, 1fr);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  height: calc(100dvh - 230px);
+  min-height: 450px;
+  overflow: hidden;
+}
+dialog .reviewSplit {
+  height: 100%;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+}
+.reviewRail {
+  background: #f9fafc;
+  border-right: 1px solid var(--line);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 12px;
+  min-width: 0;
+}
+.reviewRail input {
+  width: 100%;
+  flex: none;
+}
+.reviewRows {
+  overflow: auto;
+  min-height: 0;
+}
+.reviewRows button {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  width: 100%;
+  height: auto;
+  padding: 13px;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.reviewRows button:hover,
+.reviewMode button:hover {
+  background: #f0f3f8;
+}
+.reviewRows button[aria-current='true'],
+.reviewMode button[aria-pressed='true'] {
+  background: #e9effc;
+  color: #234eaa;
+}
+.reviewRows button span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 8px;
+}
+.reviewRows button time {
+  white-space: nowrap;
+}
+.reviewRows button small {
+  font-size: 12px;
+  color: #58677d;
+  margin: 0;
+}
+.reviewMode {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.reviewMode button {
+  border: none;
+  background: transparent;
+}
+.requestDialog .requestWorkspace {
+  min-width: 0;
+  background: white;
+}
+.requestDialog .requestWorkspace form > article {
+  padding: 20px 24px;
+  max-width: 100%;
+  min-width: 0;
+}
+.requestDialog .requestWorkspace .reviewTitle h1 {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 0 0 5px;
+  letter-spacing: -0.025em;
+}
+.reviewTitle p {
+  color: #52617a;
+  font-size: 13px;
+}
+.requestDialog .requestWorkspace .dossier {
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
+  gap: 5px;
+  border: 0;
+  box-shadow: none;
+}
+.requestDialog .requestWorkspace .dossier > details {
+  padding: 7px 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.reviewBrief summary span {
+  margin-left: 14px;
+  color: #627188;
+  font-weight: 400;
+}
+.requestDialog .requestWorkspace .grid {
+  gap: 14px;
+}
+.requestDialog .requestWorkspace .grid > section,
+.requestDialog .requestWorkspace .financeSlot section {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 1px solid var(--line);
+  padding: 16px 0 0;
+  gap: 10px;
+}
+.requestDialog .requestWorkspace h2 {
+  font-size: 17px;
+}
+.requestDialog .requestWorkspace footer {
+  padding: 12px 20px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.requestDialog .requestWorkspace footer button {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .reviewSplit {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .reviewRail {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 8px;
+    gap: 6px;
+  }
+  .reviewRows {
+    display: flex;
+    gap: 8px;
+  }
+  .reviewRows button {
+    min-width: 180px;
+    padding: 8px;
+  }
+  .reviewRows button small {
+    display: none;
+  }
+  .requestDialog .requestWorkspace form > article {
+    padding: 14px;
+  }
+  .requestDialog .requestWorkspace footer {
+    padding: 8px;
+  }
+}
+.reviewNumbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin-top: 14px;
+  color: #52617a;
+  font-size: 13px;
+}
+.reviewNumbers b {
+  color: #142640;
+  margin-left: 5px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.requestDialog .requestWorkspace .dossier > details > summary {
+  font-size: 13px;
+}
+.requestDialog .reviewNumbers button.link {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  color: #244eaa;
+}
+@media (max-width: 650px) {
+  dialog.requestDialog .modalhead {
+    padding: 10px 14px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  dialog.requestDialog .modalhead h2 {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  dialog.requestDialog .modalhead .languages {
+    flex: none;
+  }
+  dialog.requestDialog:has(.jdBuilder) {
+    height: 94dvh;
+  }
+}
+.reviewRows button .pendingEdit {
+  display: block;
+  font-weight: 500;
+  color: #8a520c;
+}
+.noReview {
+  display: grid;
+  place-items: center;
+}
+.requestDialog .requestWorkspace form:has(.reviewShortcuts) {
+  overflow: hidden;
+}
+.requestDialog .requestWorkspace form:has(.reviewShortcuts) > article {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  scroll-padding-top: 16px;
+}
+.requestDialog .requestWorkspace form:has(.reviewShortcuts) > footer {
+  position: static;
+  flex: none;
+  max-height: 48%;
+  overflow: auto;
+}
+.reviewShortcuts {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  flex: none;
+}
+.requestDialog .requestWorkspace .reviewShortcuts button {
+  background: white;
+  border: 0;
+  border-radius: 0;
+  color: #435674;
+  font-size: 13px;
+  padding: 10px 0;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.requestDialog .requestWorkspace .reviewShortcuts button:hover {
+  color: #234eaa;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@container (max-width:540px) {
+  .reviewShortcuts {
+    gap: 14px;
+    padding: 0 14px;
+  }
+  .requestDialog .requestWorkspace .reviewShortcuts button {
+    font-size: 12px;
+  }
+}
+.requestDialog .requestWorkspace .reviewShortcuts .discardReview {
+  margin-left: auto;
+  color: #815128;
+}

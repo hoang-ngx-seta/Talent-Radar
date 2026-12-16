@@ -1,0 +1,317 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React from 'react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { App } from './v2/main.jsx';
+import { advance, allocate, coverage, date, offerDecision, seed } from './v2/model.js';
+
+beforeEach(() => {
+  localStorage.clear();
+  history.replaceState({}, '', '/');
+  window.scrollTo = vi.fn();
+});
+const button = (name) => screen.getByRole('button', { name });
+const click = (name) => userEvent.click(button(name));
+const role = (id) => userEvent.selectOptions(screen.getByLabelText('Test role'), id);
+it('passes a new request from TA through both approvers and assigns exactly one available person', async () => {
+  render(React.createElement(App));
+  await click('Positions');
+  await click('New demand');
+  for (const [key, v] of [
+    ['Position title', 'UX researcher'],
+    ['Required skills, separated by commas', 'Figma, Research'],
+  ])
+    await userEvent.type(screen.getByLabelText(key), v);
+  await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');
+  await userEvent.selectOptions(screen.getByLabelText('Project'), 'AVIA');
+  await userEvent.click(screen.getByRole('tab', { name: /Matching people/ }));
+  await click('Send to TA Manager');
+  await userEvent.click(screen.getByLabelText('I reviewed internal availability'));
+  await userEvent.selectOptions(screen.getByLabelText('Recruiter'), 'Linh Pham');
+  const reason = screen.getByLabelText('Proposal rationale');
+  if (reason) await userEvent.type(reason, 'Client requires bilingual support');
+  await userEvent.type(screen.getByLabelText('Minimum monthly salary (USD)'), '1800');
+  await userEvent.type(screen.getByLabelText('Maximum monthly salary (USD)'), '2200');
+  await click('Send to CPO');
+  await role('cpo');
+  await click(/^Approvals \d/);
+  await click(/UX researcher/);
+  await userEvent.selectOptions(screen.getByLabelText('Budget status'), 'Unbudgeted');
+  await userEvent.type(screen.getByLabelText('Monthly cost per person (USD)'), '2700');
+  await userEvent.type(screen.getByLabelText('CPO rationale'), 'Strategic project');
+  await click('Send to CEO');
+  await role('ceo');
+  await click(/^Approvals \d/);
+  await click(/UX researcher/);
+  await click('Approve position');
+  await role('ta_manager');
+  await click('Positions');
+  await click(/UX researcher/);
+  await click('Allocate');
+  expect(screen.getByText(/0 \/ 1/)).toBeTruthy();
+  await click('Close');
+  await click('Allocation');
+  expect(screen.getAllByText('AVIA').length).toBeGreaterThan(0);
+});
+it('keeps the interview panel in scope and isolates role-specific controls', async () => {
+  render(React.createElement(App));
+  await role('member');
+  expect(screen.queryByText('Business demand')).toBeNull();
+  await click(/Alex Le/);
+  expect(screen.queryByText('Save rating')).toBeNull();
+  await userEvent.type(screen.getByLabelText('Panel feedback'), 'Follow up on AWS');
+  await click('Save feedback');
+  await role('recruiter');
+  await click('Candidates');
+  await click(/Alex Le/);
+  expect(screen.getByDisplayValue('Follow up on AWS')).toBeTruthy();
+  await click('Close');
+  await role('hiring_manager');
+  await click('Candidates');
+  expect(screen.queryByText('Add candidate')).toBeNull();
+  expect(screen.queryByText('Julio Vandervort')).toBeNull();
+  await role('super_admin');
+  await click('Settings');
+  expect(screen.getByText('Feedback recorded')).toBeTruthy();
+});
+it('avoids allocating the same worker twice and blocks hiring into a filled role', () => {
+  const db = seed(),
+    j = db.jobs[0];
+  const jobs = coverage([j, { ...j, id: 'other' }], db.people);
+  expect(jobs.flatMap((x) => x.options)).toHaveLength(1);
+  allocate(db, j.id, 'p0');
+  expect(() => allocate(db, j.id, 'p0')).toThrow();
+  const applicant = db.candidates.find((c) => c.stage === 'Offer'),
+    position = db.jobs.find((x) => x.id === applicant.job);
+  position.qty = position.filled + 1;
+  offerDecision(
+    db,
+    applicant.id,
+    'Draft',
+    { salary: 2000, start: date(7), expires: date(3) },
+    'Recruiter',
+  );
+  offerDecision(db, applicant.id, 'Approved', {}, 'CPO');
+  offerDecision(db, applicant.id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, applicant.id, 'Accepted', {}, 'Recruiter');
+  expect(position.qty).toBe(position.filled);
+  expect(() => advance(db, applicant.id, 'Hired')).toThrow();
+});
+it('displays the same active population as V1 and keeps rejected applications accessible', async () => {
+  history.replaceState({}, '', '/candidates');
+  render(React.createElement(App));
+  expect(screen.getByText('16 applications')).toBeTruthy();
+  await click(/Rejected 2/);
+  expect(screen.getByText('2 applications')).toBeTruthy();
+  await click('Columns');
+  await userEvent.click(screen.getByLabelText('Skills'));
+  await click('Done');
+  expect(screen.getByRole('columnheader', { name: 'Skills' })).toBeTruthy();
+});
+it('compares internal staffing to external need without allocating a person', async () => {
+  render(React.createElement(App));
+  await userEvent.click(document.querySelector('.dashboardTabs button'));
+  await click('Staffing forecast');
+  const label = screen.getByLabelText('Include bench');
+  expect(screen.getByText('Still needed').parentElement.textContent).toContain('11');
+  await userEvent.click(label);
+  expect(screen.getByText('Still needed').parentElement.textContent).toContain('20');
+  await userEvent.click(label);
+  expect(screen.getByText('Still needed').parentElement.textContent).toContain('11');
+});
+
+it('switches both ways without losing a role, a filter, or a draft in the open drawer', async () => {
+  history.replaceState({}, '', '/candidates?role=ta_manager&stage=Interview&lang=vi');
+  const { unmount } = render(React.createElement(App));
+  expect(screen.getByText(/^\d+ hồ sơ$/)).toBeTruthy();
+  await click(/Alex Le/);
+  const draft = screen.getByLabelText('Ghi chú nội bộ');
+  await userEvent.type(draft, 'Giữ nguyên Review CV');
+  await userEvent.click(screen.getAllByRole('button', { name: 'ENG' }).at(-1));
+  expect(screen.getByLabelText('Team note').value).toBe('Giữ nguyên Review CV');
+  expect(location.search).toContain('stage=Interview');
+  expect(location.search).toContain('role=ta_manager');
+  await click('Close');
+  await click('VIE');
+  unmount();
+  history.replaceState({}, '', '/');
+  render(React.createElement(App));
+  expect(document.documentElement.lang).toBe('vi');
+  expect(screen.getByRole('heading', { name: 'Quản lý tuyển dụng', level: 1 })).toBeTruthy();
+});
+it('offers a bilingual overview for all seven personas', async () => {
+  render(React.createElement(App));
+  for (const id of [
+    'member',
+    'super_admin',
+    'ceo',
+    'cpo',
+    'recruiter',
+    'hiring_manager',
+    'ta_manager',
+  ]) {
+    await role(id);
+    const h = screen.getByRole('heading', { level: 1 }).textContent;
+    await click('VIE');
+    expect(screen.getByLabelText('Vai trò thử nghiệm').value).toBe(id);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).not.toBe(h);
+    await click('ENG');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(h);
+  }
+});
+it('keeps interviews searchable across calendar and list and isolates sample room creation', async () => {
+  history.replaceState({}, '', '/interviews');
+  render(React.createElement(App));
+  await click('Calendar');
+  await userEvent.type(screen.getByLabelText('Search interviews'), 'Alex');
+  expect(screen.getByRole('table')).toBeTruthy();
+  await click('Next month');
+  await click('Today');
+  await click('List');
+  expect(screen.getByDisplayValue('Alex')).toBeTruthy();
+  await click('Reset');
+  await click('Schedule interview');
+  await userEvent.selectOptions(screen.getByLabelText('Meeting platform'), 'teams');
+  await click('Save sample interview');
+  expect(screen.getAllByText(/Microsoft Teams/).length).toBeGreaterThan(0);
+  expect(screen.queryByRole('link', { name: 'Join room' })).toBeNull();
+});
+it('keeps scheduling out of member scope', async () => {
+  history.replaceState({}, '', '/interviews?role=member&lang=vi&view=calendar');
+  render(React.createElement(App));
+  expect(screen.getByRole('table')).toBeTruthy();
+  expect(screen.queryByText('Đặt lịch phỏng vấn')).toBeNull();
+});
+it('combines reports with overview and opens the recruitment breakdown', async () => {
+  render(React.createElement(App));
+  expect(screen.queryByRole('button', { name: 'Reports' })).toBeNull();
+  await userEvent.click(document.querySelector('.dashboardTabs button'));
+  await click('Hiring results');
+  expect(screen.getByText('Recruitment by source')).toBeTruthy();
+  await click('Staffing forecast');
+  expect(screen.getByText('Demand forecast')).toBeTruthy();
+});
+it('opens the selected half hour and returns a reusable local room', async () => {
+  history.replaceState({}, '', `/interviews?view=calendar&day=${date(2)}`);
+  const app = render(React.createElement(App));
+  await click(`${date(2)} 11:30`);
+  expect(screen.getByLabelText('Local time').value).toBe(`${date(2)}T11:30`);
+  await click('Save sample interview');
+  const link = screen.getByLabelText('Room link').value;
+  expect(new URL(link).origin).toBe(location.origin);
+  app.unmount();
+  history.replaceState({}, '', link);
+  render(React.createElement(App));
+  await click('Join simulation');
+  await click('Leave room');
+  expect(screen.getByText('Join simulation')).toBeTruthy();
+});
+it('keeps a room stable on reschedule, then invalidates it on cancellation', async () => {
+  history.replaceState({}, '', '/interviews?lang=en');
+  const view = render(React.createElement(App));
+  await click('Schedule interview');
+  await click('Save sample interview');
+  const link = screen.getByLabelText('Room link').value;
+  await click('View interview');
+  await userEvent.selectOptions(screen.getByLabelText('Outcome'), 'reschedule');
+  const input = screen.getByLabelText('Local time');
+  await userEvent.clear(input);
+  await userEvent.type(input, `${date(9)}T13:30`);
+  await click('Save outcome');
+  expect(screen.getByLabelText('Room link').value).toBe(link);
+  expect(new URL(location.href).searchParams.get('day')).toBe(date(9));
+  await click('View interview');
+  await userEvent.selectOptions(screen.getByLabelText('Outcome'), 'cancel');
+  await userEvent.type(screen.getByLabelText('Reason'), 'Unavailable');
+  await click('Save outcome');
+  view.unmount();
+  history.replaceState({}, '', link);
+  render(React.createElement(App));
+  expect(screen.queryByText('Join simulation')).toBeNull();
+  expect(screen.getByText(/This interview has ended/)).toBeTruthy();
+});
+it('lists rejected candidates when drilling into the full source total', async () => {
+  history.replaceState({}, '', '/reports?lang=en');
+  render(React.createElement(App));
+  const total = seed().candidates.filter((c) => c.stage !== 'Pool').length;
+  await click(`All sources, All, ${total}`);
+  expect(screen.getAllByRole('row').length).toBe(total + 1);
+});
+it('preserves the application window on drilldown and return', async () => {
+  history.replaceState({}, '', '/?section=hiring&lang=en');
+  render(React.createElement(App));
+  await userEvent.selectOptions(screen.getByLabelText('Application period'), '7');
+  await click('All sources, All, 4');
+  expect(screen.getAllByRole('row').length).toBe(5);
+  await click('Back to hiring results');
+  expect(screen.getByLabelText('Application period').value).toBe('7');
+});
+it('limits interview creation across seven calendar roles', () => {
+  for (const id of [
+    'member',
+    'super_admin',
+    'ceo',
+    'cpo',
+    'recruiter',
+    'hiring_manager',
+    'ta_manager',
+  ]) {
+    history.replaceState({}, '', `/interviews?view=calendar&role=${id}&lang=en`);
+    const view = render(React.createElement(App));
+    expect(!!screen.queryByText('Schedule interview')).toBe(
+      ['ta_manager', 'super_admin', 'recruiter'].includes(id),
+    );
+    view.unmount();
+  }
+});
+
+it('keeps forecast totals, approval counts and vacancy facts readable without inline dots in either language', async () => {
+  for (const lang of ['vi', 'en']) {
+    history.replaceState({}, '', `/?lang=${lang}&role=ta_manager&section=capacity`);
+    const view = render(React.createElement(App));
+    const caption = view.container.querySelector('.caption');
+    expect(caption.textContent).not.toContain('Tính lũy kế');
+    expect(view.container.querySelector('.breakdown summary').textContent).not.toMatch(/[·•]/);
+    const toggle = screen.getByLabelText(
+      lang === 'vi' ? 'Tính cả người chờ dự án' : 'Include bench',
+    );
+    const before = caption.textContent;
+    await userEvent.click(toggle);
+    expect(caption.textContent).not.toEqual(before);
+    view.unmount();
+    history.replaceState({}, '', `/positions?modal=job&id=j1&lang=${lang}&role=ta_manager`);
+    const job = render(React.createElement(App));
+    expect(job.container.querySelector('.jobFacts').textContent).toContain('AVIA');
+    expect(job.container.querySelector('dialog').textContent).not.toMatch(/[·•]/);
+    job.unmount();
+  }
+});
+
+it('formats old log and note prefixes without changing punctuation inside a manually written note', async () => {
+  const db = seed();
+  db.log.push({ id: 'old', role: 'CPO', msg: 'Progress saved · AVIA' });
+  db.candidates[0].notes = ['Recruiter · AWS · Go'];
+  db.candidates[0].cards = { p0: { scores: [{ evidence: 'Alpha' }, { evidence: 'Beta' }] } };
+  db.candidates[0].feedback = 'Alpha · Beta';
+  db.candidates[0].status = 'completed';
+  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
+  history.replaceState({}, '', '/settings?role=super_admin&lang=vi');
+  const view = render(React.createElement(App));
+  expect(view.container.textContent).not.toContain(' · ');
+  view.unmount();
+  history.replaceState({}, '', '/candidates?modal=candidate&id=c0&role=ta_manager&lang=en');
+  const profile = render(React.createElement(App));
+  expect(profile.container.textContent).toContain('AWS · Go');
+  expect(profile.container.textContent).not.toContain('Recruiter · ');
+  profile.unmount();
+  history.replaceState(
+    {},
+    '',
+    '/interviews?modal=interview&appointment=c0&id=c0&role=ta_manager&lang=en',
+  );
+  const meeting = render(React.createElement(App));
+  expect(meeting.container.textContent).not.toContain('Alpha · Beta');
+  expect(JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates[0].notes[0]).toBe(
+    'Recruiter · AWS · Go',
+  );
+});

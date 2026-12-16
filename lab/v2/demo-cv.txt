@@ -1,0 +1,7 @@
+Họ tên: Nguyễn Minh Demo
+Email: minh.demo@example.test
+Ngày sinh: 12/08/1995
+Cấp bậc: Senior
+Số năm kinh nghiệm: 6
+Kỹ năng: Go, Kubernetes, AWS
+Ngoại ngữ: English B2

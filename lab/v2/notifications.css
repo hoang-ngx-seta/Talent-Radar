@@ -1,0 +1,280 @@
+dialog.bellPanel {
+  position: fixed;
+  inset: var(--bell-top, 56px) var(--bell-right, 14px) auto auto;
+  margin: 0;
+  padding: 0;
+  width: min(446px, calc(100vw - 20px));
+  height: fit-content;
+  max-height: min(660px, calc(100dvh - var(--bell-top, 56px) - 12px));
+  overflow: hidden;
+  background: white;
+  border: 1px solid #dce1e9;
+  border-radius: 15px;
+  box-shadow:
+    0 16px 50px #1b2a4524,
+    0 3px 9px #1620380a;
+  color: #192333;
+  font-size: 14px;
+}
+dialog.bellPanel[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.bellPanel::backdrop {
+  background: #1426470a;
+  backdrop-filter: none;
+}
+.bellPanel :is(h2, h3, small) {
+  margin: 0;
+}
+.bellPanel button {
+  border: 0;
+  background: transparent;
+  height: auto;
+  padding: 0;
+  border-radius: 6px;
+}
+.bellPanel svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
+  flex: none;
+}
+.bellHead,
+.bellActions,
+.bellTabs,
+.bellGroup h3,
+.bellSettings label,
+.bellItem,
+.bellOpen,
+.bellCopy small,
+.bellPanel .bellMore {
+  display: flex;
+  align-items: center;
+}
+.bellHead {
+  padding: 16px 15px 6px 20px;
+  gap: 9px;
+}
+.bellHead h2 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+}
+.bellTotal {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 21px;
+  min-width: 21px;
+  text-align: center;
+  padding: 0 6px;
+  color: #264d94;
+  background: #edf3ff;
+  border-radius: 20px;
+}
+.bellActions {
+  margin-left: auto;
+  gap: 2px;
+}
+.bellActions button,
+.bellPanel button.bellRead,
+.bellGlyph {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: #566479;
+}
+.bellActions button:hover,
+.bellActions button[aria-expanded='true'],
+.bellRead:hover,
+.bellPanel .bellMore:hover {
+  background: #edf1f8;
+}
+.bellHidden {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.bellSettings {
+  padding: 12px 20px;
+  background: #f6f8fb;
+  font-size: 13px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.bellSettings label {
+  gap: 9px;
+}
+.bellTabs {
+  gap: 22px;
+  border-bottom: 1px solid #e3e7ed;
+  padding: 0 20px;
+}
+.bellTabs button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  padding: 10px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #5c6879;
+}
+.bellTabs button[aria-pressed='true'] {
+  border-color: #315eb2;
+  color: #264fa5;
+  font-weight: 600;
+}
+.bellFeed {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 0 0 10px;
+}
+.bellGroup h3 {
+  padding: 14px 20px 4px;
+  font-size: 13px;
+  gap: 8px;
+  font-weight: 600;
+  color: #45536a;
+  letter-spacing: 0;
+}
+.bellGroup h3 span {
+  font-weight: 400;
+  color: #657386;
+}
+.bellGroup + .bellGroup {
+  border-top: 1px solid #e9ecf1;
+  margin-top: 4px;
+}
+.bellItem {
+  position: relative;
+}
+.bellItem:hover,
+.bellItem:focus-within {
+  background: #f7f9fc;
+}
+.bellPanel .bellOpen {
+  width: 100%;
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: 12px 46px 12px 20px;
+  text-align: left;
+  gap: 12px;
+  white-space: normal;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.bellGlyph {
+  border-radius: 50%;
+  background: #edf2fa;
+  color: #426297;
+  flex: none;
+}
+.bellGroup[data-urgency='0'] .bellGlyph {
+  background: #fdf0e9;
+  color: #a34b27;
+}
+.bellGroup[data-urgency='0'] h3 {
+  color: #9a4223;
+}
+.bellGroup[data-urgency='4'] .bellGlyph,
+.bellItem[data-read='true'] .bellGlyph {
+  background: #f1f3f6;
+  color: #69788b;
+}
+.bellCopy {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: #47566a;
+  overflow-wrap: anywhere;
+}
+.bellCopy strong {
+  font-size: 14px;
+  color: #182332;
+  font-weight: 600;
+}
+.bellItem[data-read='true'] strong {
+  font-weight: 450;
+  color: #495667;
+}
+.bellCopy small {
+  font-size: 12px;
+  color: #627086;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.bellCopy time {
+  font-variant-numeric: tabular-nums;
+}
+.bellPanel button.bellRead {
+  position: absolute;
+  right: 10px;
+  top: 9px;
+}
+.bellRead i {
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: #3364c6;
+}
+.bellRead i + svg,
+.bellItem[data-read='true']:not(:hover, :focus-within) .bellRead svg {
+  display: none;
+}
+.bellRead:is(:hover, :focus-visible) i {
+  display: none;
+}
+.bellRead:is(:hover, :focus-visible) i + svg {
+  display: block;
+}
+.bellPanel .bellMore {
+  padding: 7px 10px;
+  margin: 0 auto;
+  color: #2956a4;
+  font-size: 13px;
+  gap: 6px;
+}
+.bellMore[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.bellEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  color: #506079;
+}
+.bellEmpty svg {
+  width: 30px;
+  height: 30px;
+  color: #79899e;
+}
+@media (hover: none) {
+  .bellItem[data-read='true']:not(:hover, :focus-within) .bellRead svg {
+    display: block;
+    color: #8794a5;
+  }
+}
+@media (max-width: 400px) {
+  .bellHead {
+    padding-inline: 14px 8px;
+  }
+  .bellTabs {
+    gap: 15px;
+    padding-inline: 14px;
+  }
+  .bellPanel .bellOpen {
+    padding-left: 14px;
+    gap: 9px;
+  }
+  .bellHead h2 {
+    font-size: 18px;
+  }
+}
