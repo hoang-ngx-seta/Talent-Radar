@@ -1028,6 +1028,7 @@ const vi = {
   'Due date': 'Thời hạn',
   Coverage: 'Mức đáp ứng',
   Unfilled: 'Còn trống',
+  'Filled / needed': 'Đã tuyển / Cần',
   Applicants: 'Ứng viên',
   Status: 'Trạng thái',
   Hired: 'Đã tuyển',

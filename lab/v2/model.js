@@ -27,6 +27,11 @@ export const fmt = (d) =>
         month: 'short',
       })
     : 'No date';
+export const dueLabel = (d) => {
+  if (!d) return '—';
+  const [y, m, day] = d.slice(0, 10).split('-');
+  return y === String(new Date().getFullYear()) ? `${day}/${m}` : `${day}/${m}/${y.slice(2)}`;
+};
 export const split = (s) => [
   ...new Set(
     s

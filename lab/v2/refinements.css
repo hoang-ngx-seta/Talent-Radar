@@ -413,3 +413,7 @@ dialog:has(.candidateHead) {
   background: #e7f5f0;
   color: #14624e;
 }
+
+.nowrap {
+  white-space: nowrap;
+}

@@ -32,7 +32,6 @@ import {
   Layout,
   Mobility,
   Profile,
-  Shortfall,
   Verification,
 } from './Flows.jsx';
 import { Applicant, IntakeSettings } from './Intake.jsx';
@@ -110,6 +109,7 @@ import {
   available,
   coverage,
   date,
+  dueLabel,
   eligible,
   gap,
   matchedSkills,
@@ -1607,28 +1607,26 @@ function Outlook({
 }
 
 function JobTable({ rows, open, candidates, page, route }) {
-  const { tr, fmt } = useLanguage();
+  const { tr } = useLanguage();
   return (
     <Table
-      head={['Position', 'Due date', 'Coverage', 'Unfilled', 'Applicants', 'Status']}
+      head={['Position', 'Project', 'Due date', 'Filled / needed', 'Applicants', 'Recruiter', 'Status']}
       rows={rows.map((j) => [
         j.id,
-        <>
-          <strong>{j.title}</strong>
-          <small>
-            {j.client} {j.requestGroup && '#' + j.requestGroup.slice(0, 8)}
-          </small>
-        </>,
-        fmt(j.due),
+        <strong key="title">{j.title}</strong>,
+        j.client,
+        <span key="due" className="nowrap">
+          {dueLabel(j.due)}
+        </span>,
         <div key="meter" className="line">
           <Meter a={j.filled} b={j.options?.length || 0} c={j.missing ?? gap(j)} />
           <span>
             {j.filled}/{j.qty}
           </span>
         </div>,
-        gap(j),
         candidates.filter((c) => c.job === j.id && !['Hired', 'Pool', 'Rejected'].includes(c.stage))
           .length,
+        j.owner || '—',
         <Tag key="status">
           {j.gate !== 'Approved'
             ? {
@@ -2103,7 +2101,6 @@ function Content(d) {
     return (
       <section className="panel tablepanel">
         {page === 'demand' && !live && d.hm && <ReleaseTasks d={d} />}
-        {page === 'demand' && d.create && <Shortfall d={d} />}
         <div className="tools">
           {page === 'positions' && <Layout d={d} />}
           {query('Find a position or account')}

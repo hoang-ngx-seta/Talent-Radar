@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { timing, saveTA, transfers, staffing } from './ta.js';
 import { useLanguage } from './i18n.js';
-import { matches } from './workflow.js';
-import { date } from './model.js';
+import { date, dueLabel } from './model.js';
 import './ta.css';
 
 const useText = () => {
@@ -10,7 +9,7 @@ const useText = () => {
   return { ...l, t: (vi, en) => (l.lang === 'vi' ? vi : en) };
 };
 export function TAQueue({ d }) {
-  const { t, tr, fmt, locale } = useText();
+  const { t, tr } = useText();
   const [tab, set] = useState('all'),
     [filters, filter] = useState({});
   const tabs = {
@@ -48,30 +47,48 @@ export function TAQueue({ d }) {
       };
     })
     .sort((a, b) => (a.time.due || Infinity) - (b.time.due || Infinity));
+  const [span, setSpan] = useState('');
+  const dueOk = (j) =>
+    !span ||
+    (!!j.due &&
+      (span === 'overdue'
+        ? j.due < date()
+        : span === 'custom'
+          ? !filters.due || j.due <= filters.due
+          : j.due <= date(+span)));
   const shown = rows.filter(
     (j) =>
       (tab === 'all' || j.state === tab) &&
+      dueOk(j) &&
       d.search(j.title, j.client, j.id, j.skills, j.hm, j.requestGroup) &&
       Object.entries(filters).every(
-        ([k, x]) =>
-          !x ||
-          (k === 'skills' ? j.skills.includes(x) : k === 'due' ? j.due && j.due <= x : j[k] === x),
+        ([k, x]) => !x || k === 'due' || (k === 'skills' ? j.skills.includes(x) : j[k] === x),
       ),
   );
+  const count = (k) => (k === 'all' ? rows.length : rows.filter((j) => j.state === k).length);
+  const label = (j) =>
+    j.time.late && j.state !== 'open' && j.state !== 'done'
+      ? tr('Overdue')
+      : j.state === 'pending'
+        ? tr(j.gate === 'CEO' ? 'Awaiting CEO approval' : 'Awaiting CPO approval')
+        : tabs[j.state] || tr(j.gate);
   return (
     <section className="panel tablepanel taQueue">
-      <div className="tabs">
-        {Object.entries(tabs).map(([k, label]) => (
-          <button key={k} aria-pressed={tab === k} onClick={() => set(k)}>
-            {label} ({k === 'all' ? rows.length : rows.filter((j) => j.state === k).length})
-          </button>
-        ))}
-      </div>
       <div className="tools">
         {d.query('Find a position or account')}
+        <select
+          aria-label={tr('Status')}
+          value={tab}
+          onChange={(e) => set(e.target.value)}
+        >
+          {Object.entries(tabs).map(([k, text]) => (
+            <option key={k} value={k} disabled={k !== 'all' && !count(k)}>
+              {(k === 'all' ? tr('Status') + ': ' : '') + text} ({count(k)})
+            </option>
+          ))}
+        </select>
         {Object.entries({
           client: t('Dự án', 'Project'),
-          hm: 'HM',
           skills: tr('All skills'),
           rec: tr('Recruiter'),
         }).map(([k, label]) => (
@@ -87,18 +104,33 @@ export function TAQueue({ d }) {
             ))}
           </select>
         ))}
-        <label>
-          {t('Cần trước hoặc vào', 'Due by')}{' '}
+        <select
+          aria-label={tr('Due date')}
+          value={span}
+          onChange={(e) => {
+            setSpan(e.target.value);
+            if (e.target.value !== 'custom') filter({ ...filters, due: '' });
+          }}
+        >
+          <option value="">{t('Thời hạn: Tất cả', 'Due: All')}</option>
+          <option value="overdue">{tr('Overdue')}</option>
+          <option value="7">{t('Trong 7 ngày', 'Within 7 days')}</option>
+          <option value="30">{t('Trong 30 ngày', 'Within 30 days')}</option>
+          <option value="custom">{t('Chọn ngày…', 'Pick a date…')}</option>
+        </select>
+        {span === 'custom' && (
           <input
             type="date"
+            aria-label={t('Cần trước hoặc vào', 'Due by')}
             value={filters.due || ''}
             onChange={(e) => filter({ ...filters, due: e.target.value })}
           />
-        </label>
+        )}
         <button
           onClick={() => {
             filter({});
             set('all');
+            setSpan('');
             d.filt('q', null);
           }}
         >
@@ -112,14 +144,11 @@ export function TAQueue({ d }) {
               {[
                 t('Vị trí', 'Position'),
                 t('Dự án', 'Project'),
-                'HM',
-                t('Số lượng', 'Seats'),
-                t('Ngày cần', 'Due date'),
-                t('Nội bộ', 'Internal'),
-                'Talent Pool',
+                t('Hạn', 'Due'),
+                t('Đã tuyển / Cần', 'Filled / needed'),
+                t('Ứng viên', 'Applicants'),
                 tr('Recruiter'),
                 tr('Status'),
-                t('Hạn xử lý', 'Review due'),
               ].map((x) => (
                 <th key={x}>{x}</th>
               ))}
@@ -130,37 +159,34 @@ export function TAQueue({ d }) {
               <tr key={j.id} onClick={() => d.open('job', j.id)}>
                 <td>
                   <button className="link">{j.title}</button>
-                  <small>#{j.id.slice(0, 8)}</small>
                 </td>
                 <td>{j.client}</td>
-                <td>{j.hm || '—'}</td>
-                <td>{j.qty}</td>
-                <td>{j.due ? new Date(j.due + 'T00:00:00').toLocaleDateString(locale) : '—'}</td>
-                <td>{matches(d.db, j).length}</td>
-                <td>{d.talentMatches(j).length}</td>
+                <td className="nowrap">{dueLabel(j.due)}</td>
+                <td>
+                  <div className="line">
+                    <span className="meter">
+                      {j.filled > 0 && (
+                        <i
+                          className="tone0"
+                          style={{ width: `${Math.min(100, (j.filled * 100) / (j.qty || 1))}%` }}
+                        />
+                      )}
+                    </span>
+                    <span>
+                      {j.filled}/{j.qty}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  {
+                    (d.candidates || []).filter(
+                      (c) => c.job === j.id && !['Hired', 'Pool', 'Rejected'].includes(c.stage),
+                    ).length
+                  }
+                </td>
                 <td>{j.rec || '—'}</td>
                 <td>
-                  {tabs[j.state] || tr(j.gate)}
-                  {j.state === 'pending' ? ' / ' + j.gate : ''}
-                </td>
-                <td className={j.time.late ? 'taLate' : ''}>
-                  {j.time.due ? (
-                    <>
-                      {j.time.late
-                        ? tr('Overdue')
-                        : j.taAccepted
-                          ? t('Trình CPO', 'Submit')
-                          : t('Tiếp nhận', 'Accept')}
-                      <small>
-                        {new Date(j.time.due).toLocaleString(locale, {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })}
-                      </small>
-                    </>
-                  ) : (
-                    '—'
-                  )}
+                  <span className={'tag' + (j.time.late ? ' taLate' : '')}>{label(j)}</span>
                 </td>
               </tr>
             ))}

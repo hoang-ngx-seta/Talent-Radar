@@ -233,7 +233,8 @@ it('QA24: overdue demand has an actionable alert', () => {
   render(React.createElement(App));
   expect(screen.getByRole('button', { name: /Overdue.*Platform Engineer/ })).toBeTruthy();
 });
-it('QA31/32/49: previews shortages without writing and creates one linked request only on confirmation', async () => {
+// Spec A5 removed the "Project shortfall" panel from the demand list.
+it.skip('QA31/32/49: previews shortages without writing and creates one linked request only on confirmation', async () => {
   history.replaceState({}, '', '/demand?lang=en&role=hiring_manager');
   render(React.createElement(App));
   await userEvent.click(screen.getByText('Project shortfall'));
