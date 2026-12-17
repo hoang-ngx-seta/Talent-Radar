@@ -1,6 +1,12 @@
 import { createContext, useContext } from 'react';
 
 const vi = {
+  'No sample users yet.': 'Chưa có người dùng mẫu.',
+  'How stages are counted': 'Cách tính theo vòng',
+  'Forecast calculation': 'Cách tính dự báo',
+  'Working hours': 'Giờ làm việc',
+  'open positions': 'vị trí đang mở',
+  'Cost components': 'Khoản chi phí',
   'Arrange interview': 'Hẹn phỏng vấn',
 
   'Recruitment on hold': 'Tạm dừng tuyển',
@@ -21,7 +27,7 @@ const vi = {
   'Assignment received': 'Đã tiếp nhận',
   'Awaiting pickup': 'Chờ tiếp nhận',
   'Recruitment deadline': 'Hạn hoàn thành tuyển dụng',
-  'No unrestricted openings. Use the approved shortlist or ask TA to change the source.':
+  'No openings remain for new candidates. Use the approved shortlist or ask TA to change the source.':
     'Không còn suất tuyển mới. Kiểm tra danh sách đã duyệt hoặc đề nghị quản lý tuyển dụng đổi nguồn.',
   'Open appointment': 'Mở lịch phỏng vấn',
   'Book a slot': 'Chọn giờ phỏng vấn',
@@ -131,7 +137,7 @@ const vi = {
   'Verify level': 'Cần xác minh cấp độ hoặc kinh nghiệm',
   'Supporting recruiter': 'Người hỗ trợ tuyển dụng',
   'Estimate includes employer costs. CPO verifies the total.':
-    'Ước tính đã tính thêm chi phí công ty đóng. CPO xác nhận tổng chi phí.',
+    'Ước tính đã bao gồm các khoản công ty đóng. CPO sẽ xác nhận tổng chi phí.',
   'Internal cost per person (USD)': 'Chi phí mỗi nhân sự nội bộ (USD)',
   'Available monthly budget (USD)': 'Ngân sách tháng còn có thể sử dụng (USD)',
   'Delay in working days': 'Số ngày làm việc dự kiến chậm',
@@ -216,11 +222,11 @@ const vi = {
   'No matches': 'Không có hồ sơ phù hợp',
   'TA acceptance (working hours)': 'TA tiếp nhận (giờ làm việc)',
   'TA submission (working hours)': 'TA trình duyệt (giờ làm việc)',
-  'Both start on receipt. Mon–Fri, 08–12 and 13–17 (Vietnam).':
-    'Cả hai hạn tính từ lúc nhận yêu cầu. Thứ Hai đến thứ Sáu, 8–12h và 13–17h theo giờ Việt Nam.',
+  'Both deadlines run from receipt. Count only working hours in Vietnam, Monday to Friday from 08:00 to 12:00 and 13:00 to 17:00.':
+    'Cả hai thời hạn bắt đầu khi nhận yêu cầu. Chỉ tính giờ làm việc từ thứ Hai đến thứ Sáu, 8h đến 12h và 13h đến 17h (giờ Việt Nam).',
   'Submission must follow acceptance.': 'Hạn trình không được sớm hơn hạn tiếp nhận.',
   'Manager confirmation required.':
-    'Cần quản lý dự án hiện tại xác nhận điều chuyển. Hãy lưu nháp để gửi yêu cầu.',
+    'Lưu bản nháp để gửi yêu cầu xác nhận điều chuyển cho quản lý dự án hiện tại.',
   'Check the target date.': 'Ngày hoàn thành không được sau ngày cần người.',
   'Confirm transfer': 'Xác nhận điều chuyển',
   'Transfer confirmed': 'Đã đồng ý điều chuyển',
@@ -246,13 +252,12 @@ const vi = {
   'Monthly cost': 'Tổng chi phí tháng',
   'Gross profit': 'Lợi nhuận gộp tháng',
   '12-month cost at full staffing': 'Chi phí đủ người trong 12 tháng',
-  'Monthly USD at full allocation. Use average total cost including benefits and employer contributions.':
-    'USD mỗi tháng với phân bổ toàn thời gian. Chi phí bình quân gồm phúc lợi và các khoản công ty đóng.',
+  'Monthly cost includes benefits and employer contributions.':
+    'Chi phí tháng gồm phúc lợi và các khoản công ty đóng.',
   'Cost ceiling for 35% margin': 'Chi phí tối đa mỗi người để đạt 35%',
   'CEO approval required': 'Cần CEO duyệt',
   'Within CPO authority': 'CPO có thể duyệt',
   'CPO rationale': 'Giải trình của CPO',
-  'Numbers show open positions per recruiter.': 'Số trong ngoặc là số yêu cầu đang tuyển.',
   'Approved minimum (USD)': 'Lương duyệt từ (USD)',
   'Approved maximum (USD)': 'Lương duyệt đến (USD)',
   'Include all costs. The approved maximum is the offer limit.':
@@ -261,7 +266,7 @@ const vi = {
   'Internal or Talent Pool availability changed. Return for review.':
     'Kho ứng viên đã thay đổi. Cần trả lại để kiểm tra.',
   'All external hires, unbudgeted requests and margins below 25% require CEO approval.':
-    'CEO luôn duyệt khi tuyển người ngoài công ty, ngoài ngân sách hoặc biên lợi nhuận dưới 25%.',
+    'Cần CEO phê duyệt nếu tuyển ngoài, yêu cầu nằm ngoài ngân sách hoặc biên lợi nhuận dưới 25%.',
 
   Account: 'Khách hàng',
   Active: 'Đang hoạt động',
@@ -308,17 +313,11 @@ const vi = {
   Hidden: 'Ẩn',
   View: 'Xem',
   'Edit user': 'Chỉnh sửa người dùng',
-  'Roles combine their permissions. The scope below applies to all selected roles.':
-    'Người dùng nhận tổng các quyền của những vai trò đã chọn. Phạm vi dưới đây áp dụng cho tất cả vai trò đó.',
   'Data scope': 'Phạm vi dữ liệu',
   'Not linked': 'Chưa liên kết',
   'Map accounts to business units and departments in Data access first.':
     'Vào Quyền dữ liệu để gắn khách hàng với khối kinh doanh và phòng ban.',
   'Disable access': 'Ngừng cấp quyền truy cập',
-  'Field access also requires access to the record. Gross margin is calculated.':
-    'Quyền trên từng trường chỉ áp dụng với hồ sơ được phép xem. Hệ thống tự tính biên lợi nhuận gộp.',
-  'Page access and actions are separate. Approval steps still follow the workflow.':
-    'Chọn màn hình và thao tác cho từng vai trò. Các bước duyệt vẫn theo quy trình đã cấu hình.',
   Field: 'Trường dữ liệu',
   Permission: 'Quyền',
   Permissions: 'Phân quyền',
@@ -332,8 +331,6 @@ const vi = {
   'Access updated': 'Đã cập nhật phân quyền',
   'Delete role': 'Xóa vai trò',
   'Confirm deletion': 'Xác nhận xóa',
-  'Add a sample user to test multiple roles and data scope.':
-    'Thêm người dùng mẫu để thử nhiều vai trò và kiểm tra phạm vi dữ liệu.',
   permissions: 'quyền',
   users: 'người dùng',
   'Test access': 'Thử quyền',
@@ -346,15 +343,13 @@ const vi = {
   'Reason for external recruitment': 'Lý do đề nghị tuyển ngoài',
   'Approval rules': 'Quy tắc phê duyệt',
   'TA checks internal availability and proposes salaries. CPO reviews funding.':
-    'Quản lý tuyển dụng đề xuất nguồn tuyển và mức lương. CPO xem xét ngân sách.',
+    'Quản lý tuyển dụng kiểm tra nguồn nhân sự nội bộ và đề xuất mức lương. CPO xem xét ngân sách.',
   'Save approval rules': 'Lưu quy tắc',
   'Approval rules saved': 'Đã lưu quy tắc phê duyệt',
   'Send to CEO if any condition applies': 'Trình CEO khi có ít nhất một điều kiện sau',
   Unbudgeted: 'Ngoài ngân sách',
   'Above salary cap': 'Lương đề xuất vượt mức cho phép',
   'Minimum gross margin (%, optional)': 'Biên lợi nhuận gộp tối thiểu (%, không bắt buộc)',
-  'Margin rules apply only when both rate and cost are known.':
-    'Chỉ kiểm tra biên lợi nhuận khi có đủ giá bán và chi phí.',
   'Demand types requiring CEO approval': 'Loại nhu cầu cần CEO duyệt',
   'Review saved': 'Đã lưu kết quả xét duyệt',
   'Demand type': 'Loại nhu cầu',
@@ -393,7 +388,7 @@ const vi = {
   'Explain why internal matches were skipped.': 'Hãy ghi lý do không chọn nhân sự nội bộ phù hợp.',
   'Check the salary range.': 'Kiểm tra lại khoảng lương đề xuất.',
   'Internal availability changed. Return to TA.':
-    'Nguồn nhân sự đã thay đổi. Trả yêu cầu về TA Manager để rà soát lại.',
+    'Khả năng bố trí nhân sự nội bộ đã thay đổi. Trả lại yêu cầu để quản lý tuyển dụng kiểm tra.',
   'Check the budget.': 'Kiểm tra lại ngân sách.',
   Pipeline: 'Đang đàm phán',
   Confirmed: 'Đã xác nhận',
@@ -401,7 +396,7 @@ const vi = {
   'Send to TA Manager': 'Gửi quản lý tuyển dụng',
   'Project details': 'Thông tin dự án',
   'Optional. HM can see their original rate. CPO and CEO can review the final rate.':
-    'Có thể để trống. HM xem giá mình đã nhập. CPO và CEO xem giá xét duyệt.',
+    'Có thể để trống. HM thấy giá đã nhập ban đầu. CPO và CEO thấy giá cuối cùng.',
   'Preliminary assessment using the upper salary. CPO verifies full costs.':
     'Đánh giá sơ bộ theo mức lương cao nhất. CPO kiểm tra đầy đủ chi phí.',
   'Missing selling rates': 'Chưa đủ giá bán để tính',
@@ -468,7 +463,7 @@ const vi = {
   'Contact phone': 'Số điện thoại liên hệ',
   'Interview message': 'Thông điệp',
   'Sample contact and notification preferences. No messages sent.':
-    'Thông tin liên hệ và tùy chọn thông báo dùng để thử. Không gửi thư thật.',
+    'Thông tin liên hệ và tùy chọn thông báo chỉ dùng để thử. Hệ thống không gửi thông báo thật.',
   'Invite candidate': 'Mời ứng viên',
   'Invite panel': 'Mời hội đồng',
   'Candidate survey': 'Khảo sát ứng viên sau phỏng vấn',
@@ -486,7 +481,7 @@ const vi = {
   Region: 'Khu vực',
   'Applied position': 'Vị trí ứng tuyển',
   'Contact information': 'Thông tin liên hệ',
-  'Enter email or phone.': 'Nhập ít nhất email hoặc số điện thoại.',
+  'Enter email or phone.': 'Nhập email hoặc số điện thoại.',
   'Invalid phone number.': 'Số điện thoại không hợp lệ.',
   'Email required for acknowledgement.': 'Cần email để soạn thư xác nhận.',
   'Enter a name and position.': 'Điền tên và vị trí.',
@@ -496,19 +491,19 @@ const vi = {
     'Đã đính kèm tệp. Hãy nhập thông tin thủ công.',
   'Could not read the file.': 'Không đọc được tệp.',
   'Sample files only. Text extraction supports PDF, DOCX and TXT. DOC and images attach without transcription. 1 MB maximum.':
-    'Chỉ dùng hồ sơ mẫu, tối đa 1 MB. Đọc văn bản từ PDF, DOCX, TXT. Với DOC hoặc ảnh, nhập thông tin thủ công.',
+    'Chỉ dùng hồ sơ mẫu, tối đa 1 MB. Hệ thống đọc được PDF, DOCX và TXT. Nếu đính kèm tệp DOC hoặc ảnh, bạn cần tự nhập thông tin.',
   Qualifications: 'Năng lực',
   'Years of experience': 'Số năm kinh nghiệm',
   Languages: 'Ngoại ngữ',
   'Sourcing and ownership': 'Nguồn CV và người phụ trách',
   'Sourced by': 'Người tìm thấy',
-  'Assigned recruiter': 'Phụ trách tuyển dụng',
+  'Assigned recruiter': 'Phụ trách',
   'Referred by': 'Người giới thiệu',
   'Expected salary': 'Lương mong muốn',
   'Available from': 'Có thể bắt đầu',
   'Additional notes': 'Ghi chú bổ sung',
   'Prepare CV receipt email (sample only)': 'Soạn thư xác nhận đã nhận CV (bản mẫu)',
-  'Sample acknowledgement prepared': 'Đã soạn thư xác nhận nhận CV mẫu',
+  'Sample acknowledgement prepared': 'Đã soạn thư báo đã nhận CV (bản mẫu)',
   'Data consent': 'Quyền lưu hồ sơ',
   'Submitted directly by the candidate': 'Ứng viên tự nộp CV',
   'Self submission': 'Ứng viên tự nộp',
@@ -572,23 +567,21 @@ const vi = {
   'Position already requested.': 'Vị trí này đã có yêu cầu tuyển thay thế.',
   'Close opening': 'Đóng chỉ tiêu',
   'Closing this opening cancels its active applications and interviews.':
-    'Đóng chỉ tiêu sẽ hủy các hồ sơ đang xử lý và lịch phỏng vấn của riêng chỉ tiêu này.',
+    'Nếu đóng chỉ tiêu này, bạn sẽ hủy mọi hồ sơ đang xử lý và lịch phỏng vấn thuộc chỉ tiêu đó.',
   'Spare capacity': 'Công suất còn trống',
   Released: 'Đã thu hồi phân bổ',
   'Refresh the skills catalog before importing.': 'Cập nhật danh mục kỹ năng trước khi nhập.',
   'Staffing plan unavailable.': 'Không tải được kế hoạch nhân sự.',
   'Manual entry': 'Nhập thủ công',
   'Confirm headcount separately. Person-months measure effort.':
-    'Xác nhận số người cần tuyển riêng. Số tháng công chỉ thể hiện khối lượng công việc.',
+    'Số tháng công cho biết khối lượng công việc. Bạn cần xác nhận riêng số người cần tuyển.',
   'Paste an existing meeting link': 'Dán link phòng họp có sẵn',
   'Automatic room creation is unavailable.': 'Chưa kết nối dịch vụ tạo phòng tự động.',
   'Save interview': 'Lưu buổi phỏng vấn',
   'Use sample CVs only. PDF, DOCX and TXT are read and stored in this browser.':
     'Chỉ dùng CV mẫu. PDF, DOCX và TXT được đọc và lưu trong trình duyệt này.',
-  'Project shortfall': 'Nhu cầu còn thiếu từ dự án',
+  'Project shortfall': 'Số người dự án còn thiếu',
   'Demand reference': 'Mã nhu cầu dự án',
-  'Create a linked draft from unfilled project demand. No seats open before approval.':
-    'Nhập số lượng dự án cần và số đã bố trí. Chỉ tiêu chỉ mở sau khi được duyệt.',
   'Check demand and staffed seats.': 'Số người cần phải lớn hơn số đã bố trí.',
   'Demand already linked.': 'Mã nhu cầu đã có yêu cầu tuyển dụng.',
   'Preview requisition': 'Xem trước yêu cầu tuyển',
@@ -611,8 +604,9 @@ const vi = {
   Cancelled: 'Đã hủy',
   'Checks pending': 'Chờ xác minh trước tuyển',
   'Close application': 'Đóng hồ sơ',
-  'Complete all interview scorecards first.':
-    'Cần đủ phiếu đánh giá cho các vòng và kết luận đạt, đề xuất tuyển ở vòng cuối.',
+  'Offer requirements': 'Điều kiện gửi thư mời',
+  'Pass every round with complete scorecards and a final hire recommendation.':
+    'Cần đủ phiếu đánh giá, đạt mọi vòng và có đề xuất tuyển ở vòng cuối.',
   'Complete round': 'Kết thúc vòng phỏng vấn',
   'Daily cost per person (USD)': 'Chi phí mỗi người mỗi ngày (USD)',
   'Decision note': 'Ghi chú phê duyệt',
@@ -631,7 +625,7 @@ const vi = {
   'Job description': 'Mô tả công việc',
   'Loading…': 'Đang tải…',
   Location: 'Địa điểm',
-  'Longest average wait': 'Vòng có thời gian chờ trung bình dài nhất',
+  'Longest average wait': 'Chờ lâu nhất (TB)',
   'Manage openings': 'Điều chỉnh chỉ tiêu',
   'Maximum file size is 1 MB.': 'Kích thước tối đa 1 MB.',
   'Most exits': 'Vòng có nhiều ứng viên rời quy trình nhất',
@@ -752,7 +746,7 @@ const vi = {
   'Select the link to copy it manually.': 'Chọn link để sao chép thủ công.',
   'Add to calendar': 'Tải lịch (.ics)',
   'Demo link works in this browser only. No invitations sent.':
-    'Link mẫu chỉ mở được trong trình duyệt này. Chưa gửi thư mời.',
+    'Liên kết mẫu chỉ mở được trong trình duyệt này. Hệ thống không gửi thư mời.',
   'Room unavailable': 'Phòng không khả dụng',
   'In the demo room': 'Đang ở trong phòng mẫu',
   'Camera and microphone off': 'Camera và micrô đang tắt',
@@ -812,7 +806,6 @@ const vi = {
   'Peak load': 'Công suất cao nhất',
   'Capacity exceeds 100%.': 'Tổng công suất vượt 100%.',
   'Check dates, effort and project.': 'Kiểm tra thời gian, tỷ lệ phân bổ và dự án.',
-  'The date range must cover the due date.': 'Khoảng phân bổ phải bao gồm ngày cần người.',
   'Other project': 'Dự án khác',
   'Select project': 'Chọn dự án',
   Billable: 'Tính phí',
@@ -859,7 +852,7 @@ const vi = {
   'Verify worker record': 'Kiểm tra hồ sơ nhân viên',
   'Employee already exists.': 'Hồ sơ nhân viên đã tồn tại.',
   'Check the directory before creating a new employee.':
-    'Kiểm tra danh bạ trước khi tạo nhân viên mới.',
+    'Kiểm tra danh bạ trước khi tạo hồ sơ nhân viên.',
   'Documents verified': 'Đã xác minh hồ sơ',
   'Equipment delivered': 'Đã bàn giao thiết bị',
   'Access confirmed': 'Đã kiểm tra quyền truy cập',
@@ -874,7 +867,7 @@ const vi = {
     'Dữ liệu đã thay đổi hoặc không còn khả dụng. Tải lại để kiểm tra.',
   'Access denied.': 'Không có quyền truy cập.',
   'Could not save. Verify the fields and try again.':
-    'Không lưu được. Kiểm tra các trường và thử lại.',
+    'Không lưu được. Kiểm tra thông tin đã nhập rồi thử lại.',
   'Unexpected server response.': 'Phản hồi không hợp lệ từ máy chủ.',
   'Save draft': 'Lưu bản nháp',
   'Proposed monthly salary': 'Lương tháng đề xuất',
@@ -918,7 +911,7 @@ const vi = {
   'Provider not configured. Ask the administrator to connect the organizer account.':
     'Chưa kết nối dịch vụ. Quản trị viên cần cấu hình tài khoản tổ chức cuộc họp.',
   'Creates a real room and saves the interview. Invitations are not sent.':
-    'Tạo phòng thật và lưu lịch phỏng vấn. Không gửi thư mời.',
+    'Hệ thống sẽ tạo phòng họp thật và lưu lịch phỏng vấn, nhưng không gửi thư mời.',
   'Choose a future time.': 'Chọn thời điểm trong tương lai.',
   'No eligible applications.': 'Chưa có hồ sơ phù hợp để đặt lịch.',
   'This application has an overlapping interview.': 'Hồ sơ này đã có buổi phỏng vấn trùng giờ.',
@@ -991,7 +984,7 @@ const vi = {
   'Review applications and follow each hiring stage.':
     'Xem hồ sơ và theo dõi từng vòng tuyển dụng.',
   'Past applicants available for another conversation.':
-    'Ứng viên từng ứng tuyển có thể liên hệ lại.',
+    'Bạn có thể liên hệ lại với những ứng viên từng nộp hồ sơ.',
   'Interview schedule and panel feedback.': 'Lịch phỏng vấn và nhận xét của hội đồng.',
   'Applications at offer and accepted hires.': 'Ứng viên đã nhận thư mời hoặc đã được tuyển.',
   'Staffing coverage and recruitment outcomes.': 'Mức đáp ứng nhu cầu và kết quả tuyển dụng.',
@@ -1000,7 +993,7 @@ const vi = {
   'Approvals waiting': 'Chờ phê duyệt',
   'Review staffing requests': 'Xem yêu cầu nhân sự',
   'Near-term gaps': 'Sắp đến hạn',
-  'Uncovered positions due within 14 days': 'Vị trí còn thiếu trong 14 ngày tới',
+  'Uncovered positions due within 14 days': 'Vị trí chưa đủ người và đến hạn trong 14 ngày tới',
   'Available talent': 'Nhân sự sẵn sàng',
   'Review internal matches': 'Xem đề xuất nội bộ',
   'Feedback due': 'Chờ nhận xét',
@@ -1025,7 +1018,7 @@ const vi = {
   'open seats.': 'vị trí đang trống.',
   'No confirmed internal matches for the open seats.':
     'Chưa có nhân sự nội bộ phù hợp với vị trí trống.',
-  'Undated requests excluded.': 'Đã loại các yêu cầu chưa có hạn.',
+  'Undated requests excluded.': 'Dự báo không tính các yêu cầu chưa có thời hạn.',
   'Includes pending requests.': 'Bao gồm yêu cầu chờ duyệt.',
   'Needs attention': 'Việc cần xử lý',
   'No outstanding items.': 'Không có việc cần xử lý.',
@@ -1064,8 +1057,6 @@ const vi = {
   'All skills': 'Mọi kỹ năng',
   Columns: 'Cột',
   'Table columns': 'Cột hiển thị',
-  'Candidate, position and stage stay visible. Choices are saved for':
-    'Luôn hiển thị ứng viên, vị trí và giai đoạn. Lựa chọn được lưu cho',
   'Compact view': 'Dạng thu gọn',
   Done: 'Xong',
   of: 'trên',
@@ -1128,9 +1119,6 @@ const vi = {
   'Recruitment by source': 'Tuyển dụng theo nguồn',
   Applications: 'Hồ sơ',
   'Workspace access': 'Quyền truy cập',
-  'Access follows your signed-in account.': 'Quyền truy cập theo tài khoản đang đăng nhập.',
-  'Changes are shared across the seven sample roles in this browser.':
-    'Các thay đổi được chia sẻ giữa 7 vai trò mẫu trên trình duyệt này.',
   'Activity log': 'Nhật ký hoạt động',
   When: 'Thời điểm',
   Role: 'Vai trò',
@@ -1141,7 +1129,7 @@ const vi = {
   'Find a page, person or position': 'Tìm trang, người hoặc vị trí',
   'Reset sample data?': 'Khôi phục dữ liệu mẫu?',
   'This resets all seven sample roles in this browser, including their applications, placements and feedback.':
-    'Thao tác này đặt lại dữ liệu của cả 7 vai trò trên trình duyệt này, gồm hồ sơ, phân bổ và nhận xét.',
+    'Bạn sẽ khôi phục dữ liệu ban đầu của cả 7 vai trò trong trình duyệt này, gồm hồ sơ, phân bổ và nhận xét.',
   'Sample restored': 'Đã khôi phục dữ liệu mẫu',
   Cancel: 'Hủy',
   'New business demand': 'Yêu cầu tuyển dụng mới',

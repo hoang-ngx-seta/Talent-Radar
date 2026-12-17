@@ -88,12 +88,13 @@ export function Alignment({ j, db, staff, pool, f, draft, cpo, t, l, flags }) {
           </tbody>
         </table>
       </div>
-      <small>
-        {t(
-          'USD mỗi người mỗi tháng. Ứng viên Talent Pool vẫn cần xác nhận nhận việc.',
-          'USD per person per month. Talent Pool candidates still need to accept an offer.',
-        )}
-      </small>
+      <details className="metricHelp">
+        <summary>{t('Đơn vị và điều kiện', 'Units and terms')}</summary>
+        <p>{t(
+          'Lương và giá bán tính bằng USD/người/tháng. Ứng viên Talent Pool vẫn cần đồng ý nhận việc.',
+          'Pay and rates are in USD per person per month. Talent Pool candidates still need to accept an offer.',
+        )}</p>
+      </details>
       {payExceptions.length > 0 && (
         <p className="taLate">
           {t('Lương TA đề xuất nằm ngoài khoảng CPO duyệt cho ', 'TA pay outside CPO range for ')}
@@ -153,8 +154,8 @@ export function Outlook({ f, draft, t, l, cpo, patch, db }) {
       {f.internal > 0 && f.outside > 0 && !draft.internalCost && (
         <p>
           {t(
-            'Chưa có chi phí nội bộ riêng. Tạm tính theo chi phí người mới.',
-            'Internal cost is estimated at the new hire cost until specified.',
+            'Chưa có chi phí riêng cho nhân sự nội bộ nên tạm tính theo chi phí của một nhân viên mới.',
+            'Until you enter a separate cost for internal staff, the estimate uses the cost per new hire.',
           )}
         </p>
       )}
@@ -223,7 +224,7 @@ export function Outlook({ f, draft, t, l, cpo, patch, db }) {
       {x.breakEven != null && (
         <small>
           {t(
-            'Giá bán mỗi người mỗi tháng tính phí, dựa trên chi phí cả kỳ.',
+            'Giá bán dựa trên chi phí cả kỳ, quy đổi theo từng người và từng tháng tính phí.',
             'Per person per billed month, based on full-term cost.',
           )}
         </small>

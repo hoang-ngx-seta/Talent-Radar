@@ -84,8 +84,6 @@
   font-size: 12px;
 }
 .biScroll button,
-.biRisk button,
-.biBars button,
 .biStage {
   border: none;
   box-shadow: none;
@@ -98,41 +96,11 @@
   align-items: center;
   gap: 5px;
 }
-.biScroll button:hover,
-.biRisk button:hover {
+.biScroll button:hover {
   text-decoration: underline;
 }
-.biRisk button {
-  margin-right: 10px;
-}
-.biStage:hover,
-.biBars button:hover {
+.biStage:hover {
   background: var(--selected);
-}
-.biBars {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  margin-top: 18px;
-  height: 185px;
-  background: repeating-linear-gradient(to top, transparent 0 43px, var(--line) 43px 44px);
-}
-.biBars button {
-  flex: 1;
-  flex-direction: column;
-  justify-content: flex-end;
-  font-size: 12px;
-  color: var(--secondary);
-}
-.biBars i {
-  background: #b5c6d8;
-  width: 72%;
-  max-width: 38px;
-  border-radius: 3px 3px 0 0;
-}
-.biBars button[aria-pressed='true'] i,
-.biBars button:hover i {
-  background: var(--accent);
 }
 .biStage {
   display: grid;
@@ -205,10 +173,6 @@ dialog.biDialog {
   .biMeta span {
     margin-left: 0;
   }
-  .biBars button,
-  .biBars small {
-    font-size: 10px;
-  }
   .biStage {
     gap: 4px;
   }
@@ -239,38 +203,11 @@ dialog.biDialog {
 .bi .biScroll td:first-child {
   min-width: 110px;
 }
-.bi .biBars button {
-  min-width: 0;
-  padding: 0;
-}
-.biBars strong {
-  font-size: clamp(10px, 0.84vw, 13px);
-}
-@media (max-width: 600px) {
-  .biBars {
-    min-width: 355px;
-  }
-  .bi .biPair .panel:has(.biBars) {
-    overflow-x: auto;
-  }
-}
-
 .biStage.projectBar {
   grid-template-columns: minmax(85px, 1fr) 1.7fr auto 44px;
 }
-.biStage.projectBar i,
-.slaBar {
+.biStage.projectBar i {
   background: repeating-linear-gradient(135deg, #eef1f5 0 4px, #dde4ec 4px 6px);
-}
-.slaBar {
-  margin: 18px 0 10px;
-  border-radius: 3px;
-  overflow: hidden;
-}
-.slaBar i {
-  display: block;
-  background: #526e92;
-  height: 12px;
 }
 .slaChart .biWide {
   grid-template-columns: 1.6fr 1fr 24px;
@@ -342,9 +279,6 @@ dialog.biDialog {
 }
 .slaChart .biWide[aria-pressed='true'] {
   background: var(--selected);
-}
-.slaChart .slaBar i {
-  background: #ac7950;
 }
 .biScroll td,
 .biScroll th {

@@ -447,8 +447,8 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
       )}
       <small>
         {t(
-          'Chọn số vị trí để xem chi tiết. Duyệt một phương án sẽ đóng các lựa chọn khác.',
-          'Select a seat count for details. Approving one plan closes the other options.',
+          'Duyệt phương án này sẽ đóng các phương án còn lại.',
+          'Approving one plan closes the other options.',
         )}
       </small>
       <div className="caseNote">

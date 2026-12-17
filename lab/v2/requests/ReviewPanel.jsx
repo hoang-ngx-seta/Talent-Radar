@@ -42,25 +42,25 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
               : r.state === 'declined'
                 ? l.tr('Transfer declined')
                 : t(
-                    'Cần xác nhận từ quản lý hiện tại. Lưu nháp để gửi yêu cầu.',
-                    'Current manager confirmation needed. Save the draft to request it.',
+                    'Lưu nháp để gửi yêu cầu xác nhận điều chuyển cho quản lý hiện tại.',
+                    'Save the draft to ask the current manager to confirm the transfer.',
                   )}
           </p>
         ))}
         {outside > 0 && app && (
           <details className="taTeam">
-            <summary>{t('Tìm nguồn trước phê duyệt', 'Pre-approval sourcing')}</summary>
+            <summary>{t('Tìm ứng viên trước khi duyệt', 'Pre-approval sourcing')}</summary>
             <p>
               {t(
-                'Chỉ lập danh sách sơ bộ. Chưa được gửi offer hoặc cam kết tuyển dụng.',
-                'Research only. No offers or hiring commitments.',
+                'Bạn có thể lập danh sách sơ bộ. Chờ phê duyệt trước khi gửi thư mời nhận việc hoặc cam kết tuyển dụng.',
+                'You can draw up a shortlist now. Wait for approval before making an offer or committing to a hire.',
               )}
             </p>
             <Research {...{ db, t, v, patch }} />
             {field(
               'scout',
               t(
-                'Danh sách sơ bộ và ghi chú cho recruiter',
+                'Danh sách sơ bộ và ghi chú cho chuyên viên tuyển dụng',
                 'Prospects and notes for the recruiter',
               ),
               'area',
@@ -73,8 +73,8 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
         <Sources {...{ t, j, v }} />
         <small>
           {t(
-            'Người nội bộ được phân bổ toàn thời gian từ ngày yêu cầu khi duyệt.',
-            'Internal staff are fully allocated on approval from the requested date.',
+            'Sau khi yêu cầu được duyệt, nhân sự nội bộ sẽ làm toàn thời gian cho dự án từ ngày cần người.',
+            'Once approved, internal assignments run full time from the requested start date.',
           )}
         </small>
         {check('reviewed', t('Đã rà soát nguồn lực nội bộ', 'Internal availability reviewed'), {

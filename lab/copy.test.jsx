@@ -1,4 +1,5 @@
 import { fireEvent, render } from '@testing-library/react';
+import { permitted, roles as accounts } from './ui-audit/catalog.mjs';
 import React from 'react';
 import { expect, it, vi } from 'vitest';
 import { App } from './v2/main.jsx';
@@ -88,6 +89,42 @@ it('audits sample navigation, dialogs, empty states and language variants', () =
     }
   }
 }, 60000);
+
+it('TC3 keeps report calculations on demand and respects page access in both languages', () => {
+  localStorage.clear();
+  for (const role of accounts) {
+    for (const lang of ['vi', 'en']) {
+      for (const section of ['capacity', 'hiring']) {
+        const query = 'section=' + section;
+        history.replaceState({}, '', '/overview?' + new URLSearchParams({ role, lang, section }));
+        const view = render(<App />);
+        const root = view.container;
+        const context = [role, lang, section].join('/');
+        expect(root.textContent, context).not.toMatch(
+          /Nếu chưa điều chuyển nội bộ|positions need staffing before|hires from|Đã tuyển \d+ người từ|nếu điều chuyển được/,
+        );
+        const help = [...root.querySelectorAll('.metricHelp')].find((el) =>
+          /Cách tính dự báo|Forecast calculation|Cách tính theo vòng|How stages are counted/.test(el.querySelector('summary').textContent),
+        );
+        expect(Boolean(help), context).toBe(permitted(role, query));
+        if (help) {
+          expect(help.open).toBe(false);
+          fireEvent.click(help.querySelector('summary'));
+          expect(help.open).toBe(true);
+          expect(help.querySelector('p').textContent).toMatch(/FTE|Hồ sơ cũ|Stage entry/);
+        }
+        view.unmount();
+      }
+      history.replaceState({}, '', '/settings?' + new URLSearchParams({ role, lang }));
+      const settings = render(<App />);
+      expect(settings.container.textContent).not.toMatch(
+        /Cả 7 vai trò mẫu|Changes are shared across|Page access and actions|Cấp quyền xem màn hình/,
+      );
+      expect(Boolean(settings.container.querySelector('[name="margin"]')), role).toBe(role === 'super_admin');
+      settings.unmount();
+    }
+  }
+}, 30000);
 
 it('matches tab counts to the current search and distinguishes empty results', () => {
   history.replaceState({}, '', '/candidates?lang=vi&q=Alex');

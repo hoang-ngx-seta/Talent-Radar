@@ -1,5 +1,6 @@
 import { normalizedRate, historyEntry } from './evaluation.js';
 import { freeSources } from './seats.js';
+import { flushSync } from 'react-dom';
 import React, { useState } from 'react';
 import demoCV from './demo-cv.txt?url';
 import demoJD from './demo-jd.txt?url';
@@ -129,7 +130,8 @@ function Contacts({ db }) {
   );
 }
 export function Applicant({ d, targets }) {
-  const { tr } = useLanguage(),
+  const { tr, lang } = useLanguage(),
+    [part, selectPart] = useState(0),
     [file, pick] = useState(null),
     [busy, wait] = useState(false),
     [error, fail] = useState(''),
@@ -189,22 +191,63 @@ export function Applicant({ d, targets }) {
   const checkContact = () => warn(exists(Object.fromEntries(new FormData(form.current))));
   const exists = (v) => d.db.candidates.some((c) => c.job === v.job && samePerson(c, v));
   return (
-    <div className="intakeWrap">
+    <div
+      className="intakeWrap applicantBuilder"
+      onInvalidCapture={(e) => {
+        if (
+          form.current.querySelector('input:invalid,select:invalid,textarea:invalid') !== e.target
+        ) {
+          e.preventDefault();
+          return;
+        }
+        flushSync(() => selectPart(Number(e.target.closest('[data-part]').dataset.part)));
+      }}
+    >
       <Action
+        className="jdBuilder"
+        footer={(message, locked) => (
+          <footer className="jdFoot">
+            {message && <span role="alert">{message}</span>}
+            {part > 0 && (
+              <button type="button" onClick={() => selectPart(part - 1)}>
+                {tr('Previous')}
+              </button>
+            )}
+            {part < 2 ? (
+              <button
+                type="button"
+                className="primary"
+                key="next"
+                onClick={() => selectPart(part + 1)}
+              >
+                {tr('Next')}
+              </button>
+            ) : (
+              <button type="submit" className="primary" key="save" disabled={locked}>
+                {tr('Add to pipeline')}
+              </button>
+            )}
+          </footer>
+        )}
         formRef={form}
         disabled={busy}
         label="Add to pipeline"
         run={(v, fd) => {
-          if (!file) throw Error('Attach a CV before saving.');
-          if (!v.name.trim() || !v.position.trim()) throw Error('Enter a name and position.');
-          if (!v.email && !v.phone.trim()) throw Error('Enter email or phone.');
+          const profileError = (message) => {
+            selectPart(0);
+            throw Error(message);
+          };
+          if (!file) profileError('Attach a CV before saving.');
+          if (!v.name.trim() || !v.position.trim()) profileError('Enter a name and position.');
+          if (!v.email && !v.phone.trim()) profileError('Enter email or phone.');
           if (
             v.phone &&
             (!/^\+?[\d .()-]+$/.test(v.phone) || !/^\d{7,15}$/.test(v.phone.replace(/\D/g, '')))
-          )
-            throw Error('Invalid phone number.');
-          if (v.receipt && !v.email) throw Error('Email required for acknowledgement.');
-          if (exists(v)) throw Error('Application already exists.');
+          ) {
+            profileError('Invalid phone number.');
+          }
+          if (v.receipt && !v.email) profileError('Email required for acknowledgement.');
+          if (exists(v)) profileError('Application already exists.');
           const id = crypto.randomUUID(),
             events = ['Application received'];
           if (v.receipt) events.unshift('Sample acknowledgement prepared');
@@ -241,153 +284,201 @@ export function Applicant({ d, targets }) {
           );
         }}
       >
-        <Group title="Candidate CV">
-          <a href={demoCV} download="demo-cv.txt">
-            {tr('Download sample CV')}
-          </a>
-          <small>
-            {tr(
-              'Sample files only. Text extraction supports PDF, DOCX and TXT. DOC and images attach without transcription. 1 MB maximum.',
-            )}
-          </small>
-          <input
-            required
-            aria-label="CV"
-            type="file"
-            accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg"
-            disabled={busy}
-            onChange={(e) => read(e.target.files[0])}
-          />
-          {busy && <small>{tr('Loading…')}</small>}
-          {error && <p role="alert">{tr(error)}</p>}
-          <label>
-            {tr('Position')}
-            <select
-              name="job"
-              value={job.id}
-              onChange={(e) => {
-                choose(targets.find((j) => j.id === e.target.value));
-                warn(false);
-              }}
-            >
-              {targets.map((j) => (
-                <option key={j.id} value={j.id}>
-                  {j.title} ({j.client})
-                </option>
-              ))}
-            </select>
-          </label>
-          {job.sources && (
-            <label>
-              {tr('Opening')}
-              <select required name="seat">
-                {freeSources(job, 'open').map((k) => (
-                  <option key={k} value={k}>
-                    #{k} {job.offerBands?.find((b) => b.seat === k)?.high} USD
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <div className="workpair">
-            <Field name="position" key={job.id} label="Applied position" defaultValue={job.title} />
-            <Field name="name" label="Candidate name" />
-          </div>
-        </Group>
-        <Group title="Contact information">
-          <small>{tr('Enter email or phone.')}</small>
-          <div className="workpair">
-            <Field label="Email" name="email" type="email" required={false} onBlur={checkContact} />
-            <Field label="Phone" name="phone" type="tel" required={false} onBlur={checkContact} />
-          </div>
-          {duplicate && <p role="alert">{tr('Application already exists.')}</p>}
-          <City key={revision} />
-          <div className="workpair">
-            <Field
-              label="Date of birth"
-              name="birthday"
-              type="date"
-              max={date()}
-              required={false}
-            />
-            <Field label="Gender" name="gender" required={false} />
-          </div>
-          <Contacts key={`contacts-${revision}`} db={d.db} />
-        </Group>
-        <Group title="Qualifications">
-          <div className="workpair">
-            <Choice
-              name="seniority"
-              label="Seniority"
-              items={choices(d.db, 'Seniority')}
-              defaultValue=""
-            />
-            <Field
-              name="years"
-              label="Years of experience"
-              type="number"
-              min={0}
-              step="any"
-              required={false}
-            />
-          </div>
-          <Field name="skills" label="Skills, separated by commas" required={false} />
-          <Field name="languages" label="Languages" required={false} />
-        </Group>
-        <Group title="Sourcing and ownership">
-          <div className="workpair">
-            <Choice label="Sourced by" name="finder" items={team(d.db)} optional />
-            <Choice
-              label="Assigned recruiter"
-              name="owner"
-              items={[job.owner]}
-              defaultValue={job.owner}
-              key={job.id}
-            />
-          </div>
-          <div className="workpair">
-            <Choice label="Source" name="source" items={choices(d.db, 'Source')} defaultValue="" />
-            <Field label="Referred by" name="referrer" required={false} />
-          </div>
-          <div className="workpair">
-            <Field label="Source spend (USD)" name="cost" type="number" min="0" defaultValue="0" />
-            {d.access.field('expected') === 2 && (
-              <Field label="Expected salary" name="expected" required={false} />
-            )}
-          </div>
-          <Field label="Available from" name="available" type="date" required={false} />
-          <Texts data={{}} labels={{ extraNote: 'Additional notes' }} />
-          <label className="row">
-            <input type="checkbox" name="receipt" />
-            {tr('Prepare CV receipt email (sample only)')}
-          </label>
-        </Group>
-        <Group title="Data consent">
-          <label className="row">
-            <input type="checkbox" checked={consent} onChange={(e) => grant(e.target.checked)} />
-            {tr('Submitted directly by the candidate')}
-          </label>
-          <small>
-            {tr(
-              consent
-                ? 'Consent recorded on save.'
-                : 'Pending consent. Interview scheduling is blocked.',
-            )}
-          </small>
-          <Field
-            name="retainUntil"
-            type="date"
-            min={date()}
-            label="Retention deadline"
-            required={false}
-          />
-          {file && (
-            <label key={file.name} className="row">
-              <input required type="checkbox" />
-              {tr('I reviewed the extracted fields.')}
-            </label>
-          )}
-        </Group>
+        <div className="requestTabs">
+          {(lang === 'vi'
+            ? ['Hồ sơ', 'Năng lực', 'Nguồn & lưu hồ sơ']
+            : ['Profile', 'Qualifications', 'Source & consent']
+          ).map((label, i) => (
+            <button type="button" key={i} aria-pressed={part === i} onClick={() => selectPart(i)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="jdBody">
+          <section data-part="0" hidden={part !== 0}>
+            <Group title="Candidate CV">
+              <a href={demoCV} download="demo-cv.txt">
+                {tr('Download sample CV')}
+              </a>
+              <small>
+                {lang === 'vi' ? 'Chỉ dùng CV mẫu / Tối đa 1 MB' : 'Sample CV only / 1 MB max'}
+              </small>
+              <input
+                required
+                aria-label="CV"
+                type="file"
+                accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg"
+                disabled={busy}
+                onChange={(e) => read(e.target.files[0])}
+              />
+              {busy && <small>{tr('Loading…')}</small>}
+              {error && <p role="alert">{tr(error)}</p>}
+              <label>
+                {tr('Position')}
+                <select
+                  name="job"
+                  value={job.id}
+                  onChange={(e) => {
+                    choose(targets.find((j) => j.id === e.target.value));
+                    warn(false);
+                  }}
+                >
+                  {targets.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.title} ({j.client})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {job.sources && (
+                <label>
+                  {tr('Opening')}
+                  <select required name="seat">
+                    {freeSources(job, 'open').map((k) => (
+                      <option key={k} value={k}>
+                        #{k} {job.offerBands?.find((b) => b.seat === k)?.high} USD
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <div className="workpair">
+                <Field
+                  name="position"
+                  key={job.id}
+                  label="Applied position"
+                  defaultValue={job.title}
+                />
+                <Field name="name" label="Candidate name" />
+              </div>
+            </Group>
+            <Group title="Contact information">
+              <small>{tr('Enter email or phone.')}</small>
+              <div className="workpair">
+                <Field
+                  label="Email"
+                  name="email"
+                  type="email"
+                  required={false}
+                  onBlur={checkContact}
+                />
+                <Field
+                  label="Phone"
+                  name="phone"
+                  type="tel"
+                  required={false}
+                  onBlur={checkContact}
+                />
+              </div>
+              {duplicate && <p role="alert">{tr('Application already exists.')}</p>}
+              <City key={revision} />
+              <div className="workpair">
+                <Field
+                  label="Date of birth"
+                  name="birthday"
+                  type="date"
+                  max={date()}
+                  required={false}
+                />
+                <Field label="Gender" name="gender" required={false} />
+              </div>
+              <Contacts key={`contacts-${revision}`} db={d.db} />
+            </Group>
+          </section>
+          <section data-part="1" hidden={part !== 1}>
+            <Group title="Qualifications">
+              <div className="workpair">
+                <Choice
+                  name="seniority"
+                  label="Seniority"
+                  items={choices(d.db, 'Seniority')}
+                  defaultValue=""
+                />
+                <Field
+                  name="years"
+                  label="Years of experience"
+                  type="number"
+                  min={0}
+                  step="any"
+                  required={false}
+                />
+              </div>
+              <Field name="skills" label="Skills, separated by commas" required={false} />
+              <Field name="languages" label="Languages" required={false} />
+            </Group>
+          </section>
+          <section data-part="2" hidden={part !== 2}>
+            <Group title="Sourcing and ownership">
+              <div className="workpair">
+                <Choice label="Sourced by" name="finder" items={team(d.db)} optional />
+                <Choice
+                  label="Assigned recruiter"
+                  name="owner"
+                  items={[job.owner]}
+                  defaultValue={job.owner}
+                  key={job.id}
+                />
+              </div>
+              <div className="workpair">
+                <Choice
+                  label="Source"
+                  name="source"
+                  items={choices(d.db, 'Source')}
+                  defaultValue=""
+                />
+                <Field label="Referred by" name="referrer" required={false} />
+              </div>
+              <div className="workpair">
+                <Field
+                  label="Source spend (USD)"
+                  name="cost"
+                  type="number"
+                  min="0"
+                  defaultValue="0"
+                />
+                {d.access.field('expected') === 2 && (
+                  <Field label="Expected salary" name="expected" required={false} />
+                )}
+              </div>
+              <Field label="Available from" name="available" type="date" required={false} />
+              <Texts data={{}} labels={{ extraNote: 'Additional notes' }} />
+              <label className="row">
+                <input type="checkbox" name="receipt" />
+                {tr('Prepare CV receipt email (sample only)')}
+              </label>
+            </Group>
+            <Group title="Data consent">
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => grant(e.target.checked)}
+                />
+                {tr('Submitted directly by the candidate')}
+              </label>
+              <small>
+                {tr(
+                  consent
+                    ? 'Consent recorded on save.'
+                    : 'Pending consent. Interview scheduling is blocked.',
+                )}
+              </small>
+              <Field
+                name="retainUntil"
+                type="date"
+                min={date()}
+                label="Retention deadline"
+                required={false}
+              />
+              {file && (
+                <label key={file.name} className="row">
+                  <input required type="checkbox" />
+                  {tr('I reviewed the extracted fields.')}
+                </label>
+              )}
+            </Group>
+          </section>
+        </div>
       </Action>
     </div>
   );
@@ -641,13 +732,9 @@ export function RequestForm({ d, original }) {
           );
         }}
       >
-        <p className="formGuide">
-          {tr(
-            proxy
-              ? 'The hiring manager must confirm this request before recruitment reviews it.'
-              : 'TA checks internal availability and proposes salaries. CPO reviews funding.',
-          )}
-        </p>
+        {proxy && (
+          <p>{tr('The hiring manager must confirm this request before recruitment reviews it.')}</p>
+        )}
         <Group title="Hiring request">
           {proxy && (
             <label>

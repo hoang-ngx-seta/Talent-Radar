@@ -41,7 +41,7 @@ for (const role of [
 }
 it('changes cohort, drills into archive, switches off simulation and opens the real record', () => {
   const v = visit('ta_manager');
-  fireEvent.click(v.querySelector('.biBars button'));
+  fireEvent.click(v.querySelector('.trendLine button'));
   expect(v.querySelector('.monthScope select').value).toBe('-11');
   fireEvent.click(v.querySelector('.biStage:not(.biWide)'));
   expect(v.querySelector('dialog').textContent).toContain('BI-');
@@ -50,7 +50,7 @@ it('changes cohort, drills into archive, switches off simulation and opens the r
   expect(v.querySelector('.biStage:not(.biWide) b').textContent).toBe('0');
   fireEvent.change(v.querySelector('.monthScope select'), { target: { value: '0' } });
   fireEvent.change(v.querySelector('[data-filter=project]'), { target: { value: 'Aeris' } });
-  expect(v.querySelector('.biRisk').textContent).not.toContain('Product Designer');
+  expect(v.querySelector('.openRoles').textContent).not.toContain('Product Designer');
   fireEvent.change(v.querySelector('.monthScope select'), {
     target: { value: date().slice(8) <= '03' ? '-1' : '0' },
   });
@@ -123,21 +123,19 @@ it('switches the trend metric and opens the filtered position', () => {
   fireEvent.change(v.querySelector('select[aria-label="Trend metric"]'), {
     target: { value: '3' },
   });
-  expect(v.querySelector('.biBars').textContent).toContain('%');
+  expect(v.querySelector('.trendLine').textContent).toContain('%');
   fireEvent.click(v.querySelector('.biWide'));
   expect(v.querySelector('[data-filter=project]').value).toBeTruthy();
-  fireEvent.click(
-    v.querySelector('.biRisk button') ||
-      v.querySelectorAll('table')[1].querySelector('tbody button'),
-  );
+  fireEvent.click(v.querySelector('.openRoles tbody button'));
   expect(location.search).toContain('modal=job');
 });
 it('places staffing, SLA and selected KPI inside the charts and keeps drill-down', () => {
   const v = visit('hiring_manager');
   expect(v.querySelector('.biScore,.biStrip,.biMetrics')).toBeNull();
-  expect(v.querySelector('.coverageChart p').textContent).toContain('2/5');
+  expect(v.querySelector('.projectBar').textContent).toContain('2/5');
   expect(v.querySelector('.projectBar').textContent).toContain('40%');
-  expect(v.querySelector('.slaChart p').textContent).toMatch(/\/1/);
+  expect(v.querySelector('.coverageChart p, .slaChart p')).toBeNull();
+  expect(v.querySelector('.trendLine svg')).toBeTruthy();
   fireEvent.change(v.querySelector('[aria-label="Trend metric"]'), { target: { value: '3' } });
   fireEvent.click(v.querySelector('.trendCaption button'));
   expect(v.querySelector('dialog').getAttribute('aria-label')).toBe('Offer acceptance');

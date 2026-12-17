@@ -80,7 +80,7 @@ export function Handoff({ d, j }) {
       {gap(j) >= 1 && !sourceCapacity(j) && (
         <small>
           {tr(
-            'No unrestricted openings. Use the approved shortlist or ask TA to change the source.',
+            'No openings remain for new candidates. Use the approved shortlist or ask TA to change the source.',
           )}
         </small>
       )}
@@ -122,7 +122,7 @@ export function Journey({ d, c, j }) {
             c.history?.findLast((e) => e.stage === k)?.at ||
             (k === c.stage ? c.since : k === 'New' ? c.applied : null);
           return (
-            <li key={k} aria-current={c.stage === k ? 'step' : undefined}>
+            <li key={k} data-recorded={!!entry} aria-current={c.stage === k ? 'step' : undefined}>
               {tr(k)}
               <small>{entry ? fmt(entry) : '—'}</small>
             </li>

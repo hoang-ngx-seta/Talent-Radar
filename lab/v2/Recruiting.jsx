@@ -135,9 +135,6 @@ function Performance({ d, people, team, apps, jobs }) {
           </tbody>
         </table>
       </div>
-      <small>
-        {tr('Actual / monthly target. Fewer days is better. A dash means no recorded outcome.')}
-      </small>
       {team && person && (
         <div className="targetForm">
           <h3>

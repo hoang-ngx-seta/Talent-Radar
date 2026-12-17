@@ -1039,11 +1039,10 @@ export function Analytics({ d, apps, Table }) {
               </strong>
             </p>
           )}
-          <small>
-            {tr(
-              'Stage entry estimates include prior steps for older applications. Wait is measured for current applications.',
-            )}
-          </small>
+          <details className="metricHelp">
+            <summary>{tr('How stages are counted')}</summary>
+            <p>{tr('Stage entry estimates include prior steps for older applications. Wait is measured for current applications.')}</p>
+          </details>
         </div>
         <Table
           head={['Stage', 'Reached stage', 'Current', 'Average wait', 'Exits']}
@@ -1236,9 +1235,6 @@ export function Shortfall({ d }) {
   return (
     <details className="costPlan">
       <summary>{tr('Project shortfall')}</summary>
-      <p>
-        {tr('Enter the required and assigned headcounts to draft a request for the shortfall. Positions open only after approval.')}
-      </p>
       <div hidden={Boolean(draft)}>
         <Action
           label="Preview requisition"

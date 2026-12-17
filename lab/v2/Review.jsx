@@ -16,7 +16,6 @@ export function Rules({ d }) {
   return (
     <section className="flow review approvalRules">
       <h2>{tr('Approval rules')}</h2>
-      <p>{tr('TA checks internal availability and proposes salaries. CPO reviews funding.')}</p>
       <Action
         label="Save approval rules"
         run={(v, form) =>
@@ -76,7 +75,10 @@ export function Rules({ d }) {
             defaultValue={rules.taSubmit || 48}
           />
         </div>
-        <small>{tr('Both start on receipt. Mon–Fri, 08–12 and 13–17 (Vietnam).')}</small>
+        <details className="metricHelp">
+          <summary>{tr('Working hours')}</summary>
+          <p>{tr('Both deadlines run from receipt. Count only working hours in Vietnam, Monday to Friday from 08:00 to 12:00 and 13:00 to 17:00.')}</p>
+        </details>
         <fieldset className="intake">
           <legend>{tr('Recruitment alerts')}</legend>
           <div className="workpair">
@@ -109,7 +111,6 @@ export function Rules({ d }) {
           defaultValue={rules.margin == null ? '' : Math.max(25, rules.margin)}
           required={false}
         />
-        <small>{tr('Margin rules apply only when both rate and cost are known.')}</small>
         <fieldset className="intake">
           <legend>{tr('Demand types requiring CEO approval')}</legend>
           <div className="row">
@@ -340,13 +341,11 @@ export function Review({ d, j }) {
                         d.jobs.filter(
                           (y) => y.owner === x && y.gate === 'Approved' && y.filled < y.qty,
                         ).length
-                      }
-                      )
+                      }{' '}{tr('open positions')})
                     </option>
                   ))}
                 </select>
               </label>
-              <small>{tr('Numbers show open positions per recruiter.')}</small>
               <div className="workpair">
                 <Field
                   name="low"
