@@ -94,12 +94,7 @@ export function Mobility({ d }) {
                 </div>
                 <p>{m.note}</p>
                 <small>
-                  {p.project || tr('Bench')} → {j.client}{' '}
-                  <span className="metaValue">
-                    {tr('Required by')} {fmt(j.due)}
-                  </span>
-                  <br />
-                  {matchedSkills(p, j).length}/{j.skills.length} {tr('Skills')}
+                  {p.project || tr('Bench')} → {j.client}
                 </small>
                 {m.history.map((h) => (
                   <small key={h.action}>
@@ -194,12 +189,7 @@ export function Mobility({ d }) {
                     {tr(follow ? 'Following' : 'Follow')}
                   </button>
                 </div>
-                <p>
-                  {tr('Required by')} {fmt(j.due)}
-                  <br />
-                  {tr('Matches')} {matches(j)}/{j.skills.length} ({j.skills.join(', ')})
-                </p>
-                <p>{listing.description}</p>
+                {listing.description && <p>{listing.description}</p>}
                 <RecordFields
                   data={listing}
                   labels={{
@@ -1247,7 +1237,7 @@ export function Shortfall({ d }) {
     <details className="costPlan">
       <summary>{tr('Project shortfall')}</summary>
       <p>
-        {tr('Create a linked draft from unfilled project demand. No seats open before approval.')}
+        {tr('Enter the required and assigned headcounts to draft a request for the shortfall. Positions open only after approval.')}
       </p>
       <div hidden={Boolean(draft)}>
         <Action
