@@ -147,8 +147,8 @@ function prepare(d, v, t) {
     throw fieldError(
       1,
       t(
-        'Thời gian tính phí phải nằm trong thời gian phân bổ và phân bổ phải nằm trong dự án.',
-        'Billing must fall within the allocation and the allocation within the project.',
+        'Chỉ phân bổ nhân sự trong thời gian dự án diễn ra. Ngày bắt đầu và kết thúc tính phí phải nằm trong khoảng phân bổ đó.',
+        'Billing dates must fall within the assignment period. Check that the assignment also falls within the project dates.',
       ),
     );
   if (x.client === 'N/A') {

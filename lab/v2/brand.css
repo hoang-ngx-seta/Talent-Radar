@@ -24,3 +24,15 @@
   background: url("./humora.png") 16.108% 44.618% / 557.333% auto no-repeat;
   mix-blend-mode: multiply;
 }
+
+/* Frame only the lettering in the supplied 1672 × 941 artwork. */
+@media screen and (forced-colors: none) {
+  .humora-wordmark > span {
+    flex: none;
+    width: 6.85em;
+    height: 1em;
+    color: transparent;
+    background: url("./humora-wordmark.png") 77.48% 46.52% / 162.65% auto no-repeat;
+    mix-blend-mode: multiply;
+  }
+}

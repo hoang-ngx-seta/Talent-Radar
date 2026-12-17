@@ -841,7 +841,7 @@ function App() {
           />
         )}
         <aside>
-          <div className="brand humora-wordmark">HUMORA</div>
+          <div className="brand humora-wordmark"><span>HUMORA</span></div>
           <nav>
             {groups.map(
               ([name, ...items]) =>
@@ -1788,7 +1788,7 @@ function CandidateRows(d) {
         {columns && (
           <Modal title="Table columns" close={() => B(false)}>
             <p>
-              {tr('Candidate, position and stage stay visible. Choices are saved for')} {tr(d.role)}
+              {tr('The Candidate, Position and Stage columns always stay visible. Other column settings are saved for')} {tr(d.role)}
               .
             </p>
             <label className="row">
@@ -2738,7 +2738,7 @@ function Panel(d) {
         'Add candidate',
         <p>
           {tr(
-            'No unrestricted openings. Use the approved shortlist or ask TA to change the source.',
+            'No openings remain for new candidates. Use the approved shortlist or ask TA to change the source.',
           )}
         </p>,
       );

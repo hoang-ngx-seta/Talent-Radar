@@ -80,7 +80,7 @@ export function Handoff({ d, j }) {
       {gap(j) >= 1 && !sourceCapacity(j) && (
         <small>
           {tr(
-            'No unrestricted openings. Use the approved shortlist or ask TA to change the source.',
+            'No openings remain for new candidates. Use the approved shortlist or ask TA to change the source.',
           )}
         </small>
       )}

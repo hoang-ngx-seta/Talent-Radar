@@ -406,16 +406,16 @@ export function Editor({
                 {
                   [
                     t(
-                      'Gửi yêu cầu để quản lý tuyển dụng chọn nguồn ứng viên và đề xuất lương.',
-                      'The TA Manager will review sourcing and propose pay.',
+                      'Quản lý tuyển dụng sẽ chọn nguồn ứng viên và đề xuất mức lương sau khi bạn gửi yêu cầu.',
+                      'After you submit the request, the TA Manager will review sourcing options and propose a salary range.',
                     ),
                     t(
-                      'Kiểm tra người phù hợp, chọn người phụ trách tuyển ngoài nếu cần và gửi CPO duyệt ngân sách.',
-                      'Review matches, assign a recruiter if needed and send the proposal to the CPO.',
+                      'Xem danh sách người phù hợp. Nếu cần tuyển ngoài, hãy phân công người phụ trách trước khi gửi CPO duyệt ngân sách.',
+                      'Review the matches. If you need to hire externally, assign a recruiter before sending the budget proposal to the CPO.',
                     ),
                     flags.length
                       ? t(
-                          'Yêu cầu này cần CEO phê duyệt. Kiểm tra chi phí và lý do chuyển duyệt.',
+                          'Kiểm tra chi phí và lý do cần CEO phê duyệt yêu cầu này.',
                           'CEO approval is required. Review costs and the reasons for escalation.',
                         )
                       : t(
@@ -423,8 +423,8 @@ export function Editor({
                           'Check headcount and costs before approving.',
                         ),
                     t(
-                      'Chọn số người cần duyệt. Phần còn lại sẽ chuyển về CPO xem xét.',
-                      'Choose how many people to approve. The CPO reviews the remainder.',
+                      'Chọn số vị trí bạn đồng ý duyệt. CPO sẽ xem xét các vị trí còn lại.',
+                      'Choose how many positions to approve. The CPO will review the remaining positions.',
                     ),
                   ][i]
                 }
@@ -591,8 +591,8 @@ export function Editor({
             {ta && action === 'returnHM' && (
               <span>
                 {t(
-                  'Ghi rõ thay đổi JD, cấp bậc hoặc kinh nghiệm cần HM xác nhận',
-                  'Suggest JD, level or experience changes for HM to confirm',
+                  'Ghi rõ những thay đổi về mô tả công việc, cấp bậc hoặc kinh nghiệm cần quản lý bộ phận xác nhận',
+                  'List any changes to the job description, level or experience requirements for the hiring manager to confirm',
                 )}
               </span>
             )}

@@ -174,8 +174,8 @@ export function Resources({ d }) {
             </strong>
             <p>
               {t(
-                'Tính từ thứ Hai đến thứ Sáu theo phần trăm còn trống. Loại trừ thời gian giữ chỗ.',
-                'Monday to Friday, weighted by unused capacity. Reservations excluded.',
+                'Chỉ tính phần thời gian còn trống từ thứ Hai đến thứ Sáu, sau khi trừ thời gian giữ chỗ.',
+                'Free person-days count unused time on weekdays and exclude reserved time.',
               )}
             </p>
           </div>
@@ -446,7 +446,7 @@ export function CheckWindow({ d, p, j, start, end, effort, change }) {
       )}
       {locked ? (
         <p className="warning">
-          {t('Không còn suất tự do để phân bổ.', 'No unrestricted seats remain.')}
+          {t('Không còn vị trí nào có thể phân bổ cho người này.', 'No positions are available for this person under the approved sourcing plan.')}
         </p>
       ) : j?.sources && effort !== 100 ? (
         <p className="warning">
@@ -483,7 +483,7 @@ export function CheckWindow({ d, p, j, start, end, effort, change }) {
       {j && Math.ceil(gap(j)) > Math.ceil(gap(j) - effort / 100) && (
         <p className="warning">
           {t(
-            'Khi đủ người cho suất này, hệ thống sẽ dừng các hồ sơ và yêu cầu điều chuyển đang chờ cho cùng suất.',
+            'Khi vị trí này có đủ người, hệ thống sẽ đóng các hồ sơ ứng tuyển và yêu cầu điều chuyển đang chờ cho vị trí đó.',
             'Filling this seat closes pending applications and transfers for it.',
           )}
         </p>

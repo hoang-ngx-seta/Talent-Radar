@@ -276,7 +276,7 @@ export function Brief({ d, j, draft }) {
                 </dl>
                 <small>
                   {tr(
-                    'Monthly USD at full allocation. Use average total cost including benefits and employer contributions.',
+                    'Enter the average monthly cost in USD for one full-time employee, including benefits and employer contributions.',
                   )}
                 </small>
                 {f.margin != null && (
