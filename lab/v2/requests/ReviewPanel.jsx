@@ -84,7 +84,7 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
         <Candidates {...{ staff: [...staff, ...later], pool, v, patch, t, l, j, app }} />
         {permissions.map((r) => (
           <p className="taVerdict" key={r.key}>
-            {r.person} / {r.project} /{' '}
+            {r.person} ({r.project}):{' '}
             {r.state === 'approved'
               ? l.tr('Transfer confirmed')
               : r.state === 'declined'

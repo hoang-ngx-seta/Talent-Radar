@@ -709,8 +709,6 @@ const vi = {
   'Re-match to another role': 'Ghép lại với vị trí khác',
   'Release review': 'Chờ quản lý bên giao',
   'Receiving review': 'Chờ quản lý bên nhận',
-  'PMO review': 'Chờ PMO duyệt',
-  'Commit allocation': 'Duyệt và phân bổ',
   'Endorse release': 'Đồng ý bàn giao',
   'Endorse receipt': 'Đồng ý tiếp nhận',
   release: 'Đã đồng ý bàn giao',

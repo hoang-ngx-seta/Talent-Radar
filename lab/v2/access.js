@@ -985,7 +985,8 @@ export function assertWrite(db, next, a) {
               a.can('budget') ||
               a.can('exception') ||
               a.can('plan') ||
-              a.can('schedule'),
+              a.can('schedule') ||
+              (a.can('endorse') && row.stage === 'Rejected' && row.rejection === 'Seat filled'),
           );
         if (diff('offer') && row.offer?.salary !== old.offer?.salary)
           check(writable('offer') && a.can('offers'));
@@ -1009,7 +1010,7 @@ export function assertWrite(db, next, a) {
               (a.openings || a.data.jobs).some((j) => j.id === row.job),
           );
         if (old && diff('state') && !['Cancelled', 'Withdrawn'].includes(row.state))
-          check(a.can(old.state === 'PMO review' ? 'transfer' : 'endorse'));
+          check(a.can('endorse'));
       } else if (kind === 'people') {
         if (!old) check(a.can('onboarding') && a.can('onboard'));
         if (diff('currentSalary')) check(writable('salary'));
@@ -1020,6 +1021,7 @@ export function assertWrite(db, next, a) {
               a.can('budget') ||
               a.can('exception') ||
               a.can('transfer') ||
+              a.can('endorse') ||
               a.can('onboarding'),
           );
       }

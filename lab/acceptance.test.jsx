@@ -101,24 +101,30 @@ it('QA41: flags expiry on reload', () => {
 it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the linked external path', () => {
   const db = seed();
   const m = applyMove(db, 'j0', 'p0', 'Growth');
-  expect(() => reviewMove(db, m.id, 'CPO', 'approve')).toThrow();
+  expect(() => reviewMove(db, m.id, 'CPO', 'release')).toThrow();
   reviewMove(db, m.id, 'Hiring Manager', 'release');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
-  reviewMove(db, m.id, 'CPO', 'approve');
   expect(gap(db.jobs[0])).toBe(2);
   expect(db.people[0].assignments[0].job).toBe('j0');
   expect(db.candidates[0].stage).toBe('Rejected');
   expect(db.candidates[6].stage).toBe('Attached');
   expect(() => reviewMove(db, m.id, 'Member', 'withdraw')).toThrow();
 });
+it('QA20: migrates a legacy PMO review transfer to Approved', () => {
+  const db = seed(),
+    m = applyMove(db, 'j0', 'p0', 'Growth');
+  m.state = 'PMO review';
+  upgrade(db);
+  expect(m.state).toBe('Approved');
+  expect(db.moves.some((x) => x.state === 'PMO review')).toBe(false);
+});
 it('QA21: requires explicit override for simultaneous assignments', () => {
   const db = seed();
   book(db, 'p0', { project: 'Other', start: date(), pct: 50 });
   const m = applyMove(db, 'j0', 'p0', 'Growth');
   reviewMove(db, m.id, 'Hiring Manager', 'release');
-  reviewMove(db, m.id, 'Hiring Manager', 'receive');
-  expect(() => reviewMove(db, m.id, 'CPO', 'approve')).toThrow();
-  reviewMove(db, m.id, 'CPO', 'approve', 'Approved overtime', true);
+  expect(() => reviewMove(db, m.id, 'Hiring Manager', 'receive')).toThrow();
+  reviewMove(db, m.id, 'Hiring Manager', 'receive', 'Approved overtime', true);
   expect(m.override).toBe(true);
 });
 it('QA13/14/39/50: immutable panel reviews gate the offer', () => {
@@ -380,7 +386,7 @@ it('QA39: scoring one booked round enables the offer transition in the UI', asyn
     'Offer',
   );
 });
-it('QA19/20: two endorsements and PMO approval update both views through role changes', async () => {
+it('QA19/20: release and receipt endorsements commit the transfer', async () => {
   const db = seed();
   applyMove(db, 'j0', 'p0', 'Growth');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
@@ -389,17 +395,11 @@ it('QA19/20: two endorsements and PMO approval update both views through role ch
   const click = (name) => userEvent.click(screen.getByRole('button', { name }));
   await click('Endorse release');
   await click('Endorse receipt');
-  await userEvent.selectOptions(screen.getByLabelText('Test role'), 'cpo');
-  await click('Internal mobility');
-  await click('Commit allocation');
   const state = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(state.moves[0].state).toBe('Approved');
   expect(state.jobs[0].filled).toBe(3);
-  expect(state.log.slice(0, 3).map((x) => x.role)).toEqual([
-    'CPO',
-    'Hiring Manager',
-    'Hiring Manager',
-  ]);
+  expect(state.log.slice(0, 2).map((x) => x.role)).toEqual(['Hiring Manager', 'Hiring Manager']);
+  expect(JSON.stringify(state)).not.toContain('PMO');
 });
 it('QA10/19: books an internal applicant, blocks self interview and hides panel scores from the applicant', async () => {
   const db = seed(),
@@ -583,7 +583,6 @@ it('QA47: records title and grade on the effective date and retains movement his
   const m = applyMove(db, j.id, p.id, 'Growth');
   reviewMove(db, m.id, 'Hiring Manager', 'release');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
-  reviewMove(db, m.id, 'CPO', 'approve');
   expect(p.grade).toBe('L4');
   release(db, p.id, m.assignment);
   expect(p.movements[0]).toMatchObject({ fromGrade: 'L3', grade: 'L4', released: date() });

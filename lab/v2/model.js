@@ -292,6 +292,15 @@ export function upgrade(db) {
   for (const c of db.candidates) migrate(c);
   for (const m of db.moves) {
     if (m.state === 'Rejected') m.state = 'Declined';
+    if (m.state === 'PMO review') {
+      const j = db.jobs.find((x) => x.id === m.job),
+        p = db.people.find((x) => x.id === m.pid);
+      try {
+        commitMove(db, m, j, p, 'Migrated', true);
+      } catch {
+        m.state = 'Cancelled';
+      }
+    }
     m.status = titleStatus(m.status);
   }
   for (const c of db.candidates) {
@@ -591,7 +600,7 @@ export function reviseMonth(db, pid, id, month, pct) {
   ];
   sync(p);
 }
-export function release(db, pid, id, reason = '', actor = 'PMO') {
+export function release(db, pid, id, reason = '', actor = 'Hiring Manager') {
   const p = db.people.find((x) => x.id === pid),
     a = p?.assignments.find((x) => x.id === id);
   if (!a || a.end < date()) throw Error('This match is no longer available.');
@@ -856,7 +865,7 @@ export function closeJob(db, id, state, reason) {
     }
 }
 export const pendingMove = (m) =>
-  ['Release review', 'Receiving review', 'PMO review'].includes(m.state);
+  ['Release review', 'Receiving review'].includes(m.state);
 export function applyMove(db, job, pid, note) {
   const j = db.jobs.find((j) => j.id === job),
     p = db.people.find((p) => p.id === pid);
@@ -891,80 +900,64 @@ export function moveCapacity(db, p, j) {
     holdsFor(db.jobs, p.id, j.id),
   );
 }
+function commitMove(db, m, j, p, reason = '', override = false) {
+  const start = j.due > date() ? j.due : date();
+  if (gap(j) < 1 || j.taken?.includes(m.seat) || !p || p.inactive || !p.ready || p.ready > start)
+    throw Error('This match is no longer available.');
+  if (
+    (j.endDate && start > j.endDate) ||
+    holdsFor(db.jobs, p.id, j.id).some((h) => overlaps(start, j.endDate || forever, h.start, h.end))
+  )
+    throw Error('This match is no longer available.');
+  const overlap = p.assignments.some((a) => overlaps(start, j.endDate || forever, a.start, a.end));
+  if (overlap && (!override || !reason.trim())) throw Error('Capacity exceeds 100%.');
+  m.override = overlap;
+  m.state = 'Approved';
+  m.assignment = crypto.randomUUID();
+  p.assignments.push({
+    id: m.assignment,
+    bookedAt: date(),
+    seat: m.seat,
+    job: j.id,
+    project: j.client,
+    pct: 100,
+    start,
+    end: j.endDate || forever,
+  });
+  p.movements ??= [];
+  p.movements.push({
+    from: p.title,
+    to: j.title,
+    fromGrade: p.grade,
+    grade: j.grade || p.grade,
+    start,
+    move: m.id,
+  });
+  j.filled = round(j.filled + 1);
+  settle(db, j, m.seat, m.id);
+  sync(p);
+}
 export function reviewMove(db, id, role, action, reason = '', override = false, person = 'p0') {
   const m = db.moves.find((x) => x.id === id);
   if (!m || !pendingMove(m)) throw Error('Access denied.');
   const j = db.jobs.find((j) => j.id === m.job),
     p = db.people.find((p) => p.id === m.pid);
-  const step = {
-    'Release review': 'release',
-    'Receiving review': 'receive',
-    'PMO review': 'approve',
-  }[m.state];
+  const step = { 'Release review': 'release', 'Receiving review': 'receive' }[m.state];
+  let available;
   if (role === 'Member' && action === 'withdraw' && m.pid === person) m.state = 'Withdrawn';
   else {
-    if (
-      role !== (step === 'approve' ? 'CPO' : 'Hiring Manager') ||
-      !['reject', step].includes(action) ||
-      j.gate !== 'Approved'
-    )
+    if (role !== 'Hiring Manager' || !['reject', step].includes(action) || j.gate !== 'Approved')
       throw Error('Access denied.');
     if (action === 'reject') {
       if (!reason.trim()) throw Error('Reason');
       m.state = 'Declined';
-    } else if (step === 'approve') {
-      const start = j.due > date() ? j.due : date();
-      if (
-        gap(j) < 1 ||
-        j.taken?.includes(m.seat) ||
-        !p ||
-        p.inactive ||
-        !p.ready ||
-        p.ready > start
-      )
-        throw Error('This match is no longer available.');
-      if (
-        (j.endDate && start > j.endDate) ||
-        holdsFor(db.jobs, p.id, j.id).some((h) =>
-          overlaps(start, j.endDate || forever, h.start, h.end),
-        )
-      )
-        throw Error('This match is no longer available.');
-      const overlap = p.assignments.some((a) =>
-        overlaps(start, j.endDate || forever, a.start, a.end),
-      );
-      if (overlap && (!override || !reason.trim())) throw Error('Capacity exceeds 100%.');
-      m.override = overlap;
-      m.state = 'Approved';
-      m.assignment = crypto.randomUUID();
-      p.assignments.push({
-        id: m.assignment,
-        bookedAt: date(),
-        seat: m.seat,
-        job: j.id,
-        project: j.client,
-        pct: 100,
-        start,
-        end: j.endDate || forever,
-      });
-      p.movements ??= [];
-      p.movements.push({
-        from: p.title,
-        to: j.title,
-        fromGrade: p.grade,
-        grade: j.grade || p.grade,
-        start,
-        move: m.id,
-      });
-      j.filled = round(j.filled + 1);
-      settle(db, j, m.seat, m.id);
-      sync(p);
-    } else m.state = step === 'release' ? 'Receiving review' : 'PMO review';
+    } else {
+      available = moveCapacity(db, p, j).free;
+      if (step === 'release') m.state = 'Receiving review';
+      else commitMove(db, m, j, p, reason, override);
+    }
   }
   if (!pendingMove(m)) cancelBookings(m);
-  const available = ['release', 'receive'].includes(action)
-    ? moveCapacity(db, p, j).free
-    : undefined;
   m.history.push({ role, action, reason, available, at: date() });
 }
 export function scoreRound(m, pid, v) {

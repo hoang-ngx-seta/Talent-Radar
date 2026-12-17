@@ -61,13 +61,8 @@ export function Mobility({ d }) {
           {moves.map((m) => {
             const j = db.jobs.find((j) => j.id === m.job),
               p = db.people.find((x) => x.id === m.pid);
-            const step =
-              m.state === 'Release review'
-                ? 'release'
-                : m.state === 'Receiving review'
-                  ? 'receive'
-                  : 'approve';
-            const can = pendingMove(m) && d.access.can(step === 'approve' ? 'transfer' : 'endorse');
+            const step = m.state === 'Release review' ? 'release' : 'receive';
+            const can = pendingMove(m) && d.access.can('endorse');
             const act = (op, v = {}) =>
               write(
                 'Internal mobility',
@@ -75,7 +70,7 @@ export function Mobility({ d }) {
                   reviewMove(
                     n,
                     m.id,
-                    op === 'withdraw' ? role : step === 'approve' ? 'CPO' : 'Hiring Manager',
+                    op === 'withdraw' ? role : 'Hiring Manager',
                     op,
                     v.reason,
                     Boolean(v.override),
@@ -124,21 +119,13 @@ export function Mobility({ d }) {
                 {can && (
                   <div className="flow">
                     <Action
-                      label={
-                        step === 'approve'
-                          ? 'Commit allocation'
-                          : step === 'release'
-                            ? 'Endorse release'
-                            : 'Endorse receipt'
-                      }
+                      label={step === 'release' ? 'Endorse release' : 'Endorse receipt'}
                       run={(v) => act(step, v)}
                     >
-                      {step !== 'approve' && (
-                        <small>
-                          {tr('Spare capacity')} {period.free}%
-                        </small>
-                      )}
-                      {over && step === 'approve' && (
+                      <small>
+                        {tr('Spare capacity')} {period.free}%
+                      </small>
+                      {over && step === 'receive' && (
                         <label className="row">
                           <input required name="override" type="checkbox" />
                           {tr('Allow capacity above 100%')}
@@ -147,7 +134,7 @@ export function Mobility({ d }) {
                       <Field
                         name="reason"
                         label="Decision note"
-                        required={over && step === 'approve'}
+                        required={over && step === 'receive'}
                       />
                     </Action>
                     <details>
@@ -732,7 +719,7 @@ export function attention(d) {
     for (const alert of alerts(d)) add(alert.label, alert.name, alert.page, alert.opts);
   for (const r of d.db.releases || []) {
     if (r.manager === d.access.identity && r.state === 'pending' && d.hm)
-      add('Confirm transfer', r.person + ' / ' + r.destination, 'demand', {}, r.key);
+      add('Confirm transfer', r.person + ' → ' + r.destination, 'demand', {}, r.key);
     if (r.state !== 'pending' && d.canReview('TA Manager') && d.jobs.some((j) => j.id === r.job))
       add(
         r.state === 'approved' ? 'Transfer confirmed' : 'Transfer declined',
@@ -895,7 +882,6 @@ export function attention(d) {
   for (const m of d.db.moves)
     if (
       (d.access.can('endorse') && ['Release review', 'Receiving review'].includes(m.state)) ||
-      (d.access.can('transfer') && m.state === 'PMO review') ||
       (d.member && m.pid === d.access.person)
     )
       add(m.state, d.db.jobs.find((j) => j.id === m.job)?.title, 'mobility', { move: m.id });

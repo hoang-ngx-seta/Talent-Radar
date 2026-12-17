@@ -27,7 +27,6 @@ it('uses a free interval before a later full booking in both sourcing and mobili
   const m = applyMove(db, j.id, p.id, 'Growth');
   reviewMove(db, m.id, 'Hiring Manager', 'release');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
-  reviewMove(db, m.id, 'CPO', 'approve');
   expect(m.override).toBe(false);
   expect(p.assignments.at(-1).end).toBe(j.endDate);
 });
