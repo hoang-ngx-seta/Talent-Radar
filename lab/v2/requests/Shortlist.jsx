@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { fitProfile } from './matching.js';
+import { fitProfile, grades } from './matching.js';
+import { MatchReasons } from './Tables.jsx';
 import { matches } from '../workflow.js';
 import { criteria } from './IntakePanel.jsx';
 import { Popup } from './FilePreview.jsx';
@@ -58,37 +59,47 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
   const missing = t('Chưa xác minh', 'Unverified');
   const source = (r) => (r.internal ? t('Nội bộ', 'Internal') : 'Talent Pool');
   const level = (p) => p.grade || p.seniority || '—';
+  const requirements = criteria(v);
   function reasons({ fit, ready, free, p, internal, key }) {
-    const list = [
-      fit.matched.length &&
-        t('Đạt cấp độ yêu cầu ở ', 'Meets required level in ') + fit.matched.join(', '),
-      fit.years.length &&
-        fit.years.filter(Boolean).length +
-          '/' +
-          fit.years.length +
-          t(' yêu cầu kinh nghiệm đã xác nhận', ' experience requirements confirmed'),
-      fit.bonus.length && t('Có thêm ', 'Also has ') + fit.bonus.join(', '),
-      fit.missing.length && t('Chưa đạt ', 'Does not meet ') + fit.missing.join(', '),
-      fit.verify.length && t('Cần xác minh ', 'Verify ') + fit.verify.join(', '),
-      v.grade && !fit.gradeOk && t('Cần kiểm tra cấp bậc', 'Check seniority'),
-      !free
-        ? t('Cần xác nhận ngày bắt đầu', 'Confirm start date')
-        : free > v.due
-          ? t('Sau ngày cần người', 'Available after start date')
-          : t('Có thể bắt đầu đúng hạn', 'Available on time'),
-      !ready &&
-        !fit.missing.length &&
-        internal &&
-        t('Chưa thể phân bổ trực tiếp', 'Not eligible for direct assignment'),
-      used.has(key) && t('Đã chọn cho vị trí khác', 'Selected for another position'),
-    ].filter(Boolean);
-    return (
-      <ul>
-        {list.map((r, i) => (
-          <li key={i}>{r}</li>
-        ))}
-      </ul>
-    );
+    const met = [],
+      gaps = [],
+      unknown = [];
+    const skills = new Map(p.skills.map((s) => [s.toLowerCase(), s]));
+    if (fit.matched.length) met.push(t('Kỹ năng ', 'Skills ') + fit.matched.join(', '));
+    if (fit.bonus.length) met.push(t('Ưu tiên ', 'Preferred ') + fit.bonus.join(', '));
+    requirements.skills.forEach((skill, i) => {
+      const name = skills.get(skill.toLowerCase());
+      if (!name) {
+        gaps.push(t('Thiếu ', 'Missing ') + skill);
+        return;
+      }
+      const rank = p.levels?.[name],
+        min = requirements.minimum[skill];
+      if (rank == null) unknown.push(t('Cấp độ ', 'Level for ') + skill);
+      else if (rank < min) gaps.push(skill + ' ' + rank + '/' + min);
+      const years = requirements['years' + i],
+        actual = p.experience?.[name];
+      if (!years) return;
+      if (actual == null) unknown.push(t('Kinh nghiệm ', 'Experience in ') + skill);
+      else
+        (actual >= years ? met : gaps).push(
+          skill + ' ' + actual + '/' + years + t(' năm', ' years'),
+        );
+    });
+    if (v.grade) {
+      const grade = p.seniority || p.grade;
+      if (fit.gradeOk) met.push(grade);
+      else if (grades.includes(grade) && grades.includes(v.grade))
+        gaps.push(grade + ' / ' + v.grade);
+      else unknown.push(t('Cấp bậc', 'Seniority'));
+    }
+    if (!free || !v.due) unknown.push(t('Ngày bắt đầu', 'Start date'));
+    else if (free > v.due) gaps.push(t('Sau ngày cần người', 'Available after start date'));
+    else met.push(t('Đúng hạn', 'On time'));
+    if (!ready && !fit.missing.length && internal)
+      gaps.push(t('Chưa thể phân bổ trực tiếp', 'Not eligible for direct assignment'));
+    if (used.has(key)) gaps.push(t('Đã chọn cho vị trí khác', 'Selected for another position'));
+    return <MatchReasons {...{ t, met, gaps, unknown }} />;
   }
   return (
     <>
@@ -119,7 +130,7 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
                 t('Cấp bậc', 'Seniority'),
                 t('Sẵn sàng từ', 'Available from'),
                 t('Điểm', 'Score'),
-                t('Lý do phù hợp', 'Why they match'),
+                t('Đối chiếu yêu cầu', 'Requirement check'),
               ].map((h) => (
                 <th key={h}>{h}</th>
               ))}
@@ -244,8 +255,8 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
           ) : (
             <p>
               {t(
-                'CV tóm tắt đã ẩn thông tin liên hệ. Chuyên viên tuyển dụng sẽ liên hệ ứng viên.',
-                'CV summary with contact details removed. The recruiter contacts the candidate.',
+                'Bản tóm tắt CV ẩn thông tin liên hệ. Chuyên viên tuyển dụng sẽ trao đổi trực tiếp với ứng viên.',
+                'The CV summary hides contact details. The recruiter will contact the candidate directly.',
               )}
             </p>
           )}

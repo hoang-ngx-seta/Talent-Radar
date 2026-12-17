@@ -168,7 +168,7 @@ it('uses the same match table for HM, TAM and CPO', () => {
       'Kỹ năng',
       'Cấp bậc',
       'Điểm',
-      'Lý do phù hợp',
+      'Đối chiếu yêu cầu',
     ]);
     expect(table.rows[1].textContent).toContain('Liam Pham');
     expect(table.querySelector('input') === null).toBe(role === 'CPO');
