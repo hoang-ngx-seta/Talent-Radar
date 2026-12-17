@@ -122,7 +122,7 @@ export function Journey({ d, c, j }) {
             c.history?.findLast((e) => e.stage === k)?.at ||
             (k === c.stage ? c.since : k === 'New' ? c.applied : null);
           return (
-            <li key={k} aria-current={c.stage === k ? 'step' : undefined}>
+            <li key={k} data-recorded={!!entry} aria-current={c.stage === k ? 'step' : undefined}>
               {tr(k)}
               <small>{entry ? fmt(entry) : '—'}</small>
             </li>

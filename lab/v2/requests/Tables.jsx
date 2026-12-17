@@ -68,6 +68,26 @@ export function Sources({ j, v, t }) {
     </>
   );
 }
+export function MatchReasons({ t, met, gaps, unknown }) {
+  return (
+    <dl className="jdReasons">
+      {[
+        ['met', t('Phù hợp', 'Meets'), met],
+        ['gap', t('Chưa phù hợp', 'Gaps'), gaps],
+        ['verify', t('Cần xác minh', 'Verify'), unknown],
+      ].map(
+        ([kind, label, items]) =>
+          items.length > 0 && (
+            <div key={kind} data-kind={kind}>
+              <dt>{label}</dt>
+              <dd>{items.join(' / ')}</dd>
+            </div>
+          ),
+      )}
+    </dl>
+  );
+}
+
 export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }) {
   const hm = mode === 'hm',
     read = mode === 'cpo';
@@ -120,7 +140,7 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                 t('Kỹ năng', 'Skills'),
                 t('Cấp bậc', 'Seniority'),
                 t('Điểm', 'Score'),
-                t('Lý do phù hợp', 'Why they match'),
+                t('Đối chiếu yêu cầu', 'Requirement check'),
               ].map((label) => (
                 <th scope="col" key={label}>
                   {label}
@@ -132,31 +152,26 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
             {rows.map(([p, k]) => {
               const internal = k === 'selected',
                 source = internal ? 'hmInternal' : 'hmTalent';
-              const active = v[k].includes(p.id),
-                known = p.fit.verify.length === 0;
+              const active = v[k].includes(p.id);
               const level = p.seniority || p.grade || t('Chưa rõ', 'Unknown');
-              const matched = p.skills.filter(
+              const missing = p.fit.missing || [];
+              const matched = j.skills.filter(
                 (s) =>
-                  !p.fit.verify.some((x) => x.toLowerCase() === s.toLowerCase()) &&
-                  j.skills.some((x) => x.toLowerCase() === s.toLowerCase()),
+                  ![...missing, ...p.fit.verify].includes(s) &&
+                  p.skills.some((x) => x.toLowerCase() === s.toLowerCase()),
               );
-              const note = [
-                matched.length
-                  ? t('Đáp ứng ', 'Meets ') +
-                    matched.length +
-                    '/' +
-                    j.skills.length +
-                    t(' kỹ năng bắt buộc', ' required skills')
-                  : null,
-                p.fit.bonus.length ? '＋ ' + p.fit.bonus.join(', ') : null,
-                !known ? t('Cần xác minh ', 'Verify ') + p.fit.verify.join(', ') : null,
-                p.late && t('Sau ngày cần người', 'After required start'),
-                p.free || p.available
-                  ? t('Sẵn sàng từ ', 'Available ') + l.fullDate(p.free || p.available)
-                  : t('Cần xác nhận ngày bắt đầu', 'Confirm availability'),
-              ]
-                .filter(Boolean)
-                .join('. ');
+              const met = [],
+                gaps = [],
+                unknown = [];
+              if (matched.length) met.push(matched.join(', '));
+              if (p.fit.bonus.length) met.push('+ ' + p.fit.bonus.join(', '));
+              if (missing.length) gaps.push(missing.join(', '));
+              if (p.fit.verify.length) unknown.push(p.fit.verify.join(', '));
+              const free = p.free || p.available;
+              if (!free) unknown.push(t('Ngày bắt đầu', 'Start date'));
+              else if (p.late || (j.due && free > j.due))
+                gaps.push(t('Sẵn sàng từ ', 'Available ') + l.fullDate(free));
+              else met.push(t('Sẵn sàng từ ', 'Available ') + l.fullDate(free));
               const who = (
                 <span>
                   {p.name}
@@ -210,7 +225,9 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                   <td>
                     <b>{p.fit.score}%</b>
                   </td>
-                  <td>{note}</td>
+                  <td>
+                    <MatchReasons {...{ t, met, gaps, unknown }} />
+                  </td>
                 </tr>
               );
             })}
@@ -447,8 +464,8 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
       )}
       <small>
         {t(
-          'Chọn số vị trí để xem chi tiết từng phương án. Khi bạn duyệt một phương án, hệ thống sẽ đóng các phương án còn lại.',
-          'Select a seat count for details. Approving one plan closes the other options.',
+          'Duyệt phương án này sẽ đóng các phương án còn lại.',
+          'Approving one plan closes the other options.',
         )}
       </small>
       <div className="caseNote">

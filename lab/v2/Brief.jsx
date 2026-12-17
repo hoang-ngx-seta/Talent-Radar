@@ -274,11 +274,10 @@ export function Brief({ d, j, draft }) {
                     money(draft.cost ? 12 * f.total : null),
                   )}
                 </dl>
-                <small>
-                  {tr(
-                    'Enter the average monthly cost in USD for one full-time employee, including benefits and employer contributions.',
-                  )}
-                </small>
+                <details className="metricHelp">
+                  <summary>{tr('Cost components')}</summary>
+                  <p>{tr('Monthly cost includes benefits and employer contributions.')}</p>
+                </details>
                 {f.margin != null && (
                   <small>
                     {tr('Cost ceiling for 35% margin')} {money(+draft.monthly * 0.65)}

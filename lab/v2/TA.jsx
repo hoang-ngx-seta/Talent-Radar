@@ -287,12 +287,6 @@ export function Team({ db, j, t, patch, v }) {
           </tbody>
         </table>
       </div>
-      <small>
-        {t(
-          'Xếp theo kỹ năng, số yêu cầu đang mở, trễ hạn và thời gian tuyển. Dấu gạch ngang nghĩa là chưa có dữ liệu.',
-          'Ranked by skills, workload, overdue requests and hiring time. A dash means no data.',
-        )}
-      </small>
     </details>
   );
 }

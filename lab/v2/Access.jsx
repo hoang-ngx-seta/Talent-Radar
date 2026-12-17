@@ -71,9 +71,6 @@ function UserEditor({ db, user, list, save, close }) {
           ))}
         </div>
       </fieldset>
-      <small>
-        {tr('Users get the permissions of every selected role. All selected roles share the same data scope.')}
-      </small>
       <div className="workpair">
         <label>
           {tr('Data scope')}
@@ -164,13 +161,6 @@ function Matrix({ list, save, financial }) {
     );
   return (
     <>
-      <p>
-        {tr(
-          financial
-            ? 'Field access also requires access to the record. Gross margin is calculated.'
-            : 'Page access and actions are separate. Approval steps still follow the workflow.',
-        )}
-      </p>
       <div className="accessScroll">
         <table>
           <thead>
@@ -463,7 +453,7 @@ export function Access({ d }) {
               </button>
             </div>
             {isUser && !directory.length && (
-              <p>{tr('Add a sample user to test multiple roles and data scope.')}</p>
+              <p>{tr('No sample users yet.')}</p>
             )}
             {(isUser ? directory : list).map((r) => (
               <div className="accessItem" key={r.id}>

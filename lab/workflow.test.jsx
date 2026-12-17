@@ -100,8 +100,9 @@ it('lets HM submit without a rate and records why a qualified person was skipped
   await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');
   await userEvent.type(screen.getByLabelText('Required skills, separated by commas'), 'Kubernetes');
   await userEvent.selectOptions(screen.getByLabelText('Project'), 'Aeris');
-  await userEvent.click(screen.getByLabelText(/Request external recruitment/));
+  await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await userEvent.click(screen.getByRole('tab', { name: /Matching people/ }));
+  await userEvent.click(screen.getByLabelText(/Request external recruitment/));
   const send = screen.getByRole('button', { name: 'Send to TA Manager' });
   await userEvent.click(send);
   expect(localStorage.getItem('seta-workforce-sandbox-v2')).toBeNull();

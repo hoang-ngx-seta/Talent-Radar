@@ -94,12 +94,7 @@ export function Mobility({ d }) {
                 </div>
                 <p>{m.note}</p>
                 <small>
-                  {p.project || tr('Bench')} → {j.client}{' '}
-                  <span className="metaValue">
-                    {tr('Required by')} {fmt(j.due)}
-                  </span>
-                  <br />
-                  {matchedSkills(p, j).length}/{j.skills.length} {tr('Skills')}
+                  {p.project || tr('Bench')} → {j.client}
                 </small>
                 {m.history.map((h) => (
                   <small key={h.action}>
@@ -194,12 +189,7 @@ export function Mobility({ d }) {
                     {tr(follow ? 'Following' : 'Follow')}
                   </button>
                 </div>
-                <p>
-                  {tr('Required by')} {fmt(j.due)}
-                  <br />
-                  {tr('Matches')} {matches(j)}/{j.skills.length} ({j.skills.join(', ')})
-                </p>
-                <p>{listing.description}</p>
+                {listing.description && <p>{listing.description}</p>}
                 <RecordFields
                   data={listing}
                   labels={{
@@ -1049,11 +1039,10 @@ export function Analytics({ d, apps, Table }) {
               </strong>
             </p>
           )}
-          <small>
-            {tr(
-              'Stage entry estimates include prior steps for older applications. Wait is measured for current applications.',
-            )}
-          </small>
+          <details className="metricHelp">
+            <summary>{tr('How stages are counted')}</summary>
+            <p>{tr('Stage entry estimates include prior steps for older applications. Wait is measured for current applications.')}</p>
+          </details>
         </div>
         <Table
           head={['Stage', 'Reached stage', 'Current', 'Average wait', 'Exits']}
@@ -1246,9 +1235,6 @@ export function Shortfall({ d }) {
   return (
     <details className="costPlan">
       <summary>{tr('Project shortfall')}</summary>
-      <p>
-        {tr('Enter the required and assigned headcounts to draft a request for the shortfall. Positions open only after approval.')}
-      </p>
       <div hidden={Boolean(draft)}>
         <Action
           label="Preview requisition"

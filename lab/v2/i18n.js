@@ -1,6 +1,12 @@
 import { createContext, useContext } from 'react';
 
 const vi = {
+  'No sample users yet.': 'Chưa có người dùng mẫu.',
+  'How stages are counted': 'Cách tính theo vòng',
+  'Forecast calculation': 'Cách tính dự báo',
+  'Working hours': 'Giờ làm việc',
+  'open positions': 'vị trí đang mở',
+  'Cost components': 'Khoản chi phí',
   'Arrange interview': 'Hẹn phỏng vấn',
 
   'Recruitment on hold': 'Tạm dừng tuyển',
@@ -246,13 +252,12 @@ const vi = {
   'Monthly cost': 'Tổng chi phí tháng',
   'Gross profit': 'Lợi nhuận gộp tháng',
   '12-month cost at full staffing': 'Chi phí đủ người trong 12 tháng',
-  'Enter the average monthly cost in USD for one full-time employee, including benefits and employer contributions.':
-    'Nhập chi phí bình quân mỗi tháng cho một người làm toàn thời gian (USD), gồm phúc lợi và các khoản công ty đóng.',
+  'Monthly cost includes benefits and employer contributions.':
+    'Chi phí tháng gồm phúc lợi và các khoản công ty đóng.',
   'Cost ceiling for 35% margin': 'Chi phí tối đa mỗi người để đạt 35%',
   'CEO approval required': 'Cần CEO duyệt',
   'Within CPO authority': 'CPO có thể duyệt',
   'CPO rationale': 'Giải trình của CPO',
-  'Numbers show open positions per recruiter.': 'Số trong ngoặc là số yêu cầu đang tuyển.',
   'Approved minimum (USD)': 'Lương duyệt từ (USD)',
   'Approved maximum (USD)': 'Lương duyệt đến (USD)',
   'Include all costs. The approved maximum is the offer limit.':
@@ -308,17 +313,11 @@ const vi = {
   Hidden: 'Ẩn',
   View: 'Xem',
   'Edit user': 'Chỉnh sửa người dùng',
-  'Users get the permissions of every selected role. All selected roles share the same data scope.':
-    'Người dùng có tất cả quyền của các vai trò đã chọn. Các vai trò này dùng chung phạm vi dữ liệu bên dưới.',
   'Data scope': 'Phạm vi dữ liệu',
   'Not linked': 'Chưa liên kết',
   'Map accounts to business units and departments in Data access first.':
     'Vào Quyền dữ liệu để gắn khách hàng với khối kinh doanh và phòng ban.',
   'Disable access': 'Ngừng cấp quyền truy cập',
-  'Field access also requires access to the record. Gross margin is calculated.':
-    'Quyền trên từng trường chỉ áp dụng với hồ sơ được phép xem. Hệ thống tự tính biên lợi nhuận gộp.',
-  'Page access and actions are separate. Approval steps still follow the workflow.':
-    'Cấp quyền xem màn hình và quyền thao tác riêng cho từng vai trò. Các bước duyệt vẫn theo quy trình đã cấu hình.',
   Field: 'Trường dữ liệu',
   Permission: 'Quyền',
   Permissions: 'Phân quyền',
@@ -332,8 +331,6 @@ const vi = {
   'Access updated': 'Đã cập nhật phân quyền',
   'Delete role': 'Xóa vai trò',
   'Confirm deletion': 'Xác nhận xóa',
-  'Add a sample user to test multiple roles and data scope.':
-    'Thêm người dùng mẫu để thử nhiều vai trò và kiểm tra phạm vi dữ liệu.',
   permissions: 'quyền',
   users: 'người dùng',
   'Test access': 'Thử quyền',
@@ -353,8 +350,6 @@ const vi = {
   Unbudgeted: 'Ngoài ngân sách',
   'Above salary cap': 'Lương đề xuất vượt mức cho phép',
   'Minimum gross margin (%, optional)': 'Biên lợi nhuận gộp tối thiểu (%, không bắt buộc)',
-  'Margin rules apply only when both rate and cost are known.':
-    'Chỉ kiểm tra biên lợi nhuận khi có đủ giá bán và chi phí.',
   'Demand types requiring CEO approval': 'Loại nhu cầu cần CEO duyệt',
   'Review saved': 'Đã lưu kết quả xét duyệt',
   'Demand type': 'Loại nhu cầu',
@@ -502,7 +497,7 @@ const vi = {
   Languages: 'Ngoại ngữ',
   'Sourcing and ownership': 'Nguồn CV và người phụ trách',
   'Sourced by': 'Người tìm thấy',
-  'Assigned recruiter': 'Phụ trách tuyển dụng',
+  'Assigned recruiter': 'Phụ trách',
   'Referred by': 'Người giới thiệu',
   'Expected salary': 'Lương mong muốn',
   'Available from': 'Có thể bắt đầu',
@@ -587,8 +582,6 @@ const vi = {
     'Chỉ dùng CV mẫu. PDF, DOCX và TXT được đọc và lưu trong trình duyệt này.',
   'Project shortfall': 'Số người dự án còn thiếu',
   'Demand reference': 'Mã nhu cầu dự án',
-  'Enter the required and assigned headcounts to draft a request for the shortfall. Positions open only after approval.':
-    'Nhập số người dự án cần và số người đã bố trí để tạo bản nháp cho phần còn thiếu. Sau khi yêu cầu được duyệt, hệ thống mới mở chỉ tiêu tuyển dụng.',
   'Check demand and staffed seats.': 'Số người cần phải lớn hơn số đã bố trí.',
   'Demand already linked.': 'Mã nhu cầu đã có yêu cầu tuyển dụng.',
   'Preview requisition': 'Xem trước yêu cầu tuyển',
@@ -611,8 +604,9 @@ const vi = {
   Cancelled: 'Đã hủy',
   'Checks pending': 'Chờ xác minh trước tuyển',
   'Close application': 'Đóng hồ sơ',
-  'Complete all interview scorecards first.':
-    'Mỗi vòng phỏng vấn cần đủ phiếu đánh giá. Ứng viên phải đạt tất cả các vòng và được đề xuất tuyển ở vòng cuối.',
+  'Offer requirements': 'Điều kiện gửi thư mời',
+  'Pass every round with complete scorecards and a final hire recommendation.':
+    'Cần đủ phiếu đánh giá, đạt mọi vòng và có đề xuất tuyển ở vòng cuối.',
   'Complete round': 'Kết thúc vòng phỏng vấn',
   'Daily cost per person (USD)': 'Chi phí mỗi người mỗi ngày (USD)',
   'Decision note': 'Ghi chú phê duyệt',
@@ -631,7 +625,7 @@ const vi = {
   'Job description': 'Mô tả công việc',
   'Loading…': 'Đang tải…',
   Location: 'Địa điểm',
-  'Longest average wait': 'Vòng có thời gian chờ trung bình dài nhất',
+  'Longest average wait': 'Chờ lâu nhất (TB)',
   'Manage openings': 'Điều chỉnh chỉ tiêu',
   'Maximum file size is 1 MB.': 'Kích thước tối đa 1 MB.',
   'Most exits': 'Vòng có nhiều ứng viên rời quy trình nhất',
@@ -812,7 +806,6 @@ const vi = {
   'Peak load': 'Công suất cao nhất',
   'Capacity exceeds 100%.': 'Tổng công suất vượt 100%.',
   'Check dates, effort and project.': 'Kiểm tra thời gian, tỷ lệ phân bổ và dự án.',
-  'The date range must cover the due date.': 'Khoảng phân bổ phải bao gồm ngày cần người.',
   'Other project': 'Dự án khác',
   'Select project': 'Chọn dự án',
   Billable: 'Tính phí',
@@ -1064,8 +1057,6 @@ const vi = {
   'All skills': 'Mọi kỹ năng',
   Columns: 'Cột',
   'Table columns': 'Cột hiển thị',
-  'The Candidate, Position and Stage columns always stay visible. Other column settings are saved for':
-    'Các cột Ứng viên, Vị trí và Giai đoạn luôn hiển thị. Các lựa chọn khác được lưu cho vai trò',
   'Compact view': 'Dạng thu gọn',
   Done: 'Xong',
   of: 'trên',
@@ -1128,9 +1119,6 @@ const vi = {
   'Recruitment by source': 'Tuyển dụng theo nguồn',
   Applications: 'Hồ sơ',
   'Workspace access': 'Quyền truy cập',
-  'Access follows your signed-in account.': 'Quyền truy cập theo tài khoản đang đăng nhập.',
-  'Changes are shared across the seven sample roles in this browser.':
-    'Cả 7 vai trò mẫu dùng chung dữ liệu trong trình duyệt này.',
   'Activity log': 'Nhật ký hoạt động',
   When: 'Thời điểm',
   Role: 'Vai trò',

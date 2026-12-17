@@ -624,6 +624,17 @@ form {
   color: #44536b;
   line-height: 1.6;
 }
+.sheet.talent .jdReasons {
+  margin: 0;
+  text-align: left;
+}
+.sheet.talent .jdReasons dd {
+  margin: 0;
+}
+.sheet.talent .jdReasons dt {
+  font-size: 12px;
+  font-weight: 600;
+}
 .talent label {
   display: flex;
   align-items: center;

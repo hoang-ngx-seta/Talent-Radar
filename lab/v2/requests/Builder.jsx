@@ -10,7 +10,24 @@ import { Shortlist, profiles } from './Shortlist.jsx';
 import { grades, term } from './matching.js';
 import './builder.css';
 const uid = () => crypto.randomUUID();
-const shared = ['client', 'am', 'projectStart', 'projectEnd', 'hmId'];
+const projectDefaults = ['client', 'am', 'projectStart', 'projectEnd', 'hmId'];
+const matchFields = [
+  'title',
+  'skills',
+  'bonus',
+  'levels',
+  'experience',
+  'grade',
+  'qty',
+  'city',
+  'client',
+  'projectStart',
+  'projectEnd',
+  'due',
+  'endDate',
+  'kind',
+  'pending',
+];
 const copyable = [
   'title',
   'client',
@@ -78,6 +95,7 @@ function change(v, o) {
       billingEnd: '',
       months: '',
     });
+  if (matchFields.some((key) => next[key] !== v[key])) next.matchesConfirmed = false;
   return next;
 }
 function dates(v) {
@@ -135,6 +153,7 @@ function prepare(d, v, t) {
       ),
     );
   const x = { ...v, ...dates(v), matchingVersion: 2 };
+  delete x.matchesConfirmed;
   const timeline = [
     x.projectStart,
     x.due,
@@ -169,6 +188,8 @@ function prepare(d, v, t) {
       (x.unit === 'Day' && !(+x.daysPerMonth >= 1 && +x.daysPerMonth <= 31)))
   )
     throw fieldError(1, 'Check the budget.');
+  if (!v.matchesConfirmed && (ids(v).length || v.external))
+    throw fieldError(2, t('Lưu nháp để kiểm tra lại đề xuất.', 'Save draft to review selections.'));
   const list = profiles(d, x),
     selected = ids(v).map((k) => list.find((r) => r.key === k));
   if (selected.length > +v.qty || selected.some((r) => !r))
@@ -226,10 +247,12 @@ export function Builder({ d, original }) {
     [message, notify] = useState(saved ? 'restored' : ''),
     [filter, search] = useState('');
   const dirty = useRef(!!saved),
+    lastSaved = useRef(null),
     form = useRef(null);
   const v = rows[active],
     ready = !busy && !v.pending;
-  const list = profiles(d, v),
+  const confirmed = v.matchesConfirmed === true && !v.pending;
+  const list = confirmed ? profiles(d, v) : [],
     taken = new Set(rows.flatMap((x, i) => (i === active ? [] : ids(x))));
   const pending = ids(v).filter((k) => !list.some((r) => r.key === k));
   const projects = [
@@ -253,11 +276,12 @@ export function Builder({ d, original }) {
       j.submittedBy === d.access.identity ||
       (d.hm && !j.requesterId && j.client === 'Aeris'),
   );
-  function save() {
+  function persist(items) {
     try {
       const fields = new Set([
         ...copyable,
-        ...shared,
+        ...projectDefaults,
+        'matchesConfirmed',
         'id',
         'gate',
         'due',
@@ -281,32 +305,76 @@ export function Builder({ d, original }) {
         'hmReason',
         'external',
       ]);
-      const safe = rows.map((x) =>
+      const safe = items.map((x) =>
         Object.fromEntries(Object.entries(x).filter(([k]) => fields.has(k))),
       );
       localStorage.setItem(
         storage,
         JSON.stringify({ rows: safe, active, rev: original?.history?.length || 0 }),
       );
-      notify('saved');
+      lastSaved.current = { items, active };
+      return true;
     } catch {
       notify('failed');
+      return false;
     }
   }
   useEffect(() => {
-    if (dirty.current) save();
+    if (
+      dirty.current &&
+      (lastSaved.current?.items !== rows || lastSaved.current?.active !== active)
+    )
+      persist(rows);
   }, [rows, active]);
+  function confirmPosition(advance) {
+    const next = rows.map((row, i) =>
+      i === active
+        ? { ...row, matchesConfirmed: !row.pending && split(row.skills).length > 0 }
+        : row,
+    );
+    const stored = persist(next);
+    if (!stored && !advance) return;
+    dirty.current = true;
+    if (stored) notify(advance ? '' : 'saved');
+    update(next);
+    fail('');
+    if (advance) showTab(tab + 1);
+  }
+  function resetDraft() {
+    const prompt = original
+      ? t(
+          'Bỏ thay đổi và mở lại yêu cầu ban đầu?',
+          'Discard edits and restore the original request?',
+        )
+      : t(
+          'Xóa tất cả vị trí và bản nháp của nhóm này?',
+          'Clear all positions and the draft for this group?',
+        );
+    if (!window.confirm(prompt)) return;
+    try {
+      localStorage.removeItem(storage);
+    } catch {
+      notify('failed');
+      return;
+    }
+    dirty.current = false;
+    lastSaved.current = null;
+    update([original ? initialValues(d, original) : blank(d)]);
+    switchTo(0);
+    showTab(0);
+  }
   function modify(next) {
     dirty.current = true;
+    notify('');
     update(next);
     fail('');
   }
   function patch(o) {
-    const common = Object.fromEntries(Object.entries(o).filter(([k]) => shared.includes(k)));
-    modify(rows.map((r, i) => change(r, i === active ? o : common)));
+    modify(rows.map((row, i) => (i === active ? change(row, o) : row)));
   }
   function switchTo(i) {
-    showTab(0);
+    showTab(tab);
+    notify('');
     select(i);
     search('');
     fail('');
@@ -316,7 +384,8 @@ export function Builder({ d, original }) {
     const base = blank(d);
     const next = {
       ...(copy ? v : base),
-      ...Object.fromEntries(shared.map((k) => [k, v[k]])),
+      ...Object.fromEntries(projectDefaults.map((k) => [k, v[k]])),
+      matchesConfirmed: false,
       id: base.id,
       hmInternal: [],
       hmTalent: [],
@@ -502,7 +571,7 @@ export function Builder({ d, original }) {
             }}
           >
             {label}
-            {i === 2 && <span>{list.length}</span>}
+            {i === 2 && confirmed && <span>{list.length}</span>}
           </button>
         ))}
       </div>
@@ -549,32 +618,12 @@ export function Builder({ d, original }) {
               </button>
             </>
           )}
-          <small role="status">
-            {message === 'restored'
-              ? t('Đã mở lại bản nháp', 'Draft restored')
-              : message === 'failed'
-                ? t('Không đủ dung lượng lưu nháp', 'Draft storage unavailable')
-                : message
-                  ? t('Đã lưu nháp trên máy', 'Draft saved locally')
-                  : ''}
-          </small>
-          {message && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                if (window.confirm(t('Xóa bản nháp này?', 'Discard this draft?'))) {
-                  dirty.current = false;
-                  localStorage.removeItem(storage);
-                  update([original ? initialValues(d, original) : blank(d)]);
-                  switchTo(0);
-                  notify('');
-                }
-              }}
-            >
-              {t('Bỏ bản nháp', 'Discard draft')}
-            </button>
-          )}
+          <button className="jdClear" type="button" disabled={busy} onClick={resetDraft}>
+            <Trash2 size={15} />
+            {original
+              ? t('Bỏ thay đổi', 'Discard edits')
+              : t('Xóa tất cả thông tin', 'Clear all information')}
+          </button>
         </div>
         {rows.length > 1 && (
           <div className="jdSwitch">
@@ -776,12 +825,7 @@ export function Builder({ d, original }) {
               </div>
             )}
             <details className="jdDescriptions">
-              <summary>
-                {t(
-                  'Mô tả chi tiết, yêu cầu và phúc lợi',
-                  'Responsibilities, requirements and benefits',
-                )}
-              </summary>
+              <summary>{t('Mô tả chi tiết', 'Detailed description')}</summary>
               <div className="jdText">
                 {Object.entries(jdLabels).map(([k, n]) => (
                   <React.Fragment key={k}>{field(k, l.tr(n), 'area')}</React.Fragment>
@@ -796,14 +840,6 @@ export function Builder({ d, original }) {
             data-part="1"
             hidden={tab !== 1}
           >
-            {rows.length > 1 && (
-              <small>
-                {t(
-                  'Tên và thời gian dự án áp dụng cho mọi vị trí',
-                  'Project and project dates apply to all positions',
-                )}
-              </small>
-            )}
             <div className="jdFields">
               {field('client', tr('Project'), [['', tr('Choose a project')], ...projects], {
                 required: true,
@@ -905,56 +941,67 @@ export function Builder({ d, original }) {
             data-part="2"
             hidden={tab !== 2}
           >
-            <Shortlist {...{ d, v, patch, t, l, rows: list, used: taken }} />
-            {pending.length > 0 && (
-              <p role="alert">
-                {t(
-                  'Có người không còn phù hợp với yêu cầu mới.',
-                  'Some selections no longer match.',
-                )}{' '}
-                <button
-                  type="button"
-                  onClick={() =>
-                    patch({
-                      hmInternal: v.hmInternal.filter((id) => !pending.includes('i' + id)),
-                      hmTalent: v.hmTalent.filter((id) => !pending.includes('t' + id)),
-                    })
-                  }
-                >
-                  {t('Bỏ lựa chọn không còn phù hợp', 'Remove stale selections')}
-                </button>
+            {!confirmed ? (
+              <p className="jdAwait" role="status">
+                {v.pending
+                  ? t('Áp dụng hoặc hủy tệp JD trước.', 'Apply or cancel the pending JD.')
+                  : !skills.length
+                    ? t(
+                        'Thêm kỹ năng bắt buộc để tìm người.',
+                        'Add required skills to find people.',
+                      )
+                    : t(
+                        'Lưu nháp hoặc chọn Tiếp tục để xem nhân sự phù hợp.',
+                        'Save draft or choose Continue to see matches.',
+                      )}
               </p>
-            )}
-            <div className="jdSource">
-              {open > 0 && (
-                <label>
-                  <input
-                    type="checkbox"
-                    name="external"
-                    aria-label={tr('Request external recruitment')}
-                    checked={!!v.external}
-                    onChange={(e) => patch({ external: e.target.checked })}
-                  />
-                  {t('Đề nghị tuyển ngoài cho ', 'Recruit externally for ')}
-                  {open}
-                  {t(' người còn thiếu', open === 1 ? ' remaining hire' : ' remaining hires')}
-                </label>
-              )}
-              {open > 0 && !v.external && (
-                <small>
-                  {t(
-                    'Quản lý tuyển dụng sẽ chọn nguồn cho phần còn thiếu.',
-                    'The TA Manager will decide how to fill the gap.',
+            ) : (
+              <>
+                <Shortlist {...{ d, v, patch, t, l, rows: list, used: taken }} />
+                {pending.length > 0 && (
+                  <p role="alert">
+                    {t(
+                      'Có người không còn phù hợp với yêu cầu mới.',
+                      'Some selections no longer match.',
+                    )}{' '}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patch({
+                          hmInternal: v.hmInternal.filter((id) => !pending.includes('i' + id)),
+                          hmTalent: v.hmTalent.filter((id) => !pending.includes('t' + id)),
+                        })
+                      }
+                    >
+                      {t('Bỏ lựa chọn không còn phù hợp', 'Remove stale selections')}
+                    </button>
+                  </p>
+                )}
+                <div className="jdSource">
+                  {open > 0 && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="external"
+                        aria-label={tr('Request external recruitment')}
+                        checked={!!v.external}
+                        onChange={(e) => patch({ external: e.target.checked })}
+                      />
+                      {t('Đề nghị tuyển ngoài cho ', 'Recruit externally for ')}
+                      {open}
+                      {t(' người còn thiếu', open === 1 ? ' remaining hire' : ' remaining hires')}
+                    </label>
                   )}
-                </small>
-              )}
-              {field(
-                'hmReason',
-                tr('Proposal rationale') + (missingReason ? t(' (bắt buộc)', ' (required)') : ''),
-                'text',
-                { required: missingReason, 'aria-label': tr('Proposal rationale') },
-              )}
-            </div>
+                  {field(
+                    'hmReason',
+                    tr('Proposal rationale') +
+                      (missingReason ? t(' (bắt buộc)', ' (required)') : ''),
+                    'text',
+                    { required: missingReason, 'aria-label': tr('Proposal rationale') },
+                  )}
+                </div>
+              </>
+            )}
           </section>
         </div>
       </div>
@@ -966,22 +1013,27 @@ export function Builder({ d, original }) {
             {rows.reduce((n, x) => n + (+x.qty || 0), 0)}{' '}
             {t('người', rows.reduce((n, x) => n + (+x.qty || 0), 0) === 1 ? 'person' : 'people')}
           </b>
-          <small>
-            {t('Nội bộ ', 'Internal ')}
-            {rows.reduce((n, x) => n + x.hmInternal.length, 0)} / Talent Pool{' '}
-            {rows.reduce((n, x) => n + x.hmTalent.length, 0)} / {t('Tuyển ngoài ', 'External ')}
-            {rows.reduce(
-              (n, x) => n + (x.external ? Math.max(0, x.qty - ids(x).length) : 0),
-              0,
-            )} / {t('Chờ đề xuất ', 'Undecided ')}
-            {rows.reduce((n, x) => n + (!x.external ? Math.max(0, x.qty - ids(x).length) : 0), 0)}
-          </small>
+          {message && (
+            <span className="jdSaveState" role="status">
+              {message === 'failed'
+                ? t('Không thể cập nhật bản nháp', 'Draft storage unavailable')
+                : message === 'restored'
+                  ? t('Đã mở lại bản nháp', 'Draft restored')
+                  : t('Đã lưu nháp', 'Draft saved')}
+            </span>
+          )}
         </div>
-        <button type="button" onClick={save} disabled={busy}>
+        <button type="button" onClick={() => confirmPosition(false)} disabled={busy}>
           {t('Lưu nháp', 'Save draft')}
         </button>
         {tab < 2 ? (
-          <button type="button" key="next" className="primary" onClick={() => showTab(tab + 1)}>
+          <button
+            type="button"
+            key="next"
+            className="primary"
+            disabled={!ready}
+            onClick={() => confirmPosition(true)}
+          >
             {t('Tiếp tục', 'Continue')}
             <ArrowRight size={16} />
           </button>

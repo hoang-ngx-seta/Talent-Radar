@@ -583,6 +583,47 @@ dialog.requestDialog:has(.jdBuilder) {
 .jdScroll .jdPeople td small {
   font-size: 12px;
 }
-.jdBuilder .jdFoot small {
-  word-spacing: 1px;
+.jdBuilder .jdTop .jdClear {
+  margin-left: auto;
+  color: #a03429;
+}
+.jdBuilder .jdTop .jdClear:hover {
+  background: #fff1ef;
+}
+.jdSaveState,
+.jdAwait {
+  color: var(--muted);
+  font-size: 13px;
+}
+.jdSaveState {
+  display: block;
+}
+.jdAwait {
+  text-align: center;
+  margin: 28px auto;
+}
+.jdReasons {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  line-height: 1.45;
+  text-align: left;
+}
+.jdReasons dt {
+  font-size: 12px;
+  font-weight: 600;
+}
+.jdReasons dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+.jdReasons [data-kind="met"] dt {
+  color: #14624e;
+}
+.jdReasons [data-kind="gap"] dt {
+  color: #a03429;
+}
+.jdReasons [data-kind="verify"] dt {
+  color: #81520c;
 }

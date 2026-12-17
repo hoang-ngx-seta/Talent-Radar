@@ -401,35 +401,6 @@ export function Editor({
                 {j.client}　/　{j.qty} × {j.grade} {j.title}　/　{l.fullDate(j.due)}
               </p>
             )}
-            {app && (
-              <p className="subtitle">
-                {
-                  [
-                    t(
-                      'Quản lý tuyển dụng sẽ chọn nguồn ứng viên và đề xuất mức lương sau khi bạn gửi yêu cầu.',
-                      'After you submit the request, the TA Manager will review sourcing options and propose a salary range.',
-                    ),
-                    t(
-                      'Xem danh sách người phù hợp. Nếu cần tuyển ngoài, hãy phân công người phụ trách trước khi gửi CPO duyệt ngân sách.',
-                      'Review the matches. If you need to hire externally, assign a recruiter before sending the budget proposal to the CPO.',
-                    ),
-                    flags.length
-                      ? t(
-                          'Kiểm tra chi phí và lý do cần CEO phê duyệt yêu cầu này.',
-                          'CEO approval is required. Review costs and the reasons for escalation.',
-                        )
-                      : t(
-                          'Kiểm tra số người và chi phí trước khi duyệt.',
-                          'Check headcount and costs before approving.',
-                        ),
-                    t(
-                      'Chọn số vị trí bạn đồng ý duyệt. CPO sẽ xem xét các vị trí còn lại.',
-                      'Choose how many positions to approve. The CPO will review the remaining positions.',
-                    ),
-                  ][i]
-                }
-              </p>
-            )}
           </>
         )}
         {j.reason && <blockquote>{j.reason}</blockquote>}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './v2/main.jsx';
 import { seed, date, advance, withdrawHire, offerDecision, upgrade, release } from './v2/model.js';
@@ -139,6 +139,7 @@ it('returns seed j6 through the HM form, keeping the CPO rate private', async ()
   const dialog = open(db, '/demand?role=hiring_manager&modal=job&id=j6&lang=en');
   expect(dialog.querySelector('[name=monthly]').value).toBe('4000');
   await userEvent.selectOptions(dialog.querySelector('[name=city]'), 'Hà Nội');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
   await userEvent.click(dialog.querySelector('#part-tab-2'));
   await userEvent.click(dialog.querySelector('form button[type=submit]'));
   expect(JSON.parse(localStorage.getItem(key)).jobs[6]).toMatchObject({
@@ -344,12 +345,13 @@ it('walks one mixed request through five views and the recruiter inbox without m
   await userEvent.selectOptions(field('client'), 'Aeris');
   await userEvent.selectOptions(field('city'), 'Hà Nội');
   await enter({ title: 'Mixed test', qty: '2', skills: 'Figma', monthly: '4000', months: '6' });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
+  await userEvent.click(dialog.querySelector('#part-tab-2'));
   await userEvent.click(
     [...dialog.querySelectorAll('label')]
       .find((x) => x.textContent.includes('Sam Pham'))
       .querySelector('input'),
   );
-  await userEvent.click(dialog.querySelector('#part-tab-2'));
   await submit();
   const id = saved().jobs.at(-1).id;
   const review = (role) =>

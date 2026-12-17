@@ -88,12 +88,13 @@ export function Alignment({ j, db, staff, pool, f, draft, cpo, t, l, flags }) {
           </tbody>
         </table>
       </div>
-      <small>
-        {t(
-          'Đơn vị tính là USD/người/tháng. Ứng viên trong Talent Pool vẫn cần đồng ý với đề nghị tuyển dụng.',
-          'USD per person per month. Talent Pool candidates still need to accept an offer.',
-        )}
-      </small>
+      <details className="metricHelp">
+        <summary>{t('Đơn vị và điều kiện', 'Units and terms')}</summary>
+        <p>{t(
+          'Lương và giá bán tính bằng USD/người/tháng. Ứng viên Talent Pool vẫn cần đồng ý nhận việc.',
+          'Pay and rates are in USD per person per month. Talent Pool candidates still need to accept an offer.',
+        )}</p>
+      </details>
       {payExceptions.length > 0 && (
         <p className="taLate">
           {t('Lương TA đề xuất nằm ngoài khoảng CPO duyệt cho ', 'TA pay outside CPO range for ')}

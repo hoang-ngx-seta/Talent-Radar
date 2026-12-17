@@ -269,15 +269,17 @@ it('keeps forecast totals, approval counts and vacancy facts readable without in
   for (const lang of ['vi', 'en']) {
     history.replaceState({}, '', `/?lang=${lang}&role=ta_manager&section=capacity`);
     const view = render(React.createElement(App));
-    const caption = view.container.querySelector('.caption');
-    expect(caption.textContent).not.toContain('Tính lũy kế');
+    expect(view.container.querySelector('.caption')).toBeNull();
+    const totals = () => [...view.container.querySelectorAll('.chartKey b')].map(el => el.textContent);
     expect(view.container.querySelector('.breakdown summary').textContent).not.toMatch(/[·•]/);
     const toggle = screen.getByLabelText(
       lang === 'vi' ? 'Tính cả người chờ dự án' : 'Include bench',
     );
-    const before = caption.textContent;
+    const before = totals();
+    expect(before).toHaveLength(4);
     await userEvent.click(toggle);
-    expect(caption.textContent).not.toEqual(before);
+    expect(totals().slice(0, 2)).toEqual(before.slice(0, 2));
+    expect(totals()[3]).not.toEqual(before[3]);
     view.unmount();
     history.replaceState({}, '', `/positions?modal=job&id=j1&lang=${lang}&role=ta_manager`);
     const job = render(React.createElement(App));

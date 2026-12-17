@@ -168,14 +168,32 @@ it('QA26/44: counts real stage entries and source spend', () => {
   expect(result.sources[0].spend).toBe(200);
   expect(result.funnel[0].entered).toBe(1);
 });
-it('QA4: member can follow and submit a mobility request', async () => {
-  history.replaceState({}, '', '/mobility?role=member&lang=en');
-  render(React.createElement(App));
-  await userEvent.click(screen.getAllByRole('button', { name: 'Follow' })[0]);
-  expect(screen.getByRole('button', { name: 'Following' })).toBeTruthy();
-  await userEvent.type(screen.getAllByLabelText('Motivation')[0], 'Growth');
-  await userEvent.click(screen.getAllByRole('button', { name: 'Apply internally' })[0]);
-  expect(screen.getByText('Release review')).toBeTruthy();
+it.each([
+  ['en', 'Follow', 'Following', 'Motivation', 'Apply internally', 'Release review'],
+  ['vi', 'Theo dõi', 'Đang theo dõi', 'Lý do ứng tuyển', 'Ứng tuyển nội bộ', 'Chờ quản lý bên giao'],
+])('TC2 QA4: member can follow and apply without redundant summaries (%s)', async (
+  lang, follow, following, motivation, apply, status,
+) => {
+  history.replaceState({}, '', '/mobility?role=member&lang=' + lang);
+  const { container } = render(React.createElement(App));
+  const checkCards = () => {
+    const cards = container.querySelectorAll('main article');
+    expect(cards.length).toBeGreaterThan(1);
+    for (const card of cards) {
+      expect(card.textContent).not.toMatch(/Required by|Cần trước ngày|(?:Matches|Phù hợp) \d+\/\d+|\d+\/\d+ (?:Skills|Kỹ năng)/);
+    }
+  };
+  checkCards();
+  const first = screen.getAllByRole('button', { name: follow })[0];
+  expect(first.closest('article').textContent).toContain('Platform Engineer');
+  await userEvent.click(first);
+  expect(screen.getByRole('button', { name: following })).toBeTruthy();
+  await userEvent.type(screen.getAllByLabelText(motivation)[0], 'Growth');
+  await userEvent.click(screen.getAllByRole('button', { name: apply })[0]);
+  const request = screen.getByText(status).closest('article');
+  expect(request.textContent).toContain('Growth');
+  expect(request.querySelector('time')).toBeTruthy();
+  checkCards();
 });
 it('QA3: switching board and list keeps a position query', async () => {
   history.replaceState({}, '', '/positions?q=Aeris');
@@ -273,6 +291,7 @@ it('QA5/35/36: review a local CV before saving and open it from the same candida
   await userEvent.upload(screen.getByLabelText('CV'), f);
   expect(await screen.findByDisplayValue('Demo CV')).toBeTruthy();
   expect(localStorage.getItem('seta-workforce-sandbox-v2')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Source & consent' }));
   await userEvent.selectOptions(screen.getByLabelText('Source'), 'LinkedIn');
   await userEvent.click(screen.getByLabelText('I reviewed the extracted fields.'));
   await userEvent.click(screen.getByRole('button', { name: 'Add to pipeline' }));
@@ -585,8 +604,10 @@ it('Dev CV: phone-only, linked location, source attribution and pending consent 
   );
   await screen.findByDisplayValue('Avery Demo');
   await userEvent.selectOptions(field('Province or city'), 'Đà Nẵng');
-  await userEvent.type(field('Expected salary'), '3000 USD');
+  await userEvent.click(screen.getByRole('button', { name: 'Qualifications' }));
   await userEvent.type(field('Years of experience'), '6');
+  await userEvent.click(screen.getByRole('button', { name: 'Source & consent' }));
+  await userEvent.type(field('Expected salary'), '3000 USD');
   await userEvent.selectOptions(field('Source'), 'Facebook');
   await userEvent.click(field('I reviewed the extracted fields.'));
   await userEvent.click(screen.getByRole('button', { name: 'Add to pipeline' }));

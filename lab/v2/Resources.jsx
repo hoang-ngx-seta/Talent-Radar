@@ -116,7 +116,7 @@ export function Resources({ d }) {
       ]
     : [
         tr('Employee'),
-        t('Dự án trong kỳ', 'Projects in period'),
+        t('Dự án', 'Projects'),
         ...days.map((day) => fmt(day) + ' – ' + fmt(plus(day, 6))),
       ];
   const assign = (p, x) =>
@@ -165,6 +165,9 @@ export function Resources({ d }) {
         >
           {tr('Reset')}
         </button>
+        <small>
+          {list.length} {tr('people')}
+        </small>
       </div>
       {bench ? (
         <div className="resourceSummary">
@@ -172,12 +175,6 @@ export function Resources({ d }) {
             <strong>
               {fmtNum(idle)} {t('ngày công trống', 'free person-days')}
             </strong>
-            <p>
-              {t(
-                'Chỉ tính phần thời gian còn trống từ thứ Hai đến thứ Sáu, sau khi trừ thời gian giữ chỗ.',
-                'Free person-days count unused time on weekdays and exclude reserved time.',
-              )}
-            </p>
           </div>
           <label>
             {tr('Daily cost per person (USD)')}
@@ -248,24 +245,8 @@ export function Resources({ d }) {
           </div>
         </div>
       )}
-      <div className="raCaption">
-        <b>
-          {list.length} {tr('people')}
-        </b>{' '}
-        {bench
-          ? !d.canAllocate
-            ? t('Chọn tên để xem hồ sơ.', 'Select a name to view the profile.')
-            : t(
-                'Chọn vị trí để xem và xác nhận phân bổ.',
-                'Choose a position to review the allocation.',
-              )
-          : t(
-              'Mỗi vạch là một ngày. Chọn tuần để xem chi tiết.',
-              'Each bar is one day. Select a week for details.',
-            )}
-      </div>
       <div className="scroll">
-        <table>
+        <table className={bench ? undefined : 'allocationGrid'}>
           <thead>
             <tr>
               {headers.map((h) => (
@@ -346,22 +327,18 @@ export function Resources({ d }) {
                             <td key={day}>
                               <button
                                 className="raWeek"
+                                data-tone={tone(week.reduce((a, b) => (b.load > a.load ? b : a)))}
+                                title={week
+                                  .map(
+                                    (x) =>
+                                      fmt(x.day) + ' / ' + pct(x.load) + ' / ' + names[tone(x)],
+                                  )
+                                  .join('\n')}
                                 aria-label={p.name + ' / ' + fmt(day) + ' / ' + text}
                                 aria-expanded={active}
                                 onClick={() => show(active ? null : { id: p.id, week: i })}
                               >
                                 <span>{text}</span>
-                                <span className="raBars">
-                                  {week.map((x) => (
-                                    <i
-                                      key={x.day}
-                                      data-tone={tone(x)}
-                                      title={
-                                        fmt(x.day) + ' / ' + pct(x.load) + ' / ' + names[tone(x)]
-                                      }
-                                    />
-                                  ))}
-                                </span>
                               </button>
                             </td>
                           );
@@ -446,7 +423,10 @@ export function CheckWindow({ d, p, j, start, end, effort, change }) {
       )}
       {locked ? (
         <p className="warning">
-          {t('Không còn vị trí nào có thể phân bổ cho người này.', 'No positions are available for this person under the approved sourcing plan.')}
+          {t(
+            'Không còn vị trí nào có thể phân bổ cho người này.',
+            'No positions are available for this person under the approved sourcing plan.',
+          )}
         </p>
       ) : j?.sources && effort !== 100 ? (
         <p className="warning">

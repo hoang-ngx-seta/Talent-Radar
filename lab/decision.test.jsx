@@ -88,13 +88,14 @@ it('handles N/A, contact-redacted talent matching and HM revision without losing
     monthly: '4000',
   }))
     await userEvent.type(form.querySelector('[name=' + name + ']'), value);
+  await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+  await userEvent.click(form.querySelector('#part-tab-2'));
   expect(form.textContent).toContain('Sam Pham');
   await userEvent.click(
     [...form.querySelectorAll('label')]
       .find((x) => x.textContent.includes('Sam Pham'))
       .querySelector('input'),
   );
-  await userEvent.click(form.querySelector('#part-tab-2'));
   await userEvent.click(form.querySelector('form button[type=submit]'));
   const db = JSON.parse(localStorage.getItem(key)),
     j = db.jobs.at(-1);
@@ -114,6 +115,7 @@ it('handles N/A, contact-redacted talent matching and HM revision without losing
   expect(revise.textContent).toContain('Confirm pipeline');
   const title = revise.querySelector('[name=title]');
   await userEvent.type(title, ' UX');
+  await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
   await userEvent.click(revise.querySelector('#part-tab-2'));
   await userEvent.click(revise.querySelector('form button[type=submit]'));
   expect(JSON.parse(localStorage.getItem(key)).jobs.at(-1)).toMatchObject({

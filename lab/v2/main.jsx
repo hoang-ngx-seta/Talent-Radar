@@ -117,6 +117,7 @@ import {
   stages,
 } from './model.js';
 import './style.css';
+import './refinements.css';
 
 const pages = {
   overview: ['Overview', LayoutDashboard],
@@ -240,6 +241,82 @@ function Modal({ children, close, title, wide, workspace }) {
       </div>
       <div className="inside">{children}</div>
     </dialog>
+  );
+}
+function SkillMatrix({ list, skills, selected, open }) {
+  const { tr, lang } = useLanguage();
+  const [pageStart, setStart] = React.useState(0);
+  const size = 6;
+  const start = pageStart < skills.length ? pageStart : 0;
+  const counts = new Map(
+    skills.map((skill) => [skill, list.filter((p) => p.skills.includes(skill)).length]),
+  );
+  const ranked = [...skills].sort((a, b) => counts.get(b) - counts.get(a));
+  const columns = selected ? [selected] : ranked.slice(start, start + size);
+  const score = (p) => columns.filter((s) => p.skills.includes(s)).length;
+  const rankedPeople = [...list].sort((a, b) => score(b) - score(a));
+  if (!list.length) return <p>{tr('No results for these filters.')}</p>;
+  return (
+    <div className="skillMatrix">
+      <div className="matrixTools">
+        <span>{lang === 'vi' ? 'Trình độ 1–5' : 'Level 1–5'}</span>
+        <span>✓ {lang === 'vi' ? 'Chưa xếp mức' : 'Unrated'}</span>
+        {!selected && skills.length > size && (
+          <div>
+            <button
+              aria-label={tr('Previous')}
+              disabled={!start}
+              onClick={() => setStart(start - size)}
+            >
+              <ChevronLeft />
+            </button>
+            {start + 1}–{start + columns.length} / {skills.length}
+            <button
+              aria-label={tr('Next')}
+              disabled={start + size >= skills.length}
+              onClick={() => setStart(start + size)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>{tr('Employee')}</th>
+              {columns.map((skill) => (
+                <th key={skill}>
+                  {skill}
+                  <small>
+                    {counts.get(skill)} {tr('people')}
+                  </small>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rankedPeople.map((p) => (
+              <tr key={p.id} className="interactive" onClick={() => open('worker', p.id)}>
+                <td>
+                  <button className="rowbutton">
+                    <Person p={p} />
+                  </button>
+                </td>
+                {columns.map((skill) => (
+                  <td key={skill}>
+                    {p.skills.includes(skill) && (
+                      <span data-level={p.levels?.[skill] || 0}>{p.levels?.[skill] || '✓'}</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 function Table({ head, rows, open, empty = 'No results for these filters.' }) {
@@ -841,7 +918,9 @@ function App() {
           />
         )}
         <aside>
-          <div className="brand humora-wordmark"><span>HUMORA</span></div>
+          <div className="brand humora-wordmark">
+            <span>HUMORA</span>
+          </div>
           <nav>
             {groups.map(
               ([name, ...items]) =>
@@ -1157,7 +1236,6 @@ function Dashboard({ d, benchmark }) {
   const apps = d.candidates.filter((c) => c.stage !== 'Pool' && inPeriod(c, d.route.period));
   const sources = [...new Set(apps.map((c) => c.source))];
   const groups = [...new Set([...stages.slice(0, 6), ...apps.map((c) => c.stage)])];
-  const hired = apps.filter((c) => c.stage === 'Hired').length;
   return (
     <>
       {analysis && (
@@ -1205,22 +1283,6 @@ function Dashboard({ d, benchmark }) {
         <>
           <section className="panel tablepanel">
             <Title action={<Period d={d} />}>{tr('Recruitment by source')}</Title>
-            <div className="reportIntro">
-              <strong>
-                {lang === 'vi'
-                  ? hired
-                    ? `Đã tuyển ${hired} người từ ${apps.length} hồ sơ`
-                    : apps.length
-                      ? `${apps.length} hồ sơ, chưa có ai được tuyển`
-                      : 'Chưa có hồ sơ trong kỳ này'
-                  : [hired, 'hires from', apps.length, 'applications'].join(' ')}
-              </strong>
-              <p>
-                {tr(
-                  'Each application counts once at its current stage. Select a number to see the applications.',
-                )}
-              </p>
-            </div>
             <Table
               head={['Source', 'Applications', ...groups]}
               rows={[null, ...sources].map((source) => {
@@ -1466,7 +1528,7 @@ function Outlook({
         ) : (
           <div className="empty">{tr('No demand in this period.')}</div>
         )}
-        <div className="chartKey">
+        <div className="chartKey" aria-live="polite">
           {[
             [total, 'Seats requested'],
             [filled, 'Staffed'],
@@ -1480,57 +1542,6 @@ function Outlook({
             </span>
           ))}
         </div>
-        {jobs.length > 0 && (
-          <div className="caption" aria-live="polite">
-            {lang === 'vi' ? (
-              <>
-                Đến {fmt(date(weeks * 7))},{' '}
-                {missing ? (
-                  <>
-                    còn thiếu{' '}
-                    <strong>
-                      {missing.toLocaleString('vi-VN')}{' '}
-                      {Number.isInteger(missing) ? 'vị trí' : 'FTE'}
-                    </strong>
-                  </>
-                ) : (
-                  'đã đủ người'
-                )}
-                {includeBench && matches > 0
-                  ? ` nếu điều chuyển được ${matches} người`
-                  : !includeBench
-                    ? ' nếu chưa điều chuyển nội bộ'
-                    : ''}
-                .
-              </>
-            ) : (
-              <>
-                By {fmt(date(weeks * 7))},{' '}
-                {missing ? (
-                  <>
-                    <strong>
-                      {missing}{' '}
-                      {Number.isInteger(missing)
-                        ? missing === 1
-                          ? 'position'
-                          : 'positions'
-                        : 'FTE'}
-                    </strong>{' '}
-                    {missing === 1 ? 'remains' : 'remain'} open
-                  </>
-                ) : (
-                  'all positions are covered'
-                )}
-                {includeBench && matches > 0
-                  ? ` if ${matches} ${matches === 1 ? 'person transfers' : 'people transfer'} internally`
-                  : !includeBench
-                    ? ' before internal transfers'
-                    : ''}
-                .
-              </>
-            )}
-          </div>
-        )}
         {active.some((j) => !j.due) && <small>{tr('Undated requests excluded.')}</small>}
         {jobs.length > 0 && (
           <details className="breakdown">
@@ -1787,10 +1798,6 @@ function CandidateRows(d) {
         </button>
         {columns && (
           <Modal title="Table columns" close={() => B(false)}>
-            <p>
-              {tr('The Candidate, Position and Stage columns always stay visible. Other column settings are saved for')} {tr(d.role)}
-              .
-            </p>
             <label className="row">
               <input type="checkbox" checked={compact} onChange={(e) => C(e.target.checked)} />
               {tr('Compact view')}
@@ -2243,22 +2250,12 @@ function Content(d) {
         </div>
         {page === 'bench' && <CapacityPlan d={d} list={list} />}
         {page === 'skills' ? (
-          <Table
-            head={['Employee', ...skills]}
-            rows={list.map((p) => [
-              p.id,
-              <Person key="person" p={p} />,
-              ...skills.map((s) =>
-                p.skills.includes(s) ? (
-                  <span key={s} className="tick" title={s}>
-                    {p.levels?.[s] ? `${p.levels[s]}/5` : <Check size={16} />}
-                  </span>
-                ) : (
-                  '—'
-                ),
-              ),
-            ])}
-            open={(id) => open('worker', id)}
+          <SkillMatrix
+            key={route.q || ''}
+            list={list}
+            skills={skills}
+            selected={route.skill}
+            open={open}
           />
         ) : page === 'bench' ? (
           <Table
@@ -2322,7 +2319,6 @@ function Content(d) {
   return (
     <section className="panel">
       {live && <Title>{tr('Workspace access')}</Title>}
-      {live && <p>{tr('Access follows your signed-in account.')}</p>}
       {!live && (
         <>
           <Access d={d} />
@@ -2344,7 +2340,6 @@ function Content(d) {
             ])}
             empty={tr('No changes yet.')}
           />
-          <p>{tr('Changes are shared across the seven sample roles in this browser.')}</p>
           <button type="button" onClick={() => open('reset')}>
             <RotateCcw />
             {tr('Reset sample data')}
@@ -2435,7 +2430,8 @@ function Panel(d) {
   }, [live, candidate?.person]);
   const panel = (title, children) => (
     <Modal
-      wide={['create', 'add', 'job', 'live-create', 'live-add'].includes(m)}
+      workspace={m === 'add'}
+      wide={['create', 'candidate', 'job', 'live-create', 'live-add'].includes(m)}
       close={close}
       title={title}
     >
@@ -2899,11 +2895,6 @@ function Panel(d) {
         )}
         <section>
           <Title>{tr('Internal options')}</Title>
-          <p>
-            {tr(
-              'Matches use recorded skills and availability by the requested date. Each placement uses one full seat.',
-            )}
-          </p>
           {found.map((p) => (
             <div className="option" key={p.id}>
               <button type="button" className="link" onClick={() => open('worker', p.id)}>
@@ -3067,7 +3058,7 @@ function Panel(d) {
       'Application details',
       <>
         {idx >= 0 && list.length > 1 && (
-          <div className="row">
+          <div className="row candidatePager">
             <button
               type="button"
               aria-label={tr('Previous')}
@@ -3110,35 +3101,35 @@ function Panel(d) {
             </div>
           )}
         </dl>
-        <div className="chips">
-          {c.skills.map((s) => (
-            <span
-              key={s}
-              className={
-                matched.some((skill) => skill.toLowerCase() === s.toLowerCase())
-                  ? 'matchedSkill'
-                  : ''
-              }
-            >
-              {matched.some((skill) => skill.toLowerCase() === s.toLowerCase()) && (
-                <Check size={13} aria-hidden="true" />
-              )}
-              {s}
-            </span>
-          ))}
-        </div>
-        {j.skills.length > 0 && (
-          <p>
+        {(c.skills.length > 0 || j.skills.length > 0) && (
+          <section className="candidateSkills">
             <strong>
-              {tr('Skill fit')} {matched.length}/{j.skills.length}
+              {tr(j.skills.length ? 'Skill fit' : 'Skills')}{' '}
+              {j.skills.length > 0 && matched.length + '/' + j.skills.length}
             </strong>
+            <div className="chips">
+              {c.skills.map((s) => (
+                <span
+                  key={s}
+                  className={
+                    matched.some((skill) => skill.toLowerCase() === s.toLowerCase())
+                      ? 'matchedSkill'
+                      : ''
+                  }
+                >
+                  {matched.some((skill) => skill.toLowerCase() === s.toLowerCase()) && (
+                    <Check size={13} aria-hidden="true" />
+                  )}
+                  {s}
+                </span>
+              ))}
+            </div>
             {missing.length > 0 && (
-              <>
-                <small>{tr('Skills to verify')}</small>
-                <span>{missing.join(', ')}</span>
-              </>
+              <small>
+                {tr('Skills to verify')} / {missing.join(', ')}
+              </small>
             )}
-          </p>
+          </section>
         )}
         {!live && manage && (
           <div className="option">
@@ -3189,7 +3180,10 @@ function Panel(d) {
             <Offer d={d} c={c} />
           )}
         {movable && c.stage === 'Interview' && !readyForOffer(c, j) && (
-          <p>{tr('Complete all interview scorecards first.')}</p>
+          <details className="offerRequirements">
+            <summary>{tr('Offer requirements')}</summary>
+            <p id="offerRequirements">{tr('Pass every round with complete scorecards and a final hire recommendation.')}</p>
+          </details>
         )}
         {movable &&
           c.stage !== 'Offer' &&
@@ -3199,6 +3193,7 @@ function Panel(d) {
                 type="button"
                 className="primary"
                 disabled={c.stage === 'Interview' && !readyForOffer(c, j)}
+                aria-describedby={c.stage === 'Interview' && !readyForOffer(c, j) ? 'offerRequirements' : undefined}
                 onClick={() => move(stages[stages.indexOf(c.stage) + 1])}
               >
                 {c.stage === 'Offer'

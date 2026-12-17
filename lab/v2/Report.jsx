@@ -91,16 +91,16 @@ function Export({ sheets }) {
     </button>
   );
 }
-function Grid({ sheet, select, note, children }) {
+function Grid({ sheet, select, note, children, tableClass }) {
   const { t } = useWords(),
     [title, head, rows] = sheet;
   return (
     <section className="panel">
       <h2>{title}</h2>
-      {note && <p>{note}</p>}
+      {note && <div className="forecastScope">{note}</div>}
       {children}
       <div className="biScroll">
-        <table>
+        <table className={tableClass}>
           <thead>
             <tr>
               {head.map((h, i) => (
@@ -176,10 +176,6 @@ function Detail({ d, detail, close }) {
       </div>
       <Grid
         sheet={sheet}
-        note={t(
-          'Hồ sơ cũ có mã BI là dữ liệu mô phỏng. Chọn tên ứng viên để mở hồ sơ hiện tại.',
-          'Archived records with BI codes are simulated. Select a candidate’s name to open their current application.',
-        )}
         select={(i) => {
           const c = rows[i];
           if (c.archive) {
@@ -375,8 +371,8 @@ function Hiring({ d, benchmark }) {
     t('Đã nhận việc', 'Onboarded'),
     t('CV mới', 'New CVs'),
     t('Thư mời đã gửi', 'Offers sent'),
-    t('Tỷ lệ đồng ý nhận việc', 'Offer acceptance'),
-    t('Thời gian tuyển trung bình (ngày)', 'Average days to hire'),
+    t('Tỷ lệ nhận offer', 'Offer acceptance'),
+    t('Ngày tuyển TB', 'Average days to hire'),
   ];
   const { range, previous, year, last } = period(offset),
     key = month(offset);
@@ -429,6 +425,13 @@ function Hiring({ d, benchmark }) {
   const now = events(rows, range),
     prev = events(rows, previous),
     yoy = events(rows, year);
+  const chart = useRef(null);
+  useEffect(() => {
+    const viewport = chart.current;
+    const point = viewport?.querySelector('[aria-pressed=true]');
+    if (point)
+      viewport.scrollLeft = point.offsetLeft - (viewport.clientWidth - point.clientWidth) / 2;
+  }, [offset, span]);
   const series = Array.from({ length: span }, (_, i) => {
     const m = i + 1 - span + Math.min(0, offset + span - 1);
     return [month(m), events(rows, period(m).range)];
@@ -477,7 +480,7 @@ function Hiring({ d, benchmark }) {
       tr('Candidate') + ' / ' + tr('Position'),
       tr('Project'),
       t('Nguyên nhân', 'Reason'),
-      tr('Recruiter'),
+      t('Phụ trách', 'Recruiter'),
     ],
     list.map((a) => [
       a.name,
@@ -506,22 +509,19 @@ function Hiring({ d, benchmark }) {
   };
 
   const approved = jobs.filter((j) => j.gate === 'Approved');
-  const gapCount = sum(approved, gap);
   const plan = [
     t('Vị trí còn thiếu người', 'Open positions'),
     [
       tr('Position'),
       tr('Project'),
-      tr('Due date'),
-      t('Đã có người / Đã duyệt', 'Staffed / Approved'),
+      t('Hạn', 'Due'),
+      t('Đã có / Duyệt', 'Filled / Plan'),
       t('Còn thiếu', 'Open seats'),
-      t('CV đang xử lý', 'Active CVs'),
-      t('Khả năng đủ người đúng hạn', 'Chance of filling on time'),
-      t('Điểm cần chú ý', 'Risk factor'),
-      tr('Recruiter'),
-      ...(money
-        ? [t('Doanh thu còn trống (USD/tháng)', 'Unfilled USD/mo'), tr('Gross margin')]
-        : []),
+      t('CV đang xét', 'Active CVs'),
+      t('Đủ đúng hạn (%)', 'On time %'),
+      t('Rủi ro', 'Risk'),
+      t('Phụ trách', 'Recruiter'),
+      ...(money ? [t('Thiếu USD/tháng', 'Unfilled USD/mo'), tr('Gross margin')] : []),
     ],
     risk.map(({ j, need, active, chance }) => [
       j.title,
@@ -577,13 +577,13 @@ function Hiring({ d, benchmark }) {
       'CV',
       tr('Interview'),
       labels[0],
-      t('Tỷ lệ hồ sơ dẫn tới nhận việc', 'CV to start'),
+      t('CV → Nhận việc', 'CV to start'),
       ...(costs
         ? [
             t('Chi phí USD', 'Spend USD'),
             t('Phí agency USD', 'Agency fee USD'),
-            t('USD / người được tuyển', 'Cost per hire (USD)'),
-            t('USD / người nhận việc', 'USD / start'),
+            t('USD / tuyển', 'Cost per hire (USD)'),
+            t('USD / nhận việc', 'USD / start'),
           ]
         : []),
     ],
@@ -619,10 +619,10 @@ function Hiring({ d, benchmark }) {
   const workload = [
     t('Phân công hiện tại', 'Current assignments'),
     [
-      tr('Recruiter'),
+      t('Phụ trách', 'Recruiter'),
       tr('Open roles'),
       tr('Roles at risk'),
-      t('Vị trí không có cảnh báo', 'Roles without alerts'),
+      t('Không cảnh báo (%)', 'Roles without alerts'),
     ],
     people.map(({ name, owned }) => {
       const count = owned.filter((r) => blocked.has(r.j.id)).length;
@@ -632,11 +632,11 @@ function Hiring({ d, benchmark }) {
   const rank = [
     t('Hiệu suất chuyên viên', 'Recruiter performance'),
     [
-      tr('Recruiter'),
+      t('Phụ trách', 'Recruiter'),
       t('Điểm', 'Score'),
       labels[0],
       tr('Targets'),
-      t('Tỷ lệ hồ sơ dẫn tới nhận việc', 'CV to start'),
+      t('CV → Nhận việc', 'CV to start'),
       labels[3],
     ],
     people.map(({ name, score, e }) => [
@@ -699,8 +699,8 @@ function Hiring({ d, benchmark }) {
       tr('Position'),
       tr('Project'),
       t('Có thể điều chuyển', 'Internal matches'),
-      t('Còn thiếu sau điều chuyển', 'Remaining gap'),
-      t('Kỹ năng chưa có trên bench', 'Skills absent from bench'),
+      t('Thiếu sau điều chuyển', 'Remaining gap'),
+      t('Bench thiếu kỹ năng', 'Skills absent from bench'),
     ],
     capacity.map((j) => [
       j.title,
@@ -731,8 +731,8 @@ function Hiring({ d, benchmark }) {
       ...(d.access.field('salary')
         ? [
             estimatedPay
-              ? t('Lương bench ước tính (USD/tháng)', 'Est. bench pay (USD/mo)')
-              : t('Lương bench đã biết (USD/tháng)', 'Known bench pay (USD/mo)'),
+              ? t('Ước tính USD/tháng', 'Est. bench pay (USD/mo)')
+              : t('Lương USD/tháng', 'Known bench pay (USD/mo)'),
           ]
         : []),
     ],
@@ -758,8 +758,8 @@ function Hiring({ d, benchmark }) {
       tr('Approved seats'),
       tr('Filled seats'),
       t('Đáp ứng', 'Fulfillment'),
-      t('Sắp đến hạn trong 14 ngày', 'Due within 14 days'),
-      ...(money ? [t('Ngân sách tối đa USD/tháng', 'Budget ceiling USD/mo')] : []),
+      t('Đến hạn ≤ 14 ngày', 'Due within 14 days'),
+      ...(money ? [t('Trần USD/tháng', 'Budget ceiling USD/mo')] : []),
     ],
     projects.map(([name, list]) => {
       const total = sum(list, (j) => j.qty),
@@ -803,8 +803,7 @@ function Hiring({ d, benchmark }) {
     reasonSheet,
     sla,
   ];
-  const filled = sum(approved, (j) => j.filled),
-    total = sum(approved, (j) => j.qty);
+  const total = sum(approved, (j) => j.qty);
 
   const suffix = metric === 3 ? '%' : '';
   const variation = (base) =>
@@ -819,21 +818,6 @@ function Hiring({ d, benchmark }) {
       <h2>{accounts[0]}</h2>
       {total ? (
         <>
-          <p>
-            {t('Đã bố trí ', 'Staffed ')}
-            <b>
-              {filled}/{total}
-            </b>{' '}
-            {t('người', '')} ({rate(filled, total)}){t(', còn thiếu ', ', still needed ')}
-            <b>{gapCount}</b>
-            {t(' người', '')}
-          </p>
-          <small>
-            {t(
-              'Số liệu bao gồm nhân sự điều chuyển và ứng viên đã đồng ý nhận việc, dù chưa đến ngày bắt đầu.',
-              'Includes internal transfers and confirmed hires, even before their start date.',
-            )}
-          </small>
           {accounts[2].map(([name, qty, count, ratio]) => (
             <button
               className="biStage biWide projectBar"
@@ -862,24 +846,7 @@ function Hiring({ d, benchmark }) {
       <h2>{t('Cảnh báo tuyển dụng', 'Recruitment alerts')}</h2>
       {risk.length ? (
         <>
-          <p>
-            {t('Có cảnh báo ở ', 'Alerts on ')}
-            <b>
-              {blocked.size}/{risk.length}
-            </b>
-            {t(' vị trí đang mở', ' open roles')} ({rate(blocked.size, risk.length)})
-          </p>
-          <div className="slaBar">
-            <i style={{ width: rate(blocked.size, risk.length) }} />
-          </div>
-          {issues.length > 0 && (
-            <small>
-              {t(
-                'Số cảnh báo theo nguyên nhân. Một vị trí có thể có nhiều cảnh báo.',
-                'Alerts by reason. A position can have multiple alerts.',
-              )}
-            </small>
-          )}
+          {!issues.length && <p>{t('Không có cảnh báo.', 'No alerts.')}</p>}
           {group(issues, (a) => a.label).map(([label, list]) => (
             <button
               className="biStage biWide"
@@ -930,24 +897,16 @@ function Hiring({ d, benchmark }) {
           </button>
         </Grid>
       )}
-      <Grid
-        sheet={plan}
-        select={(i) => openJobAt(risk[i].j)}
-        note={
-          (money && demo
-            ? t(
-                'Các khoản có dấu ≈ được ước tính bằng mức lương tối đa cộng thêm 20% chi phí. ',
-                '≈ uses the salary ceiling plus 20% overhead. ',
-              )
-            : '') +
-          t(
-            'Dự báo chỉ tính hồ sơ đang xét tuyển. Chọn tên vị trí để xem yêu cầu.',
-            'Forecast based on active applications. Select a position to review its details.',
-          )
-        }
-      >
-        <div className="biRisk">
-          {money && (
+      <Grid sheet={plan} tableClass="openRoles" select={(i) => openJobAt(risk[i].j)}>
+        <details className="metricHelp">
+          <summary>{t('Cách tính xác suất', 'How probability is estimated')}</summary>
+          <p>{t(
+            'Dự báo xét hồ sơ đang xử lý và số ngày còn lại. Mỗi vòng cần ít nhất 10 hồ sơ đã đóng, nộp cách đây ít nhất 30 ngày. Ưu tiên cùng vị trí, sau đó mở rộng trong bộ lọc.',
+            'Estimates use active applications and days remaining. Each stage needs 10 closed applications submitted at least 30 days ago, first from this role, then from the filtered group.',
+          )}</p>
+        </details>
+        {money && (
+          <div className="biRisk">
             <p>
               {t('Doanh thu có nguy cơ mất (USD/tháng)', 'At risk USD/mo')}{' '}
               <b>
@@ -958,30 +917,8 @@ function Hiring({ d, benchmark }) {
                     : 0}
               </b>
             </p>
-          )}
-          {risks.length > 0 && (
-            <p>
-              {t('Có ', '')}
-              {risks.length}
-              {t(
-                ' vị trí có xác suất bố trí đủ người dưới 50%. ',
-                risks.length === 1
-                  ? ' position has less than a 50% chance of being filled. '
-                  : ' positions have less than a 50% chance of being filled. ',
-              )}
-              {money &&
-                t(
-                  'Doanh thu có nguy cơ mất chỉ tính trên các vị trí đã có giá bán trong nhóm này. ',
-                  'Revenue at risk includes only positions in this group with a known rate. ',
-                )}
-              {risks.slice(0, 3).map(({ j }) => (
-                <button key={j.id} onClick={() => openJobAt(j)}>
-                  {j.title} ↗
-                </button>
-              ))}
-            </p>
-          )}
-        </div>
+          </div>
+        )}
       </Grid>
       {d.hm && <Grid sheet={quality} select={(i) => d.open('candidate', interviews[i].id)} />}
       {!selectedIssue && issues.length > 0 && (
@@ -1005,20 +942,21 @@ function Hiring({ d, benchmark }) {
             sheet={pool}
             note={
               (estimatedPay
-                ? t(
-                    'Toàn hệ thống. Lương mẫu 1.500–2.300 USD/tháng. Số người đã tính ',
-                    'All positions. Sample pay USD 1,500–2,300/month. Coverage ',
-                  )
-                : t(
-                    'Toàn hệ thống. Số người có lương trên bench ',
-                    'All positions. Known bench salaries ',
-                  )) +
+                ? t('Toàn hệ thống / Lương mẫu ', 'All positions / Sample pay ')
+                : t('Toàn hệ thống / Có dữ liệu lương ', 'All positions / Known salaries ')) +
               benchCost.length +
               '/' +
               bench.length
             }
             select={() => d.nav('allocation')}
-          />
+          >
+            {estimatedPay && (
+              <details className="metricHelp">
+                <summary>{t('Mức lương mẫu', 'Sample salary range')}</summary>
+                <p>{t('1.500–2.300 USD/tháng', 'USD 1,500–2,300/month')}</p>
+              </details>
+            )}
+          </Grid>
           <Grid sheet={staff} select={(i) => openJobAt(capacity[i])} />
         </>
       )}
@@ -1126,20 +1064,55 @@ function Hiring({ d, benchmark }) {
               {t('So cùng kỳ', 'vs year ago')} {variation(yoy)}
             </span>
           </div>
-          <div className="biBars">
-            {series.map(([m, e], i) => (
-              <button
-                key={m}
-                title={m}
-                aria-pressed={m === key}
-                onClick={() => setMonth(i + 1 - span + Math.min(0, offset + span - 1))}
-              >
-                <strong>{display(e.values[metric], metric === 3 ? '%' : '')}</strong>
-                <i style={{ height: Math.max(1, (135 * (e.values[metric] || 0)) / max) }} />
-                <small>{m.slice(5)}</small>
-              </button>
-            ))}
+          <div className="trendViewport" ref={chart}>
+            <div className="trendLine" style={{ minWidth: series.length * 38 }}>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                {series.map(([m, e], i) => {
+                  const before = series[i - 1]?.[1].values[metric],
+                    value = e.values[metric];
+                  if (before == null || value == null) return null;
+                  return (
+                    <line
+                      key={m}
+                      x1={(100 * (i - 0.5)) / series.length}
+                      x2={(100 * (i + 0.5)) / series.length}
+                      y1={100 - (before * 100) / max}
+                      y2={100 - (value * 100) / max}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  );
+                })}
+              </svg>
+              {series.map(([m, e], i) => {
+                const value = e.values[metric];
+                return (
+                  <button
+                    key={m}
+                    title={m}
+                    aria-pressed={m === key}
+                    aria-label={m + ' / ' + display(value, suffix)}
+                    onClick={() => setMonth(i + 1 - span + Math.min(0, offset + span - 1))}
+                  >
+                    <span style={{ bottom: ((value ?? 0) * 100) / max + '%' }}>
+                      {display(value, suffix)}
+                      {value != null && <i />}
+                    </span>
+                    <small>{m.slice(5)}</small>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+          {metric >= 3 && (
+            <details className="metricHelp">
+              <summary>{t('Cách tính chỉ số', 'Metric calculation')}</summary>
+              <p>{metric === 3
+                ? t('Số thư mời được chấp nhận chia cho số thư có phản hồi đồng ý hoặc từ chối. Chỉ tính phản hồi cuối.',
+                    'Accepted offers divided by accepted and declined offers, using each final response.')
+                : t('Số ngày trung bình từ lúc nộp hồ sơ đến khi được tuyển.',
+                    'Average days from application to hire.')}</p>
+            </details>
+          )}
           {goal.length > 0 && (
             <p>
               {t('Mục tiêu', 'Target')} {goal[metric]}
@@ -1153,8 +1126,8 @@ function Hiring({ d, benchmark }) {
           {metric === 0 && d.rec && compare != null && (
             <p>
               {t(
-                'Trung bình mỗi chuyên viên toàn nhóm trong kỳ',
-                'Team average per recruiter this period',
+                'Bình quân mỗi chuyên viên',
+                'Average per recruiter',
               )}{' '}
               — {compare} {t('người nhận việc', 'starts')}
             </p>
@@ -1189,12 +1162,6 @@ function Hiring({ d, benchmark }) {
         </section>
         <section className="panel">
           <h2>{funnelSheet[0]}</h2>
-          <p>
-            {t(
-              'Hồ sơ được nhóm theo tháng nộp CV. Độ dài mỗi thanh và tỷ lệ phần trăm đều tính theo số hồ sơ ở vòng trước.',
-              'Grouped by application month. Bars and percentages compare with the previous stage.',
-            )}
-          </p>
           {flow.map((list, i) => (
             <button className="biStage" key={i} onClick={() => show([names[i], list])}>
               <span>{names[i]}</span>
@@ -1219,49 +1186,20 @@ function Hiring({ d, benchmark }) {
         </section>
       </div>
 
-      {manager && (
-        <Grid
-          sheet={rank}
-          select={(i) => show([people[i].name, people[i].e.onboard])}
-          note={t(
-            'Mỗi người nhận việc được 1 điểm. Cộng 0,5 cho Senior, Lead, Expert hoặc Architect và 0,25 nếu cần ít nhất 3 kỹ năng.',
-            'One point per start. Add 0.5 for Senior, Lead, Expert or Architect and 0.25 for at least three required skills.',
-          )}
-        />
-      )}
+      {manager && <Grid sheet={rank} select={(i) => show([people[i].name, people[i].e.onboard])} />}
       <details className="panel">
         <summary>
           {t('Nguồn tuyển, thời gian chờ và lý do dừng tuyển', 'Sources, wait times and exits')}
         </summary>
-        <Grid
-          sheet={sourceSheet}
-          select={(i) => show([sourceSheet[2][i][0], sources[i][1]])}
-          note={t(
-            'Hồ sơ được nhóm theo tháng nộp CV. Tổng chi phí tìm ứng viên đã bao gồm phí dịch vụ tuyển dụng.',
-            'By application month. Agency fees are included in source spend.',
-          )}
-        />
+        <Grid sheet={sourceSheet} select={(i) => show([sourceSheet[2][i][0], sources[i][1]])} />
         <div className="biPair">
           <Grid sheet={funnelSheet} select={(i) => show([names[i], flow[i]])} />
           <Grid sheet={reasonSheet} select={(i) => show([reasonSheet[2][i][0], lost[i][1]])} />
         </div>
       </details>
       <details className="panel">
-        <summary>{t('So sánh chi tiết và cách tính', 'Detailed comparisons and formulas')}</summary>
+        <summary>{t('So sánh chi tiết', 'Detailed comparisons')}</summary>
         <Grid sheet={stats} select={focus} />
-        <Grid sheet={trend} select={(i) => show([series[i][0], series[i][1].onboard])} />
-        <p>
-          {t(
-            'Mỗi hồ sơ chỉ tính một lần trong từng chỉ số. Tỷ lệ nhận offer = đồng ý / (đồng ý + từ chối) theo phản hồi cuối. Chênh lệch tỷ lệ tính theo điểm phần trăm. Thời gian tuyển trung bình từ ngày nộp đến ngày tuyển. Hoàn thành = thực tế / mục tiêu, đảo chiều cho số ngày.',
-            'Each metric counts distinct applications. Acceptance = accepted / (accepted + declined), final responses only. Changes in rates use percentage points. Hiring time averages application to hire. Attainment = actual / target, reversed for days.',
-          )}
-        </p>
-        <p>
-          {t(
-            'Tỷ lệ cảnh báo tính theo số vị trí đang mở có ít nhất một cảnh báo. Dự báo dùng hồ sơ đã đóng nộp từ 30 ngày trước, ưu tiên cùng vị trí, sau đó mở rộng trong bộ lọc. Cần 10 mẫu mỗi vòng. Tính xác suất từng CV nhận việc trong số ngày còn lại, giả định độc lập và giới hạn theo số chỗ. Dấu gạch ngang là thiếu dữ liệu.',
-            'The alert rate counts open roles with at least one alert. Forecasts use closed applications at least 30 days old, first by job then within filters, minimum 10 per stage. Each applicant has an independent chance of starting within the remaining days, capped by open seats. A dash indicates insufficient data.',
-          )}
-        </p>
       </details>
       {detail && <Detail d={d} detail={detail} close={() => show(null)} />}
     </div>

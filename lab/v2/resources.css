@@ -40,8 +40,7 @@
   font-size: 12px;
   gap: 6px;
 }
-.raLegend i,
-.raBars i {
+.raLegend i {
   display: block;
   background: #e8edf4;
   border-radius: 2px;
@@ -111,16 +110,6 @@
 .resourceView .raWeek[aria-expanded='true'] {
   border-color: #9aafd9;
   background: #f1f5fc;
-}
-.raBars {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 2px;
-  width: 100%;
-}
-.raBars i {
-  width: 100%;
-  height: 9px;
 }
 .raDays {
   display: grid;

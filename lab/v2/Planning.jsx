@@ -17,12 +17,22 @@ import {
 import { mutate, request } from './operations.js';
 import { finance } from './workflow.js';
 
-export function Action({ label, run, children, danger = false, formRef, disabled = false }) {
+export function Action({
+  label,
+  run,
+  children,
+  danger = false,
+  formRef,
+  disabled = false,
+  className,
+  footer,
+}) {
   const { tr } = useLanguage();
   const [busy, set] = React.useState(false),
     [error, fail] = React.useState('');
   return (
     <form
+      className={className}
       ref={formRef}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -40,10 +50,16 @@ export function Action({ label, run, children, danger = false, formRef, disabled
       }}
     >
       {children}
-      {error && <p role="alert">{tr(error)}</p>}
-      <button type="submit" className={danger ? '' : 'primary'} disabled={busy || disabled}>
-        {tr(busy ? 'Saving…' : label)}
-      </button>
+      {footer ? (
+        footer(error && tr(error), busy || disabled)
+      ) : (
+        <>
+          {error && <p role="alert">{tr(error)}</p>}
+          <button type="submit" className={danger ? '' : 'primary'} disabled={busy || disabled}>
+            {tr(busy ? 'Saving…' : label)}
+          </button>
+        </>
+      )}
     </form>
   );
 }
@@ -160,7 +176,6 @@ export function Capacity({ d }) {
           {j ? (
             <small>
               {tr('Due date')} {fmt(j.due)} ({gap(j)} FTE)
-              <br /> {tr('The date range must cover the due date.')}
             </small>
           ) : (
             <Field name="project" label="Project" />
@@ -433,11 +448,9 @@ export function Forecast({ d }) {
             </span>
           )}
         </strong>
-        <p>
-          {lang === 'vi'
-            ? `Nếu chưa điều chuyển nội bộ, đến ${until} cần bổ sung ${number(approved + pending)} vị trí.`
-            : `By ${until}, ${number(approved + pending)} positions need staffing before internal transfers.`}
-        </p>
+        <div className="forecastScope">
+          {lang === 'vi' ? 'Trước điều chuyển' : 'Before transfers'} / {until}
+        </div>
         <dl className="jobFacts">
           <div>
             <dt>{tr('Approved')}</dt>
@@ -448,15 +461,19 @@ export function Forecast({ d }) {
             <dd>{number(pending)}</dd>
           </div>
           <div>
-            <dt>{lang === 'vi' ? 'Nhu cầu chờ duyệt theo xác suất' : 'Weighted pending demand'}</dt>
+            <dt>{lang === 'vi' ? 'Theo xác suất' : 'Weighted pending'}</dt>
             <dd>{weighted} FTE</dd>
           </div>
         </dl>
-        <small>
-          {lang === 'vi'
-            ? '1 FTE tương đương một người làm toàn thời gian. Doanh thu dự kiến tính theo đơn giá tháng của từng vị trí.'
-            : 'One FTE equals one full-time employee. Revenue uses the monthly rate for each position.'}
-        </small>
+        <details className="metricHelp">
+          <summary>{tr('Forecast calculation')}</summary>
+          <p>{lang === 'vi'
+            ? '1 FTE tương đương một người làm toàn thời gian. Nhu cầu dự kiến bằng số chỗ đã duyệt còn trống cộng số chỗ chờ duyệt nhân với xác suất được duyệt.'
+            : 'One FTE is one full-time employee. Expected demand adds approved vacancies to pending seats weighted by approval probability.'}</p>
+          {commercial && <p>{lang === 'vi'
+            ? 'Doanh thu tính theo đơn giá tháng của từng vị trí.'
+            : 'Revenue uses the monthly rate for each position.'}</p>}
+        </details>
       </div>
       <div className="scroll">
         <table>
