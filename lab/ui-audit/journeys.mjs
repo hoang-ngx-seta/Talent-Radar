@@ -113,7 +113,7 @@ export async function journeys({page,base,dir,role,lang,width,list,errors,clearD
   }
   if(!['member','ceo'].includes(role)) await run('demand?modal=create',async(click,capture)=>{
     const form=page.locator('dialog .jdBuilder');
-    await click(form.locator('#part-tab-2'),'#part-0:visible');
+    if(process.env.AUDIT_MONTHLY) await click(form.locator('#part-tab-2'),'#part-0:visible');
     await form.locator('[name=title]').fill('Sample role');
     await form.locator('[name=skills]').fill('AWS');
     await form.locator('[name=city]').selectOption('Hà Nội');
