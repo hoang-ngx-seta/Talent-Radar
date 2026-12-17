@@ -221,7 +221,7 @@ export function Preview() {
     <div className="app">
       <header>
         <strong>
-          <span className="humora-wordmark">HUMORA</span>
+          <span className="humora-wordmark"><span>HUMORA</span></span>
           <span className="requestTitle">{t('Yêu cầu tuyển dụng', 'Staffing request')}</span>
         </strong>
         <nav>
