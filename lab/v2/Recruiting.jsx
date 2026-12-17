@@ -255,7 +255,8 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                   'Active CVs',
                   'Interview',
                   'Offer',
-                  team ? 'Recruiter' : 'Approved range / offer limit',
+                  // Salary bands exist only in finance roles' data; recruiters see no column.
+                  ...(team ? ['Recruiter'] : visible.some((j) => j.offerBands?.length) ? ['Approved range / offer limit'] : []),
                 ].map((k) => (
                   <th key={k}>{tr(k)}</th>
                 ))}
@@ -305,7 +306,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                     {['Interview', 'Offer'].map((stage) => (
                       <td key={stage}>{list.filter((c) => c.stage === stage).length}</td>
                     ))}
-                    <td>
+                    {(team || visible.some((x) => x.offerBands?.length)) && <td>
                       {!team ? (
                         ranges.join(', ') || '—'
                       ) : editing !== j.id ? (
@@ -348,7 +349,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                           </button>
                         </form>
                       )}
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}

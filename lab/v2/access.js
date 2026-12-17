@@ -101,7 +101,8 @@ const standard = (id, i) => {
     permissions: [...pages, ...Object.keys(actions).filter((k) => actions[k])],
     fields: {
       rate: hr ? 2 : ceo ? 1 : 0,
-      budget: hr ? 2 : ceo || ta || rec ? 1 : 0,
+      // TAM and Recruiter work with candidate pay only; they see a pay level, not the ceiling.
+      budget: hr ? 2 : ceo ? 1 : 0,
       margin: hr || ceo ? 1 : 0,
       salary: hr ? 2 : ceo ? 1 : 0,
       expected: ta || rec ? 2 : hr || ceo ? 1 : 0,
@@ -441,9 +442,29 @@ export function policyFor(db, identity) {
       if (j.changeSource) j.changeSource = { gate: j.changeSource.gate };
     }
     if (!field('rate')) {
-      strip(j, ['monthly', 'cpoNote']);
-      if (!has('hiring_manager') || j.requesterId !== identity)
-        strip(j, ['hmRate', 'inputRate', 'fx']);
+      // HM enters the client rate and keeps seeing it; margin and cost stay hidden.
+      strip(j, has('hiring_manager') ? ['cpoNote'] : ['monthly', 'cpoNote']);
+      if (!has('hiring_manager')) strip(j, ['hmRate', 'inputRate', 'fx']);
+    }
+    if (!field('budget')) {
+      strip(j, [
+        'budget',
+        'approvedLow',
+        'offerBands',
+        'envelope',
+        'costRows',
+        'overhead',
+        'targetGM',
+        'cost',
+        'internalCost',
+        'salaryCeiling',
+        'rateChange',
+        'exceptions',
+      ]);
+      for (const e of j.history || []) {
+        delete e.changes;
+        delete e.financeNote;
+      }
     }
     if (!field('margin')) delete j.exceptions;
     if (!field('budget') || !field('margin')) delete j.cpoNote;
@@ -521,6 +542,9 @@ export function policyFor(db, identity) {
     if (!field('offer'))
       for (const offer of [c.offer, ...(c.versions || [])])
         if (offer) strip(offer, ['salary', 'letter', 'counter']);
+    if (!field('margin') || !field('budget'))
+      for (const offer of [c.offer, ...(c.versions || [])])
+        if (offer) strip(offer, ['margin', 'cap', 'limit']);
   }
   const staffOnly =
     member ||
@@ -731,11 +755,17 @@ export function assertWrite(db, next, a) {
                 old.cardVersion +
                 (Object.keys(old.amendment.changes).some((k) => k !== 'monthly') ? 1 : 0),
             };
+            // A new selling rate recomputes the salary ceiling; only lowering is derived.
+            const rate = Object.hasOwn(old.amendment.changes, 'monthly');
+            const derived = rate ? ['salaryCeiling', 'rateChange', 'budget', 'approvedLow'] : [];
             const equal = (target) =>
               [...new Set([...Object.keys(target), ...Object.keys(row)])].every(
-                (k) => ['history', 'amendment'].includes(k) || !changed(target[k], row[k]),
+                (k) =>
+                  ['history', 'amendment', ...derived].includes(k) || !changed(target[k], row[k]),
               );
             check(equal(approved) || equal(old));
+            if (rate && changed(old.budget, row.budget))
+              check(Number(row.budget) <= Number(old.budget) && Number(row.budget) === row.salaryCeiling);
             continue;
           }
           if (old.amendment || row.amendment?.gate === 'CEO')

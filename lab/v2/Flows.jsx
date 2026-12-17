@@ -743,6 +743,8 @@ export function attention(d) {
       );
   }
   for (const j of d.jobs) {
+    if (j.rateChange && d.canReview('CPO'))
+      add('Selling rate changed', j.title, 'approvals', { modal: 'job', id: j.id }, j.rateChange.at);
     if (d.canReview('TA Manager') && timing(j, d.db.rules).late)
       add(
         j.taAccepted ? 'Proposal overdue' : 'Acceptance overdue',

@@ -9,7 +9,7 @@ import { parseResume, resumeText } from './insights.js';
 import { date, gap, samePerson, split } from './model.js';
 import { Action, Field } from './Planning.jsx';
 import { matches } from './workflow.js';
-import { candidateSources, duplicateOf, rescoreJob, roundNames, salaryCheck, scoreFit } from './candidateFlow.js';
+import { candidateSources, duplicateOf, recordPay, rescoreJob, roundNames, scoreFit } from './candidateFlow.js';
 
 const cities = {
   North:
@@ -160,7 +160,7 @@ export function Applicant({ d, targets }) {
     return { ...v, skills: split(v.skills || ''), cvText: file?.text };
   };
   const scored = targets
-    .map((j) => ({ j, fit: scoreFit({ ...draft }, j), pay: salaryCheck(draft, j) }))
+    .map((j) => ({ j, fit: scoreFit({ ...draft }, j) }))
     .sort((a, b) => b.fit.score - a.fit.score);
   const suggested = jobs.length ? [] : scored.slice(0, 3).map((x) => x.j.id);
   async function read(f) {
@@ -329,6 +329,7 @@ export function Applicant({ d, targets }) {
                   fit: scoreFit(base, j),
                   events: ['Application received'],
                 });
+                recordPay(db, db.candidates.at(-1), j, String(base.expected || '').replace(/[^\d.]/g, ''), 'screening', d.access.user?.name || d.role);
               }
             },
             () => d.nav('candidates', { modal: 'candidate', id: ids[0] }),
@@ -479,7 +480,7 @@ export function Applicant({ d, targets }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {scored.map(({ j, fit, pay }) => (
+                  {scored.map(({ j, fit }) => (
                     <tr key={j.id} className={suggested.includes(j.id) ? 'suggested' : undefined}>
                       <td>
                         <input
@@ -495,11 +496,6 @@ export function Applicant({ d, targets }) {
                       <td>{j.client}</td>
                       <td className="nowrap">
                         <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
-                        {pay.over && (
-                          <span className="tag pending" title={t('Lương mong muốn vượt Lương offer tối đa', 'Expected salary above the salary ceiling')}>
-                            {t('Vượt trần lương', 'Over ceiling')}
-                          </span>
-                        )}
                       </td>
                       <td className="nowrap">
                         {suggested.includes(j.id) ? (

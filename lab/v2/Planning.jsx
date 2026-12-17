@@ -17,6 +17,7 @@ import {
 } from './model.js';
 import { mutate, createAllocations, monthRanges, updateAllocation } from './operations.js';
 import { finance } from './workflow.js';
+import { PayLevel } from './CandidateReview.jsx';
 
 export function Action({
   label,
@@ -810,9 +811,19 @@ export function Offer({ d, c }) {
             </label>
           </Action>
         )}
+      {o && c.payCheck?.offer && (
+        <p className="payLevelRow">
+          <span>{t('Mức lương offer', 'Offer pay level')}</span>
+          <PayLevel level={c.payCheck.offer.level} />
+        </p>
+      )}
       {o?.state === 'Draft' && (o.overLimit || o.route) && (
         <p className="notice">
-          {o.route === 'cpo'
+          {o.margin == null
+            ? o.route === 'cpo'
+              ? t('Cần CPO duyệt.', 'CPO approval required.')
+              : tr('CEO approval required')
+            : o.route === 'cpo'
             ? t(
                 `Vượt Lương offer được duyệt, biên ${o.margin}% từ 30% trở lên: CPO duyệt.`,
                 `Above the approved salary, margin ${o.margin}% is at least 30%: CPO approves.`,

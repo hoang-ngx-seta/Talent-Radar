@@ -250,3 +250,65 @@ export function stuck(db, today = date()) {
 }
 
 export const roundNames = (n) => Array.from({ length: Math.min(3, Math.max(1, Number(n) || 1)) }, (_, i) => `Round ${i + 1}`);
+
+// Three-level pay assessment. TAM and Recruiter see only the level, never the ceiling,
+// rate or margin behind it. Within: at or under the approved ceiling. Review: above it
+// with margin still at or above 30% (CPO). Over: margin below 30% (CEO).
+export const payLevels = ['Within', 'Review', 'Over'];
+export const payLevelText = {
+  Within: { vi: 'Đạt', en: 'Within limit', tone: 'approved' },
+  Review: { vi: 'Cần xem xét', en: 'Needs review', tone: 'pending' },
+  Over: { vi: 'Không đạt', en: 'Over limit', tone: 'failed' },
+};
+export function payLevel(db, j, salary) {
+  const pay = Number(salary);
+  if (!j || !(pay > 0)) return null;
+  const cap = j.gate === 'Approved' ? salaryCeiling(j) : null;
+  if (cap && pay <= cap) return 'Within';
+  const margin = marginAt(db, j, pay);
+  if (margin == null) return null;
+  if (margin < MARGIN_FLOOR) return 'Over';
+  return cap ? 'Review' : 'Within';
+}
+// Evaluated only when a form is saved, never while typing, and logged so repeated
+// probing for the ceiling leaves a trail (who, when, level).
+export function recordPay(db, target, j, salary, kind, by) {
+  const level = payLevel(db, j, salary);
+  if (!level) {
+    delete target.payCheck?.[kind];
+    return null;
+  }
+  const entry = { kind, level, by: by || '', at: Date.now() };
+  target.payCheck = { ...(target.payCheck || {}), [kind]: entry };
+  target.payLog = [entry, ...(target.payLog || [])].slice(0, 50);
+  return level;
+}
+
+// Client rate changed on an approved job: recompute the salary ceiling, re-route offers
+// that are not sent yet, and flag the change for the CPO. Sent and accepted offers stay.
+export function applyRateChange(db, j, previous, by) {
+  if (j.gate !== 'Approved' || !(Number(j.monthly) > 0) || Number(previous) === Number(j.monthly))
+    return;
+  const overhead = Number(db.rules?.overhead ?? 20);
+  const max = Math.floor((Number(j.monthly) * (1 - MARGIN_FLOOR / 100)) / (1 + overhead / 100));
+  j.salaryCeiling = max;
+  if (Number(j.budget) > max) j.budget = max;
+  if (j.approvedLow && Number(j.approvedLow) > Number(j.budget)) j.approvedLow = j.budget;
+  j.rateChange = { at: Date.now(), by: by || '' };
+  for (const c of db.candidates.filter((x) => x.job === j.id && x.offer)) {
+    const o = c.offer;
+    if (!['Draft', 'Returned', 'Approved'].includes(o.state)) continue;
+    const { route, margin } = offerRoute(db, j, o.salary);
+    o.margin = margin;
+    if (route === 'recruiter') Object.assign(o, { route, state: 'Approved', approver: 'Within approved salary' });
+    else {
+      o.route = route;
+      if (o.state === 'Approved' && o.approver === 'Within approved salary') {
+        o.state = 'Draft';
+        delete o.approver;
+      }
+    }
+    recordPay(db, c, j, o.salary, 'offer', 'System');
+    c.events.unshift('Offer re-checked for new selling rate');
+  }
+}

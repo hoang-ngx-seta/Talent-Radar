@@ -38,7 +38,7 @@ it('moves a position and its active candidates from Linh to the manager and keep
   expect(rec.textContent).not.toContain('Platform Engineer');
   expect(rec.textContent).not.toContain('Alex Le');
   expect(rec.querySelector('.pagehead').textContent).toContain('Add candidate');
-  expect(rec.querySelector('.hiringGrid').textContent).toContain('USD');
+  expect(rec.querySelector('.hiringGrid').textContent).not.toContain('USD');
   expect(rec.textContent).not.toContain('Gross margin');
 });
 it('retains individual monthly targets, denies recruiter changes and shows actuals from recorded dates', async () => {

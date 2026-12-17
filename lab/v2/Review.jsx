@@ -8,6 +8,7 @@ import { startPool, sourceCapacity, proposal, scenario } from './decision.js';
 import { delegates } from './access.js';
 import React from 'react';
 import { useLanguage } from './i18n.js';
+import { PayLevel } from './CandidateReview.jsx';
 import { Action, Field } from './Planning.jsx';
 import { demandTypes, exceptions, marginOf, matches, policy, transition } from './workflow.js';
 export function Rules({ d }) {
@@ -186,10 +187,7 @@ export function Review({ d, j }) {
           ? 'Return to CPO'
           : 'Return to TA';
 
-  const verdict =
-    role === 'TA Manager' && own && +values.low > 0 && +values.high >= +values.low
-      ? d.rateBand(j.id, values.high)
-      : null;
+  const verdict = role === 'TA Manager' && own ? j.payCheck?.range?.level || null : null;
   const recruiters = roster(d.db, j);
   const reviewers = own ? delegates(d.db, j).filter((u) => u.id !== d.access.identity) : [];
   const submit = (v) =>
@@ -354,10 +352,10 @@ export function Review({ d, j }) {
             />
           </div>
           {external > 0 && verdict && (
-            <>
-              <strong role="status">{tr(verdict)}</strong>
-              <small>{tr('Estimate includes employer costs. CPO verifies the total.')}</small>
-            </>
+            <p className="payLevelRow" role="status">
+              <span>{tr('Saved maximum pay')}</span>
+              <PayLevel level={verdict} />
+            </p>
           )}
           <Field
             name="reason"
@@ -365,7 +363,7 @@ export function Review({ d, j }) {
             defaultValue={j.benchReason || ''}
             required={
               different(j, selected, ids) ||
-              (external > 0 && (pool.length > selected.length || verdict === 'Below target'))
+              (external > 0 && (pool.length > selected.length || verdict === 'Over'))
             }
           />
           <label className="row">

@@ -4,6 +4,7 @@ import { Action, Field } from './Planning.jsx';
 import { date, gap, onboardingTasks } from './model.js';
 import { identity } from './recruiting.js';
 import { acknowledge, saveScreen, deadlineFor, nextStep } from './hiringSteps.js';
+import { PayLevel } from './CandidateReview.jsx';
 import { sourceCapacity } from './decision.js';
 
 export function Handoff({ d, j }) {
@@ -173,21 +174,34 @@ export function Journey({ d, c, j }) {
         <div>
           <b>{tr(screen.decision)}</b>
           <p className="handoffNotes">{screen.summary}</p>
-          {screen.skills.length > 0 && (
-            <p>
-              {tr('Verified in screening')} / {screen.skills.join(', ')}
-            </p>
-          )}
-          {screen.available && (
-            <p>
-              {tr('Available from')} / {fullDate(screen.available)}
-            </p>
-          )}
-          {screen.follow && open && (
-            <p className={screen.follow <= date() ? 'riskText' : ''}>
-              {tr('Follow-up date')} / {fullDate(screen.follow)}
-            </p>
-          )}
+          <dl className="labelGrid">
+            {screen.skills.length > 0 && (
+              <div>
+                <dt>{tr('Verified in screening')}</dt>
+                <dd>{screen.skills.join(', ')}</dd>
+              </div>
+            )}
+            {screen.available && (
+              <div>
+                <dt>{tr('Available from')}</dt>
+                <dd>{fullDate(screen.available)}</dd>
+              </div>
+            )}
+            {screen.follow && open && (
+              <div>
+                <dt>{tr('Follow-up date')}</dt>
+                <dd className={screen.follow <= date() ? 'riskText' : ''}>{fullDate(screen.follow)}</dd>
+              </div>
+            )}
+            {c.payCheck?.screening && (
+              <div>
+                <dt>{tr('Expected salary')}</dt>
+                <dd>
+                  <PayLevel level={c.payCheck.screening.level} />
+                </dd>
+              </div>
+            )}
+          </dl>
         </div>
       )}
       {open && (
@@ -225,6 +239,12 @@ export function Journey({ d, c, j }) {
                 ))}
               </select>
             </label>
+            <Field
+              name="expected"
+              label="Expected salary"
+              required={false}
+              defaultValue={c.expected || ''}
+            />
             <div className="workpair">
               <Field
                 name="available"

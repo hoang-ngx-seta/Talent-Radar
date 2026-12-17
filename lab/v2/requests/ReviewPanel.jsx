@@ -8,7 +8,7 @@ import { Attachment } from './IntakePanel.jsx';
 import { JobSummary, Fit } from '../JobSummary.jsx';
 import { roster } from '../recruiting.js';
 import { different } from '../evaluation.js';
-import { band } from '../decision.js';
+import { PayLevel } from '../CandidateReview.jsx';
 export function RecruiterProposal({ app, db, j, v, t, l, patch, field }) {
   return (
     <section className="reviewProposal">
@@ -72,11 +72,12 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
     : [];
   const permissions = app ? transfers(db, j, v.selected) : [];
   const outside = j.qty - v.selected.length;
-  const verdict =
-    outside && +v.high ? (app ? app.rateBand(j.id, v.high) : band(j, v.high, db.rules)) : null;
+  // Level of the last saved maximum pay. Evaluated on save only, so the TAM cannot
+  // probe the ceiling by typing.
+  const verdict = outside ? j.payCheck?.range?.level || null : null;
   const required =
     different(j, v.selected, v.talentIds) ||
-    (outside > 0 && (staff.length > v.selected.length || verdict === 'Below target'));
+    (outside > 0 && (staff.length > v.selected.length || verdict === 'Over'));
   return (
     <>
       <section className="widePanel">
@@ -144,10 +145,10 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
                 </label>
               ))}
             {verdict && (
-              <div className="taVerdict" role="status" data-level={verdict}>
-                {t('Đánh giá tài chính theo lương tối đa', 'Financial assessment at maximum pay')} /{' '}
-                {l.tr(verdict)}
-              </div>
+              <p className="payLevelRow" role="status">
+                <span>{t('Mức lương tối đa đã lưu', 'Saved maximum pay')}</span>
+                <PayLevel level={verdict} />
+              </p>
             )}
           </>
         )}

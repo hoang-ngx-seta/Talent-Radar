@@ -5,6 +5,7 @@ import {
   confirmTransfer,
   declineToPool,
   handoffSteps,
+  payLevelText,
   salaryCheck,
   scoreFit,
 } from './candidateFlow.js';
@@ -14,6 +15,14 @@ const useT = () => {
   const { lang } = useLanguage();
   return (vi, en) => (lang === 'vi' ? vi : en);
 };
+
+// Pay assessment as a single status pill. Only the level, never the ceiling behind it.
+export function PayLevel({ level }) {
+  const t = useT(),
+    x = payLevelText[level];
+  if (!x) return null;
+  return <span className={'tag payLevel ' + x.tone}>{t(x.vi, x.en)}</span>;
+}
 
 // Same tab pattern as the job detail: one pane visible, empty panes hidden.
 export function CandidateTabs({ panes, initial }) {
@@ -96,7 +105,9 @@ export function FitReview({ c, j }) {
   const t = useT(),
     { tr } = useLanguage();
   const fit = c.fit?.job === j.id ? c.fit : scoreFit(c, j),
-    pay = salaryCheck(c, j);
+    // Ceiling numbers exist only in finance roles' data; others get the saved level only.
+    pay = salaryCheck(c, j),
+    check = c.payCheck?.screening;
   const label = {
     required: t('Kỹ năng bắt buộc', 'Required skills'),
     preferred: t('Kỹ năng ưu tiên', 'Preferred skills'),
@@ -123,12 +134,15 @@ export function FitReview({ c, j }) {
           </span>
         )}
       </header>
-      {pay.over && (
-        <p className="notice warn">
-          {t(
-            `Lương mong muốn ${pay.want} USD vượt Lương offer tối đa ${pay.cap} USD.`,
-            `Expected salary ${pay.want} USD is above the salary ceiling of ${pay.cap} USD.`,
-          )}
+      {check && (
+        <p className="payLevelRow">
+          <span>{t('Lương mong muốn', 'Expected salary')}</span>
+          <PayLevel level={check.level} />
+          {j.budget && pay.want ? (
+            <span className="payFigures">
+              {pay.want} USD, {t('trần', 'ceiling')} {pay.cap} USD
+            </span>
+          ) : null}
         </p>
       )}
       <table className="fitTable">

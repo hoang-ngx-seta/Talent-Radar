@@ -1,4 +1,4 @@
-import { rescoreJob } from './candidateFlow.js';
+import { recordPay, rescoreJob } from './candidateFlow.js';
 import { price, limits } from './approvalFinance.js';
 import { transfers } from './ta.js';
 import { roster } from './recruiting.js';
@@ -183,6 +183,8 @@ export function transition(db, id, role, v) {
     ['CPO', 'CEO'].includes(update.gate) && update.selected?.length
       ? Date.now() + 3600000 * (db.rules?.sla || 48)
       : null;
+  if (role === 'TA Manager' && update.gate === 'CPO')
+    recordPay(db, update, { ...update, gate: 'TA Manager' }, update.high, 'range', v.actor);
   update.history = [...(j.history || []), historyEntry(j, update, role, v.actor, update.reason)];
   if (update.gate === 'Approved') {
     update.approvedAt = Date.now();

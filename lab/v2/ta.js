@@ -1,3 +1,4 @@
+import { recordPay } from './candidateFlow.js';
 import { date } from './model.js';
 import { roster } from './recruiting.js';
 
@@ -87,6 +88,7 @@ export function saveTA(db, id, v, actor) {
     ].map((k) => [k, v[k]]),
   );
   j.taDraft.actor = actor;
+  recordPay(db, j, { ...j, gate: 'TA Manager' }, v.high, 'range', actor);
   const requests = transfers(db, j, v.selected);
   db.releases = [...(db.releases || []).filter((r) => r.job !== id), ...requests];
 }

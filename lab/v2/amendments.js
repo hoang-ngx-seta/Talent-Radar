@@ -1,4 +1,5 @@
 import { historyEntry } from './evaluation.js';
+import { applyRateChange } from './candidateFlow.js';
 export const jobFields = [
   'description',
   'grade',
@@ -31,7 +32,7 @@ export function proposeEdit(j, fields, role) {
     { role, gate: 'CPO', reason: 'Request changes', time: Date.now() },
   ];
 }
-export function reviewEdit(j, role, v) {
+export function reviewEdit(j, role, v, db) {
   if (j.gate !== 'Approved' || role !== j.amendment?.gate || !['CPO', 'CEO'].includes(role))
     throw Error('Access denied.');
   if (!v.reason?.trim()) throw Error('Reason required');
@@ -49,7 +50,9 @@ export function reviewEdit(j, role, v) {
     a.gate = 'CEO';
   } else {
     if (a.changes.due && j.filled) throw Error('Check dates, effort and project.');
+    const previousRate = j.monthly;
     Object.assign(j, a.changes);
+    if (db && Object.hasOwn(a.changes, 'monthly')) applyRateChange(db, j, previousRate, v.actor);
     if (Object.keys(a.changes).some((k) => k !== 'monthly')) j.cardVersion++;
     delete j.amendment;
   }

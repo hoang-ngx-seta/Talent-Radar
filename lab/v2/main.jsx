@@ -11,7 +11,7 @@ import { Workspace, ReviewInbox, reviewable } from './requests/Workspace.jsx';
 import { Report } from './Report.jsx';
 import { teamMean } from './bi.js';
 import { Recruiting, Pipeline } from './Recruiting.jsx';
-import { startPool, band, talent, sourceCapacity } from './decision.js';
+import { startPool, talent, sourceCapacity } from './decision.js';
 import { Bell } from 'lucide-react';
 import { Access, PrivateFields } from './Access.jsx';
 import { assertWrite, policyFor, roleList, users } from './access.js';
@@ -806,7 +806,6 @@ function App() {
     role,
     access,
     canReview,
-    rateBand: (id, high) => band(db.jobs.find((j) => j.id === id) || {}, high, db.rules),
     poolProfiles:
       live || !create
         ? []

@@ -1,4 +1,5 @@
 import { date, gap, readyForOffer } from './model.js';
+import { recordPay } from './candidateFlow.js';
 export const deadlineFor = (j) => j.targetDate || j.due;
 export function nextRound(c, j) {
   return (j.rounds || ['Technical']).find(
@@ -77,5 +78,7 @@ export function saveScreen(db, id, v, actor) {
     actor,
     at: date(),
   };
+  if (v.expected !== undefined) c.expected = String(v.expected).trim();
+  recordPay(db, c, j, String(c.expected || '').replace(/[^\d.]/g, ''), 'screening', actor);
   c.events.unshift('Screening saved');
 }

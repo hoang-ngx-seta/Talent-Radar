@@ -14,7 +14,7 @@ export function Amendment({ j, d }) {
     d.write('Request changes', (db) => {
       const job = db.jobs.find((x) => x.id === j.id);
       if (!a) job.amendment = { changes: {}, gate: 'CPO', role: 'CPO', time: Date.now() };
-      reviewEdit(job, role, { ...v, actor: d.access.user?.name });
+      reviewEdit(job, role, { ...v, actor: d.access.user?.name }, db);
     });
   const f = scenario({ ...j, ...a?.changes, ...(role === 'CPO' ? { monthly } : {}) });
   return (

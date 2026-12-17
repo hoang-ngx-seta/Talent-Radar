@@ -1,6 +1,6 @@
 import { workdays } from './requests/matching.js';
 import { capacityWindow, holdsFor, overlaps } from './capacity.js';
-import { offerRoute, pauseSiblings } from './candidateFlow.js';
+import { offerRoute, pauseSiblings, recordPay } from './candidateFlow.js';
 import { initSeats, applicationSeats, checkSeat, terms, freeSources } from './seats.js';
 export const roles = [
   'CEO',
@@ -1085,6 +1085,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       schedule: data.schedule,
       benefits: data.benefits,
     };
+    recordPay(db, c, j, c.offer.salary, 'offer', data.actor || role);
   } else if (state === 'Sent' && o?.state === 'Approved' && o.expires >= date()) {
     o.state = state;
     o.sent = date();
