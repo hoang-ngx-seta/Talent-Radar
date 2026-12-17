@@ -1,6 +1,6 @@
 import { financials } from './evaluation.js';
 
-export const targetGM = (db) => Math.max(25, Number(db.rules?.margin ?? 35));
+export const targetGM = (db) => Math.max(30, Number(db.rules?.margin ?? 30));
 const cents = (n) => Math.round(n * 100) / 100;
 export function limits(db, j, f) {
   const term = financials(j, f);

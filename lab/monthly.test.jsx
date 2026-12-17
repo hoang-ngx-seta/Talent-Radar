@@ -345,9 +345,7 @@ it('shows only proposed profiles, distinguishes missing evidence from a failed r
   expect(fit.textContent).toContain('AWS (kinh nghiệm)');
   const cv = container.querySelector('a[download]');
   expect(cv.download).toBe('cv.pdf');
-  const profile = fit.closest('tr').querySelector('td details');
-  fireEvent.click(profile.querySelector('summary'));
-  fireEvent.click(profile.querySelector('button'));
+  fireEvent.click(fit.closest('tr').querySelector('th button'));
   expect(d.open).toHaveBeenCalledWith('worker', 'p1');
   rerender(summary(j, { ...d, allowed: () => false }));
   expect(container.querySelector('a[download]')).toBeNull();

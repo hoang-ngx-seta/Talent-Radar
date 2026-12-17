@@ -94,7 +94,7 @@ it('lets HM submit without a rate and records why a qualified person was skipped
   localStorage.clear();
   history.replaceState({}, '', '/overview?lang=en&role=hiring_manager&modal=create');
   render(React.createElement(App));
-  expect(screen.getByLabelText('Monthly selling rate (USD, optional)').required).toBe(false);
+  expect(screen.getByLabelText('Client rate (USD/month, optional)').required).toBe(false);
   expect(screen.queryByLabelText('Monthly salary (USD)')).toBeNull();
   await userEvent.type(screen.getByLabelText('Position title'), 'Cloud developer');
   await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');

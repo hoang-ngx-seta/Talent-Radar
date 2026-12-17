@@ -29,12 +29,12 @@ it('uses billed MM for revenue and allocated MM for mixed staffing cost', () => 
     revenue: 66000,
     total: 44160,
     result: 21840,
-    cap: 42900,
-    rate: 4117.49,
+    cap: 46200,
+    rate: 3823.38,
   });
   expect(x.margin).toBeCloseTo(33.09);
-  expect(reasons({}, j)).toContain('Below margin target');
-  expect(reasons({}, { ...j, months: 6 })).toEqual([]);
+  expect(reasons({}, j)).toEqual([]);
+  expect(reasons({}, { ...j, months: 4 })).toContain('Below margin target');
 });
 it('approves budgeted external hires with individual limits at CPO when target is met', () => {
   const db = seed(),

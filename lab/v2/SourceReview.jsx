@@ -35,7 +35,7 @@ export function SourceReview({ d, j, recruiters }) {
         <p>
           {tr('Monthly rate (USD)')} {j.monthly || '—'}
           <br />
-          {tr('Monthly cost per person (USD)')} {total || '—'}
+          {tr('Monthly cost per head (USD)')} {total || '—'}
           <br />
           {tr('Gross margin')} {f.margin == null ? '—' : f.margin.toFixed(2) + '%'}
         </p>
@@ -53,14 +53,14 @@ export function SourceReview({ d, j, recruiters }) {
           {change.gate === 'CPO' ? (
             <>
               <Field
-                label="Monthly cost per person (USD)"
+                label="Monthly cost per head (USD)"
                 name="cost"
                 type="number"
                 min={change.high}
                 value={cost}
                 onChange={(e) => set(e.target.value)}
               />
-              <Field name="note" label="CPO rationale" />
+              <Field name="note" label="CPO reason" />
             </>
           ) : (
             <p>{change.note}</p>
@@ -108,14 +108,14 @@ export function SourceReview({ d, j, recruiters }) {
         </label>
         <Field
           name="low"
-          label="Minimum monthly salary (USD)"
+          label="Proposed salary – min (USD)"
           type="number"
           min={1}
           defaultValue={j.approvedLow || ''}
         />
         <Field
           name="high"
-          label="Maximum monthly salary (USD)"
+          label="Proposed salary – max (USD)"
           type="number"
           min={1}
           defaultValue={j.budget || ''}
