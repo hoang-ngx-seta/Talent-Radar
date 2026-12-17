@@ -284,12 +284,11 @@ export function Notifications({ d, list, state, save, mark }) {
                       <span className="bellCopy">
                         <strong>{n.name || tr(n.label)}</strong>
                         {n.name && <span>{tr(n.label)}</span>}
-                        {(n.context || n.caption) && (
+                        {n.caption && (
                           <small>
-                            <span>{n.context}</span>
-                            {n.caption && <time>{n.caption}</time>}
+                            <time>{n.caption}</time>
                           </small>
-                        )}
+                          )}
                       </span>
                     </button>
                     <button

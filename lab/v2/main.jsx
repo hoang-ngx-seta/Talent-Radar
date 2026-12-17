@@ -1864,7 +1864,6 @@ function CandidateRows(d) {
               Position: (
                 <>
                   {j.title}
-                  <small>{j.client}</small>
                 </>
               ),
               Stage: <Tag>{c.stage}</Tag>,

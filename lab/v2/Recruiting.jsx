@@ -31,12 +31,11 @@ function Queue({ title, items, action }) {
         {action}
       </div>
       {!items.length && <p>{tr('Nothing pending')}</p>}
-      {items.slice(0, all ? items.length : 5).map(({ label, detail, run, time }, i) => (
+      {items.slice(0, all ? items.length : 5).map(({ label, run, time }, i) => (
         <button type="button" className="workItem" onClick={run} key={i}>
           {time && <time>{time}</time>}
           <span>
             <b>{label}</b>
-            <small>{detail}</small>
           </span>
           <ChevronRight size={15} />
         </button>
@@ -284,15 +283,6 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                         {j.title}
                         <ArrowUpRight size={15} />
                       </button>
-                      <small>
-                        {j.client}
-                        {j.priority ? ' / ' + tr(j.priority) : ''}
-                        {team && j.owner && (
-                          <small>
-                            {tr(j.receivedAt ? 'Assignment received' : 'Awaiting pickup')}
-                          </small>
-                        )}
-                      </small>
                     </td>
                     <td>
                       {fmt(j.due)}
@@ -370,7 +360,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
   );
 }
 export function Recruiting({ d, team }) {
-  const { tr, fmt } = useLanguage();
+  const { tr } = useLanguage();
   const me = identity(d);
   const people = team ? roster(d.db) : [me];
   const scope = d.jobs.filter((j) => team || j.owner === me);
@@ -395,7 +385,6 @@ export function Recruiting({ d, team }) {
     .map((a) => ({
       ...a,
       label: tr(a.label),
-      detail: [a.name, d.jobBy(a.job)?.client].join(' / '),
       run: () => d.nav(a.page, a.opts),
     }));
   const today = meetings
@@ -403,27 +392,12 @@ export function Recruiting({ d, team }) {
     .sort((a, b) => a.meeting.localeCompare(b.meeting))
     .map((m) => ({
       label: m.name,
-      detail: [
-        d.jobBy(m.job)?.title,
-        tr(m.round),
-        m.panel?.map((p) => p.display_name).join(', '),
-        m.provider === 'teams' ? 'Teams' : m.provider === 'meet' ? 'Google Meet' : m.location,
-        tr(m.status || 'scheduled'),
-      ]
-        .filter(Boolean)
-        .join(' / '),
       time: m.meeting.slice(11, 16),
       run: interview(m),
     }));
   const review = team
     ? d.pending.map((j) => ({
         label: j.title,
-        detail: [
-          j.client,
-          j.reason ||
-            tr(j.history?.at(-1)?.role === 'CPO' ? 'Returned by CPO' : 'Review staffing request'),
-          fmt(j.due),
-        ].join(' / '),
         run: job(j, 'approvals'),
       }))
     : [];
@@ -431,14 +405,12 @@ export function Recruiting({ d, team }) {
     .filter((j) => ['CPO', 'CEO'].includes(j.gate))
     .map((j) => ({
       label: j.title,
-      detail: [j.client, tr('Awaiting approval') + ' ' + tr(j.gate), fmt(j.due)].join(' / '),
       run: job(j, 'demand'),
     }));
   const follow = jobs.flatMap((j) =>
     (j.followUp || []).map((c) => ({
       label: c.name,
       deadline: deadlineFor(j),
-      detail: 'Talent Pool / ' + j.title,
       run: job(j),
     })),
   );
@@ -449,7 +421,6 @@ export function Recruiting({ d, team }) {
       .map((j) => ({
         label: j.title,
         deadline: deadlineFor(j),
-        detail: [tr('Accept assignment'), j.client, fmt(deadlineFor(j))].join(' / '),
         run: job(j),
       })),
     ...active.map((c) => {
@@ -461,14 +432,10 @@ export function Recruiting({ d, team }) {
         (c.stage === 'Interview' && c.status !== 'completed' && c.meeting?.slice(0, 10)) ||
         (c.offer?.state === 'Accepted' ? c.offer.start : c.offer?.expires) ||
         deadlineFor(j);
-      const urgent = c.offer?.state === 'Sent' && c.offer.expires <= date(2);
       const meeting = meetings.find((m) => (m.app || m.id) === c.id && m.meeting === c.meeting);
       return {
         label: c.name,
         deadline,
-        detail: [tr(urgent ? 'Offer expires soon' : step), j.title, deadline && fmt(deadline)]
-          .filter(Boolean)
-          .join(' / '),
         run:
           meeting && ['Record interview outcome', 'Collect scorecards'].includes(step)
             ? interview(meeting)
@@ -482,7 +449,6 @@ export function Recruiting({ d, team }) {
       .map((c) => ({
         label: c.name,
         deadline: c.onboarding.start,
-        detail: tr('Awaiting onboarding') + ' / ' + fmt(c.onboarding.start),
         run: () => d.nav('onboarding', { modal: 'onboard', id: c.id }),
       })),
   ].sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
@@ -496,7 +462,7 @@ export function Recruiting({ d, team }) {
               ...review,
               ...jobs
                 .filter((j) => !j.owner)
-                .map((j) => ({ label: j.title, detail: tr('Assign recruiter'), run: job(j) })),
+                .map((j) => ({ label: j.title, run: job(j) })),
               ...(d.allowed('demand') ? waiting : []),
             ]}
           />
@@ -557,10 +523,6 @@ export function Recruiting({ d, team }) {
               )
               .map((j) => ({
                 label: j.title,
-                detail: [
-                  j.client,
-                  j.changeSource?.gate || j.amendment?.gate || tr('Switch to external sourcing'),
-                ].join(' / '),
                 run: job(j, 'demand'),
               }))}
           />

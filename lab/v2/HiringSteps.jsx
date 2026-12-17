@@ -161,28 +161,9 @@ export function Journey({ d, c, j }) {
       {c.stage === 'Interview' && (
         <div>
           {j.rounds?.map((round) => {
-            const m = [c, ...(c.previousMeetings || [])].find(
-              (x) => x.round === round && x.meeting,
-            );
             return (
               <div className="handoffLine" key={round}>
                 <span>{tr(round)}</span>
-                <small>
-                  {m
-                    ? [
-                        tr(m.result || m.status || 'scheduled'),
-                        m.panel?.length
-                          ? m.panel.filter((p) => m.cards?.[p.user_id]).length +
-                            '/' +
-                            m.panel.length +
-                            ' ' +
-                            tr('Scorecards')
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' / ')
-                    : tr('Not scheduled')}
-                </small>
               </div>
             );
           })}

@@ -636,7 +636,6 @@ function Team({ ctx }) {
       {list.length ? (
         list.slice(0, 4).map((r) => {
           const next = min === 1 ? [] : r.groups[min - 1];
-          const single = r.experts === 1;
           const action = r.short
             ? r.qualified.length >= r.need
               ? t('Rà soát phân bổ', 'Review allocation')
@@ -663,16 +662,6 @@ function Team({ ctx }) {
             >
               <b>
                 {r.name}
-                <small>
-                  {isRisk
-                    ? [
-                        r.short ? t('Thiếu ', 'Short ') + r.short : null,
-                        single ? t('Chỉ 1 người L4+', 'Only 1 at L4+') : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' / ')
-                    : r.qualified.length + t(' người từ L', ' at L') + min + '+'}
-                </small>
               </b>
               <span>{action}</span>
               <ChevronRight size={15} />

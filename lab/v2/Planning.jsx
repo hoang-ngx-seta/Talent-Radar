@@ -557,7 +557,6 @@ export function Forecast({ d }) {
                 <td>
                   <button type="button" className="rowbutton" onClick={() => d.open('job', j.id)}>
                     {j.title}
-                    <small>{j.client}</small>
                   </button>
                 </td>
                 <td>
