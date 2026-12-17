@@ -927,7 +927,7 @@ export function assertWrite(db, next, a) {
           check(
             a.can('manage') &&
               a.can('candidates') &&
-              a.data.jobs.some((j) => j.id === row.job) &&
+              ((!row.job && row.stage === 'Pool') || a.data.jobs.some((j) => j.id === row.job)) &&
               writable('contact'),
           );
           continue;
@@ -959,7 +959,10 @@ export function assertWrite(db, next, a) {
           );
         if (diff('offer') && row.offer?.salary !== old.offer?.salary)
           check(writable('offer') && a.can('offers'));
-        if (diff('offer') && ['Approved', 'Returned'].includes(row.offer?.state))
+        // An offer within the approved salary is approved on creation; no approver is involved.
+        const auto =
+          row.offer?.route === 'recruiter' && row.offer.version !== old.offer?.version;
+        if (diff('offer') && ['Approved', 'Returned'].includes(row.offer?.state) && !auto)
           check(
             a.can('approveOffer') &&
               a.can('approvals') &&

@@ -359,11 +359,9 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
                     >
                       {qty}
                     </button>
-                    <small>
-                      {index === 0 && !page
-                        ? t('CPO đề xuất', 'CPO proposal')
-                        : t('Duyệt một phần', 'Partial approval')}
-                    </small>
+                    {index === 0 && !page && (
+                      <span className="tag approved">{t('CPO đề xuất', 'CPO proposal')}</span>
+                    )}
                   </th>
                   {[
                     plan.internal,
@@ -439,35 +437,38 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
           </button>
         </div>
       )}
-      <small>
+      <p className="notice">
         {t(
           'Duyệt phương án này sẽ đóng các phương án còn lại.',
           'Approving one plan closes the other options.',
         )}
-      </small>
+      </p>
       <div className="caseNote">
-        <b>{t('Lý do / ý kiến CPO', 'CPO reason')}</b>
+        <b>{t('Lý do của CPO', 'CPO reason')}</b>
         <p>{j.cpoNote || t('Chưa có ghi chú', 'No note provided')}</p>
       </div>
       <details>
         <summary>{t('Căn cứ trình duyệt', 'Approval basis')}</summary>
-        <p>
-          {t('Phụ trách tuyển', 'Recruiter')} / {j.owner || '—'}
-        </p>
-        <p>
-          {t('Nhân sự nội bộ', 'Internal staff')} /{' '}
-          {j.selected
-            .map((id) => db.people.find((p) => p.id === id)?.name || l.tr('Unavailable'))
-            .join(', ') || '—'}
-        </p>
-        <p>{(j.exceptions || []).map((k) => l.tr(k)).join(' / ')}</p>
-        {!!j.envelope&&<p>{t('Trần chi mỗi tháng', 'Monthly spend cap')} / {usd(j.envelope)}</p>}
-        <p>
-          {t('Giá bán cho khách', 'Client rate')} / {usd(j.monthly)}
-        </p>
-        <p>
-          {t('Ngày cần người', 'Required by')} / {l.fullDate(j.due)}
-        </p>
+        <dl className="jobFacts factGrid basisGrid">
+          {[
+            [t('Phụ trách tuyển', 'Recruiter'), j.owner || '—'],
+            [
+              t('Nhân sự nội bộ', 'Internal staff'),
+              j.selected
+                .map((id) => db.people.find((p) => p.id === id)?.name || l.tr('Unavailable'))
+                .join(', ') || '—',
+            ],
+            [t('Lý do trình CEO', 'Reasons for CEO review'), (j.exceptions || []).map((k) => l.tr(k)).join(', ') || '—'],
+            ...(j.envelope ? [[t('Trần chi mỗi tháng', 'Monthly spend cap'), usd(j.envelope)]] : []),
+            [t('Giá bán cho khách', 'Client rate'), usd(j.monthly)],
+            [t('Ngày cần người', 'Required by'), l.fullDate(j.due)],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
         {j.backup && <p>{j.backup}</p>}
       </details>
     </>

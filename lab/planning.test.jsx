@@ -66,7 +66,9 @@ it('distinguishes offer acceptance, reserved seats, actual onboarding, and dupli
     n = db.people.length;
   expect(() => advance(db, c.id, 'Hired')).toThrow();
   offerDecision(db, c.id, 'Draft', { start: date(), expires: date(), salary: 2500 }, 'Recruiter');
-  offerDecision(db, c.id, 'Approved', {}, 'CPO');
+  // 2500 USD is above the approved 2200 and leaves a 25% margin, so only CEO can approve.
+  expect(() => offerDecision(db, c.id, 'Approved', {}, 'CPO')).toThrow('CEO approval required');
+  offerDecision(db, c.id, 'Approved', {}, 'CEO');
   offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   expect(db.people).toHaveLength(n);
@@ -110,10 +112,8 @@ it('records a sent offer and starts the onboarding queue without creating a work
   render(React.createElement(App));
   await userEvent.type(screen.getByLabelText('Monthly salary (USD)'), '2100');
   await userEvent.click(screen.getByRole('button', { name: 'Submit offer for approval' }));
-  for (const [role, action] of [
-    ['cpo', 'Approve offer'],
-    ['ta_manager', null],
-  ]) {
+  // 2100 USD is within the approved salary, so the offer needs no CPO approval.
+  for (const [role, action] of [['ta_manager', null]]) {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await userEvent.selectOptions(screen.getByLabelText('Test role'), role);
     await userEvent.click(screen.getByRole('button', { name: 'Offers' }));
@@ -193,7 +193,7 @@ it('allows early checklist progress but no premature staff record', async () => 
   const db = seed(),
     c = db.candidates[2];
   offerDecision(db, c.id, 'Draft', { salary: 2500, start: date(7), expires: date(7) }, 'Recruiter');
-  offerDecision(db, c.id, 'Approved', {}, 'CPO');
+  offerDecision(db, c.id, 'Approved', {}, 'CEO');
   offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));

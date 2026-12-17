@@ -15,7 +15,6 @@ export function nextStep(c, j) {
   if (c.stage === 'Hired')
     return c.onboarding?.status === 'Completed' ? 'View hire' : 'Review onboarding';
   if (!j || j.gate !== 'Approved' || gap(j) < 1) return 'Recruitment on hold';
-  if (c.consent === 'Pending') return 'Review consent';
   if (c.stage === 'New') return 'Review CV';
   if (c.stage === 'Screening') {
     if (c.screen?.decision === 'Proceed') return 'Arrange interview';

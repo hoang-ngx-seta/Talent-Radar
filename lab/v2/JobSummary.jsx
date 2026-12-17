@@ -116,7 +116,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     ],
     [
       t('Đơn giá', 'Rate'),
-      review && j.inputRate ? number(j.inputRate) + ' ' + j.currency + ' / ' + tr(j.unit) : null,
+      review && j.inputRate ? number(j.inputRate) + ' ' + j.currency + ' ' + (lang === 'vi' ? 'mỗi ' : 'per ') + tr(j.unit).toLowerCase() : null,
     ],
     ...reviewFields,
     [tr('Business justification'), j.purpose],
@@ -173,7 +173,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
   const changeValue = (key, value) => {
     if (value == null || value === '') return '—';
     if (key === 'costRows')
-      return value.map((r, i) => '#' + (i + 1) + ' USD ' + number(r.cost)).join(', ');
+      return value.map((r, i) => tr('Seat') + ' ' + (i + 1) + ': ' + number(r.cost) + ' USD').join(', ');
     if (Array.isArray(value)) return value.map(tr).join(', ') || '—';
     if (
       ['due', 'endDate', 'billingStart', 'billingEnd'].includes(key) &&

@@ -1,5 +1,6 @@
 import { workdays } from './requests/matching.js';
 import { capacityWindow, holdsFor, overlaps } from './capacity.js';
+import { offerRoute, pauseSiblings } from './candidateFlow.js';
 import { initSeats, applicationSeats, checkSeat, terms, freeSources } from './seats.js';
 export const roles = [
   'CEO',
@@ -170,7 +171,7 @@ export function seed() {
       since: date(-i % 6),
       meeting: stage === 'Interview' ? `${date((i % 4) - 1)}T${i % 2 ? '14' : '10'}:30` : '',
       notes: [],
-      consent: stage === 'New' && i % 6 === 0 ? 'Pending' : 'Granted',
+      consent: 'Granted',
       events: ['Application received'],
     };
   });
@@ -380,7 +381,7 @@ export function upgrade(db) {
         cost: ceo ? 3120 : null,
         status: 'Budgeted',
         exceptions: ceo ? ['External hire'] : [],
-        cpoNote: ceo ? 'AVIA / SQL, Research / 2 FTE' : '',
+        cpoNote: ceo ? 'Biên dự kiến dưới 30%, cần CEO duyệt.' : '',
         funded: ceo ? j.qty : 0,
       });
     }
@@ -641,8 +642,9 @@ export function advance(db, id, stage) {
     (stage !== 'Rejected' && (gap(j) < 1 || stages[stages.indexOf(c.stage) + 1] !== stage))
   )
     throw Error('This application is no longer open.');
-  if (stage === 'Interview' && c.consent === 'Pending')
-    throw Error('Pending consent. Interview scheduling is blocked.');
+  if (['Screening', 'Interview'].includes(stage) && c.consent !== 'Granted' && c.origin !== 'Internal')
+    throw Error('Consent required before screening.');
+  if (c.paused && stage !== 'Rejected') throw Error('Paused for another offer.');
   if (stage === 'Offer' && !readyForOffer(c, j))
     throw Error('Complete all interview scorecards first.');
   if (stage === 'Rejected') {
@@ -659,6 +661,7 @@ export function advance(db, id, stage) {
     settle(db, j, c.seat, c.id);
     c.onboarding = { start: c.offer.start, status: 'Pending' };
   }
+  if (stage === 'Offer') pauseSiblings(db, c.id);
   c.history ??= [{ stage: c.stage, at: c.since }];
   c.history.push({ stage, at: date() });
   c.stage = stage;
@@ -1008,6 +1011,14 @@ export function readyForOffer(c, j) {
       rounds.at(-1).recommendation === 'Hire',
   );
 }
+// Offers within the CPO-approved salary need no approval; above it the margin decides CPO or CEO.
+function routeOf(db, j, salary) {
+  if (!j.budget || j.sources) return {};
+  const { route, margin } = offerRoute(db, j, salary);
+  return route === 'recruiter'
+    ? { route, margin, state: 'Approved', approver: 'Within approved salary' }
+    : { route, margin };
+}
 export function offerDecision(db, id, state, data = {}, role) {
   const c = db.candidates.find((c) => c.id === id),
     j = db.jobs.find((j) => j.id === c?.job),
@@ -1018,11 +1029,13 @@ export function offerDecision(db, id, state, data = {}, role) {
   const limit = terms(j, c.seat).high;
   const approve = ['CPO', 'CEO'].includes(role),
     manage = ['TA Manager', 'Recruiter', 'Super Admin'].includes(role);
+  if (state === 'Approved' && o?.state === 'Approved' && o.route === 'recruiter') return;
   if (state === 'Approved' || state === 'Returned') {
     if (o?.expires < date()) throw Error('Offer expired');
     if (!approve || o?.state !== 'Draft' || role === o.author) throw Error('Access denied.');
     if (state === 'Approved' && j.workflow && limit && o.salary > limit && role !== 'CEO')
       throw Error('CEO approval required');
+    if (state === 'Approved' && o.route === 'ceo' && role !== 'CEO') throw Error('CEO approval required');
     if (state === 'Returned' && !data.reason?.trim()) throw Error('Reason');
     Object.assign(o, { state, approver: role, reason: data.reason });
   } else if (!manage) throw Error('Access denied.');
@@ -1049,6 +1062,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       author: role,
       salary: Number(data.salary),
       overLimit: !!(j.workflow && limit && +data.salary > limit),
+      ...routeOf(db, j, +data.salary),
       expires: data.expires,
       start: data.start,
       checks: !!data.checks,

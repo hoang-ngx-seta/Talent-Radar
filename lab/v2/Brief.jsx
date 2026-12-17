@@ -6,7 +6,7 @@ import { scenario, reasons } from './decision.js';
 import { matches } from './workflow.js';
 
 export function Brief({ d, j, draft }) {
-  const { tr, locale, fmt } = useLanguage();
+  const { tr, locale, fmt, lang } = useLanguage();
   const f = scenario(draft),
     pool = d.talentMatches(j),
     available = matches(d.db, j);
@@ -110,7 +110,7 @@ export function Brief({ d, j, draft }) {
           </dl>
           {j.sourceChanges?.map((v) => (
             <p key={v.seat}>
-              #{v.seat} {v.owner} / {money(v.low)} – {money(v.high)} / {tr('Monthly cost')}{' '}
+              {tr('Seat')} {v.seat}: {v.owner}, {money(v.low)} – {money(v.high)}, {tr('Monthly cost')}{' '}
               {money(v.cost || j.cost)}
               <br />
               {v.reason} {v.note}
@@ -205,7 +205,7 @@ export function Brief({ d, j, draft }) {
               </div>
               {j.inputRate > 0 && (
                 <small>
-                  {tr('Original HM rate')} {j.inputRate} {j.currency} / {tr(j.unit)}{' '}
+                  {tr('Original HM rate')} {j.inputRate} {j.currency} {lang === 'vi' ? 'mỗi' : 'per'} {tr(j.unit).toLowerCase()}{' '}
                   {j.fx && ' / ' + j.fx + ' VND/USD'}{' '}
                   {j.unit === 'Day' && ' / ' + 22 + ' ' + tr('Billable days per month')}
                 </small>

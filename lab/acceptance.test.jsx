@@ -33,6 +33,16 @@ function issue(db, id = 'c2', extra = {}) {
   offerDecision(db, id, 'Approved', {}, 'CPO');
   offerDecision(db, id, 'Sent', {}, 'Recruiter');
 }
+// Add-candidate flow: source and consent first, then the CV.
+async function startCandidate(source = 'New candidate') {
+  await userEvent.click(screen.getByLabelText(source));
+  if (source !== 'Internal')
+    await userEvent.click(
+      screen.getByLabelText('The candidate agreed to have their profile stored and processed'),
+    );
+  await userEvent.click(screen.getByRole('tab', { name: 'CV' }));
+}
+
 it('QA15/51: blocks direct send and self approval, keeps counters and requires new approval', () => {
   const db = seed();
   expect(() => offerDecision(db, 'c2', 'Sent', terms, 'Recruiter')).toThrow();
@@ -264,6 +274,7 @@ it('QA23: releasing a placement permits filling its seat again', () => {
 it('QA5/35/36: review a local CV before saving and open it from the same candidate', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en');
   render(React.createElement(App));
+  await startCandidate();
   const f = new File(
     ['Name: Demo CV\nLevel: Senior\nEmail: demo@example.test\nSkills: Go, AWS'],
     'demo.txt',
@@ -274,10 +285,10 @@ it('QA5/35/36: review a local CV before saving and open it from the same candida
   await userEvent.upload(screen.getByLabelText('CV'), f);
   expect(await screen.findByDisplayValue('Demo CV')).toBeTruthy();
   expect(localStorage.getItem('seta-workforce-sandbox-v2')).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Source & consent' }));
-  await userEvent.selectOptions(screen.getByLabelText('Source'), 'LinkedIn');
-  await userEvent.click(screen.getByLabelText('I reviewed the extracted fields.'));
+  await userEvent.click(screen.getByRole('tab', { name: 'Attach JD' }));
+  await userEvent.click(screen.getByLabelText('Platform Engineer Aeris'));
   await userEvent.click(screen.getByRole('button', { name: 'Add to pipeline' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Information' }));
   expect(screen.getByRole('link', { name: 'CV (demo.txt)' })).toBeTruthy();
 });
 it('QA49: change a scorecard plan without altering already booked rounds', async () => {
@@ -578,10 +589,15 @@ it('QA47: records title and grade on the effective date and retains movement his
   expect(p.movements[0]).toMatchObject({ fromGrade: 'L3', grade: 'L4', released: date() });
 });
 
-it('Dev CV: phone-only, linked location, source attribution and pending consent block scheduling', async () => {
+it('Dev CV: phone-only, linked location, source attribution and consent before the CV', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en&role=recruiter');
   render(React.createElement(App));
   const field = (k) => screen.getByLabelText(k);
+  expect(screen.getByRole('tab', { name: 'CV' }).disabled).toBe(true);
+  await userEvent.click(field('New candidate'));
+  expect(screen.getByRole('tab', { name: 'CV' }).disabled).toBe(true);
+  await userEvent.selectOptions(field('Source'), 'Facebook');
+  await startCandidate();
   await userEvent.upload(
     field('CV'),
     new File(
@@ -591,13 +607,13 @@ it('Dev CV: phone-only, linked location, source attribution and pending consent 
     ),
   );
   await screen.findByDisplayValue('Avery Demo');
+  expect(field('Email').className).toContain('aiUnsure');
   await userEvent.selectOptions(field('Province or city'), 'Đà Nẵng');
-  await userEvent.click(screen.getByRole('button', { name: 'Qualifications' }));
   await userEvent.type(field('Years of experience'), '6');
-  await userEvent.click(screen.getByRole('button', { name: 'Source & consent' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Additional details' }));
   await userEvent.type(field('Expected salary'), '3000 USD');
-  await userEvent.selectOptions(field('Source'), 'Facebook');
-  await userEvent.click(field('I reviewed the extracted fields.'));
+  await userEvent.click(screen.getByRole('tab', { name: 'Attach JD' }));
+  await userEvent.click(field('Platform Engineer Aeris'));
   await userEvent.click(screen.getByRole('button', { name: 'Add to pipeline' }));
   expect(screen.queryByRole('alert')).toBeNull();
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')),
@@ -607,13 +623,12 @@ it('Dev CV: phone-only, linked location, source attribution and pending consent 
     languages: 'English',
     owner: 'Linh Pham',
     source: 'Facebook',
-    consent: 'Pending',
+    origin: 'New candidate',
+    consent: 'Granted',
     expected: '3000 USD',
+    stage: 'New',
   });
-  expect(scoped(db, 'Hiring Manager').candidates.some((x) => x.id === c.id)).toBe(false);
-  expect(screen.queryByRole('button', { name: 'Schedule interview' })).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Record sample consent' }));
-  expect(screen.getByRole('button', { name: 'Schedule interview' })).toBeTruthy();
+  expect(c.fit).toMatchObject({ job: 'j0', low: true });
 });
 it('Dev JD: import into a reviewable request, keep AM, priority, benefits and location', async () => {
   history.replaceState({}, '', '/demand?modal=create&lang=en');
@@ -718,7 +733,6 @@ it('Dev setup: admin creates sample recruiter and source reused on the CV form',
   expect(
     Array.from(screen.getByLabelText('Sourced by').options).some((o) => o.value === 'Test HR'),
   ).toBe(true);
-  expect(screen.getByLabelText('Assigned recruiter').options).toHaveLength(1);
 });
 it('Dev interview: reserved rooms block unrelated interviews with a different panel', async () => {
   const db = seed(),
@@ -757,6 +771,7 @@ it('Dev CV: distinguish finder KPI from the handling recruiter', () => {
 it('Dev CV: replacing a file clears extracted contacts from the previous applicant', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en');
   render(React.createElement(App));
+  await startCandidate();
   const upload = (name, txt) =>
     userEvent.upload(screen.getByLabelText('CV'), new File([txt], name, { type: 'text/plain' }));
   await upload('a.txt', 'Name: First person\nEmail: first@example.test\nPhone: 0123456789');

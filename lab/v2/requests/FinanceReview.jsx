@@ -144,7 +144,7 @@ export function FinanceReview({ common, section, select }) {
             {terms}
             {!!notices.length && (
               <div className="finWarning">
-                <b>{t('Lý do trình CEO', 'Reasons for CEO review')}</b> {notices.join(' / ')}
+                <b>{t('Lý do trình CEO', 'Reasons for CEO review')}</b> {notices.join(', ')}
               </div>
             )}
             <section className="reviewPlans">
@@ -195,7 +195,7 @@ export function FinanceReview({ common, section, select }) {
               [
                 [
                   t('Thời gian phân bổ', 'Allocation period'),
-                  x.costDuration > 0 ? num(x.costDuration) + ' MM / ' + t('người', 'person') : '—',
+                  x.costDuration > 0 ? num(x.costDuration) + ' ' + t('tháng mỗi người', 'months per person') : '—',
                 ],
                 [
                   t('Thời gian tính phí', 'Billing period'),
@@ -324,8 +324,8 @@ export function FinanceReview({ common, section, select }) {
                 )}
                 {f.pool > 0 &&
                   check('fallback', l.tr('Allow external sourcing if Talent Pool falls through'))}
-                {!!notices.length && <div className="finWarning">{notices.join(' / ')}</div>}
-                {field('cpoNote', t('Lý do / ý kiến CPO', 'CPO reason'), 'area', {
+                {!!notices.length && <div className="finWarning">{notices.join(', ')}</div>}
+                {field('cpoNote', t('Lý do của CPO', 'CPO reason'), 'area', {
                   required: v.escalate || x.margin == null || below,
                 })}
               </div>

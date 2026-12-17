@@ -1,3 +1,4 @@
+import { rescoreJob } from './candidateFlow.js';
 import { price, limits } from './approvalFinance.js';
 import { transfers } from './ta.js';
 import { roster } from './recruiting.js';
@@ -284,5 +285,7 @@ export function transition(db, id, role, v) {
         ],
       });
   } else Object.assign(j, update);
+  // Approval can change the final JD; refresh the AI scores of attached CVs.
+  if (j.gate === 'Approved') rescoreJob(db, j.id);
   return j.gate;
 }

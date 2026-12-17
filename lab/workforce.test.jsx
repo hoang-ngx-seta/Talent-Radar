@@ -105,7 +105,7 @@ it('displays the same active population as V1 and keeps rejected applications ac
   history.replaceState({}, '', '/candidates');
   render(React.createElement(App));
   expect(screen.getByText('16 applications')).toBeTruthy();
-  await click(/Rejected 2/);
+  await userEvent.selectOptions(screen.getByLabelText('Status'), 'Rejected');
   expect(screen.getByText('2 applications')).toBeTruthy();
   await click('Columns');
   await userEvent.click(screen.getByLabelText('Skills'));

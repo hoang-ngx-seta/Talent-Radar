@@ -103,6 +103,8 @@ import {
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { liveData, readProfile } from './live.js';
+import { rejectDestinations, rejectTo, scoreFit, stuck } from './candidateFlow.js';
+import { AfterHire, CandidateTabs, FitReview, JobPipeline } from './CandidateReview.jsx';
 import {
   advance,
   allocate,
@@ -176,14 +178,12 @@ function Tag({ children }) {
     </span>
   );
 }
-function Person({ p, sub }) {
+// Name only: the row's other columns carry the role, project and source.
+function Person({ p }) {
   return (
     <span className="person">
       {avatar(p.name)}
-      <span>
-        <strong>{p.name}</strong>
-        <small>{sub || p.title}</small>
-      </span>
+      <strong>{p.name}</strong>
     </span>
   );
 }
@@ -219,6 +219,7 @@ function JobTabs({ panes }) {
     request: lang === 'vi' ? 'Yêu cầu' : 'Request',
     people: lang === 'vi' ? 'Nhân sự' : 'People',
     proposal: lang === 'vi' ? 'Đề xuất' : 'Proposal',
+    pipeline: lang === 'vi' ? 'Ứng viên' : 'Candidates',
   };
   const shown = panes.filter(([, body]) => body);
   const [tab, set] = useState(shown[0]?.[0]);
@@ -1723,8 +1724,6 @@ function CandidateRows(d) {
   const mainPool = scopedPool.filter(
     (c) => route.filter === 'includingRejected' || c.stage !== 'Rejected',
   );
-  const consent = mainPool.filter(consentDue);
-  const tabsPool = route.filter === 'consent' ? consent : scopedPool;
   const [compact, C] = useState(() => localStorage.getItem(`seta-compact-${d.role}`) === 'true');
   useEffect(() => {
     localStorage.setItem(`seta-compact-${d.role}`, String(compact));
@@ -1732,7 +1731,7 @@ function CandidateRows(d) {
   const [columns, B] = useState(false);
   const [hidden, H] = useState(() =>
     JSON.parse(
-      localStorage.getItem(`seta-columns-${d.role}`) || '["Source","Skills","Since","Consent"]',
+      localStorage.getItem(`seta-columns-${d.role}`) || '["Source","Skills","Since"]',
     ),
   );
   const columnsList = [
@@ -1745,7 +1744,6 @@ function CandidateRows(d) {
     'Source',
     'Skills',
     'Since',
-    ...(!live && d.manage ? ['Consent'] : []),
   ];
   const shown = columnsList.filter(
     (h, i) => i === 0 || i === 1 || (!hidden.includes(h) && !(compact && i >= 5)),
@@ -1775,59 +1773,33 @@ function CandidateRows(d) {
           <small>{tr('Includes rejected applications')}</small>
         </div>
       )}
-      {!live &&
-        d.manage &&
-        page === 'candidates' &&
-        !route.fromReport &&
-        (consent.length > 0 || route.filter === 'consent') && (
-          <div className="consent">
-            <Clock3 size={16} /> {consent.length} {tr('awaiting consent for 7+ days')}{' '}
-            <button
-              type="button"
-              className="link"
-              onClick={() =>
-                d.go({ stage: null, filter: route.filter === 'consent' ? null : 'consent' }, true)
-              }
-            >
-              {route.filter === 'consent' ? tr('Clear consent filter') : tr('Review list')}{' '}
-              <ArrowRight />
-            </button>
-          </div>
-        )}
-      {list.length > 1 && (
-        <div className="tabs">
-          {['All', ...list].map((t) => (
-            <button
-              type="button"
-              key={t}
-              aria-pressed={(route.stage || 'All') === t}
-              onClick={() =>
-                d.go(
-                  {
-                    stage: t === 'All' ? null : t,
-                    filter: route.filter,
-                  },
-                  true,
-                )
-              }
-            >
-              {tr(
-                t === 'All' && page === 'candidates' && route.filter !== 'includingRejected'
-                  ? 'Not rejected'
-                  : t,
-              )}
-              <b>
-                {t === 'All'
-                  ? (route.filter === 'consent' ? consent : mainPool).length
-                  : tabsPool.filter((c) => c.stage === t).length}
-              </b>
-            </button>
-          ))}
-        </div>
-      )}
       <div className="tools">
         {page === 'candidates' && <Layout d={d} />}
         {query('Name, position or skill')}
+        {list.length > 1 && (
+          <select
+            className="filterSelect"
+            aria-label={tr('Status')}
+            value={route.stage || 'All'}
+            onChange={(e) =>
+              d.go({ stage: e.target.value === 'All' ? null : e.target.value, filter: route.filter }, true)
+            }
+          >
+            {['All', ...list].map((t) => {
+              const n = t === 'All' ? mainPool.length : scopedPool.filter((c) => c.stage === t).length;
+              return (
+                <option key={t} value={t} disabled={t !== 'All' && !n && route.stage !== t}>
+                  {t === 'All'
+                    ? tr('Status') +
+                      ': ' +
+                      tr(page === 'candidates' && route.filter !== 'includingRejected' ? 'Not rejected' : 'All')
+                    : tr(t)}{' '}
+                  ({n})
+                </option>
+              );
+            })}
+          </select>
+        )}
         {select('job', 'All positions', jobs)}
         {select('source', 'All sources', [...new Set(pool.map((c) => c.source))])}
         {select('skill', 'All skills', [...new Set(pool.flatMap((c) => c.skills))].sort())}
@@ -1864,7 +1836,6 @@ function CandidateRows(d) {
       <div className="result">
         <small>
           {rows.length} {tr(rows.length === 1 ? 'application' : 'applications')}
-          {route.filter === 'consent' ? ` (${tr('Consent overdue')})` : ''}
         </small>
         <button type="button" className="link" onClick={() => U(!sort)}>
           {sort ? tr('Default order') : tr('Sort by name')}
@@ -1902,30 +1873,24 @@ function CandidateRows(d) {
                 </>
               ),
               Stage: <Tag>{c.stage}</Tag>,
-              'Skill fit': j.skills.length ? (
-                <span className="fit">
-                  <i
-                    aria-hidden="true"
-                    style={{
-                      '--match': `${(matchedSkills(c, j).length / j.skills.length) * 100}%`,
-                    }}
-                  />
-                  {matchedSkills(c, j).length} / {j.skills.length}
-                </span>
-              ) : (
-                '—'
-              ),
+              'Skill fit': (() => {
+                const fit = c.fit?.job === j.id ? c.fit : j.skills.length ? scoreFit(c, j) : null;
+                return fit ? (
+                  <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
+                ) : (
+                  '—'
+                );
+              })(),
               Rating: c.rating != null ? `${c.rating}/5` : tr('Unrated'),
               'Next action': tr(next(c, d)),
               Applied: c.applied?.startsWith(date()) ? tr('Today') : fmt(c.applied),
               Source: tr(c.source),
               Skills: c.skills.join(', ') || '—',
               Since: c.since ? fmt(c.since) : '—',
-              Consent: tr(c.consent),
             };
             return [
               c.id,
-              <Person key="candidate" p={c} sub={tr(c.source)} />,
+              <Person key="candidate" p={c} sub={null} />,
               ...shown.map((h) => cells[h]),
             ];
           })}
@@ -1938,7 +1903,6 @@ function CandidateRows(d) {
 function searchable(value) {
   return value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
 }
-const consentDue = (c) => c.consent === 'Pending' && c.applied <= date(-7);
 function matchesCandidate(c, { route: r, search, position }) {
   return (
     (!r.mine || position(c).owner === r.mine) &&
@@ -1961,7 +1925,7 @@ function filterCandidates(d) {
       (r.stage
         ? r.stage === c.stage
         : r.filter === 'includingRejected' || c.stage !== 'Rejected') &&
-      (r.filter !== 'consent' || (consentDue(c) && c.stage !== 'Rejected')) &&
+      r.filter !== 'consent' &&
       matchesCandidate(c, d),
   );
 }
@@ -2368,7 +2332,7 @@ function occurrence(items, index) {
   return JSON.stringify([text, items.slice(0, index).filter((x) => x === text).length]);
 }
 function Panel(d) {
-  const { tr, fmt, locale, event } = useLanguage();
+  const { tr, fmt, locale, event, lang } = useLanguage();
   const {
     role,
     live,
@@ -2707,12 +2671,13 @@ function Panel(d) {
   }
 
   if (m === 'add' && d.canAdd) {
+    // JDs still awaiting approval can take candidates; screening opens once approved.
     const targets = active.filter(
       (j) =>
-        j.gate === 'Approved' &&
+        !['Declined', 'Rejected'].includes(j.gate) &&
         gap(j) >= 1 &&
         (!route.mine || j.owner === route.mine) &&
-        (live || sourceCapacity(j)),
+        (live || j.gate !== 'Approved' || sourceCapacity(j)),
     );
     if (route.id && !targets.some((j) => j.id === route.id))
       return panel(
@@ -2769,6 +2734,10 @@ function Panel(d) {
               !live && j.workflow && (
                 <Review d={d} j={j} key={j.id + j.gate + d.access.identity} />
               ),
+            ],
+            [
+              'pipeline',
+              !live && !member && candidates.some((c) => c.job === j.id) && <JobPipeline d={d} j={j} />,
             ],
           ]}
         />
@@ -2963,6 +2932,8 @@ function Panel(d) {
         gap(j) >= 1 &&
         !['Rejected', 'Hired', 'Pool'].includes(c.stage);
     const move = (s) => write(`${c.name} moved to ${s}`, (n) => advance(n, c.id, s));
+    const t = (vi, en) => (lang === 'vi' ? vi : en),
+      stuckAlert = !live && manage ? stuck(d.db).find((x) => x.c.id === c.id) : null;
     return panel(
       'Application details',
       <>
@@ -2988,13 +2959,33 @@ function Panel(d) {
           </div>
         )}
         <div className="option candidateHead">
-          <Person p={c} sub={`${j.title} (${j.client})`} />
+          <Person p={c} />
           <Tag>{c.stage}</Tag>
         </div>
+        {c.paused && (
+          <p className="notice">
+            {t('Tạm dừng vì ứng viên đang có offer ở job khác.', 'Paused while this person has an offer on another job.')}
+          </p>
+        )}
+        {stuckAlert && (
+          <p className="notice warn">
+            {t(
+              `Đứng yên ${stuckAlert.days} ngày ở bước này, đã báo ${stuckAlert.to}.`,
+              `No movement for ${stuckAlert.days} days, ${stuckAlert.to} notified.`,
+            )}
+          </p>
+        )}
+        <CandidateTabs
+          key={c.id}
+          initial={['Offer', 'Hired'].includes(c.stage) ? 'offer' : 'info'}
+          panes={[
+            [
+              'info',
+              <>
         {!live && manage && d.allowed('candidates') && !['Pool', 'Rejected'].includes(c.stage) && (
           <Journey key={c.id} d={d} c={c} j={j} />
         )}
-        <dl className="jobFacts">
+        <dl className="jobFacts factGrid candidateFacts">
           <div>
             <dt>{tr('Source')}</dt>
             <dd>{tr(c.source)}</dd>
@@ -3034,41 +3025,13 @@ function Panel(d) {
               ))}
             </div>
             {missing.length > 0 && (
-              <small>
-                {tr('Skills to verify')} / {missing.join(', ')}
-              </small>
+              <p className="notice">
+                {tr('Skills to verify')}: {missing.join(', ')}
+              </p>
             )}
           </section>
         )}
-        {!live && manage && (
-          <div className="option">
-            <span>
-              {tr('Data consent')} <small>{tr(c.consent)}</small>
-            </span>
-            {c.consent === 'Pending' && (
-              <button
-                type="button"
-                onClick={() =>
-                  edit(
-                    c,
-                    'Sample consent recorded',
-                    (x) => {
-                      x.consent = 'Granted';
-                      x.consentLog = {
-                        source: role,
-                        at: new Date().toISOString(),
-                        policy: 'Demo v1',
-                      };
-                    },
-                    () => {},
-                  )
-                }
-              >
-                {tr('Record sample consent')}
-              </button>
-            )}
-          </div>
-        )}
+                {c.job && j.skills.length > 0 && <FitReview c={c} j={j} />}
         {c.rejection && (
           <p>
             <strong>{tr('Reason')}</strong>
@@ -3082,12 +3045,6 @@ function Panel(d) {
           </>
         )}
         {d.connected && <ApplicantActions d={d} c={c} />}
-        {!live &&
-          allowed('offers') &&
-          d.access.field('offer') > 0 &&
-          ((j.gate === 'Approved' && c.stage === 'Offer') || (c.stage === 'Hired' && c.offer)) && (
-            <Offer d={d} c={c} />
-          )}
         {movable && c.stage === 'Interview' && !readyForOffer(c, j) && (
           <details className="offerRequirements">
             <summary>{tr('Offer requirements')}</summary>
@@ -3117,15 +3074,26 @@ function Panel(d) {
                   danger
                   run={(v) =>
                     write(['Rejected', c.name], (n) => {
-                      advance(n, c.id, 'Rejected');
-                      Object.assign(
-                        n.candidates.find((a) => a.id === c.id),
-                        { rejection: v.reason, tags: split(v.tags || v.reason) },
-                      );
+                      rejectTo(n, c.id, v.reason, v.destination);
+                      const x = n.candidates.find((a) => a.id === c.id);
+                      if (x.destination !== 'Erase data') x.tags = split(v.tags || v.reason);
                     })
                   }
                 >
                   <Field label="Reason" name="reason" />
+                  <label>
+                    {t('Chuyển hồ sơ đến', 'Move the profile to')}
+                    <select name="destination" required defaultValue="">
+                      <option value="" disabled>
+                        —
+                      </option>
+                      {rejectDestinations.map((k) => (
+                        <option key={k} value={k}>
+                          {tr(k)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <Field label="Rejection tags" name="tags" required={false} />
                 </Action>
               </details>
@@ -3173,6 +3141,40 @@ function Panel(d) {
                 {tr('Rating')} {c.rating == null ? tr('Unrated') : `${c.rating}/5`}
               </p>
             )}
+        {!member && (
+          <>
+            <Title>{tr('Team notes')}</Title>
+            {[
+              ...c.notes,
+              ...(profile?.applications || [])
+                .filter((a) => a.application_id === c.id && a.note)
+                .map((a) => a.note),
+            ].map((s, i, notes) => (
+              <p key={occurrence(notes, i)}>
+                {typeof s === 'string' ? (
+                  legacyNote(s, tr)
+                ) : (
+                  <>
+                    <strong>{tr(s.author)}</strong>
+                    <br />
+                    {s.text}
+                  </>
+                )}
+              </p>
+            ))}
+            {(manage || hm) &&
+              form(
+                'Add note',
+                (v) => edit(c, 'Note added', (x) => x.notes.push({ author: role, text: v.note })),
+                <textarea name="note" aria-label={tr('Team note')} required />,
+              )}
+          </>
+        )}
+              </>,
+            ],
+            [
+              'history',
+              <>
         {allowed('interviews') && (
           <section>
             <Title>{tr('Interviews & feedback')}</Title>
@@ -3229,35 +3231,6 @@ function Panel(d) {
             )}
           </section>
         )}
-        {!member && (
-          <>
-            <Title>{tr('Team notes')}</Title>
-            {[
-              ...c.notes,
-              ...(profile?.applications || [])
-                .filter((a) => a.application_id === c.id && a.note)
-                .map((a) => a.note),
-            ].map((s, i, notes) => (
-              <p key={occurrence(notes, i)}>
-                {typeof s === 'string' ? (
-                  legacyNote(s, tr)
-                ) : (
-                  <>
-                    <strong>{tr(s.author)}</strong>
-                    <br />
-                    {s.text}
-                  </>
-                )}
-              </p>
-            ))}
-            {(manage || hm) &&
-              form(
-                'Add note',
-                (v) => edit(c, 'Note added', (x) => x.notes.push({ author: role, text: v.note })),
-                <textarea name="note" aria-label={tr('Team note')} required />,
-              )}
-          </>
-        )}
         <Title>{tr('Activity')}</Title>
         {profile?.error && <p>{tr('Profile unavailable.')}</p>}
         {[
@@ -3271,6 +3244,24 @@ function Panel(d) {
         {live && (
           <a href={`http://localhost:5175/candidates/${c.person}`}>{tr('Open full profile ↗')}</a>
         )}
+              </>,
+            ],
+            [
+              'offer',
+              !live && (c.offer || c.origin === 'Internal' || ['Offer', 'Hired'].includes(c.stage)) && (
+                <>
+        {!live &&
+          allowed('offers') &&
+          d.access.field('offer') > 0 &&
+          ((j.gate === 'Approved' && c.stage === 'Offer') || (c.stage === 'Hired' && c.offer)) && (
+            <Offer d={d} c={c} />
+          )}
+                  <AfterHire d={d} c={c} j={j} write={write} manage={manage} />
+                </>
+              ),
+            ],
+          ]}
+        />
       </>,
     );
   }

@@ -129,7 +129,7 @@ it('TC3 keeps report calculations on demand and respects page access in both lan
 it('matches tab counts to the current search and distinguishes empty results', () => {
   history.replaceState({}, '', '/candidates?lang=vi&q=Alex');
   const app = render(React.createElement(App));
-  expect(app.container.querySelector('.tabs button b').textContent).toBe('1');
+  expect(app.container.querySelector('.filterSelect option').textContent).toContain('(1)');
   expect(app.container.querySelector('.result').textContent).toContain('1 hồ sơ');
   app.unmount();
   history.replaceState({}, '', '/candidates?lang=vi&layout=board&q=zzz');
@@ -158,12 +158,12 @@ it('retains the board when clearing a search and restores the tab counts', () =>
   fireEvent.click(reset);
   expect(location.search).toContain('layout=board');
   expect(location.search).not.toContain('q=');
-  expect(app.container.querySelector('.tabs button b').textContent).toBe('16');
+  expect(app.container.querySelector('.filterSelect option').textContent).toContain('(16)');
   expect(app.container.querySelector('.result').textContent).toContain('16 hồ sơ');
 });
 it('keeps the rejected stage in totals when drilling down from hiring results', () => {
   history.replaceState({}, '', '/candidates?lang=en&filter=includingRejected&fromReport=hiring');
   const app = render(React.createElement(App));
-  expect(app.container.querySelector('.tabs button b').textContent).toBe('18');
+  expect(app.container.querySelector('.filterSelect option').textContent).toContain('(18)');
   expect(app.container.querySelector('.result').textContent).toContain('18 applications');
 });

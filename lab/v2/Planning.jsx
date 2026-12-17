@@ -698,7 +698,8 @@ export function Levels({ d, p }) {
   );
 }
 export function Offer({ d, c }) {
-  const { tr, fmt } = useLanguage(),
+  const { tr, fmt, lang } = useLanguage(),
+    t = (vi, en) => (lang === 'vi' ? vi : en),
     o = c.offer,
     canApprove =
       d.access.can('approveOffer') && d.allowed('approvals') && o?.authorId !== d.access.identity;
@@ -732,9 +733,9 @@ export function Offer({ d, c }) {
         .position(c)
         .offerBands?.filter((b) => !b.seat || b.seat === c.seat)
         .map((b) => (
-          <small key={b.seat || 'base'}>
-            {b.seat ? '#' + b.seat : ''} {tr('Approved range / offer limit')} {b.low} – {b.high} USD
-          </small>
+          <p key={b.seat || 'base'} className="notice">
+            {t('Lương offer được duyệt', 'Approved salary')}: {b.low} – {b.high} USD
+          </p>
         ))}
       {o && (
         <>
@@ -809,13 +810,23 @@ export function Offer({ d, c }) {
             </label>
           </Action>
         )}
-      {o?.state === 'Draft' && o.overLimit && (
+      {o?.state === 'Draft' && (o.overLimit || o.route) && (
         <p className="notice">
-          {tr('Above salary cap')} / {tr('CEO approval required')}
+          {o.route === 'cpo'
+            ? t(
+                `Vượt Lương offer được duyệt, biên ${o.margin}% từ 30% trở lên: CPO duyệt.`,
+                `Above the approved salary, margin ${o.margin}% is at least 30%: CPO approves.`,
+              )
+            : o.route === 'ceo'
+              ? t(
+                  `Biên ${o.margin}% thấp hơn 30%, cần CEO duyệt.`,
+                  `Margin ${o.margin}% is below 30%, CEO approval required.`,
+                )
+              : tr('CEO approval required')}
         </p>
       )}
       {o?.state === 'Draft' &&
-        (canApprove && (!o.overLimit || d.access.has('ceo')) ? (
+        (canApprove && ((!o.overLimit && o.route !== 'ceo') || d.access.has('ceo')) ? (
           <>
             <button type="button" className="primary" onClick={() => decide('Approved')}>
               {tr('Approve offer')}

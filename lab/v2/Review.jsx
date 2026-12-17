@@ -299,12 +299,13 @@ export function Review({ d, j }) {
       )}
       {role === 'Approved' &&
         j.offerBands?.map((b) => (
-          <small key={b.seat || 'base'}>
-            {tr('Approved range / offer limit')} {b.seat ? '#' + b.seat : ''}{' '}
+          <p key={b.seat || 'base'} className="notice">
+            {tr('Approved salary')}
+            {b.seat ? ' ' + tr('Seat') + ' ' + b.seat : ''}:{' '}
             <b>
               {b.low} – {b.high} USD
             </b>
-          </small>
+          </p>
         ))}
       {own && role === 'TA Manager' && (
         <Action label="Send to CPO" run={(v) => submit({ ...v, selected, talentIds: ids })}>

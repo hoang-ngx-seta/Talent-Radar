@@ -212,7 +212,7 @@ export function TATasks({ d }) {
         <button key={j.id} onClick={() => d.open('job', j.id)}>
           <b>{j.title}</b>
           <span className={j.clock.late ? 'taLate' : ''}>
-            {j.clock.late ? tr('Overdue') + ' / ' : ''}
+            {j.clock.late ? tr('Overdue') + ', ' : ''}
             {j.taAccepted ? t('Trình CPO', 'Submit to CPO') : t('Tiếp nhận', 'Accept')}　
             {new Date(j.clock.due).toLocaleString(locale, {
               dateStyle: 'short',
@@ -337,7 +337,7 @@ export function Research({ db, t, v, patch }) {
         />
       </label>
       {results.slice(0, 10).map((c) => {
-        const line = c.name + ' / ' + (c.skills || []).join(', ');
+        const line = c.name + ', ' + (c.skills || []).join(', ');
         return (
           <div key={c.id}>
             <span>{line}</span>

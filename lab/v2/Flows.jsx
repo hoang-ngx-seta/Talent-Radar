@@ -6,6 +6,7 @@ import { proposeEdit } from './amendments.js';
 import { sourceCapacity } from './decision.js';
 import React from 'react';
 import { RecordFields, RecruitmentPlan } from './Intake.jsx';
+import { FIT_THRESHOLD, STUCK_RECRUITER, STUCK_TA, suggestJobs } from './candidateFlow.js';
 import { useLanguage } from './i18n.js';
 import { days, metrics } from './insights.js';
 import {
@@ -673,7 +674,7 @@ export function JobPlan({ d, j }) {
                   <select required name="seat">
                     {openSeats(j).map((k) => (
                       <option key={k} value={k}>
-                        #{k}{' '}
+                        {tr('Seat')} {k}{' '}
                         {[
                           ...d.candidates
                             .filter(
@@ -848,7 +849,7 @@ export function attention(d) {
       c.stage === 'Offer' &&
       c.offer?.state === 'Draft' &&
       c.offer.authorId !== d.access.identity &&
-      (!c.offer.overLimit || d.access.has('ceo')) &&
+      ((!c.offer.overLimit && c.offer.route !== 'ceo') || d.access.has('ceo')) &&
       d.access.can('approveOffer') &&
       d.allowed('approvals') &&
       d.access.field('offer') > 0
@@ -856,13 +857,19 @@ export function attention(d) {
       add('Approve offer', c.name, 'offers', { modal: 'candidate', id: c.id });
     if (c.stage === 'Offer' && c.offer?.state === 'Expired' && d.manage)
       add('Offer expired', c.name, 'offers', { modal: 'candidate', id: c.id });
+    // Idle applications: the recruiter after 5 days, the TA Manager after 10.
     if (
-      !d.member &&
-      !d.rec &&
-      !d.access.can('ta') &&
-      days(c.since) > ({ New: 2, Screening: 5, Interview: 7, Offer: 5 }[c.stage] ?? Infinity)
+      ['New', 'Screening', 'Interview', 'Offer'].includes(c.stage) &&
+      !c.paused &&
+      ((d.rec && days(c.since) > STUCK_RECRUITER) || (d.access.can('ta') && days(c.since) > STUCK_TA))
     )
       add('Stage overdue', c.name, 'candidates', { modal: 'candidate', id: c.id });
+    // A CV kept without a JD: tell recruiting when an open JD now matches at 70% or more.
+    if (c.stage === 'Pool' && !c.job && (d.rec || d.access.can('ta'))) {
+      const best = suggestJobs(c, d.active || d.jobs, 1)[0];
+      if (best && best.fit.score >= FIT_THRESHOLD)
+        add('New JD match', c.name, 'talent', { modal: 'candidate', id: c.id }, best.j.id);
+    }
   }
   for (const m of d.meetings) {
     const delta = (Date.parse(m.meeting) - Date.now()) / 3600000;

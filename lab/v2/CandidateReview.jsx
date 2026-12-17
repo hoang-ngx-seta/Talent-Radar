@@ -1,0 +1,326 @@
+import React, { useId, useRef, useState } from 'react';
+import { useLanguage } from './i18n.js';
+import {
+  completeHandoff,
+  confirmTransfer,
+  declineToPool,
+  handoffSteps,
+  salaryCheck,
+  scoreFit,
+} from './candidateFlow.js';
+
+const useT = () => {
+  const { lang } = useLanguage();
+  return (vi, en) => (lang === 'vi' ? vi : en);
+};
+
+// Same tab pattern as the job detail: one pane visible, empty panes hidden.
+export function CandidateTabs({ panes, initial }) {
+  const t = useT();
+  const names = {
+    info: t('Thông tin', 'Information'),
+    history: t('Lịch sử', 'History'),
+    offer: t('Offer', 'Offer'),
+  };
+  const shown = panes.filter(([, body]) => body);
+  const [tab, set] = useState(initial || shown[0]?.[0]);
+  const current = shown.some(([id]) => id === tab) ? tab : shown[0]?.[0];
+  return (
+    <div className="candidateTabs">
+      {shown.length > 1 && (
+        <div className="jobTabs" role="tablist">
+          {shown.map(([id]) => (
+            <button
+              type="button"
+              key={id}
+              role="tab"
+              aria-selected={id === current}
+              tabIndex={id === current ? 0 : -1}
+              onClick={() => set(id)}
+            >
+              {names[id]}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown.map(([id, body]) => (
+        <div key={id} role="tabpanel" aria-label={names[id]} hidden={id !== current}>
+          {body}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FitHint() {
+  const t = useT(),
+    id = useId(),
+    ref = useRef(null);
+  const open = (e) => {
+    const tip = ref.current,
+      r = e.currentTarget.getBoundingClientRect();
+    tip.showPopover?.();
+    tip.style.left = Math.max(8, Math.min(r.left, window.innerWidth - tip.offsetWidth - 8)) + 'px';
+    tip.style.top = r.bottom + 6 + 'px';
+  };
+  const close = () => ref.current?.hidePopover?.();
+  return (
+    <span className="scoreWrap">
+      <button
+        type="button"
+        className="scoreHint"
+        aria-label={t('Cách AI chấm điểm', 'How the AI scores')}
+        aria-describedby={id}
+        onClick={open}
+        onFocus={open}
+        onMouseEnter={open}
+        onMouseLeave={close}
+        onBlur={close}
+      >
+        ?
+      </button>
+      <span ref={ref} id={id} role="tooltip" popover="auto" className="scoreFormula">
+        {t(
+          'Kỹ năng bắt buộc 45%, cấp bậc 20%, kỹ năng ưu tiên 15%, ngôn ngữ 10%, ngày đi làm 10%. Bỏ tiêu chí JD không yêu cầu rồi quy về 100. Lương không tính vào điểm. Điểm chỉ để gợi ý, không tự loại ứng viên.',
+          'Required skills 45%, level 20%, preferred skills 15%, language 10%, start date 10%. Criteria the JD does not ask for are dropped and the rest scaled to 100. Salary is not scored. Advisory only, it never rejects anyone.',
+        )}
+      </span>
+    </span>
+  );
+}
+
+const marks = { match: '✓', partial: '~', missing: '✗' };
+// AI review of the CV against this application's JD.
+export function FitReview({ c, j }) {
+  const t = useT(),
+    { tr } = useLanguage();
+  const fit = c.fit?.job === j.id ? c.fit : scoreFit(c, j),
+    pay = salaryCheck(c, j);
+  const label = {
+    required: t('Kỹ năng bắt buộc', 'Required skills'),
+    preferred: t('Kỹ năng ưu tiên', 'Preferred skills'),
+    level: t('Kinh nghiệm, cấp bậc', 'Experience and level'),
+    language: t('Ngôn ngữ', 'Language'),
+    availability: t('Ngày có thể đi làm', 'Available from'),
+  };
+  const state = {
+    match: t('Khớp', 'Match'),
+    partial: t('Một phần', 'Partial'),
+    missing: t('Thiếu', 'Missing'),
+  };
+  const say = (x) => t(x.vi, x.en);
+  return (
+    <section className="fitReview" aria-label={t('AI chấm CV so với JD', 'AI CV review')}>
+      <header>
+        <h3>{t('AI chấm CV so với JD', 'AI CV review')}</h3>
+        <span className={fit.low ? 'fitScore big low' : 'fitScore big'}>{fit.score}%</span>
+        <FitHint />
+        {fit.low && <span className="tag pending">{t('Ít khớp', 'Weak match')}</span>}
+        {fit.previous != null && fit.previous !== fit.score && (
+          <span className="tag scheduled">
+            {t('Điểm đã cập nhật theo JD mới', 'Score updated for the new JD')} {fit.previous}% → {fit.score}%
+          </span>
+        )}
+      </header>
+      {pay.over && (
+        <p className="notice warn">
+          {t(
+            `Lương mong muốn ${pay.want} USD vượt Lương offer tối đa ${pay.cap} USD.`,
+            `Expected salary ${pay.want} USD is above the salary ceiling of ${pay.cap} USD.`,
+          )}
+        </p>
+      )}
+      <table className="fitTable">
+        <thead>
+          <tr>
+            <th>{t('Tiêu chí', 'Criterion')}</th>
+            <th>{t('Kết quả', 'Result')}</th>
+            <th>{t('Căn cứ trong CV', 'CV evidence')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {fit.items.map((x) => (
+            <tr key={x.key}>
+              <td>{label[x.key]}</td>
+              <td className={`nowrap fitMark ${x.state}`}>
+                <span aria-hidden="true">{marks[x.state]}</span> {state[x.state]}
+              </td>
+              <td>{x.quote ? <q>{x.quote}</q> : x.detail.length ? x.detail.join(', ') : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="fitNotes">
+        {[
+          [t('Điểm mạnh', 'Strengths'), fit.strengths],
+          [t('Khoảng trống', 'Gaps'), fit.gaps],
+          [t('Câu hỏi gợi ý khi phỏng vấn', 'Suggested interview questions'), fit.questions],
+        ].map(([title, rows]) => (
+          <div key={title}>
+            <h4>{title}</h4>
+            {rows.length ? (
+              <ul>
+                {rows.map((x) => (
+                  <li key={x.en}>{say(x)}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>{tr('None')}</p>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// Internal transfer, declined offer and the HR, PM, Finance handover after a hire.
+export function AfterHire({ d, c, j, write, manage }) {
+  const t = useT(),
+    { fmt } = useLanguage();
+  const done = (x) => (x ? fmt(x) : t('Chưa xong', 'Not done'));
+  const run = (msg, fn) => write(msg, (n) => fn(n), () => {});
+  const steps = {
+    hr: t('HR onboarding', 'HR onboarding'),
+    pm: t('PM phân bổ vào dự án', 'PM allocation'),
+    finance: t('Finance bắt đầu tính phí', 'Finance billing start'),
+  };
+  const nextStep = c.handoff && handoffSteps.find((k) => !c.handoff[k]);
+  return (
+    <>
+      {c.origin === 'Internal' && c.stage !== 'Hired' && (
+        <section className="afterHire">
+          <h3>{t('Điều chuyển nội bộ', 'Internal transfer')}</h3>
+          <dl className="jobFacts factGrid">
+            <div>
+              <dt>{t('PM bên nhận', 'Receiving PM')}</dt>
+              <dd>{done(c.transfer?.receiving)}</dd>
+            </div>
+            <div>
+              <dt>{t('PM bên nhả', 'Releasing PM')}</dt>
+              <dd>{done(c.transfer?.releasing)}</dd>
+            </div>
+          </dl>
+          {manage && j.gate === 'Approved' && (
+            <div className="row">
+              {!c.transfer?.receiving && (
+                <button type="button" onClick={() => run('Receiving PM confirmed', (n) => confirmTransfer(n, c.id, 'receiving'))}>
+                  {t('PM bên nhận xác nhận', 'Receiving PM confirms')}
+                </button>
+              )}
+              {!c.transfer?.releasing && (
+                <button type="button" onClick={() => run('Releasing PM confirmed', (n) => confirmTransfer(n, c.id, 'releasing'))}>
+                  {t('PM bên nhả xác nhận', 'Releasing PM confirms')}
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+      {c.offer?.state === 'Declined' && c.stage === 'Offer' && manage && (
+        <button
+          type="button"
+          onClick={() => run('Declined', (n) => declineToPool(n, c.id, c.offer.reason))}
+        >
+          {t('Đóng và đưa về Talent Pool', 'Close and keep in Talent Pool')}
+        </button>
+      )}
+      {c.stage === 'Hired' && (
+        <section className="afterHire">
+          <h3>{t('Bàn giao sau khi nhận việc', 'Handover after hire')}</h3>
+          <dl className="jobFacts factGrid">
+            {handoffSteps.map((k) => (
+              <div key={k}>
+                <dt>{steps[k]}</dt>
+                <dd>{done(c.handoff?.[k])}</dd>
+              </div>
+            ))}
+          </dl>
+          {d.manage && (c.handoff ? nextStep : true) && (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => run(steps[nextStep || 'hr'], (n) => completeHandoff(n, c.id, nextStep || 'hr'))}
+            >
+              {t('Xác nhận', 'Confirm')} {steps[nextStep || 'hr']}
+            </button>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+const order = ['New', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected'];
+// All applications on one job as a table, filtered by status.
+export function JobPipeline({ d, j }) {
+  const t = useT(),
+    { tr, fmt } = useLanguage(),
+    [status, setStatus] = useState('');
+  const apps = d.candidates.filter((c) => c.job === j.id);
+  if (!apps.length) return null;
+  const rows = apps
+    .filter((c) => (status ? c.stage === status : c.stage !== 'Rejected'))
+    .sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage));
+  const count = (k) => apps.filter((c) => c.stage === k).length;
+  return (
+    <section className="jobPipeline">
+      <div className="tools">
+        <select
+          className="filterSelect"
+          aria-label={tr('Status')}
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="">
+            {tr('Status')}: {tr('Not rejected')} ({apps.length - count('Rejected')})
+          </option>
+          {order.map((k) => (
+            <option key={k} value={k} disabled={!count(k)}>
+              {tr(k)} ({count(k)})
+            </option>
+          ))}
+        </select>
+      </div>
+      <table className="fitTable pipelineTable">
+        <thead>
+          <tr>
+            <th>{t('Ứng viên', 'Candidate')}</th>
+            <th>{t('Nguồn', 'Source')}</th>
+            <th>{t('Điểm AI', 'AI score')}</th>
+            <th>{t('Trạng thái', 'Status')}</th>
+            <th>{t('Ở bước từ', 'In stage since')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => {
+            const fit = c.fit?.job === j.id ? c.fit : scoreFit(c, j);
+            return (
+              <tr key={c.id}>
+                <td>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => d.nav('candidates', { modal: 'candidate', id: c.id })}
+                  >
+                    {c.name}
+                  </button>
+                </td>
+                <td>{tr(c.origin || c.source)}</td>
+                <td className="nowrap">
+                  <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
+                </td>
+                <td className="nowrap">
+                  <span className={`tag ${c.paused ? 'paused' : c.stage.toLowerCase()}`}>
+                    {c.paused ? t('Tạm dừng', 'Paused') : tr(c.stage)}
+                  </span>
+                </td>
+                <td className="nowrap">{c.since ? fmt(c.since) : '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+  );
+}
