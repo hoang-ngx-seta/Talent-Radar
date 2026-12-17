@@ -2,7 +2,7 @@ import { dayCapacity, holdsFor } from './capacity.js';
 import React, { useState, useRef, useEffect } from 'react';
 import { Download, ArrowUpRight } from 'lucide-react';
 import { useLanguage } from './i18n.js';
-import { date, gap, matchedSkills, loadOn, stages } from './model.js';
+import { date, gap, matchedSkills, loadOn, stages, stageKey } from './model.js';
 import { roleList, users as directoryUsers } from './access.js';
 import { days } from './insights.js';
 import { alerts, openJob, defaultTargets, identity, roster, current } from './recruiting.js';
@@ -157,7 +157,7 @@ function Detail({ d, detail, close }) {
       c.name,
       job(c)?.title,
       tr(c.source || '—'),
-      tr(c.stage),
+      tr(stageKey(c)),
       c.applied,
       c.history?.find((h) => h.stage === 'Interview')?.at || '—',
       c.offer?.sent || '—',
@@ -183,7 +183,7 @@ function Detail({ d, detail, close }) {
               c.name,
               ...c.history.map((h) => tr(h.stage) + ' ' + h.at),
               tr(c.offer?.state || ''),
-              tr(c.stage) + ' ' + c.since,
+              tr(stageKey(c)) + ' ' + c.since,
             ].join(' → ');
           } else {
             close();
@@ -420,7 +420,7 @@ function Hiring({ d, benchmark }) {
   const byId = new Map(scope.map((j) => [j.id, j]));
   const ownerFilter = d.rec ? identity(d) : filters.owner;
   const personal = (c) => !ownerFilter || (c.owner || byId.get(c.job)?.owner) === ownerFilter;
-  const live = d.candidates.filter((c) => c.stage !== 'Pool' && byId.has(c.job) && personal(c));
+  const live = d.candidates.filter((c) => !c.pool && byId.has(c.job) && personal(c));
   const rows = [...live, ...(demo ? archive(scope).filter(personal) : [])];
   const now = events(rows, range),
     prev = events(rows, previous),
@@ -649,7 +649,7 @@ function Hiring({ d, benchmark }) {
     ]),
   ];
   const mature = funnel(
-    rows.filter((c) => days(c.applied) >= 30 && ['Hired', 'Rejected'].includes(c.stage)),
+    rows.filter((c) => days(c.applied) >= 30 && ['Hired', 'Rejected', 'Withdrawn', 'OfferDeclined'].includes(c.stage)),
   );
   const short = Math.max(0, (goal[0] || 0) - now.onboard.length - (future || 0));
   const needed = (i) =>

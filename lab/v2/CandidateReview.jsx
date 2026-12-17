@@ -8,6 +8,7 @@ import {
   salaryCheck,
   scoreFit,
 } from './candidateFlow.js';
+import { outcomes, stageKey } from './model.js';
 
 const useT = () => {
   const { lang } = useLanguage();
@@ -251,18 +252,29 @@ export function AfterHire({ d, c, j, write, manage }) {
   );
 }
 
-const order = ['New', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected'];
+const order = [
+  'Attached',
+  'Screening',
+  'Interview V1',
+  'Interview V2',
+  'Interview V3',
+  'Offer',
+  'Hired',
+  'Paused',
+  ...outcomes,
+];
 // All applications on one job as a table, filtered by status.
 export function JobPipeline({ d, j }) {
   const t = useT(),
     { tr, fmt } = useLanguage(),
     [status, setStatus] = useState('');
-  const apps = d.candidates.filter((c) => c.job === j.id);
+  const apps = d.candidates.filter((c) => c.job === j.id && !c.pool);
   if (!apps.length) return null;
   const rows = apps
-    .filter((c) => (status ? c.stage === status : c.stage !== 'Rejected'))
-    .sort((a, b) => order.indexOf(a.stage) - order.indexOf(b.stage));
-  const count = (k) => apps.filter((c) => c.stage === k).length;
+    .filter((c) => (status ? stageKey(c) === status : !outcomes.includes(c.stage)))
+    .sort((a, b) => order.indexOf(stageKey(a)) - order.indexOf(stageKey(b)));
+  const count = (k) => apps.filter((c) => stageKey(c) === k).length;
+  const active = apps.filter((c) => !outcomes.includes(c.stage)).length;
   return (
     <section className="jobPipeline">
       <div className="tools">
@@ -273,7 +285,7 @@ export function JobPipeline({ d, j }) {
           onChange={(e) => setStatus(e.target.value)}
         >
           <option value="">
-            {tr('Status')}: {tr('Not rejected')} ({apps.length - count('Rejected')})
+            {tr('Status')}: {t('Đang xử lý', 'In progress')} ({active})
           </option>
           {order.map((k) => (
             <option key={k} value={k} disabled={!count(k)}>
@@ -311,8 +323,8 @@ export function JobPipeline({ d, j }) {
                   <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
                 </td>
                 <td className="nowrap">
-                  <span className={`tag ${c.paused ? 'paused' : c.stage.toLowerCase()}`}>
-                    {c.paused ? t('Tạm dừng', 'Paused') : tr(c.stage)}
+                  <span className={`tag ${c.stage.toLowerCase()}`}>
+                    {tr(stageKey(c))}
                   </span>
                 </td>
                 <td className="nowrap">{c.since ? fmt(c.since) : '—'}</td>

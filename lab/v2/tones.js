@@ -12,7 +12,7 @@ export function conflictingIds(meetings) {
   const ids = new Set();
   const busy = new Map();
   const scheduled = meetings
-    .filter((m) => !m.status || m.status === 'scheduled')
+    .filter((m) => !m.status || m.status === 'Scheduled')
     .sort((a, b) => Date.parse(a.meeting) - Date.parse(b.meeting));
   for (const m of scheduled) {
     const start = Date.parse(m.meeting);

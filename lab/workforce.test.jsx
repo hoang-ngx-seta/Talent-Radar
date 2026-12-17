@@ -237,7 +237,7 @@ it('keeps a room stable on reschedule, then invalidates it on cancellation', asy
 it('lists rejected candidates when drilling into the full source total', async () => {
   history.replaceState({}, '', '/reports?lang=en');
   render(React.createElement(App));
-  const total = seed().candidates.filter((c) => c.stage !== 'Pool').length;
+  const total = seed().candidates.filter((c) => !c.pool).length;
   await click(`All sources, All, ${total}`);
   expect(screen.getAllByRole('row').length).toBe(total + 1);
 });
@@ -299,7 +299,7 @@ it('formats old log and note prefixes without changing punctuation inside a manu
   db.candidates[0].notes = ['Recruiter · AWS · Go'];
   db.candidates[0].cards = { p0: { scores: [{ evidence: 'Alpha' }, { evidence: 'Beta' }] } };
   db.candidates[0].feedback = 'Alpha · Beta';
-  db.candidates[0].status = 'completed';
+  db.candidates[0].status = 'Completed';
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
   history.replaceState({}, '', '/settings?role=super_admin&lang=vi');
   const view = render(React.createElement(App));

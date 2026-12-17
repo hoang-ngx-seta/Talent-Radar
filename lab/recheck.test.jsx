@@ -159,7 +159,7 @@ it('gives the assigned recruiter a working button in both languages', async () =
     expect(JSON.parse(localStorage.getItem(key)).candidates.at(-1)).toMatchObject({
       poolOrigin: 'c18',
       job: 'mixed',
-      stage: 'New',
+      stage: 'Attached',
     });
   }
 });

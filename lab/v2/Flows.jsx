@@ -11,6 +11,9 @@ import { useLanguage } from './i18n.js';
 import { days, metrics } from './insights.js';
 import {
   applyMove,
+  closed,
+  openStages,
+  outcomes,
   closeJob,
   date,
   gap,
@@ -223,7 +226,7 @@ export function Mobility({ d }) {
 }
 export function Cards({ d, m }) {
   const { tr } = useLanguage();
-  const open = !m.status || m.status === 'scheduled';
+  const open = !m.status || m.status === 'Scheduled';
   const future = Date.parse(m.meeting) > Date.now();
   const save = (label, fn) =>
     d.edit(
@@ -368,7 +371,7 @@ export function Board({ d, rows, positions = false }) {
     ...new Set([
       ...(positions
         ? ['Sourcing', 'Screening', 'Interview', 'Offer']
-        : ['New', 'Screening', 'Interview', 'Offer', 'Hired']),
+        : ['Attached', 'Screening', 'Interview', 'Offer', 'Hired']),
       ...rows.map(phase),
     ]),
   ];
@@ -469,10 +472,10 @@ export function Profile({ d, c }) {
         </a>
       )}
       {c.tags && <small>{c.tags.join(', ')}</small>}
-      {d.manage && targets.length > 0 && !['Hired', 'Pool', 'Offer'].includes(c.stage) && (
+      {d.manage && targets.length > 0 && !c.pool && !['Hired', 'Offer'].includes(c.stage) && (
         <details>
           <summary>
-            {tr(c.stage === 'Rejected' ? 'Re-match to another role' : 'Transfer application')}
+            {tr(outcomes.includes(c.stage) ? 'Re-match to another role' : 'Transfer application')}
           </summary>
           <Action
             label="Create application"
@@ -482,14 +485,15 @@ export function Profile({ d, c }) {
                 'Transfer application',
                 (db) => {
                   const old = db.candidates.find((x) => x.id === c.id);
-                  if (old.stage !== 'Rejected') {
+                  if (!outcomes.includes(old.stage)) {
+                    if (old.stage === 'Paused') old.stage = old.pausedFrom;
                     old.rejectedAt = old.stage;
                     old.stage = 'Rejected';
                     old.rejection = 'Transferred';
                     old.events.unshift('Transferred');
                     for (const m of [old, ...(old.previousMeetings || [])])
-                      if (m.meeting && (!m.status || m.status === 'scheduled'))
-                        m.status = 'cancelled';
+                      if (m.meeting && (!m.status || m.status === 'Scheduled'))
+                        m.status = 'Cancelled';
                   }
                   db.candidates.push({
                     id,
@@ -523,7 +527,7 @@ export function Profile({ d, c }) {
                     seniority: c.seniority,
                     consent: c.consent,
                     source: c.source,
-                    stage: 'New',
+                    stage: 'Attached',
                     rating: null,
                     applied: date(),
                     since: date(),
@@ -681,7 +685,7 @@ export function JobPlan({ d, j }) {
                               (c) =>
                                 c.job === j.id &&
                                 c.seat === k &&
-                                !['Hired', 'Rejected', 'Pool'].includes(c.stage),
+                                !closed(c),
                             )
                             .map((c) => c.name),
                           ...d.db.moves
@@ -859,13 +863,12 @@ export function attention(d) {
       add('Offer expired', c.name, 'offers', { modal: 'candidate', id: c.id });
     // Idle applications: the recruiter after 5 days, the TA Manager after 10.
     if (
-      ['New', 'Screening', 'Interview', 'Offer'].includes(c.stage) &&
-      !c.paused &&
+      openStages.includes(c.stage) &&
       ((d.rec && days(c.since) > STUCK_RECRUITER) || (d.access.can('ta') && days(c.since) > STUCK_TA))
     )
       add('Stage overdue', c.name, 'candidates', { modal: 'candidate', id: c.id });
     // A CV kept without a JD: tell recruiting when an open JD now matches at 70% or more.
-    if (c.stage === 'Pool' && !c.job && (d.rec || d.access.can('ta'))) {
+    if (c.pool && !c.job && (d.rec || d.access.can('ta'))) {
       const best = suggestJobs(c, d.active || d.jobs, 1)[0];
       if (best && best.fit.score >= FIT_THRESHOLD)
         add('New JD match', c.name, 'talent', { modal: 'candidate', id: c.id }, best.j.id);
@@ -873,7 +876,7 @@ export function attention(d) {
   }
   for (const m of d.meetings) {
     const delta = (Date.parse(m.meeting) - Date.now()) / 3600000;
-    if (delta >= 0 && delta <= (m.reminder ?? 24) && (!m.status || m.status === 'scheduled'))
+    if (delta >= 0 && delta <= (m.reminder ?? 24) && (!m.status || m.status === 'Scheduled'))
       add(
         'Upcoming',
         m.name,
@@ -974,7 +977,7 @@ export function Analytics({ d, apps, Table }) {
   const open = d.jobs
     .filter((j) => j.gate === 'Approved' && gap(j))
     .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
-  const active = apps.filter((c) => !['Hired', 'Rejected'].includes(c.stage));
+  const active = apps.filter((c) => !closed(c));
   return (
     <>
       <section className="panel tablepanel">

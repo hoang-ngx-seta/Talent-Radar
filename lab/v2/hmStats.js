@@ -68,7 +68,7 @@ export function requests(jobs, people, candidates, today) {
               .sort()
               .at(-1)
           : completed;
-      const stages = [['New', 'Screening'], ['Interview'], ['Offer']].map((group) =>
+      const stages = [['Attached', 'Screening'], ['Interview'], ['Offer']].map((group) =>
         apps.filter((c) => group.includes(c.stage)),
       );
       const status = !missing

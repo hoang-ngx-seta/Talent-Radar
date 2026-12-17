@@ -119,6 +119,11 @@ import {
   seed,
   split,
   stages,
+  allStages,
+  outcomes,
+  closed,
+  stageKey,
+  interviewRound,
 } from './model.js';
 import './style.css';
 import './refinements.css';
@@ -808,7 +813,7 @@ function App() {
         : db.candidates
             .filter(
               (c) =>
-                c.stage === 'Pool' &&
+                c.pool &&
                 c.consent === 'Granted' &&
                 (!c.retainUntil || c.retainUntil >= date()) &&
                 (visible.candidates.some((x) => x.id === c.id) ||
@@ -1276,7 +1281,7 @@ function Dashboard({ d, benchmark }) {
   const selected = [...work, ...reports].find(([key]) => key === d.route.section)?.[0] || 'home';
   const report = reports.some(([key]) => key === selected);
   const views = analysis ? (report ? reports : work) : [...work, ...reports];
-  const apps = d.candidates.filter((c) => c.stage !== 'Pool' && inPeriod(c, d.route.period));
+  const apps = d.candidates.filter((c) => !c.pool && inPeriod(c, d.route.period));
   const sources = [...new Set(apps.map((c) => c.source))];
   const groups = [...new Set([...stages.slice(0, 6), ...apps.map((c) => c.stage)])];
   return (
@@ -1438,12 +1443,12 @@ function Outlook({
       { filter: 'due' },
     ],
     [
-      candidates.filter((c) => c.stage === 'New').length,
+      candidates.filter((c) => c.stage === 'Attached').length,
       'New applications',
       'Start screening',
       'candidates',
       UserRoundSearch,
-      { stage: 'New' },
+      { stage: 'Attached' },
     ],
   ];
   return (
@@ -1648,7 +1653,7 @@ function JobTable({ rows, open, candidates, page, route }) {
   const { tr } = useLanguage();
   return (
     <Table
-      head={['Position', 'Project', 'Due date', 'Filled / needed', 'Applicants', 'Recruiter', 'Status']}
+      head={['Position', 'Project', 'Due date', 'Progress', 'Applicants', 'Recruiter', 'Status']}
       rows={rows.map((j) => [
         j.id,
         <strong key="title">{j.title}</strong>,
@@ -1662,7 +1667,7 @@ function JobTable({ rows, open, candidates, page, route }) {
             {j.filled}/{j.qty}
           </span>
         </div>,
-        candidates.filter((c) => c.job === j.id && !['Hired', 'Pool', 'Rejected'].includes(c.stage))
+        candidates.filter((c) => c.job === j.id && !closed(c))
           .length,
         j.owner || '—',
         <Tag key="status">
@@ -1710,19 +1715,23 @@ function CandidateRows(d) {
   } = d;
   const list =
     page === 'talent'
-      ? ['Pool']
+      ? []
       : page === 'offers'
         ? ['Offer', 'Hired']
         : [
             ...new Set([
-              ...stages.slice(0, 6),
-              ...candidates.filter((c) => c.stage !== 'Pool').map((c) => c.stage),
+              ...allStages,
+              ...candidates.filter((c) => !c.pool).map((c) => c.stage),
             ]),
-          ];
-  const pool = candidates.filter((c) => list.includes(c.stage) && inPeriod(c, route.period));
+          ].flatMap((s) => (s === 'Interview' ? ['Interview V1', 'Interview V2', 'Interview V3'] : [s]));
+  const pool = candidates.filter(
+    (c) =>
+      (page === 'talent' ? c.pool : !c.pool && (list.includes(c.stage) || list.includes(stageKey(c)))) &&
+      inPeriod(c, route.period),
+  );
   const scopedPool = pool.filter((c) => matchesCandidate(c, d));
   const mainPool = scopedPool.filter(
-    (c) => route.filter === 'includingRejected' || c.stage !== 'Rejected',
+    (c) => route.filter === 'includingRejected' || !outcomes.includes(c.stage),
   );
   const [compact, C] = useState(() => localStorage.getItem(`seta-compact-${d.role}`) === 'true');
   useEffect(() => {
@@ -1786,7 +1795,7 @@ function CandidateRows(d) {
             }
           >
             {['All', ...list].map((t) => {
-              const n = t === 'All' ? mainPool.length : scopedPool.filter((c) => c.stage === t).length;
+              const n = t === 'All' ? mainPool.length : scopedPool.filter((c) => stageKey(c) === t || c.stage === t).length;
               return (
                 <option key={t} value={t} disabled={t !== 'All' && !n && route.stage !== t}>
                   {t === 'All'
@@ -1872,7 +1881,7 @@ function CandidateRows(d) {
                   {j.title}
                 </>
               ),
-              Stage: <Tag>{c.stage}</Tag>,
+              Stage: <Tag>{stageKey(c)}</Tag>,
               'Skill fit': (() => {
                 const fit = c.fit?.job === j.id ? c.fit : j.skills.length ? scoreFit(c, j) : null;
                 return fit ? (
@@ -1918,20 +1927,20 @@ function filterCandidates(d) {
     (c) =>
       inPeriod(c, r.period) &&
       (page === 'talent'
-        ? c.stage === 'Pool'
+        ? c.pool
         : page === 'offers'
           ? ['Offer', 'Hired'].includes(c.stage)
-          : c.stage !== 'Pool') &&
+          : !c.pool) &&
       (r.stage
-        ? r.stage === c.stage
-        : r.filter === 'includingRejected' || c.stage !== 'Rejected') &&
+        ? r.stage === c.stage || r.stage === stageKey(c)
+        : r.filter === 'includingRejected' || !outcomes.includes(c.stage)) &&
       r.filter !== 'consent' &&
       matchesCandidate(c, d),
   );
 }
 function next(c, d) {
   if (!d.live && d.manage) return nextStep(c, d.position(c));
-  if (c.stage === 'Interview' && c.status === 'cancelled') return 'Check schedule';
+  if (c.stage === 'Interview' && c.status === 'Cancelled') return 'Check schedule';
   if (c.stage === 'Interview')
     return c.feedback
       ? 'Review feedback'
@@ -2145,7 +2154,7 @@ function Content(d) {
           (f === 'due'
             ? due(m)
             : f === 'future'
-              ? Date.parse(m.meeting) >= Date.now() && (!m.status || m.status === 'scheduled')
+              ? Date.parse(m.meeting) >= Date.now() && (!m.status || m.status === 'Scheduled')
               : true),
       )
       .sort((a, b) => Date.parse(a.meeting) - Date.parse(b.meeting));
@@ -2222,7 +2231,7 @@ function Content(d) {
               <Tag key="status">
                 {m.feedback
                   ? 'Reviewed'
-                  : m.status && m.status !== 'scheduled'
+                  : m.status && m.status !== 'Scheduled'
                     ? m.status
                     : due(m)
                       ? 'Feedback due'
@@ -2303,7 +2312,7 @@ function Content(d) {
 function Feedback({ meeting, hasCards = false }) {
   if (!meeting.feedback) return null;
   const scores = meeting.panel?.flatMap((p) => meeting.cards?.[p.user_id]?.scores || []) || [];
-  if (meeting.status === 'completed' && scores.length) {
+  if (meeting.status === 'Completed' && scores.length) {
     if (hasCards) return null;
     return (
       <span className="scoreEvidence">
@@ -2422,7 +2431,7 @@ function Panel(d) {
         candidate:
           !allowed('candidates') &&
           !(
-            (candidate?.stage === 'Pool' && allowed('talent')) ||
+            (candidate?.pool && allowed('talent')) ||
             (['Offer', 'Hired'].includes(candidate?.stage) && allowed('offers'))
           ),
         interview:
@@ -2516,7 +2525,7 @@ function Panel(d) {
           !applicant &&
           (member || hm) &&
           d.access.can('feedback') &&
-          (!selected.status || selected.status === 'scheduled') &&
+          (!selected.status || selected.status === 'Scheduled') &&
           form(
             'Save feedback',
             (v) =>
@@ -2674,7 +2683,7 @@ function Panel(d) {
     // JDs still awaiting approval can take candidates; screening opens once approved.
     const targets = active.filter(
       (j) =>
-        !['Declined', 'Rejected'].includes(j.gate) &&
+        j.gate !== 'Declined' &&
         gap(j) >= 1 &&
         (!route.mine || j.owner === route.mine) &&
         (live || j.gate !== 'Approved' || sourceCapacity(j)),
@@ -2826,7 +2835,7 @@ function Panel(d) {
               {tr('External candidates')}
             </Title>
             {candidates
-              .filter((c) => c.job === j.id && c.stage !== 'Pool')
+              .filter((c) => c.job === j.id && !c.pool)
               .map((c) => (
                 <button
                   type="button"
@@ -2834,7 +2843,7 @@ function Panel(d) {
                   key={c.id}
                   onClick={() => open('candidate', c.id)}
                 >
-                  <Person p={c} sub={tr(c.stage)} />
+                  <Person p={c} sub={tr(stageKey(c))} />
                   <ChevronRight />
                 </button>
               ))}
@@ -2930,7 +2939,7 @@ function Panel(d) {
         manage &&
         j.gate === 'Approved' &&
         gap(j) >= 1 &&
-        !['Rejected', 'Hired', 'Pool'].includes(c.stage);
+        !closed(c);
     const move = (s) => write(`${c.name} moved to ${s}`, (n) => advance(n, c.id, s));
     const t = (vi, en) => (lang === 'vi' ? vi : en),
       stuckAlert = !live && manage ? stuck(d.db).find((x) => x.c.id === c.id) : null;
@@ -2960,9 +2969,9 @@ function Panel(d) {
         )}
         <div className="option candidateHead">
           <Person p={c} />
-          <Tag>{c.stage}</Tag>
+          <Tag>{stageKey(c)}</Tag>
         </div>
-        {c.paused && (
+        {c.stage === 'Paused' && (
           <p className="notice">
             {t('Tạm dừng vì ứng viên đang có offer ở job khác.', 'Paused while this person has an offer on another job.')}
           </p>
@@ -2982,7 +2991,7 @@ function Panel(d) {
             [
               'info',
               <>
-        {!live && manage && d.allowed('candidates') && !['Pool', 'Rejected'].includes(c.stage) && (
+        {!live && manage && d.allowed('candidates') && !c.pool && !outcomes.includes(c.stage) && (
           <Journey key={c.id} d={d} c={c} j={j} />
         )}
         <dl className="jobFacts factGrid candidateFacts">
@@ -3100,14 +3109,14 @@ function Panel(d) {
             </div>
           )}
         {manage &&
-          c.stage === 'Pool' &&
+          c.pool &&
           form(
             'Create application',
             (v) =>
               write(
                 `Application created for ${c.name}`,
                 (n) => startPool(n, v.job, c.id),
-                () => nav('candidates', { stage: 'New' }),
+                () => nav('candidates', { stage: 'Attached' }),
               ),
             <label>
               {tr('New application')}
@@ -3119,7 +3128,7 @@ function Panel(d) {
                       gap(g) >= 1 &&
                       (live || sourceCapacity(g) || g.talentIds?.includes(c.id)) &&
                       !candidates.some(
-                        (a) => a.name === c.name && a.stage !== 'Pool' && a.job === g.id,
+                        (a) => a.name === c.name && !a.pool && a.job === g.id,
                       ),
                   )
                   .map((g) => (
@@ -3195,12 +3204,12 @@ function Panel(d) {
                 <span>
                   {i.duration || 60} {tr('min')}
                 </span>
-                {(!i.status || i.status === 'scheduled') && <Tag>scheduled</Tag>}
+                {(!i.status || i.status === 'Scheduled') && <Tag>Scheduled</Tag>}
                 <Room roleId={route.role} detail m={i} />
                 {(live ||
                   i.app ||
                   !(member || hm || manage) ||
-                  (i.status && i.status !== 'scheduled')) && <Feedback meeting={i} />}
+                  (i.status && i.status !== 'Scheduled')) && <Feedback meeting={i} />}
               </div>
             ))}
             {!live && (
@@ -3208,7 +3217,7 @@ function Panel(d) {
                 {movable &&
                   d.canBook &&
                   c.consent !== 'Pending' &&
-                  ['New', 'Screening', 'Interview'].includes(c.stage) && (
+                  ['Attached', 'Screening', 'Interview'].includes(c.stage) && (
                     <button type="button" onClick={() => open('schedule', c.id)}>
                       {tr('Schedule interview')}
                     </button>
@@ -3217,7 +3226,7 @@ function Panel(d) {
                   d.access.can('feedback') &&
                   allowed('interviews') &&
                   c.meeting &&
-                  (!c.status || c.status === 'scheduled') &&
+                  (!c.status || c.status === 'Scheduled') &&
                   (member || hm || manage) &&
                   form(
                     'Save feedback',

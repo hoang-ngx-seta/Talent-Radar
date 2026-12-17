@@ -99,7 +99,7 @@ const vi = {
   'Actual / monthly target. Fewer days is better. A dash means no recorded outcome.':
     'Kết quả / chỉ tiêu tháng. Thời gian tuyển càng ngắn càng tốt. Dấu gạch ngang là chưa có kết quả.',
   'Active CVs': 'CV đang xử lý',
-  'Filled / approved': 'Đã có người / Được duyệt',
+  Progress: 'Tiến độ',
   'Assign recruiter': 'Phân công tuyển dụng',
   'Recruiter assigned': 'Đã phân công tuyển dụng',
   'Filter by recruiter': 'Lọc theo chuyên viên',
@@ -804,7 +804,7 @@ const vi = {
   'Add calendar': 'Thêm lịch',
   'Withdraw before start': 'Rút trước ngày nhận việc',
   'Release reserved seat': 'Hoàn trả chỉ tiêu đã giữ',
-  Withdrawn: 'Đã rút',
+  Withdrawn: 'Ứng viên rút',
   'Save progress': 'Lưu tiến độ',
   'Progress saved': 'Đã lưu tiến độ',
   'Interview panel': 'Hội đồng phỏng vấn',
@@ -815,7 +815,7 @@ const vi = {
   reschedule: 'Đổi lịch',
   'Interview rescheduled': 'Đã đổi lịch phỏng vấn',
   'Outcome recorded': 'Đã lưu kết quả',
-  no_show: 'Vắng mặt',
+  NoShow: 'Vắng mặt',
   'Updates Hiring only. External invitations and rooms stay unchanged.':
     'Chỉ cập nhật Hiring. Phòng họp và thư mời bên ngoài giữ nguyên.',
   'Scenario only. No changes saved.': 'Chỉ dùng để mô phỏng. Không lưu thay đổi.',
@@ -1030,7 +1030,12 @@ const vi = {
   'Review internal matches': 'Xem đề xuất nội bộ',
   'Feedback due': 'Chờ nhận xét',
   'Past interviews without notes': 'Buổi phỏng vấn chưa có nhận xét',
-  New: 'Đã gắn',
+  New: 'Mới',
+  Attached: 'Đã gắn',
+  OfferDeclined: 'Từ chối offer',
+  'Interview V1': 'Phỏng vấn V1',
+  'Interview V2': 'Phỏng vấn V2',
+  'Interview V3': 'Phỏng vấn V3',
   'New applications': 'Hồ sơ mới',
   'Start screening': 'Bắt đầu sàng lọc',
   'Include bench': 'Tính cả người chờ dự án',
@@ -1058,12 +1063,11 @@ const vi = {
   'Due date': 'Thời hạn',
   Coverage: 'Mức đáp ứng',
   Unfilled: 'Còn trống',
-  'Filled / needed': 'Đã tuyển / Cần',
   Applicants: 'Ứng viên',
   Status: 'Trạng thái',
   Hired: 'Đã tuyển',
   Pool: 'Tiềm năng',
-  Rejected: 'Đã loại',
+  Rejected: 'Rớt',
   Filled: 'Đã đủ',
   Matched: 'Phù hợp',
   'At risk': 'Có rủi ro',
@@ -1271,13 +1275,16 @@ const vi = {
   closed: 'Đã đóng',
   filled: 'Đã đủ',
 };
+// English labels for state codes that are not plain words.
+const en = { OfferDeclined: 'Offer declined', NoShow: 'No show' };
 export const Language = createContext(null);
 export const useLanguage = () => useContext(Language);
 export function language(lang, change) {
   const vietnamese = lang === 'vi';
   const locale = vietnamese ? 'vi-VN' : 'en-GB';
   function tr(value) {
-    if (!vietnamese || typeof value !== 'string') return value;
+    if (typeof value !== 'string') return value;
+    if (!vietnamese) return Object.hasOwn(en, value) ? en[value] : value;
     return value.replace(
       /^(\s*)(.*?)(\s*)$/,
       (_, left, key, right) => left + (Object.hasOwn(vi, key) ? vi[key] : key) + right,

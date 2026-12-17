@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from './i18n.js';
-import { date } from './model.js';
+import { date, stageKey } from './model.js';
 import { plus, dayCapacity, holdsFor } from './capacity.js';
 import {
   iso as isoDay,
@@ -858,7 +858,7 @@ export default function HiringOverview({ d }) {
         .filter(
           (m) =>
             m.meeting &&
-            (!m.status || m.status === 'scheduled') &&
+            (!m.status || m.status === 'Scheduled') &&
             (!client || raw.some((j) => j.id === m.job)) &&
             m.panel?.some((p) =>
               viewer
@@ -891,7 +891,7 @@ export default function HiringOverview({ d }) {
         skill ? (p.levels?.[skill] ? 'L' + p.levels[skill] : '—') : p.title,
         worker(p.id),
       ]),
-    appRows: (list) => list.map((c) => [c.name, tr(c.stage), () => d.open('candidate', c.id)]),
+    appRows: (list) => list.map((c) => [c.name, tr(stageKey(c)), () => d.open('candidate', c.id)]),
   };
   return (
     <div className="hmOverview">

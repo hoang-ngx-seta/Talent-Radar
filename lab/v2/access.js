@@ -425,7 +425,7 @@ export function policyFor(db, identity) {
             freeSources(j, c.id).length &&
             !db.candidates.some(
               (x) =>
-                x.job === j.id && x.poolOrigin === c.id && !['Rejected', 'Pool'].includes(x.stage),
+                x.job === j.id && x.poolOrigin === c.id && !x.pool && !['Rejected', 'Withdrawn', 'OfferDeclined'].includes(x.stage),
             ),
         )
         .map(({ id, name, skills }) => ({ id, name, skills }));
@@ -481,7 +481,7 @@ export function policyFor(db, identity) {
         canReadCandidate(c) &&
         (can('candidates') ||
           (can('interviews') && c.meeting) ||
-          (can('talent') && c.stage === 'Pool') ||
+          (can('talent') && c.pool) ||
           (can('offers') && ['Offer', 'Hired'].includes(c.stage)) ||
           (can('onboarding') && c.stage === 'Hired')) &&
         (c.consent !== 'Pending' || can('manage')) &&
@@ -914,7 +914,7 @@ export function assertWrite(db, next, a) {
       } else if (kind === 'candidates') {
         if (!old) {
           const destination = next.jobs.find((j) => j.id === row.job);
-          if (row.stage === 'New') {
+          if (row.stage === 'Attached') {
             check(destination?.gate === 'Approved' && gap(destination) >= 1);
             if (destination.sources) {
               const source = destination.talentIds?.includes(row.poolOrigin)
@@ -927,7 +927,7 @@ export function assertWrite(db, next, a) {
           check(
             a.can('manage') &&
               a.can('candidates') &&
-              ((!row.job && row.stage === 'Pool') || a.data.jobs.some((j) => j.id === row.job)) &&
+              ((!row.job && row.pool) || a.data.jobs.some((j) => j.id === row.job)) &&
               writable('contact'),
           );
           continue;
@@ -940,7 +940,7 @@ export function assertWrite(db, next, a) {
         if (diff('name', 'rating', 'consent', 'source', 'applied', 'skills'))
           check(a.can('manage') && a.can('candidates'));
         if (diff('screen'))
-          check(a.can('manage') && a.can('candidates') && ['New', 'Screening'].includes(old.stage));
+          check(a.can('manage') && a.can('candidates') && ['Attached', 'Screening'].includes(old.stage));
         if (diff('onboarding') && old.stage === 'Hired')
           check(a.can('onboard') && a.can('onboarding'));
         if (diff('notes')) check(a.can('manage') || a.has('hiring_manager'));

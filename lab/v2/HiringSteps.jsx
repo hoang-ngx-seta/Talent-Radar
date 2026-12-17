@@ -9,7 +9,7 @@ import { sourceCapacity } from './decision.js';
 export function Handoff({ d, j }) {
   const { tr, fullDate } = useLanguage();
   const owner = identity(d);
-  const apps = d.candidates.filter((c) => c.job === j.id && c.stage !== 'Pool');
+  const apps = d.candidates.filter((c) => c.job === j.id && !c.pool);
   const accepted = j.receivedBy === owner && !!j.receivedAt;
   if (j.owner !== owner || !d.manage || !d.allowed('candidates') || j.gate !== 'Approved')
     return null;
@@ -66,7 +66,7 @@ export function Handoff({ d, j }) {
         </p>
       )}
       <div className="stepTrack">
-        {['New', 'Screening', 'Interview', 'Offer', 'Hired'].map((k) => (
+        {['Attached', 'Screening', 'Interview', 'Offer', 'Hired'].map((k) => (
           <button
             key={k}
             type="button"
@@ -85,7 +85,7 @@ export function Handoff({ d, j }) {
         </small>
       )}
       {apps
-        .filter((c) => !['Rejected', 'Hired'].includes(c.stage))
+        .filter((c) => !['Hired', 'Rejected', 'Withdrawn', 'OfferDeclined'].includes(c.stage))
         .map((c) => (
           <button
             className="handoffLine"
@@ -103,11 +103,11 @@ export function Handoff({ d, j }) {
 
 export function Journey({ d, c, j }) {
   const { tr, fmt, fullDate } = useLanguage();
-  const steps = ['New', 'Screening', 'Interview', 'Offer', 'Hired'];
+  const steps = ['Attached', 'Screening', 'Interview', 'Offer', 'Hired'];
   const next = nextStep(c, j),
     screen = c.screen;
   const pending = c.onboarding?.status === 'Pending';
-  const open = ['New', 'Screening'].includes(c.stage) && j.gate === 'Approved' && gap(j) >= 1;
+  const open = ['Attached', 'Screening'].includes(c.stage) && j.gate === 'Approved' && gap(j) >= 1;
   const viewMeeting =
     d.allowed('interviews') &&
     ['View schedule', 'Record interview outcome', 'Collect scorecards', 'Review feedback'].includes(
@@ -120,7 +120,7 @@ export function Journey({ d, c, j }) {
         {steps.map((k) => {
           const entry =
             c.history?.findLast((e) => e.stage === k)?.at ||
-            (k === c.stage ? c.since : k === 'New' ? c.applied : null);
+            (k === c.stage ? c.since : k === 'Attached' ? c.applied : null);
           return (
             <li key={k} data-recorded={!!entry} aria-current={c.stage === k ? 'step' : undefined}>
               {tr(k)}

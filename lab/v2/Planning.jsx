@@ -885,9 +885,9 @@ export function Offer({ d, c }) {
         <Action
           label="Close application"
           run={(v) =>
-            d.write('Rejected', (db) => {
+            d.write('OfferDeclined', (db) => {
               const item = db.candidates.find((x) => x.id === c.id);
-              item.stage = 'Rejected';
+              item.stage = 'OfferDeclined';
               item.since = date();
               item.rejectedAt = 'Offer';
               item.rejection = v.reason;

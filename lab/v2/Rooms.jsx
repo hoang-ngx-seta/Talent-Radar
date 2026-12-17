@@ -3,7 +3,7 @@ import React from 'react';
 import { useLanguage } from './i18n.js';
 
 export const platforms = { meet: 'Google Meet', teams: 'Microsoft Teams' };
-const active = (m) => !m.status || m.status === 'scheduled';
+const active = (m) => !m.status || m.status === 'Scheduled';
 export function roomUrl(m, lang, roleId) {
   if (!active(m) || m.provider === 'onsite') return '';
   if (m.roomId)

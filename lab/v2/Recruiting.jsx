@@ -98,7 +98,7 @@ function Performance({ d, people, team, apps, jobs }) {
                     {d.allowed('interviews')
                       ? own
                           .flatMap((c) => [c, ...(c.previousMeetings || [])])
-                          .filter((m) => m.meeting?.startsWith(month) && m.status === 'completed')
+                          .filter((m) => m.meeting?.startsWith(month) && m.status === 'Completed')
                           .length
                       : '—'}
                   </td>
@@ -174,7 +174,7 @@ function Performance({ d, people, team, apps, jobs }) {
 
 export function Pipeline({ d, apps, mine }) {
   const { tr } = useLanguage();
-  const keys = ['New', 'Screening', 'Interview', 'Offer', 'Hired'];
+  const keys = ['Attached', 'Screening', 'Interview', 'Offer', 'Hired'];
   const counts = keys.map((k) => apps.filter((c) => c.stage === k).length);
   return (
     <div className="workPipeline">
@@ -224,12 +224,12 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
         total > 0 && (
           <div className="workProgress">
             <span>
-              {tr('Filled / approved')}{' '}
+              {tr('Progress')}{' '}
               <b>
                 {filled}/{total}
               </b>
             </span>
-            <progress value={filled} max={total} aria-label={tr('Filled / approved')} />
+            <progress value={filled} max={total} aria-label={tr('Progress')} />
             <span>
               {tr('Seats open')} <b>{total - filled}</b>
             </span>
@@ -251,7 +251,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                 {[
                   'Position',
                   'Required by',
-                  'Filled / approved',
+                  'Progress',
                   'Active CVs',
                   'Interview',
                   'Offer',
@@ -367,11 +367,11 @@ export function Recruiting({ d, team }) {
   const jobs = scope
     .filter(openJob)
     .sort((a, b) => (deadlineFor(a) || '9999').localeCompare(deadlineFor(b) || '9999'));
-  const apps = d.candidates.filter((c) => c.stage !== 'Pool' && scope.some((j) => j.id === c.job));
+  const apps = d.candidates.filter((c) => !c.pool && scope.some((j) => j.id === c.job));
   const active = apps.filter((c) => current(c) && jobs.some((j) => j.id === c.job));
   const meetings = d.allowed('interviews')
     ? d.meetings.filter(
-        (m) => apps.some((c) => c.id === (m.app || m.id)) && m.status !== 'cancelled',
+        (m) => apps.some((c) => c.id === (m.app || m.id)) && m.status !== 'Cancelled',
       )
     : [];
   const interview = (m) => () =>
@@ -426,10 +426,10 @@ export function Recruiting({ d, team }) {
     ...active.map((c) => {
       const j = d.jobBy(c.job),
         step = nextStep(c, j);
-      const followDate = ['New', 'Screening'].includes(c.stage) && c.screen?.follow;
+      const followDate = ['Attached', 'Screening'].includes(c.stage) && c.screen?.follow;
       const deadline =
         followDate ||
-        (c.stage === 'Interview' && c.status !== 'completed' && c.meeting?.slice(0, 10)) ||
+        (c.stage === 'Interview' && c.status !== 'Completed' && c.meeting?.slice(0, 10)) ||
         (c.offer?.state === 'Accepted' ? c.offer.start : c.offer?.expires) ||
         deadlineFor(j);
       const meeting = meetings.find((m) => (m.app || m.id) === c.id && m.meeting === c.meeting);

@@ -436,7 +436,7 @@ export function InterviewActions({ d, m }) {
   const { tr } = useLanguage();
   const [op, set] = useState(d.live ? 'complete' : 'reschedule');
   if (
-    (m.status && m.status !== 'scheduled') ||
+    (m.status && m.status !== 'Scheduled') ||
     !(d.live ? d.permit('hiring.candidate.manage') : d.manage)
   )
     return null;
@@ -460,7 +460,7 @@ export function InterviewActions({ d, m }) {
                   (m.internal && (x.pid === m.pid || x.panel?.some((p) => p.user_id === m.pid))) ||
                   (x.internal && m.panel?.some((p) => p.user_id === x.pid)) ||
                   x.panel?.some((a) => m.panel?.some((b) => a.user_id === b.user_id))) &&
-                (!x.status || x.status === 'scheduled') &&
+                (!x.status || x.status === 'Scheduled') &&
                 Date.parse(v.start) < Date.parse(x.meeting) + (x.duration || 60) * 60000 &&
                 Date.parse(v.start) + Number(v.duration) * 60000 > Date.parse(x.meeting),
             )
@@ -477,7 +477,7 @@ export function InterviewActions({ d, m }) {
               else
                 Object.assign(target, {
                   status:
-                    op === 'complete' ? 'completed' : op === 'cancel' ? 'cancelled' : 'no_show',
+                    op === 'complete' ? 'Completed' : op === 'cancel' ? 'Cancelled' : 'NoShow',
                   result: v.result,
                   feedback: op === 'complete' ? v.note : null,
                   reason: op === 'complete' ? null : v.note,

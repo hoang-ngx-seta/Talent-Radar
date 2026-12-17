@@ -2,13 +2,13 @@ import { assign, roster } from './recruiting.js';
 import { limits } from './approvalFinance.js';
 import { ranked } from './evaluation.js';
 import { freeSources, terms } from './seats.js';
-import { date, samePerson } from './model.js';
+import { closed, date, samePerson } from './model.js';
 // Monthly amounts in USD. Missing inputs are unknown, never zero revenue.
 export const talent = (db, j) =>
   ranked(
     db.candidates.filter(
       (c) =>
-        c.stage === 'Pool' &&
+        c.pool &&
         c.consent === 'Granted' &&
         (!c.retainUntil || c.retainUntil >= date()) &&
         j.skills.length &&
@@ -140,7 +140,7 @@ export function changeSource(db, id, role, v) {
           c.job === id &&
           c.poolOrigin === from &&
           c.seat === seat &&
-          !['Pool', 'Rejected', 'Hired'].includes(c.stage),
+          !closed(c),
       ))
   )
     throw Error('Transfer active applications first.');
@@ -223,7 +223,7 @@ export function startPool(db, id, origin) {
   if (
     j?.gate !== 'Approved' ||
     j.filled >= j.qty ||
-    c?.stage !== 'Pool' ||
+    !c?.pool ||
     c.consent !== 'Granted' ||
     (c.retainUntil && c.retainUntil < date())
   )
@@ -235,7 +235,7 @@ export function startPool(db, id, origin) {
     db.candidates.some(
       (x) =>
         x.job === id &&
-        !['Rejected', 'Pool'].includes(x.stage) &&
+        !x.pool && !['Rejected', 'Withdrawn', 'OfferDeclined'].includes(x.stage) &&
         (x.poolOrigin === origin || samePerson(x, c)),
     )
   )
@@ -245,7 +245,7 @@ export function startPool(db, id, origin) {
     job: id,
     seat,
     poolOrigin: origin,
-    stage: 'New',
+    stage: 'Attached',
     source: 'Talent Pool',
     position: j.title,
     owner: j.owner,

@@ -138,7 +138,7 @@ export async function liveData(revision = 0) {
       name: c.name,
       job: c.requisition_id,
       title: c.requisition_title,
-      stage: cap(c.status === 'active' ? c.stage : c.status),
+      ...liveStage(cap(c.status === 'active' ? c.stage : c.status)),
       skills: c.skills.map((s) => s.skill_name),
       source: c.source || 'Unknown',
       rating: c.rating,
@@ -158,7 +158,7 @@ export async function liveData(revision = 0) {
       name: p.name,
       job: p.recommended[0]?.requisition_id,
       title: p.recommended[0]?.title || 'No matching position',
-      stage: 'Pool',
+      pool: true,
       skills: [],
       notes: [],
       events: [],
@@ -218,3 +218,8 @@ function cap(x) {
   return x[0].toUpperCase() + x.slice(1);
 }
 export const readProfile = (id) => get(`hiring/v1/candidates/${encodeURIComponent(id)}`);
+// The Hiring API still says new and pool; the app uses Attached and keeps Pool as storage.
+function liveStage(s) {
+  if (s === 'Pool') return { pool: true };
+  return { stage: { New: 'Attached', Declined: 'OfferDeclined' }[s] || s };
+}

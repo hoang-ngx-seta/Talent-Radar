@@ -80,7 +80,7 @@ it('enforces source manager confirmation and preserves individual pay through ap
   expect(next.releases).toEqual([]);
   expect(policyFor(next, 'hiring_manager').data.jobs.at(-1).poolPay).toBeUndefined();
   expect(policyFor(next, 'cpo').data.jobs.at(-1).poolPay).toEqual({ c18: 2100 });
-  expect(next.candidates.find((c) => c.id === 'c18').stage).toBe('Pool');
+  expect(next.candidates.find((c) => c.id === 'c18').pool).toBe(true);
 });
 it('invalidates confirmation on changes and blocks refused releases', () => {
   const { db, j, v } = fixture();

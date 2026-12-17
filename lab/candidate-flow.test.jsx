@@ -75,7 +75,7 @@ it('sends an offer within the approved salary without CPO, and requires CEO belo
 });
 it('blocks screening without consent unless the person is internal', () => {
   const db = seed(),
-    c = db.candidates.find((x) => x.stage === 'New' && db.jobs.find((j) => j.id === x.job).gate === 'Approved');
+    c = db.candidates.find((x) => x.stage === 'Attached' && db.jobs.find((j) => j.id === x.job).gate === 'Approved');
   c.consent = 'Withdrawn';
   expect(() => advance(db, c.id, 'Screening')).toThrow('Consent required before screening.');
   c.origin = 'Internal';
@@ -84,7 +84,7 @@ it('blocks screening without consent unless the person is internal', () => {
 it('keeps applications on unapproved jobs locked before screening', () => {
   const db = seed(),
     j = db.jobs.find((x) => x.gate !== 'Approved');
-  db.candidates.push({ id: 'n1', name: 'N', job: j.id, stage: 'New', consent: 'Granted', events: [], skills: [] });
+  db.candidates.push({ id: 'n1', name: 'N', job: j.id, stage: 'Attached', consent: 'Granted', events: [], skills: [] });
   expect(() => advance(db, 'n1', 'Screening')).toThrow();
 });
 it('pauses the person’s other applications when one reaches offer', () => {
@@ -95,14 +95,14 @@ it('pauses the person’s other applications when one reaches offer', () => {
   db.candidates.push(twin);
   c.stage = 'Interview';
   c.meeting = `${date(-1)}T10:00`;
-  c.status = 'completed';
+  c.status = 'Completed';
   c.result = 'pass';
   c.recommendation = 'Hire';
   c.round = 'Technical';
   c.panel = [{ user_id: 'u' }];
   c.cards = { u: {} };
   advance(db, c.id, 'Offer');
-  expect(twin.paused).toBe('j0');
+  expect(twin).toMatchObject({ stage: 'Paused', pausedFrom: 'Screening', pausedBy: 'j0' });
   expect(() => advance(db, 'twin', 'Interview')).toThrow('Paused for another offer.');
 });
 it('rejects with a mandatory reason and destination, erasing data on request', () => {
@@ -113,7 +113,7 @@ it('rejects with a mandatory reason and destination, erasing data on request', (
   rejectTo(db, 'c0', 'Level', 'Contacted');
   const kept = db.candidates.at(-1);
   expect(db.candidates.length).toBe(before + 1);
-  expect(kept).toMatchObject({ stage: 'Pool', origin: 'Contacted', retainUntil: date(183) });
+  expect(kept).toMatchObject({ pool: true, origin: 'Contacted', retainUntil: date(183) });
   rejectTo(db, 'c1', 'No consent', 'Erase data');
   expect(db.candidates[1]).toMatchObject({ name: '—', stage: 'Rejected' });
   expect(db.candidates[1].email).toBeUndefined();
@@ -121,12 +121,19 @@ it('rejects with a mandatory reason and destination, erasing data on request', (
 it('returns a declined offer to Talent Pool and resumes paused applications', () => {
   const db = seed(),
     c = db.candidates[2];
-  db.candidates.push({ ...structuredClone(db.candidates[0]), id: 'sib', person: 'Q', paused: c.job });
+  db.candidates.push({
+    ...structuredClone(db.candidates[0]),
+    id: 'sib',
+    person: 'Q',
+    stage: 'Paused',
+    pausedFrom: 'Screening',
+    pausedBy: c.job,
+  });
   c.person = 'Q';
   declineToPool(db, c.id, 'Salary');
-  expect(c.stage).toBe('Rejected');
-  expect(db.candidates.find((x) => x.id === 'sib').paused).toBeUndefined();
-  expect(db.candidates.some((x) => x.stage === 'Pool' && x.person === 'Q')).toBe(true);
+  expect(c.stage).toBe('OfferDeclined');
+  expect(db.candidates.find((x) => x.id === 'sib').stage).toBe('Screening');
+  expect(db.candidates.some((x) => x.pool && x.person === 'Q')).toBe(true);
 });
 it('completes an internal transfer only when both PMs confirm, then hands over in order', () => {
   const db = seed(),
@@ -186,7 +193,7 @@ it('requires consent before the CV step and allows saving to Talent Pool without
   await userEvent.click(screen.getByRole('button', { name: 'Lưu vào Talent Pool' }));
   expect([...msgs, ...screen.queryAllByRole('alert').map((a) => a.textContent)]).toEqual([]);
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
-  expect(db.candidates.at(-1)).toMatchObject({ name: 'Pool Person', stage: 'Pool', consent: 'Granted' });
+  expect(db.candidates.at(-1)).toMatchObject({ name: 'Pool Person', pool: true, consent: 'Granted' });
 });
 it('internal staff skip consent', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en');

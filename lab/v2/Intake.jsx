@@ -311,7 +311,7 @@ export function Applicant({ d, targets }) {
               if (!jobs.length) {
                 const id = crypto.randomUUID();
                 ids.push(id);
-                db.candidates.push({ ...base, id, stage: 'Pool', events: ['Kept in Talent Pool'] });
+                db.candidates.push({ ...base, id, pool: true, events: ['Kept in Talent Pool'] });
                 return;
               }
               for (const jid of jobs) {
@@ -325,7 +325,7 @@ export function Applicant({ d, targets }) {
                   position: j.title,
                   owner: j.owner,
                   seat: j.sources ? freeSources(j, 'open')[0] : undefined,
-                  stage: 'New',
+                  stage: 'Attached',
                   fit: scoreFit(base, j),
                   events: ['Application received'],
                 });

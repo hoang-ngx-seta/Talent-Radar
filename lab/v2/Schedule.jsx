@@ -15,7 +15,7 @@ export function dayOf(value) {
 export const due = (m) =>
   new Date(m.meeting).getTime() + 60000 * (m.duration || 60) < Date.now() &&
   !m.feedback &&
-  (!m.status || m.status === 'scheduled');
+  (!m.status || m.status === 'Scheduled');
 export function Views({ d }) {
   const { tr } = useLanguage();
   return (
@@ -45,7 +45,7 @@ export function Schedule({ d }) {
     live
       ? c.active && c.stage !== 'Offer'
       : c.consent !== 'Pending' &&
-        (c.internal ? pendingMove(c) : ['New', 'Screening', 'Interview'].includes(c.stage)) &&
+        (c.internal ? pendingMove(c) : ['Attached', 'Screening', 'Interview'].includes(c.stage)) &&
         position(c).gate === 'Approved' &&
         gap(position(c)) >= 1,
   );
@@ -158,7 +158,7 @@ export function Schedule({ d }) {
     !panel.some((p) => p.user_id === c.pid);
   const busyEvents = d.meetings.filter(
     (m) =>
-      (!m.status || m.status === 'scheduled') &&
+      (!m.status || m.status === 'Scheduled') &&
       ((m.app || m.id) === id ||
         (provider === 'onsite' &&
           reserve &&
@@ -224,7 +224,7 @@ export function Schedule({ d }) {
               provider: x.provider,
               panel: x.panel || [],
               feedback: x.feedback,
-              status: x.status || 'scheduled',
+              status: x.status || 'Scheduled',
               result: x.result,
               reason: x.reason,
             });
@@ -261,7 +261,7 @@ export function Schedule({ d }) {
             provider,
             panel,
             feedback: null,
-            status: 'scheduled',
+            status: 'Scheduled',
             reason: null,
             result: null,
           });

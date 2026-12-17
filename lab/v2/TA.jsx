@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { timing, saveTA, transfers, staffing } from './ta.js';
 import { useLanguage } from './i18n.js';
-import { date, dueLabel } from './model.js';
+import { closed, date, dueLabel } from './model.js';
 import './ta.css';
 
 const useText = () => {
@@ -145,7 +145,7 @@ export function TAQueue({ d }) {
                 t('Vị trí', 'Position'),
                 t('Dự án', 'Project'),
                 t('Hạn', 'Due'),
-                t('Đã tuyển / Cần', 'Filled / needed'),
+                t('Tiến độ', 'Progress'),
                 t('Ứng viên', 'Applicants'),
                 tr('Recruiter'),
                 tr('Status'),
@@ -180,7 +180,7 @@ export function TAQueue({ d }) {
                 <td>
                   {
                     (d.candidates || []).filter(
-                      (c) => c.job === j.id && !['Hired', 'Pool', 'Rejected'].includes(c.stage),
+                      (c) => c.job === j.id && !closed(c),
                     ).length
                   }
                 </td>
@@ -318,7 +318,7 @@ export function Research({ db, t, v, patch }) {
   const [q, search] = useState('');
   const results = db.candidates.filter(
     (c) =>
-      c.stage === 'Pool' &&
+      c.pool &&
       c.consent === 'Granted' &&
       (!c.retainUntil || c.retainUntil >= date()) &&
       [c.name, ...(c.skills || [])].join(' ').toLowerCase().includes(q.trim().toLowerCase()),

@@ -108,7 +108,7 @@ it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the 
   expect(gap(db.jobs[0])).toBe(2);
   expect(db.people[0].assignments[0].job).toBe('j0');
   expect(db.candidates[0].stage).toBe('Rejected');
-  expect(db.candidates[6].stage).toBe('New');
+  expect(db.candidates[6].stage).toBe('Attached');
   expect(() => reviewMove(db, m.id, 'Member', 'withdraw')).toThrow();
 });
 it('QA21: requires explicit override for simultaneous assignments', () => {
@@ -147,7 +147,7 @@ it('QA13/14/39/50: immutable panel reviews gate the offer', () => {
 it('QA33: cancellation halts active applications and upcoming meetings', () => {
   const db = seed();
   closeJob(db, 'j0', 'Cancelled', 'Lost project');
-  expect(db.candidates[0].status).toBe('cancelled');
+  expect(db.candidates[0].status).toBe('Cancelled');
   expect(() => advance(db, 'c6', 'Screening')).toThrow();
 });
 it('QA5/35: extracts reviewable labeled CV data', () => {
@@ -262,7 +262,7 @@ it('QA42: withdrawing an internal bid prevents further approval', () => {
 it('QA6/7: rejecting an applicant closes active interview rooms and freezes the profile', () => {
   const db = seed();
   advance(db, 'c0', 'Rejected');
-  expect(db.candidates[0].status).toBe('cancelled');
+  expect(db.candidates[0].status).toBe('Cancelled');
   expect(() => advance(db, 'c0', 'Offer')).toThrow();
 });
 it('QA23: releasing a placement permits filling its seat again', () => {
@@ -308,7 +308,7 @@ it('QA27/48/54: retrospective and risk metrics use actual decisions', () => {
     j = db.jobs[0];
   closeJob(db, j.id, 'Cancelled', 'Budget');
   db.candidates[0].tags = ['Timing'];
-  db.candidates[0].status = 'completed';
+  db.candidates[0].status = 'Completed';
   db.candidates[0].result = 'pass';
   const r = metrics(db.candidates, db.jobs);
   expect(r.rounds).toContainEqual({ name: 'Technical', total: 1, pass: 1 });
@@ -321,7 +321,7 @@ it('QA9/37: creates a fresh application for a rejected candidate, preserving the
   await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(db.candidates[14].stage).toBe('Rejected');
-  expect(db.candidates.at(-1)).toMatchObject({ stage: 'New', name: db.candidates[14].name });
+  expect(db.candidates.at(-1)).toMatchObject({ stage: 'Attached', name: db.candidates[14].name });
 });
 
 it('reads DOCX text locally without a connected service', async () => {
@@ -424,7 +424,7 @@ it('QA10/19: books an internal applicant, blocks self interview and hides panel 
   expect(screen.getByLabelText('Room link')).toBeTruthy();
   expect(screen.queryByLabelText('Panel feedback')).toBeNull();
   reviewMove(data, m.id, 'Member', 'withdraw');
-  expect(data.moves[0].status).toBe('cancelled');
+  expect(data.moves[0].status).toBe('Cancelled');
 });
 it('Member proposals never change verified matching levels until a reviewer confirms', async () => {
   history.replaceState({}, '', '/skills?role=member&modal=worker&id=p0&lang=en');
@@ -460,7 +460,7 @@ it('QA49: removing either half of a shared seat reopens it and permits a replace
 });
 it('QA26: a booking which skips screening must not count as a screening', () => {
   const result = metrics(
-    [{ stage: 'Interview', history: [{ stage: 'New' }, { stage: 'Interview' }] }],
+    [{ stage: 'Interview', history: [{ stage: 'Attached' }, { stage: 'Interview' }] }],
     [],
   );
   expect(result.funnel.map((s) => s.entered)).toEqual([1, 0, 1, 0, 0]);
@@ -626,7 +626,7 @@ it('Dev CV: phone-only, linked location, source attribution and consent before t
     origin: 'New candidate',
     consent: 'Granted',
     expected: '3000 USD',
-    stage: 'New',
+    stage: 'Attached',
   });
   expect(c.fit).toMatchObject({ job: 'j0', low: true });
 });

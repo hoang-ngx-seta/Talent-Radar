@@ -11,7 +11,16 @@ export const roles = [
   'Super Admin',
   'Member',
 ];
-export const stages = ['New', 'Screening', 'Interview', 'Offer', 'Hired', 'Rejected', 'Pool'];
+// Pipeline order, then terminal outcomes. Talent Pool is storage (c.pool), not a stage.
+export const stages = ['Attached', 'Screening', 'Interview', 'Offer', 'Hired'];
+export const outcomes = ['Rejected', 'Withdrawn', 'OfferDeclined'];
+export const allStages = [...stages, 'Paused', ...outcomes];
+export const openStages = ['Attached', 'Screening', 'Interview', 'Offer'];
+export const closed = (c) => !!c.pool || ['Hired', ...outcomes].includes(c.stage);
+export const interviewRound = (c) => Math.min(3, (c.previousMeetings?.length || 0) + 1);
+// Display key for a stage, with the visible interview round (V1..V3).
+export const stageKey = (c) =>
+  c.pool ? 'Talent Pool' : c.stage === 'Interview' ? `Interview V${interviewRound(c)}` : c.stage;
 export const date = (days = 0) => {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -148,7 +157,7 @@ export function seed() {
   ];
   const candidates = names.map((name, i) => {
     const job = jobs[[0, 1, 2, 3, 4, 5, 0, 2, 1, 3, 4, 1, 2, 0, 5, 8, 9, 3, 1, 2][i]];
-    const stage = stages[[2, 1, 3, 2, 0, 1, 0, 2, 2, 1, 2, 3, 0, 1, 5, 1, 0, 6, 6, 5][i]];
+    const stage = [...stages, 'Rejected', 'Pool'][[2, 1, 3, 2, 0, 1, 0, 2, 2, 1, 2, 3, 0, 1, 5, 1, 0, 6, 6, 5][i]];
     return {
       id: `c${i}`,
       name,
@@ -163,10 +172,10 @@ export function seed() {
         : {}),
       ...(i === 18 ? { seniority: 'Senior', years: 6 } : {}),
       job: job.id,
-      stage,
+      ...(stage === 'Pool' ? { pool: true } : { stage }),
       source: ['Referral', 'LinkedIn', 'Inbound', 'Agency'][i % 4],
       skills: job.skills.slice(0, i % 3 === 0 ? 1 : 3),
-      rating: i % 3 === 0 || stage === 'New' ? null : 3 + (i % 3),
+      rating: i % 3 === 0 || stage === 'Attached' ? null : 3 + (i % 3),
       applied: date(-i - 3),
       since: date(-i % 6),
       meeting: stage === 'Interview' ? `${date((i % 4) - 1)}T${i % 2 ? '14' : '10'}:30` : '',
@@ -280,23 +289,28 @@ export function upgrade(db) {
     j.cardVersion ??= 1;
     j.rounds ??= ['Technical'];
   }
+  for (const c of db.candidates) migrate(c);
+  for (const m of db.moves) {
+    if (m.state === 'Rejected') m.state = 'Declined';
+    m.status = titleStatus(m.status);
+  }
   for (const c of db.candidates) {
     const j = db.jobs.find((j) => j.id === c.job);
-    if (j?.owner && ['New', 'Screening', 'Interview', 'Offer'].includes(c.stage)) c.owner = j.owner;
+    if (j?.owner && openStages.includes(c.stage)) c.owner = j.owner;
     if (
       j?.sources &&
       c.seat &&
-      !['Pool', 'Rejected', 'Hired'].includes(c.stage) &&
+      !closed(c) &&
       !applicationSeats(j, c).includes(c.seat)
     )
       delete c.seat;
-    if (j && c.stage !== 'Pool' && !c.seat) {
+    if (j && !c.pool && !c.seat) {
       const seats = j.sources ? applicationSeats(j, c) : openSeats(j);
       c.seat =
         seats.find(
           (k) =>
             !db.candidates.some(
-              (x) => x.job === j.id && x.seat === k && !['Rejected', 'Hired'].includes(x.stage),
+              (x) => x.job === j.id && x.seat === k && !closed(x),
             ),
         ) || seats[0];
     }
@@ -634,23 +648,23 @@ export function allocate(db, jid, pid) {
 export function advance(db, id, stage) {
   const c = db.candidates.find((x) => x.id === id),
     j = db.jobs.find((x) => x.id === c?.job);
+  if (c?.stage === 'Paused') throw Error('Paused for another offer.');
   if (
     !c ||
     !j ||
-    !['New', 'Screening', 'Interview', 'Offer'].includes(c.stage) ||
+    !openStages.includes(c.stage) ||
     j.gate !== 'Approved' ||
     (stage !== 'Rejected' && (gap(j) < 1 || stages[stages.indexOf(c.stage) + 1] !== stage))
   )
     throw Error('This application is no longer open.');
   if (['Screening', 'Interview'].includes(stage) && c.consent !== 'Granted' && c.origin !== 'Internal')
     throw Error('Consent required before screening.');
-  if (c.paused && stage !== 'Rejected') throw Error('Paused for another offer.');
   if (stage === 'Offer' && !readyForOffer(c, j))
     throw Error('Complete all interview scorecards first.');
   if (stage === 'Rejected') {
     c.rejectedAt = c.stage;
     for (const m of [c, ...(c.previousMeetings || [])])
-      if (m.meeting && (!m.status || m.status === 'scheduled')) m.status = 'cancelled';
+      if (m.meeting && (!m.status || m.status === 'Scheduled')) m.status = 'Cancelled';
   }
   if (stage === 'Hired') {
     checkSeat(j, c);
@@ -744,7 +758,7 @@ export function withdrawHire(db, id, reason) {
   job.filled = round(job.filled - 1);
   job.taken = job.taken?.filter((k) => k !== c.seat);
   c.onboarding.status = 'Withdrawn';
-  c.stage = 'Rejected';
+  c.stage = 'Withdrawn';
   c.rejection = reason.trim();
   c.since = date();
   c.events.unshift('Withdrawn');
@@ -787,7 +801,7 @@ export function resizeOpenings(db, id, qty, seat, reason) {
   const closing = seat ? [seat] : seats.slice().reverse().slice(0, Math.max(0, n));
   const apps = db.candidates.filter(
     (c) =>
-      c.job === id && closing.includes(c.seat) && !['Hired', 'Rejected', 'Pool'].includes(c.stage),
+      c.job === id && closing.includes(c.seat) && !closed(c),
   );
   const moves = db.moves.filter((m) => m.job === id && closing.includes(m.seat) && pendingMove(m));
   if (!seat && (apps.length || moves.length)) throw Error('Transfer active applications first.');
@@ -803,7 +817,7 @@ export function resizeOpenings(db, id, qty, seat, reason) {
   j.qty = qty;
 }
 function stop(c, reason) {
-  if (['Hired', 'Rejected', 'Pool'].includes(c.stage)) return;
+  if (closed(c)) return;
   c.rejectedAt = c.stage;
   c.stage = 'Rejected';
   c.rejection = reason;
@@ -814,7 +828,7 @@ function stop(c, reason) {
 }
 function cancelBookings(c) {
   for (const m of [c, ...(c.previousMeetings || [])])
-    if (m.meeting && (!m.status || m.status === 'scheduled')) m.status = 'cancelled';
+    if (m.meeting && (!m.status || m.status === 'Scheduled')) m.status = 'Cancelled';
 }
 function settle(db, j, seat, winner) {
   if (!seat || j.taken?.includes(seat)) throw Error('This match is no longer available.');
@@ -897,7 +911,7 @@ export function reviewMove(db, id, role, action, reason = '', override = false, 
       throw Error('Access denied.');
     if (action === 'reject') {
       if (!reason.trim()) throw Error('Reason');
-      m.state = 'Rejected';
+      m.state = 'Declined';
     } else if (step === 'approve') {
       const start = j.due > date() ? j.due : date();
       if (
@@ -958,7 +972,7 @@ export function scoreRound(m, pid, v) {
   if (
     !m.panel?.some((p) => p.user_id === pid) ||
     m.cards?.[pid] ||
-    (m.status && m.status !== 'scheduled') ||
+    (m.status && m.status !== 'Scheduled') ||
     Date.parse(m.meeting) > Date.now() ||
     !['pass', 'hold', 'fail'].includes(v.result) ||
     !['Hire', 'Next round', 'No hire'].includes(v.recommendation) ||
@@ -977,7 +991,7 @@ export function submitRound(m) {
   if (
     !m.panel?.length ||
     m.panel.some((p) => !m.cards?.[p.user_id]) ||
-    (m.status && m.status !== 'scheduled')
+    (m.status && m.status !== 'Scheduled')
   )
     throw Error('Complete all interview scorecards first.');
   const cards = m.panel.map((p) => m.cards[p.user_id]);
@@ -992,17 +1006,17 @@ export function submitRound(m) {
       ? 'No hire'
       : 'Next round';
   m.feedback = cards.map((c) => c.scores.map((s) => s.evidence).join('\n')).join('\n');
-  m.status = 'completed';
+  m.status = 'Completed';
 }
 export function readyForOffer(c, j) {
   const rounds = [...(c.previousMeetings || []), c].filter(
-    (m) => m.meeting && !['cancelled', 'no_show'].includes(m.status),
+    (m) => m.meeting && !['Cancelled', 'NoShow'].includes(m.status),
   );
   return Boolean(
     rounds.length &&
       rounds.every(
         (m) =>
-          m.status === 'completed' && m.panel?.length && m.panel.every((p) => m.cards?.[p.user_id]),
+          m.status === 'Completed' && m.panel?.length && m.panel.every((p) => m.cards?.[p.user_id]),
       ) &&
       (j.rounds || ['Technical']).every((r) =>
         rounds.some((m) => m.round === r && m.result === 'pass'),
@@ -1123,4 +1137,32 @@ export function offerDecision(db, id, state, data = {}, role) {
     } else advance(db, id, 'Hired');
   } else throw Error('An offer is required.');
   c.events.unshift(state);
+}
+// Interview and onboarding states use one casing: Title Case codes.
+const statusCodes = {
+  scheduled: 'Scheduled',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  canceled: 'Cancelled',
+  no_show: 'NoShow',
+};
+export const titleStatus = (s) => (s && statusCodes[s]) || s;
+// Older saved data: New, Pool stage, paused flag, withdrawn hires and declined offers.
+function migrate(c) {
+  if (c.stage === 'New') c.stage = 'Attached';
+  if (c.stage === 'Pool') {
+    c.pool = true;
+    delete c.stage;
+  }
+  if (c.paused && openStages.includes(c.stage)) {
+    c.pausedFrom = c.stage;
+    c.pausedBy = c.paused;
+    c.stage = 'Paused';
+  }
+  delete c.paused;
+  if (c.stage === 'Rejected' && c.onboarding?.status === 'Withdrawn') c.stage = 'Withdrawn';
+  if (c.stage === 'Rejected' && c.offer?.state === 'Declined') c.stage = 'OfferDeclined';
+  for (const m of [c, ...(c.previousMeetings || [])]) if (m.status) m.status = titleStatus(m.status);
+  for (const h of c.history || []) if (h.stage === 'New') h.stage = 'Attached';
+  if (c.rejectedAt === 'New') c.rejectedAt = 'Attached';
 }

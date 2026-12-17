@@ -62,7 +62,7 @@ it('retains individual monthly targets, denies recruiter changes and shows actua
     offer: { sent: date(), state: 'Accepted', responded: date() },
     onboarding: { status: 'Completed', completed: date() },
   };
-  expect(monthStats([c, { stage: 'Pool', applied: date() }], date().slice(0, 7))).toMatchObject({
+  expect(monthStats([c, { pool: true, applied: date() }], date().slice(0, 7))).toMatchObject({
     onboarded: 1,
     offers: 1,
     acceptance: 100,

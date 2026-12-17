@@ -1,6 +1,6 @@
 // Candidate flow rules: simulated AI CV-vs-JD scoring, offer routing, rejection
 // destinations, stuck alerts and internal transfers. Pure functions on the sandbox db.
-import { date, gap, samePerson, split } from './model.js';
+import { date, gap, samePerson, split, openStages } from './model.js';
 
 export const candidateSources = ['Internal', 'Talent Pool', 'Contacted', 'New candidate'];
 export const rejectDestinations = ['Talent Pool', 'Contacted', 'Erase data'];
@@ -131,19 +131,21 @@ export const duplicateOf = (db, v) =>
   (v.email || v.phone) && db.candidates.find((c) => samePerson(c, { ...v, birthday: undefined, name: v.name || '' }));
 
 // Reject with a mandatory reason and destination. Erase drops the personal data.
-export function rejectTo(db, id, reason, destination) {
+// outcome: Rejected (company decision), Withdrawn (candidate pulled out) or OfferDeclined.
+export function rejectTo(db, id, reason, destination, outcome = 'Rejected') {
   const c = db.candidates.find((x) => x.id === id);
   if (!c) throw Error('This application is no longer open.');
   if (!reason?.trim()) throw Error('Enter a reason.');
   if (!rejectDestinations.includes(destination)) throw Error('Choose where the profile goes.');
   c.rejectedAt = c.stage;
   for (const m of [c, ...(c.previousMeetings || [])])
-    if (m.meeting && (!m.status || m.status === 'scheduled')) m.status = 'cancelled';
-  c.stage = 'Rejected';
+    if (m.meeting && (!m.status || m.status === 'Scheduled')) m.status = 'Cancelled';
+  if (c.stage === 'Paused') c.rejectedAt = c.pausedFrom;
+  c.stage = ['Withdrawn', 'OfferDeclined'].includes(outcome) ? outcome : 'Rejected';
   c.rejection = reason.trim();
   c.destination = destination;
   c.since = date();
-  c.events.unshift('Rejected');
+  c.events.unshift(c.stage);
   if (destination === 'Erase data') {
     for (const k of ['email', 'phone', 'birthday', 'cv', 'cvText', 'contacts', 'expected', 'gender', 'city'])
       delete c[k];
@@ -167,30 +169,34 @@ export function rejectTo(db, id, reason, destination) {
     source: c.source,
     origin: destination,
     consent: 'Granted',
-    stage: 'Pool',
+    pool: true,
     applied: date(),
     since: date(),
     retainUntil: destination === 'Contacted' ? date(183) : c.retainUntil,
     notes: [],
     events: [destination === 'Contacted' ? 'Kept as contacted' : 'Kept in Talent Pool'],
   };
-  if (!db.candidates.some((x) => x.stage === 'Pool' && personKey(x) === kept.person)) db.candidates.push(kept);
+  if (!db.candidates.some((x) => x.pool && personKey(x) === kept.person)) db.candidates.push(kept);
 }
 
 // An offer on one job pauses the person's other open applications.
 export function pauseSiblings(db, id) {
   const c = db.candidates.find((x) => x.id === id);
   for (const x of applicationsOf(db, c))
-    if (x !== c && ['New', 'Screening', 'Interview'].includes(x.stage) && !x.paused) {
-      x.paused = c.job;
+    if (x !== c && ['Attached', 'Screening', 'Interview'].includes(x.stage)) {
+      x.pausedFrom = x.stage;
+      x.pausedBy = c.job;
+      x.stage = 'Paused';
       x.events.unshift('Paused for another offer');
     }
 }
 export function resumeSiblings(db, id) {
   const c = db.candidates.find((x) => x.id === id);
   for (const x of applicationsOf(db, c))
-    if (x.paused === c.job) {
-      delete x.paused;
+    if (x.stage === 'Paused' && x.pausedBy === c.job) {
+      x.stage = x.pausedFrom;
+      delete x.pausedFrom;
+      delete x.pausedBy;
       x.events.unshift('Resumed');
     }
 }
@@ -199,7 +205,7 @@ export function resumeSiblings(db, id) {
 export function declineToPool(db, id, reason) {
   const c = db.candidates.find((x) => x.id === id);
   resumeSiblings(db, id);
-  rejectTo(db, id, reason || 'Declined offer', 'Talent Pool');
+  rejectTo(db, id, reason || 'Declined offer', 'Talent Pool', 'OfferDeclined');
   c.declined = true;
 }
 
@@ -237,7 +243,7 @@ export function completeHandoff(db, id, step) {
 // Applications standing still: recruiter after 5 days, TA Manager after 10.
 export function stuck(db, today = date()) {
   return db.candidates
-    .filter((c) => ['New', 'Screening', 'Interview', 'Offer'].includes(c.stage) && !c.paused && c.since)
+    .filter((c) => openStages.includes(c.stage) && c.since)
     .map((c) => ({ c, days: days(c.since, today) }))
     .filter((x) => x.days > STUCK_RECRUITER)
     .map((x) => ({ ...x, to: x.days > STUCK_TA ? 'TA Manager' : 'Recruiter' }));

@@ -184,7 +184,7 @@ it('returns an unstarted seat on withdrawal and keeps the history', async () => 
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   const { withdrawHire } = await import('./v2/model.js');
   withdrawHire(db, c.id, 'Changed plans');
-  expect(c.stage).toBe('Rejected');
+  expect(c.stage).toBe('Withdrawn');
   expect(c.rejection).toBe('Changed plans');
   expect(gap(j)).toBe(before);
   expect(() => withdrawHire(db, c.id, 'Repeated')).toThrow();
