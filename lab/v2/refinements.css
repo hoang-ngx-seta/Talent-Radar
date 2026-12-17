@@ -1,3 +1,24 @@
+.tablepanel:has(> .result) > .tabs button {
+  flex: none;
+  max-width: none;
+}
+.tablepanel > .result + .scroll td:nth-child(2) {
+  min-width: 145px;
+}
+@media (max-width: 620px) {
+  .tablepanel:has(> .result) > .tabs {
+    padding-inline: 12px;
+  }
+  .tablepanel > .result + .scroll :is(td, th) {
+    padding-inline: 10px;
+  }
+  .tablepanel > .result + .scroll td:first-child {
+    min-width: 143px;
+  }
+  .tablepanel > .result + .scroll td:nth-child(2) {
+    min-width: 121px;
+  }
+}
 .metricHelp > summary {
   width: fit-content;
   min-height: 32px;

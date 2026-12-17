@@ -17,6 +17,9 @@ for (const role of roles) {
           assert.ok(!data.blocked, data.blocked);
           assert.deepEqual(data.errors, [], id);
           assert.ok(Array.isArray(data.results), id);
+          assert.ok(!data.over, 'Horizontal page overflow in ' + id);
+          assert.deepEqual(data.clippedTabs || [], [], 'Clipped stage labels in ' + id);
+          assert.ok(!data.results.some(x=>x.status==='error'), 'Control error in ' + id);
           return data;
         };
         for (const [index, key] of pages(role).entries()) {
@@ -36,6 +39,20 @@ for (const role of roles) {
         const journeys = read('journeys');
         assert.deepEqual(journeys.problems, []);
         assert.ok(journeys.results.some(item => item.status === 'verified'));
+        if(process.env.AUDIT_MONTHLY){
+          const captures=['allocation-month'];
+          if(['ta_manager','super_admin','cpo'].includes(role)) captures.push('allocation-dates');
+          if(pages(role).includes('bench')) captures.push('bench-match','bench-job');
+          if(permitted(role,'modal=create')) captures.push('jd-billing');
+          if(role==='hiring_manager') captures.push('jd-tooltip','jd-score');
+          for(const name of captures) assert.ok(statSync(join(folder,'journey-'+name+'.jpg')).size>0);
+        }
+        if(process.env.AUDIT_BASELINE && permitted(role,'modal=create')){
+          for(const effect of ['TC8 cancel','TC8 clear and reload'])
+            assert.ok(journeys.results.some(item=>item.status==='verified' && item.effect===effect),effect);
+          for(const key of ['cloud','design','project','group','cleared'])
+            assert.ok(statSync(join(folder,'journey-jd-'+key+'.jpg')).size>0);
+        }
       });
     }
   }

@@ -10,11 +10,12 @@ import { journeys } from './journeys.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.AUDIT_PLAYWRIGHT || 'playwright');
 const output = process.env.AUDIT_OUTPUT || join(tmpdir(), 'humora-audit');
+const dist = resolve(process.env.AUDIT_DIST || 'dist');
 import { roles, pages, extras, permitted } from './catalog.mjs';
 // Only the generated app and its static assets are served. Never proxy API requests.
 const server = createServer((req,res)=>{
   const path = new URL(req.url,'http://localhost').pathname;
-  const file = /^\/assets\/[\w.-]+$/.test(path) ? 'dist'+path : 'dist/index.html';
+  const file = /^\/assets\/[\w.-]+$/.test(path) ? dist+path : join(dist,'index.html');
   const type = {js:'text/javascript',css:'text/css',html:'text/html',png:'image/png',woff2:'font/woff2'}[file.split('.').pop()];
   if (!existsSync(file) || req.method!=='GET' || path.startsWith('/api')) return res.writeHead(404).end();
   res.writeHead(200,{'Content-Type':type || 'application/octet-stream','Cache-Control':'max-age=600'});
@@ -34,6 +35,8 @@ async function inspect({header, drill}) {
   const initial = root();
   const heading = text(initial.querySelector('h1,h2'));
   const over = document.documentElement.scrollWidth > innerWidth + 2;
+  const clippedTabs = [...initial.querySelectorAll('.tablepanel:has(> .result) > .tabs button')]
+    .filter(el=>visible(el) && el.scrollWidth>el.clientWidth+2).map(text);
   const pause = () => new Promise(done => {
     const channel = new MessageChannel();
     channel.port1.onmessage = () => {channel.port1.close();channel.port2.close();done()};
@@ -106,7 +109,7 @@ async function inspect({header, drill}) {
   drill = new Set();
   await walk(initial,heading,1);
   if(header) await walk(document.querySelector('.workspace header'),'header',0);
-  return {heading,over,notes:[...captions],results};
+  return {heading,over,clippedTabs,notes:[...captions],results};
 }
 
 async function audit(browser, base, {role,lang,width}) {
@@ -118,11 +121,19 @@ async function audit(browser, base, {role,lang,width}) {
   page.setDefaultTimeout(20000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('dialog',async d=>{errors.push(d.message());await d.dismiss()});
+  const clearDraft = {accept:false, prompts:0};
+  page.on('dialog',async d=>{
+    if(d.type()==='confirm' && ['Xóa tất cả vị trí và bản nháp của nhóm này?',
+      'Clear all positions and the draft for this group?'].includes(d.message())) {
+      clearDraft.prompts++;
+      if(clearDraft.accept) return d.accept();
+    } else errors.push(d.message());
+    await d.dismiss();
+  });
   const list = pages(role);
   if (process.env.AUDIT_JOURNEYS) {
     try {
-      await journeys({page,base,dir,role,lang,width,list,errors});
+      await journeys({page,base,dir,role,lang,width,list,errors,clearDraft});
       return list.length;
     } finally {await context.close()}
   }
@@ -133,7 +144,8 @@ async function audit(browser, base, {role,lang,width}) {
       const saved=join(dir,id+'.json');
       if(process.env.AUDIT_RETRY && existsSync(saved)) {
         const prior=JSON.parse(readFileSync(saved));
-        if(!prior.blocked && !prior.errors.length){
+        const refresh = (process.env.AUDIT_REFRESH || '').split(',').includes(key);
+        if(!refresh && !prior.blocked && !prior.errors.length){
           if(!query) count++;
           continue;
         }
@@ -175,7 +187,7 @@ async function audit(browser, base, {role,lang,width}) {
 
 test(process.env.AUDIT_JOURNEYS ? 'TC1 Follow sample journeys and reopen dialogs' :
   'TC1 Sample accounts open their permitted screens and record interactions', {timeout:1800000},async()=>{
-  assert.ok(existsSync('dist/index.html'),'Run npm run build first');
+  assert.ok(existsSync(join(dist,'index.html')),'Run npm run build first');
   assert.ok(!resolve(output).startsWith(process.cwd()+'/'),'Keep evidence outside the repo');
   await new Promise(done=>server.listen(0,'127.0.0.1',done));
   let browser;
@@ -183,7 +195,7 @@ test(process.env.AUDIT_JOURNEYS ? 'TC1 Follow sample journeys and reopen dialogs
     browser = await chromium.launch({executablePath:process.env.AUDIT_CHROME});
     const jobs = roles.flatMap(role=>['vi','en'].flatMap(lang=>[1440,390].map(width=>({role,lang,width}))));
     const totals = [];
-    await Promise.all(Array.from({length:4},async()=>{
+    await Promise.all(Array.from({length:process.env.AUDIT_MONTHLY ? 2 : 4},async()=>{
       while(jobs.length) totals.push(await audit(browser,'http://127.0.0.1:'+server.address().port,jobs.shift()));
     }));
     assert.equal(totals.length,32);

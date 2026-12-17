@@ -2,7 +2,7 @@ import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 
-export async function journeys({page,base,dir,role,lang,width,list,errors}) {
+export async function journeys({page,base,dir,role,lang,width,list,errors,clearDraft}) {
   const results=[], notes=[], problems=[];
   const recruiter=['ta_manager','recruiter','sample-mai'].includes(role);
   const run=async (route,fn)=>{
@@ -78,8 +78,47 @@ export async function journeys({page,base,dir,role,lang,width,list,errors}) {
     await click(entry.locator('button[type=submit]').first());
     await capture('application');
   });
+  if(process.env.AUDIT_MONTHLY){
+    await run('overview',async()=>{
+      assert.equal(await page.getByRole('button',{name:lang==='vi'?'Tạo yêu cầu tuyển dụng':'New demand',exact:true}).count(),0);
+    });
+    await run('allocation',async(click,capture)=>{
+      const cells=page.locator('.monthTotal').first().locator('.raWeek');
+      assert.equal(await cells.count(),6);
+      await click(cells.nth(1),'.monthEditor');
+      const canEdit=['ta_manager','super_admin','cpo'].includes(role);
+      assert.equal(await page.locator('.monthEditor button').count()>0,canEdit);
+      await page.locator('.monthEditor').scrollIntoViewIfNeeded();
+      await capture('allocation-month');
+      if(canEdit){
+        await click(page.locator('.monthEditor').getByRole('button',{name:lang==='vi'?'Phân bổ':'Allocate',exact:true}),'dialog [name=from]');
+        const start=await page.locator('dialog [name=from]').inputValue();
+        const end=await page.locator('dialog [name=end]').inputValue();
+        assert.equal(start.slice(0,7),end.slice(0,7));
+        assert.ok(start.endsWith('-01'));
+        assert.equal(new Date(Date.parse(end)+86400000).getUTCDate(),1);
+        await capture('allocation-dates');
+      }
+    });
+    if(list.includes('bench'))await run('bench',async(click,capture)=>{
+      const target=page.locator('.raMatch').first();
+      const title=(await target.innerText()).replace(/\s+\d+%$/,'').trim();
+      await click(target,'dialog .fitBreak');
+      assert.equal(await page.locator('dialog .fitBreak').count(),1);
+      await capture('bench-match');
+      await click(page.locator('dialog .jobSheet').getByRole('button',{name:title,exact:true}).first(),'dialog .jobSummary');
+      assert.ok((await page.locator('dialog[open]').first().innerText()).includes(title));
+      await capture('bench-job');
+    });
+  }
   if(!['member','ceo'].includes(role)) await run('demand?modal=create',async(click,capture)=>{
+    const form=page.locator('dialog .jdBuilder');
+    await click(form.locator('#part-tab-2'),'#part-0:visible');
+    await form.locator('[name=title]').fill('Sample role');
+    await form.locator('[name=skills]').fill('AWS');
+    await form.locator('[name=city]').selectOption('Hà Nội');
     for(const i of [1,2,0]) {
+      if(i===2) await form.locator('[name=client]').selectOption('Aeris');
       await click(page.locator('dialog .requestTabs button').nth(i),'dialog [data-part="'+i+'"]:visible');
       await capture('request-'+i);
     }
@@ -111,6 +150,119 @@ export async function journeys({page,base,dir,role,lang,width,list,errors}) {
       await click(tabs.nth(i));
       await capture('settings-'+i);
     }
+  });
+  if(!['member','ceo'].includes(role)) await run('demand?modal=create',async(click,capture)=>{
+    const form=page.locator('.jdBuilder');
+    const field=name=>form.locator('[name="'+name+'"]');
+    const tab=i=>click(form.locator('#part-tab-'+i),'#part-'+i+':visible');
+    const job=(i,panel)=>click(form.locator('.jdSwitch button').nth(i),'#part-'+panel+':visible');
+    const save=()=>click(form.locator('.jdFoot button').first(),'#part-tab-2 span');
+    const next=()=>click(form.locator('.jdFoot .primary'),'#part-2:visible');
+    const checkHidden=async()=>{
+      assert.equal(await form.locator('.jdPeople,.jdFilter,#part-tab-2 span').count(),0);
+    };
+    const checkList=async skill=>{
+      const cells=await form.locator('.jdPeople tbody tr td:nth-child(3)').allInnerTexts();
+      assert.equal(Number(await form.locator('#part-tab-2 span').innerText()),cells.length);
+      if(role==='hiring_manager') assert.ok(cells.length>0,skill);
+      assert.ok(cells.every(text=>text.includes(skill)),skill);
+      if(cells.length) assert.ok(await form.locator('.jdReasons dt').count());
+    };
+    const stored=()=>page.evaluate(()=>localStorage.getItem('seta-workforce-sandbox-v2'));
+    const createUrl=page.url();
+    async function describe(title,skill,client) {
+      await field('title').fill(title);
+      await field('skills').fill(skill);
+      await field('city').selectOption('Hà Nội');
+      await tab(1);
+      await field('client').selectOption(client);
+    }
+    if(role==='hiring_manager'){
+      await describe('TC8 Submitted','Figma','Aeris');
+      await next();
+      await click(form.locator('[type=submit]'));
+      await page.waitForURL(/modal=job/);
+      assert.equal(JSON.parse(await stored()).jobs.at(-1).title,'TC8 Submitted');
+      await page.goto(createUrl);
+    }
+    const prior=await stored();
+    await describe('TC8 Cloud','AWS','Aeris');
+    await tab(2);
+    await checkHidden();
+    await save();
+    await checkList('AWS');
+    await tab(0);
+    await click(form.getByRole('button',{name:lang==='vi'?'Thêm vị trí':'Add position',exact:true}),'.jdSwitch');
+    await describe('TC8 Design','Figma','AVIA');
+    if(process.env.AUDIT_MONTHLY){
+      await field('due').fill('2032-03-01');
+      await field('endDate').fill('2032-03-30');
+      assert.equal(await field('billingStart').inputValue(),'2032-03-01');
+      assert.equal(await field('billingEnd').inputValue(),'2032-03-30');
+      assert.deepEqual(await form.locator('.jdDates output').allInnerTexts(),['22 MD','22 MD']);
+      await capture('jd-billing');
+    }
+    await checkHidden();
+    await job(0,1);
+    assert.equal(await field('client').inputValue(),'Aeris');
+    await job(1,1);
+    assert.equal(await field('client').inputValue(),'AVIA');
+    await capture('jd-project');
+    await page.reload();
+    await form.waitFor();
+    assert.equal(await field('title').inputValue(),'TC8 Design');
+    await tab(2);
+    await checkHidden();
+    await job(0,2);
+    await checkList('AWS');
+    await capture('jd-cloud');
+    if(role==='hiring_manager'){
+      const reason=form.locator('.jdReasons').first();
+      await reason.scrollIntoViewIfNeeded();
+      assert.ok(await reason.evaluate(el=>{
+        const cell=el.getBoundingClientRect();
+        const box=el.closest('.jdScroll').getBoundingClientRect();
+        return cell.left>=box.left-1 && cell.right<=box.right+1;
+      }),'Scoring column must scroll into view');
+      await capture('jd-score');
+      if(process.env.AUDIT_MONTHLY){
+        const hint=form.locator('.jdPeople .scoreHint');
+        await click(hint,'.scoreFormula:visible');
+        await capture('jd-tooltip');
+        await hint.press('Escape');
+        assert.equal(await form.locator('.scoreFormula:visible').count(),0);
+        assert.ok(await form.isVisible(),'Escape should dismiss the score tooltip only');
+      }
+    }
+    await job(1,2);
+    await checkHidden();
+    await tab(1);
+    await next();
+    await checkList('Figma');
+    await capture('jd-design');
+    await tab(0);
+    await field('skills').fill('Go');
+    await checkHidden();
+    await form.locator('.jdClear').scrollIntoViewIfNeeded();
+    await capture('jd-group');
+    for(const accept of [false,true]){
+      clearDraft.accept=accept;
+      const before=clearDraft.prompts;
+      try { await click(form.locator('.jdClear')); }
+      finally { clearDraft.accept=false; }
+      assert.equal(clearDraft.prompts,before+1);
+      assert.equal(await field('title').inputValue(),accept?'':'TC8 Design');
+      assert.equal(await form.locator('.jdSwitch').count(),accept?0:1);
+      results.at(-1).status='verified';
+      results.at(-1).effect=accept?'TC8 clear':'TC8 cancel';
+    }
+    await page.reload();
+    assert.equal(await field('title').inputValue(),'');
+    assert.equal(await field('skills').inputValue(),'');
+    await checkHidden();
+    assert.equal(await stored(),prior);
+    await capture('jd-cleared');
+    results.at(-1).effect='TC8 clear and reload';
   });
   const report={role,lang,width,key:'journeys',query:'supplement',results,notes,problems,errors};
   writeFileSync(join(dir,'journeys.json'),JSON.stringify(report));
