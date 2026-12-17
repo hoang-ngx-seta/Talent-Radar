@@ -1,4 +1,3 @@
-import { ScoreHint } from '../ScoreHint.jsx';
 import { Outlook, usd } from './Approval.jsx';
 import { Popup } from './FilePreview.jsx';
 import React from 'react';
@@ -108,10 +107,12 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
             <tr>
               {[
                 t('Tên', 'Name'),
-                t('Kỹ năng', 'Skills'),
+                t('Nguồn', 'Source'),
+                t('Kỹ năng khớp', 'Matched skills'),
                 t('Cấp bậc', 'Seniority'),
+                t('Sẵn sàng từ', 'Available from'),
                 t('Điểm', 'Score'),
-                t('Đối chiếu yêu cầu', 'Requirement check'),
+                t('Đã chọn', 'Picked by'),
               ].map((label) => (
                 <th scope="col" key={label}>
                   {label}
@@ -143,16 +144,16 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
               else if (p.late || (j.due && free > j.due))
                 gaps.push(t('Sẵn sàng từ ', 'Available ') + l.fullDate(free));
               else met.push(t('Sẵn sàng từ ', 'Available ') + l.fullDate(free));
-              const who = (
-                <span>
-                  {p.name}
-                  <small>
-                    {internal ? t('Nội bộ', 'Internal') : 'Talent Pool'}
-                    {!hm && j[source]?.includes(p.id) && t(' / HM chọn', ' / HM pick')}
-                    {read && active && t(' / TAM chọn', ' / TAM pick')}
-                  </small>
-                </span>
-              );
+              const who = <span>{p.name}</span>;
+              const origin = internal
+                ? t('Nội bộ', 'Internal')
+                : p.lastContact || p.previousMeetings?.length
+                  ? t('Đã liên hệ', 'Prior contacts')
+                  : 'Talent Pool';
+              const picks = [
+                j[source]?.includes(p.id) && 'HM',
+                !hm && active && 'TAM',
+              ].filter(Boolean);
               return (
                 <tr key={k + p.id} data-active={active}>
                   <th scope="row">
@@ -191,21 +192,26 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                       </button>
                     )}
                   </th>
-                  <td>{p.skills.join(', ')}</td>
+                  <td>{origin}</td>
+                  <td>{matched.join(', ') || '—'}</td>
                   <td>{level}</td>
+                  <td>{free ? l.fullDate(free) : '—'}</td>
                   <td>
-                    <b>{p.fit.score}%</b>
-                    <ScoreHint t={t} />
+                    <details className="scorePop">
+                      <summary>
+                        <b>{p.fit.score}%</b>
+                        <span aria-hidden="true">?</span>
+                      </summary>
+                      <MatchReasons {...{ t, met, gaps, unknown }} />
+                    </details>
                   </td>
-                  <td>
-                    <MatchReasons {...{ t, met, gaps, unknown }} />
-                  </td>
+                  <td>{picks.join(', ') || '—'}</td>
                 </tr>
               );
             })}
             {!rows.length && (
               <tr>
-                <td colSpan={5}>{l.tr('No matches')}</td>
+                <td colSpan={7}>{l.tr('No matches')}</td>
               </tr>
             )}
           </tbody>
@@ -224,7 +230,6 @@ export function Economics(props) {
     <section className={app && !cpo ? 'economics decisionFinance' : 'economics'}>
       <h2>
         {app ? t('Hiệu quả tài chính', 'Financial outlook') : name}
-        {!cpo && ' / ' + f.count + t(' vị trí', ' seats')}
       </h2>
       {app && <Outlook {...props} />}
       <details className="costBreakdown" open={!app}>
@@ -441,7 +446,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
         )}
       </small>
       <div className="caseNote">
-        <b>{t('Ý kiến CPO', 'CPO rationale')}</b>
+        <b>{t('Lý do / ý kiến CPO', 'CPO reason')}</b>
         <p>{j.cpoNote || t('Chưa có ghi chú', 'No note provided')}</p>
       </div>
       <details>
@@ -456,9 +461,9 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
             .join(', ') || '—'}
         </p>
         <p>{(j.exceptions || []).map((k) => l.tr(k)).join(' / ')}</p>
-        {!!j.envelope&&<p>{t('Ngân sách tháng', 'Monthly budget')} / {usd(j.envelope)}</p>}
+        {!!j.envelope&&<p>{t('Trần chi mỗi tháng', 'Monthly spend cap')} / {usd(j.envelope)}</p>}
         <p>
-          {t('Đơn giá bán', 'Selling rate')} / {usd(j.monthly)}
+          {t('Giá bán cho khách', 'Client rate')} / {usd(j.monthly)}
         </p>
         <p>
           {t('Ngày cần người', 'Required by')} / {l.fullDate(j.due)}

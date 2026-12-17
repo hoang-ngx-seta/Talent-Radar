@@ -949,7 +949,7 @@ export function Builder({ d, original }) {
                   {
                     min: 0.01,
                     step: 'any',
-                    'aria-label': tr('Monthly selling rate (USD, optional)'),
+                    'aria-label': tr('Client rate (USD/month, optional)'),
                   },
                 )}
                 {field('currency', t('Tiền tệ', 'Currency'), ['USD', 'VND'])}

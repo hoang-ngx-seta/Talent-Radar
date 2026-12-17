@@ -388,7 +388,7 @@ it('keeps recruiter and offer mandatory even when the HM filled every seat inter
   history.replaceState({}, '', '/approvals?role=cpo&modal=job&lang=en&id=' + read().id);
   render(<App />);
   expect(document.querySelector('.jobSummary').textContent).toContain('Mai Tran');
-  fireEvent.click(screen.getByRole('tab',{name:'Financials'}));
+  fireEvent.click(screen.getByRole('tab',{name:'Proposal'}));
   expect(document.querySelector('.finBody').textContent).toContain('$2,500 – $2,700');
 });
 

@@ -10,22 +10,25 @@ import { App } from './v2/main.jsx';
 const data = { qty: 1, selected: ['p7'], monthly: 4000, status: 'Budgeted' };
 it.each([
   [2600, 'Meets target', false],
-  [2601, 'Review needed', false],
-  [3000, 'Review needed', false],
-  [3001, 'Below target', true],
+  [2800, 'Meets target', false],
+  [2801, 'Below target', true],
+  [3000, 'Below target', true],
 ])('checks cost %s', (cost, verdict, ceo) => {
   const j = { ...data, cost };
   expect(scenario(j).verdict).toBe(verdict);
   expect(reasons({}, j).length > 0).toBe(ceo);
   expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toContain('Incomplete term data');
 });
-it('requires a rationale at 25%, supports internal approval and prevents double assignment', () => {
+it('sends margins below 30% to CEO with a rationale, lets CPO approve at 30% or more', () => {
   const db = seed(),
     j = db.jobs[6],
     v = { cost: 3000, status: 'Budgeted', funded: 1 };
   expect(() => transition(db, j.id, 'CPO', v)).toThrow('Reason required');
+  const low = structuredClone(db);
+  transition(low, j.id, 'CPO', { ...v, cpoNote: 'Strategic account' });
+  expect(low.jobs[6].gate).toBe('CEO');
   const next = structuredClone(db);
-  transition(next, j.id, 'CPO', { ...v, cpoNote: 'Approved investment' });
+  transition(next, j.id, 'CPO', { ...v, cost: 2700 });
   assertWrite(db, next, policyFor(db, 'cpo'));
   expect(next.jobs[6]).toMatchObject({ filled: 1, gate: 'Approved', qty: 1 });
   expect(next.jobs.at(-1)).toMatchObject({ qty: 2, selected: [], gate: 'CPO' });
@@ -60,15 +63,15 @@ it('both approvers see the same request with its cost, risk, rationale and staff
   for (const text of [
     'Liam Pham',
     'Confirm AVIA pipeline',
-    'Thiếu thời hạn, giá bán hoặc chi phí',
+    'Thiếu thời hạn, giá bán cho khách hoặc lương',
     'Lãi gộp cả kỳ',
     'Linh Pham',
   ])
     expect(panel.textContent).toContain(text);
   await userEvent.click(panel.querySelectorAll('.finTabs button')[2]);
-  expect(panel.textContent).toContain('32,5%');
+  expect(panel.textContent).toContain('38,5%');
   const ta = open('ta_manager');
-  expect(ta.textContent).not.toContain('32,5%');
+  expect(ta.textContent).not.toContain('38,5%');
   expect(ta.textContent).not.toContain('Confirm AVIA pipeline');
 });
 it('handles N/A, contact-redacted talent matching and HM revision without losing the original ID', async () => {

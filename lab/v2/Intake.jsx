@@ -912,7 +912,7 @@ export function RequestForm({ d, original }) {
               <Field
                 label={
                   unit === 'Month' && currency === 'USD'
-                    ? 'Monthly selling rate (USD, optional)'
+                    ? 'Client rate (USD/month, optional)'
                     : 'Selling rate'
                 }
                 type="number"

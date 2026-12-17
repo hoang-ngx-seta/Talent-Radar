@@ -121,9 +121,9 @@ it('rejects invalid individual pay and dates, allows unknown selling rates', () 
 });
 it.each([
   [2600, 'Meets target'],
-  [2601, 'Review needed'],
-  [3000, 'Review needed'],
-  [3001, 'Below target'],
+  [2800, 'Meets target'],
+  [2801, 'Below target'],
+  [3000, 'Below target'],
 ])('checks TA salary boundary %i', (high, expected) =>
   expect(band({ monthly: 4000, qty: 1 }, high, { overhead: 0 })).toBe(expected),
 );

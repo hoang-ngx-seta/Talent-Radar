@@ -11,7 +11,7 @@ it('proposes, funds, approves', () => {
   render(<Preview />);
   fireEvent.click(screen.getByText('Gửi TAM'));
   fireEvent.click(screen.getByLabelText('Đã rà soát nguồn lực nội bộ'));
-  proposal();
+  proposal('2300');
   for (const label of ['Trình CPO', 'Trình CEO', 'Duyệt 3 vị trí', 'Xác nhận']) click(label);
   expect(screen.getByText('Đã phê duyệt')).toBeTruthy();
 });
@@ -58,8 +58,8 @@ it('imports and preserves a JD between roles', async () => {
 it('uses TA cap and internal cost on partial approval', () => {
   render(<Preview />);
   click('CPO');
-  expect(screen.getByLabelText('Trần lương').value).toBe('2350');
-  change('Số người duyệt', '1');
+  expect(screen.getByLabelText('Lương offer được duyệt – đến').value).toBe('2050');
+  change('Số người duyệt tuyển', '1');
   expect(screen.getByText('40%')).toBeTruthy();
   click('Phê duyệt');
   click('Xem 2 vị trí còn lại');
@@ -78,15 +78,15 @@ it('blocks unchecked reviews, then carries the actual TAM cap', () => {
   click('TAM');
   click('Trình CPO');
   expect(screen.getByText('Đề xuất nguồn lực')).toBeTruthy();
-  proposal('2500');
+  proposal('2300');
   fireEvent.click(screen.getByLabelText('Đã rà soát nguồn lực nội bộ'));
   click('Trình CPO');
-  expect(screen.getByLabelText('Trần lương').value).toBe('2500');
+  expect(screen.getByLabelText('Lương offer được duyệt – đến').value).toBe('2300');
 });
 it('delegates with a reason and preserves the budget draft', () => {
   render(<Preview />);
   click('CPO');
-  change('Trần lương', '2150');
+  change('Lương offer được duyệt – đến', '2150');
   click('Chuyển duyệt');
   change('Người duyệt', 'demo-cpo');
   fireEvent.change(screen.getByPlaceholderText('Nhập lý do'), {
@@ -94,7 +94,7 @@ it('delegates with a reason and preserves the budget draft', () => {
   });
   click('Xác nhận');
   expect(screen.getByText(/Người duyệt Bình/)).toBeTruthy();
-  expect(screen.getByLabelText('Trần lương').value).toBe('2150');
+  expect(screen.getByLabelText('Lương offer được duyệt – đến').value).toBe('2150');
 });
 it('routes two remaining seats back to CPO after partial CEO approval', () => {
   render(<Preview />);
@@ -104,14 +104,14 @@ it('routes two remaining seats back to CPO after partial CEO approval', () => {
   click('Duyệt 1 vị trí');
   click('Xác nhận');
   click('Xem 2 vị trí còn lại');
-  expect(screen.getByLabelText('Số người duyệt').value).toBe('2');
+  expect(screen.getByLabelText('Số người duyệt tuyển').value).toBe('2');
 });
 it('accepts a voluntary escalation with a rationale and returns to TAM', () => {
   render(<Preview />);
   click('CPO');
-  change('Số người duyệt', '1');
-  fireEvent.click(screen.getByLabelText('Chủ động trình CEO'));
-  change('Ý kiến CPO', 'Duyệt ngoại lệ');
+  change('Số người duyệt tuyển', '1');
+  fireEvent.click(screen.getByLabelText('Trình CEO duyệt'));
+  change('Lý do / ý kiến CPO', 'Duyệt ngoại lệ');
   click('Trình CEO');
   expect(screen.getByText('Duyệt đề xuất')).toBeTruthy();
   for (const r of ['CPO', 'TAM']) {
@@ -177,10 +177,12 @@ it('uses the same match table for HM, TAM and CPO', () => {
     const table = screen.getByRole('table', { name: 'Nhân sự phù hợp' });
     expect(Array.from(table.rows[0].cells, (x) => x.textContent)).toEqual([
       'Tên',
-      'Kỹ năng',
+      'Nguồn',
+      'Kỹ năng khớp',
       'Cấp bậc',
+      'Sẵn sàng từ',
       'Điểm',
-      'Đối chiếu yêu cầu',
+      'Đã chọn',
     ]);
     expect(table.rows[1].textContent).toContain('Liam Pham');
     expect(table.querySelector('input') === null).toBe(role === 'CPO');

@@ -117,7 +117,7 @@ it('estimates employer cost, normalizes daily VND and distinguishes unknown prof
   expect(
     normalizedRate({ monthly: 5000000, fx: 25000, currency: 'VND', unit: 'Day', daysPerMonth: 20 }),
   ).toBe(4400);
-  expect(band({ monthly: 4000, qty: 1 }, 2500, { overhead: 20 })).toBe('Review needed');
+  expect(band({ monthly: 4000, qty: 1 }, 2500, { overhead: 20 })).toBe('Below target');
   expect(financials({ months: 3 }, scenario({ qty: 1, cost: 1200 })).result).toBeNull();
   expect(
     rank({ skills: ['Go'], levels: { Go: 2 } }, { skills: ['Go'], minimum: { Go: 3 } }).missing,
@@ -239,8 +239,8 @@ it.each(['hiring_manager', 'ta_manager', 'recruiter', 'cpo', 'ceo', 'super_admin
       }
       expect(dialog.textContent).not.toMatch(/NaN|undefined|Infinity/);
       if(role==='cpo'){
-        fireEvent.click(within(dialog).getByRole('tab',{name:lang==='vi'?'Tài chính':'Financials'}));
-        expect(dialog.textContent).toContain(lang==='vi'?'Trần tổng chi cả kỳ':'Term cost limit');
+        fireEvent.click(within(dialog).getByRole('tab',{name:lang==='vi'?'Đề xuất':'Proposal'}));
+        expect(dialog.textContent).toContain(lang==='vi'?'Lương offer tối đa / tháng':'Salary ceiling / month');
       }else if(role==='ceo'){
         expect(dialog.textContent).toContain(
           lang === 'vi' ? 'Tổng chi phí trong kỳ' : 'Cost over term',
@@ -366,7 +366,7 @@ it('walks one mixed request through five views and the recruiter inbox without m
   await submit();
   expect(saved().jobs.at(-1).gate).toBe('CPO');
   dialog = review('cpo');
-  await userEvent.click(within(dialog).getByRole('tab',{name:'Financials'}));
+  await userEvent.click(within(dialog).getByRole('tab',{name:'Proposal'}));
   await userEvent.click(field('escalate'));
   await enter({ 'high-0':'2000','high-1':'2200', cpoNote:'Review allocation' });
   await submit();

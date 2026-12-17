@@ -241,3 +241,75 @@ button.scoreHint,
 }
 .fitBreak li { overflow-wrap: anywhere; }
 .jobSheet .jobFacts th { overflow-wrap: normal; }
+.jobSummary dl.factGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 12px 0 0;
+}
+.jobSummary dl.factGrid > div:first-child {
+  grid-column: auto;
+}
+.jobSummary dl.factGrid > .wide {
+  grid-column: 1 / -1;
+}
+.jobSummary dl.factGrid dd {
+  white-space: pre-line;
+}
+@media (max-width: 620px) {
+  .jobSummary dl.factGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.scorePop {
+  position: relative;
+  display: inline-block;
+}
+.scorePop > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.scorePop > summary::-webkit-details-marker {
+  display: none;
+}
+.scorePop > summary > span {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line, #d5dbe3);
+  border-radius: 50%;
+  font-size: 11px;
+  color: var(--muted, #667085);
+}
+.scorePop[open] > :not(summary) {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 10px 12px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #e5e9ef);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(16 24 40 / 0.12);
+}
+.lateFlag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--danger, #b42318);
+  background: color-mix(in srgb, var(--danger, #b42318) 10%, transparent);
+}
+.finRate {
+  display: grid;
+  gap: 4px;
+}
+.finRate > small {
+  color: var(--muted, #667085);
+}

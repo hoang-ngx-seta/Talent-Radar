@@ -40,7 +40,7 @@ export function Amendment({ j, d }) {
             {role === 'CPO' && d.access.field('rate') === 2 && (
               <Field
                 name="monthly"
-                label="Monthly selling rate (USD, optional)"
+                label="Client rate (USD/month, optional)"
                 type="number"
                 min={0.01}
                 step="any"

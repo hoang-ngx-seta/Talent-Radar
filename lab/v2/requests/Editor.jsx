@@ -15,19 +15,19 @@ import { date } from '../model.js';
 import { saveIntake } from './submission.js';
 const roles = ['hm', 'tam', 'cpo', 'ceo'];
 const labels = {
-  funded: 'Funded seats',
+  funded: 'Approved headcount',
   title: 'Position title',
   city: 'Work location',
   client: 'Project',
   skills: 'Required skills, separated by commas',
-  inputRate: 'Monthly selling rate (USD, optional)',
+  inputRate: 'Client rate (USD/month, optional)',
   hmReason: 'Proposal rationale',
   reason: 'Proposal rationale',
-  low: 'Minimum monthly salary (USD)',
-  high: 'Maximum monthly salary (USD)',
-  cost: 'Monthly cost per person (USD)',
-  status: 'Budget status',
-  cpoNote: 'CPO rationale',
+  low: 'Proposed salary – min (USD)',
+  high: 'Proposed salary – max (USD)',
+  cost: 'Monthly cost per head (USD)',
+  status: 'Budget source',
+  cpoNote: 'CPO reason',
 };
 export function Editor({
   app,
@@ -441,14 +441,8 @@ export function Editor({
                   {cpo && (
                     <section className="reviewBudget">
                       <h2>{t('Ngân sách', 'Budget')}</h2>
-                      <small>
-                        {t(
-                          'USD mỗi tháng. Chi phí mỗi người đã bao gồm phụ phí.',
-                          'Monthly USD. Unit costs include overhead.',
-                        )}
-                      </small>
                       <div className="pair">
-                        {field('funded', t('Số người duyệt', 'Approved seats'), 'number', {
+                        {field('funded', t('Số người duyệt tuyển', 'Approved headcount'), 'number', {
                           min: Math.max(1, f.internal),
                           max: cpo ? j.qty : j.funded,
                         })}
@@ -456,7 +450,7 @@ export function Editor({
                           <>
                             {field(
                               'envelope',
-                              t('Ngân sách tháng', 'Monthly budget cap'),
+                              t('Trần chi mỗi tháng', 'Monthly spend cap'),
                               'number',
                               {
                                 required: false,
@@ -465,19 +459,17 @@ export function Editor({
                             )}
                             {outside > 0 && (
                               <>
-                                {field('approvedLow', t('Lương từ', 'Min salary'), 'number', {
+                                {field('approvedLow', t('Lương offer được duyệt – từ', 'Approved salary – min'), 'number', {
                                   min: 1,
                                 })}
-                                {field('budget', t('Trần lương', 'Max salary'), 'number', {
+                                {field('budget', t('Lương offer được duyệt – đến', 'Approved salary – max'), 'number', {
                                   min: v.approvedLow,
                                 })}
                               </>
                             )}
                             {field(
                               onlyInternal ? 'internalCost' : 'cost',
-                              outside
-                                ? t('Chi phí mỗi người mới', 'Cost per hire')
-                                : t('Chi phí / người', 'Cost per person'),
+                              t('Chi phí mỗi người / tháng', 'Monthly cost per head'),
                               'number',
                               { min: 1 },
                             )}
@@ -485,7 +477,7 @@ export function Editor({
                               !!outside &&
                               field(
                                 'internalCost',
-                                t('Chi phí / nội bộ', 'Cost per transfer'),
+                                t('Chi phí mỗi người nội bộ / tháng', 'Monthly cost per internal head'),
                                 'number',
                                 { min: 1, required: false },
                               )}
@@ -497,7 +489,7 @@ export function Editor({
                             )}
                             {field(
                               'monthly',
-                              t('Giá bán mỗi người', 'Client rate per person'),
+                              t('Giá bán cho khách', 'Client rate'),
                               'number',
                               {
                                 required: false,
@@ -506,11 +498,11 @@ export function Editor({
                                 min: 0.01,
                               },
                             )}
-                            {field('status', t('Kế hoạch', 'Plan'), ['Budgeted', 'Unbudgeted'])}
+                            {field('status', t('Nguồn ngân sách', 'Budget source'), ['Budgeted', 'Unbudgeted'])}
                           </>
                         )}
                       </div>
-                      {cpo && check('escalate', t('Chủ động trình CEO', 'Request CEO review'))}
+                      {cpo && check('escalate', t('Trình CEO duyệt', 'Escalate to CEO'))}
                       {cpo &&
                         f.pool > 0 &&
                         check(
@@ -518,8 +510,8 @@ export function Editor({
                           l.tr('Allow external sourcing if Talent Pool falls through'),
                         )}
                       {cpo &&
-                        field('cpoNote', t('Ý kiến CPO', 'CPO note'), 'area', {
-                          required: v.escalate || f.margin == null || f.margin < 35,
+                        field('cpoNote', t('Lý do / ý kiến CPO', 'CPO reason'), 'area', {
+                          required: v.escalate || f.margin == null || f.margin < 30,
                         })}
                     </section>
                   )}

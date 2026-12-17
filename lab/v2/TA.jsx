@@ -371,30 +371,11 @@ export function Benchmark({ db, j, t }) {
         ),
     )
     .map((c) => Number(c.offer.salary));
-  const levels = {
-    Intern: '200–400',
-    Fresher: '400–700',
-    Junior: '700–1,100',
-    Middle: '1,100–1,800',
-    Senior: '1,800–2,800',
-    Lead: '2,400–3,500',
-    Expert: '3,000–4,500',
-  };
-  if (!levels[j.grade])
-    return (
-      <small>{t('Chưa có cấp bậc để đối chiếu lương.', 'No grade for salary comparison.')}</small>
-    );
+  if (history.length < 3) return null;
   return (
     <small>
-      {history.length >= 3
-        ? t('Lịch sử tuyển dụng mẫu', 'Sample hiring history') +
-          ' (' +
-          history.length +
-          ') / ' +
-          j.city
-        : t('Lương tham khảo giả lập theo cấp bậc', 'Simulated salary benchmark by grade')}{' '}
-      / {j.grade} /{' '}
-      {history.length >= 3 ? Math.min(...history) + '–' + Math.max(...history) : levels[j.grade]}{' '}
+      {t('Lịch sử tuyển dụng mẫu', 'Sample hiring history')} ({history.length}) / {j.city} /{' '}
+      {j.grade} / {Math.min(...history)}–{Math.max(...history)}{' '}
       USD/{t('tháng', 'month')}
     </small>
   );

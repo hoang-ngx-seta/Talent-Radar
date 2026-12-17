@@ -65,6 +65,7 @@ export function initialValues(d, j) {
     cost: j.cost ?? '',
     internalCost: j.internalCost ?? '',
     envelope: j.envelope ?? '',
+    monthly: j.monthly ?? j.hmRate ?? '',
     cpoNote: j.cpoNote || '',
     escalate: !!j.escalate,
     ...(ta && j.taDraft

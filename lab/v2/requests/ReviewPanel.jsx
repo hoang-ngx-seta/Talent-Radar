@@ -12,7 +12,7 @@ import { band } from '../decision.js';
 export function RecruiterProposal({ app, db, j, v, t, l, patch, field }) {
   return (
     <section className="reviewProposal">
-      <h2>{t('Phân công và dải offer đề xuất', 'Recruiter and proposed offer range')}</h2>
+      <h2>{t('Đề xuất tuyển dụng', 'Hiring proposal')}</h2>
       <div className="pair">
         <label>
           {t('Chuyên viên tuyển dụng', 'Recruiter')}
@@ -96,7 +96,7 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
         ))}
         {outside > 0 && app && (
           <details className="taTeam">
-            <summary>{t('Tìm ứng viên trước khi duyệt', 'Pre-approval sourcing')}</summary>
+            <summary>{t('Tìm thêm ứng viên', 'Find more candidates')}</summary>
             <p>
               {t(
                 'Bạn có thể lập danh sách sơ bộ. Chờ phê duyệt trước khi gửi thư mời nhận việc hoặc cam kết tuyển dụng.',

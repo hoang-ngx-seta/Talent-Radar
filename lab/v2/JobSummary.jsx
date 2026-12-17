@@ -141,10 +141,10 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
   const hm = source(j.hmInternal, j.hmTalent),
     tam = source(j.selected, j.talentIds, Array.isArray(j.selected));
   if (!j.external && hm[2] > 0) hm[2] = t('Chờ đề xuất', 'Undecided') + ' (' + hm[2] + ')';
-  const internal = Math.min(j.selected?.length || 0, funded);
-  const pool = Math.min(j.talentIds?.length || 0, funded - internal);
+  const approvedInternal = Math.min(j.selected?.length || 0, funded);
+  const pool = Math.min(j.talentIds?.length || 0, funded - approvedInternal);
   const approved = Number.isFinite(funded)
-    ? [internal, pool, funded - internal - pool, funded]
+    ? [approvedInternal, pool, funded - approvedInternal - pool, funded]
     : null;
   const labels = {
     title: 'Position title',
@@ -168,7 +168,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     monthly: t('Giá bán', 'Selling rate'),
     costRows: t('Chi phí / MM', 'Cost / MM'),
     budget: t('Trần lương', 'Salary cap'),
-    funded: t('SL duyệt', 'Funded seats'),
+    funded: t('SL duyệt', 'Approved headcount'),
   };
   const changeValue = (key, value) => {
     if (value == null || value === '') return '—';
@@ -195,12 +195,6 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
   }));
   return (
     <div className="jobSummary">
-      {!section && (
-        <div className="stageLine">
-          <strong>{tr('Current step')}</strong>
-          <b>{tr(j.gate)}</b>
-        </div>
-      )}
       {(section === 'history' || (!section && history.length > 0)) && (
         <LogContainer open={section ? undefined : true} className="approvalLog">
           {section ? (
@@ -309,18 +303,14 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
       {(!section || section === 'summary') && (
         <>
           <h3>{t('Thông tin vị trí', 'Job details')}</h3>
-          <div className="jobSheet">
-            <table className="jobFacts">
-              <tbody>
-                {fields.map(([k, x]) => (
-                  <tr key={k}>
-                    <th scope="row">{k}</th>
-                    <td>{x}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <dl className="jobFacts factGrid">
+            {fields.map(([k, x]) => (
+              <div key={k} className={typeof x === 'string' && x.length > 60 ? 'wide' : undefined}>
+                <dt>{k}</dt>
+                <dd>{x}</dd>
+              </div>
+            ))}
+          </dl>
           {!!j.skills?.length && (
             <div className="jobSheet">
               <table>
@@ -396,73 +386,99 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
               </tbody>
             </table>
           </div>
-          {[
-            ['hmInternal', 'selected', d?.people, t('Nội bộ', 'Internal')],
-            ['hmTalent', 'talentIds', d?.candidates, 'Talent Pool'],
-          ].map(([a, b, list, label]) => {
-            const rows = [...new Set([...(j[a] || []), ...(j[b] || [])])]
-              .map((id) => list?.find((p) => p.id === id))
-              .filter((p) => p?.skills);
+          {(() => {
+            const rows = [
+              ['hmInternal', 'selected', d?.people, true],
+              ['hmTalent', 'talentIds', d?.candidates, false],
+            ].flatMap(([a, b, list, internal]) =>
+              [...new Set([...(j[a] || []), ...(j[b] || [])])]
+                .map((id) => list?.find((p) => p.id === id))
+                .filter((p) => p?.skills)
+                .map((p) => ({ p, a, b, internal })),
+            );
             if (!rows.length) return null;
             return (
-              <div className="jobSheet profileScores" key={a}>
-                <table>
+              <div className="jobSheet profileScores">
+                <table aria-label={t('Nhân sự được đề xuất', 'Proposed people')}>
                   <thead>
                     <tr>
-                      <th>{label}</th>
-                      <th>HM</th>
-                      <th>TAM</th>
-                      {approved && <th>CPO</th>}
-                      <th>{t('Điểm', 'Score')}</th>
+                      {[
+                        t('Tên', 'Name'),
+                        t('Nguồn', 'Source'),
+                        t('Kỹ năng khớp', 'Matched skills'),
+                        t('Cấp bậc', 'Seniority'),
+                        t('Sẵn sàng từ', 'Available from'),
+                        t('Điểm', 'Score'),
+                        t('Đã chọn', 'Picked by'),
+                      ].map((h) => (
+                        <th key={h}>{h}</th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((p) => (
-                      <tr key={p.id}>
-                        <td>
-                          <details>
-                            <summary>{p.name}</summary>
-                            {p.title} {p.grade || p.seniority}
-                            <p>
-                              {p.skills.map((s) => s + ' ' + (p.levels?.[s] ?? '—')).join(', ')}
-                            </p>
+                    {rows.map(({ p, a, b, internal }) => {
+                      const fit = fitProfile(p, j);
+                      const free = p.free || p.available;
+                      const picks = [
+                        j[a]?.includes(p.id) && 'HM',
+                        j[b]?.includes(p.id) && 'TAM',
+                        approved &&
+                          j[b]?.slice(0, internal ? approvedInternal : pool).includes(p.id) &&
+                          'CPO',
+                      ].filter(Boolean);
+                      return (
+                        <tr key={a + p.id}>
+                          <th scope="row">
+                            {p.name}
                             {p.cv?.data && d?.allowed?.('candidates') && (
                               <a href={p.cv.data} download={p.cv.name}>
-                                CV ({p.cv.name})
+                                CV
                               </a>
                             )}
-                            {!review && d.allowed(a === 'hmInternal' ? 'skills' : 'candidates') && (
+                            {!review && d.allowed(internal ? 'skills' : 'candidates') && (
                               <button
                                 type="button"
                                 className="link"
-                                onClick={() =>
-                                  d.open(a === 'hmInternal' ? 'worker' : 'candidate', p.id)
-                                }
+                                onClick={() => d.open(internal ? 'worker' : 'candidate', p.id)}
                               >
                                 {t('Xem hồ sơ', 'View profile')}
                               </button>
                             )}
-                          </details>
-                        </td>
-                        <td data-label="HM">{j[a]?.includes(p.id) ? '✓' : '—'}</td>
-                        <td data-label="TAM">{j[b]?.includes(p.id) ? '✓' : '—'}</td>
-                        {approved && (
-                          <td data-label="CPO">
-                            {j[b]?.slice(0, a === 'hmInternal' ? internal : pool).includes(p.id)
-                              ? '✓'
-                              : '—'}
+                          </th>
+                          <td data-label={t('Nguồn', 'Source')}>
+                            {internal
+                              ? t('Nội bộ', 'Internal')
+                              : p.lastContact || p.previousMeetings?.length
+                                ? t('Đã liên hệ', 'Prior contacts')
+                                : 'Talent Pool'}
                           </td>
-                        )}
-                        <td>
-                          <Fit person={p} job={j} />
-                        </td>
-                      </tr>
-                    ))}
+                          <td data-label={t('Kỹ năng khớp', 'Matched skills')}>
+                            {fit.matched.join(', ') || '—'}
+                          </td>
+                          <td data-label={t('Cấp bậc', 'Seniority')}>
+                            {p.grade || p.seniority || '—'}
+                          </td>
+                          <td data-label={t('Sẵn sàng từ', 'Available from')}>
+                            {free ? fmt(free) : '—'}
+                          </td>
+                          <td data-label={t('Điểm', 'Score')}>
+                            <details className="scorePop">
+                              <summary>
+                                <b>{fit.score}%</b>
+                                <span aria-hidden="true">?</span>
+                              </summary>
+                              <Fit person={p} job={j} />
+                            </details>
+                          </td>
+                          <td data-label={t('Đã chọn', 'Picked by')}>{picks.join(', ') || '—'}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             );
-          })}
+          })()}
         </>
       )}
     </div>

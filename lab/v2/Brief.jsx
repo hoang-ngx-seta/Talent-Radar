@@ -65,12 +65,11 @@ export function Brief({ d, j, draft }) {
   return (
     <section className="brief">
 
-      {hours != null && ['CPO', 'CEO', 'TA Manager'].includes(j.gate) && (
-        <small>
-          {tr(hours >= (d.db.rules?.sla || 48) ? 'Review overdue' : 'Review time')} {hours} /{' '}
-          {d.db.rules?.sla || 48} {tr('hours')}
-        </small>
-      )}
+      {hours != null &&
+        hours >= (d.db.rules?.sla || 48) &&
+        ['CPO', 'CEO', 'TA Manager'].includes(j.gate) && (
+          <span className="lateFlag">{tr('Review overdue')}</span>
+        )}
       {j.holdUntil > Date.now() && (
         <small>
           {tr('Reserved until')} {new Date(j.holdUntil).toLocaleString(locale)}
@@ -185,7 +184,7 @@ export function Brief({ d, j, draft }) {
                 </strong>
                 <dl>
                   {metrics('Monthly rate (USD)', money(draft.monthly || null))}
-                  {metrics('Monthly cost per person (USD)', money(draft.cost ? f.cost : null))}
+                  {metrics('Monthly cost per head (USD)', money(draft.cost ? f.cost : null))}
                   {metrics('Monthly revenue', money(f.revenue))}
                   {metrics('Monthly cost', money(draft.cost ? f.total : null))}
                   {metrics('Gross profit', money(draft.cost ? f.profit : null))}
@@ -218,7 +217,7 @@ export function Brief({ d, j, draft }) {
                 {f.outside > 0 &&
                   metrics('External cost per person (USD)', money(draft.cost || null))}
                 {draft.envelope > 0 &&
-                  metrics('Available monthly budget (USD)', money(draft.envelope))}
+                  metrics('Monthly spend cap (USD)', money(draft.envelope))}
                 {metrics('Budget remaining', money(calc.balance))}
                 {metrics('Revenue at risk from delay', draft.delayDays ? money(calc.delay) : '—')}
                 {metrics('Cost over term', money(calc.total))}
@@ -279,7 +278,7 @@ export function Brief({ d, j, draft }) {
               )}
               {j.cpoNote && (
                 <p>
-                  <b>{tr('CPO rationale')}</b>
+                  <b>{tr('CPO reason')}</b>
                   <br />
                   {j.cpoNote}
                 </p>

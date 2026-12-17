@@ -102,7 +102,7 @@ export function Rules({ d }) {
         <strong>{tr('Send to CEO if any condition applies')}</strong>
         <p>
           {tr(
-            'All external hires, unbudgeted requests and margins below 25% require CEO approval.',
+            'All external hires, unbudgeted requests and margins below 30% require CEO approval.',
           )}
         </p>
         <Field
@@ -112,7 +112,7 @@ export function Rules({ d }) {
           min={25}
           max={100}
           step="any"
-          defaultValue={rules.margin == null ? '' : Math.max(25, rules.margin)}
+          defaultValue={rules.margin == null ? '' : Math.max(30, rules.margin)}
           required={false}
         />
         <fieldset className="intake">
@@ -337,14 +337,14 @@ export function Review({ d, j }) {
           <div className="workpair">
             <Field
               name="low"
-              label="Minimum monthly salary (USD)"
+              label="Proposed salary – min (USD)"
               type="number"
               min={1}
               {...value('low')}
             />
             <Field
               name="high"
-              label="Maximum monthly salary (USD)"
+              label="Proposed salary – max (USD)"
               type="number"
               min={1}
               {...value('high')}
@@ -376,7 +376,7 @@ export function Review({ d, j }) {
           <h2>{tr('Funding')}</h2>
           <div className="workpair">
             <label>
-              {tr('Budget status')}
+              {tr('Budget source')}
               <select name="status" {...value('status')}>
                 {['Budgeted', 'Unbudgeted'].map((k) => (
                   <option value={k} key={k}>
@@ -387,7 +387,7 @@ export function Review({ d, j }) {
             </label>
             <Field
               type="number"
-              label="Funded seats"
+              label="Approved headcount"
               name="funded"
               min={Math.max(1, j.selected.length)}
               max={j.qty}
@@ -401,14 +401,14 @@ export function Review({ d, j }) {
             <div className="workpair">
               <Field
                 name="approvedLow"
-                label="Approved minimum (USD)"
+                label="Approved salary – min (USD)"
                 type="number"
                 min={1}
                 {...value('approvedLow')}
               />
               <Field
                 name="budget"
-                label="Approved maximum (USD)"
+                label="Approved salary – max (USD)"
                 type="number"
                 min={+values.approvedLow || 1}
                 {...value('budget')}
@@ -419,7 +419,7 @@ export function Review({ d, j }) {
             {d.access.field('rate') > 0 && (
               <Field
                 name="monthly"
-                label="Monthly selling rate (USD, optional)"
+                label="Client rate (USD/month, optional)"
                 type="number"
                 step="any"
                 min={0.01}
@@ -435,7 +435,7 @@ export function Review({ d, j }) {
               label={
                 f.internal && f.outside && values.internalCost
                   ? 'External cost per person (USD)'
-                  : 'Monthly cost per person (USD)'
+                  : 'Monthly cost per head (USD)'
               }
               step="any"
               {...value('cost')}
@@ -455,7 +455,7 @@ export function Review({ d, j }) {
           <div className="workpair">
             <Field
               name="envelope"
-              label="Available monthly budget (USD)"
+              label="Monthly spend cap (USD)"
               type="number"
               min={1}
               required={false}
@@ -489,9 +489,9 @@ export function Review({ d, j }) {
           )}
           <Field
             name="cpoNote"
-            label="CPO rationale"
+            label="CPO reason"
             defaultValue={j.cpoNote || ''}
-            required={values.escalate || f.margin == null || f.margin < 35}
+            required={values.escalate || f.margin == null || f.margin < 30}
           />
           <strong role="status">
             {tr(values.cost ? f.verdict : 'Not assessed')}{' '}
@@ -508,7 +508,7 @@ export function Review({ d, j }) {
           <Field
             type="number"
             name="funded"
-            label="Funded seats"
+            label="Approved headcount"
             min={Math.max(1, j.selected.length)}
             max={j.funded}
             {...value('funded')}

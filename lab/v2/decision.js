@@ -56,11 +56,9 @@ export function scenario(j) {
     verdict:
       margin == null
         ? 'Not assessed'
-        : margin >= 35
+        : margin >= 30
           ? 'Meets target'
-          : margin >= 25
-            ? 'Review needed'
-            : 'Below target',
+          : 'Below target',
   };
 }
 export function reasons(db, j) {
@@ -79,7 +77,7 @@ export function reasons(db, j) {
       !outside &&
       !j.costRows &&
       f.margin != null &&
-      f.margin < Math.max(25, db.rules?.margin || 0))
+      f.margin < Math.max(30, db.rules?.margin || 0))
   )
     flags.push('Below margin target');
   if (j.escalate) flags.push('Requested by CPO');
@@ -163,11 +161,11 @@ export function changeSource(db, id, role, v) {
       j.fallback &&
       (!j.envelope || total <= j.envelope) &&
       j.monthly > 0 &&
-      (100 * (j.monthly - j.cost)) / j.monthly >= Math.max(25, db.rules?.margin || 0) &&
+      (100 * (j.monthly - j.cost)) / j.monthly >= Math.max(30, db.rules?.margin || 0) &&
       +v.high <= j.budget &&
       +v.low >= j.approvedLow &&
       margin != null &&
-      margin >= Math.max(25, db.rules?.margin || 0) &&
+      margin >= Math.max(30, db.rules?.margin || 0) &&
       j.status === 'Budgeted';
     j.changeSource = {
       seat,

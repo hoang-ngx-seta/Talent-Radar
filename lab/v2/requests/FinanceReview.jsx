@@ -1,16 +1,16 @@
 import React from 'react';
 import { JobSummary } from '../JobSummary.jsx';
 import { limits, lines } from '../approvalFinance.js';
-import { Candidates, Decision } from './Tables.jsx';
+import { Decision } from './Tables.jsx';
 import { usd } from './Approval.jsx';
 import './finance-review.css';
 
 export function FinanceReview({ common, section, select }) {
   const { t, j, l, v, db, cpo, app, f, draft, flags, field, patch, check } = common;
   const tabs = [
-    ['summary', t('Tổng quan', 'Overview')],
-    ['sources', t('Nguồn lực', 'Sources')],
-    ['finance', t('Tài chính', 'Financials')],
+    ['summary', t('Yêu cầu', 'Request')],
+    ['sources', t('Nhân sự', 'People')],
+    ['finance', t('Đề xuất', 'Proposal')],
     ...(!cpo ? [['plans', t('Phương án', 'Options')]] : []),
     ['history', t('Lịch sử', 'History')],
   ];
@@ -27,7 +27,7 @@ export function FinanceReview({ common, section, select }) {
   );
   const notices = (cpo ? flags : j.exceptions || []).map((reason) =>
     reason === 'Incomplete term data'
-      ? t('Thiếu thời hạn, giá bán hoặc chi phí', 'Missing term, selling rate or cost')
+      ? t('Thiếu thời hạn, giá bán cho khách hoặc lương', 'Missing term, client rate or salary')
       : l.tr(reason),
   );
   const saveLine = (i, key, value) => {
@@ -69,15 +69,17 @@ export function FinanceReview({ common, section, select }) {
   );
 
   const pct = x.margin == null ? null : x.margin - x.targetGM;
+  const gm = x.margin ?? f.margin;
+  const below = gm != null && gm + 1e-9 < x.targetGM;
   const terms = (
     <div className="finMetrics">
       {[
         [t('Doanh thu cả kỳ', 'Term revenue'), usd(x.revenue)],
-        [t('Chi phí cả kỳ', 'Term cost'), usd(x.total)],
+        [t('Tổng chi cả kỳ', 'Total cost'), usd(x.total)],
         [t('Lãi gộp cả kỳ', 'Term profit'), usd(x.result)],
         [
           hint(
-            'GM',
+            t('Biên lợi nhuận dự kiến', 'Projected margin'),
             t('Lãi gộp chia cho doanh thu cả kỳ', 'Term gross profit divided by term revenue'),
           ),
           pc(x.margin),
@@ -93,12 +95,7 @@ export function FinanceReview({ common, section, select }) {
   return (
     <>
       <div className="finHeader">
-        <div>
-          <h2>{j.title}</h2>
-          <span>
-            {j.client} / {j.qty} {t('người', j.qty === 1 ? 'seat' : 'seats')} / {l.fullDate(j.due)}
-          </span>
-        </div>
+        <h2>{j.title}</h2>
         {app.discardEdit && (
           <button type="button" onClick={app.discardEdit}>
             {t('Bỏ thay đổi', 'Discard edits')}
@@ -157,59 +154,68 @@ export function FinanceReview({ common, section, select }) {
           </>
         ) : section === 'finance' ? (
           <>
-            <h2>{t('Điều kiện thương mại', 'Commercial terms')}</h2>
             {cpo && (
               <div className="finFields">
-                {field('funded', t('Số người duyệt', 'Funded seats'), 'number', {
+                {field('funded', t('Số người duyệt tuyển', 'Approved headcount'), 'number', {
                   min: Math.max(1, j.selected.length),
                   max: j.qty,
                 })}
-                {field('monthly', t('Giá bán (USD/MM)', 'Selling rate (USD/MM)'), 'number', {
-                  min: 0.01,
-                  step: 'any',
-                  required: false,
-                  disabled: app.access.field('rate') !== 2,
-                })}
-                {field('status', t('Kế hoạch chi', 'Budget status'), ['Budgeted', 'Unbudgeted'])}
+                <div className="finRate">
+                  {field(
+                    'monthly',
+                    t('Giá bán cho khách (USD/tháng)', 'Client rate (USD/month)'),
+                    'number',
+                    {
+                      min: 0.01,
+                      step: 'any',
+                      required: false,
+                      disabled: app.access.field('rate') !== 2,
+                    },
+                  )}
+                  {j.hmRate > 0 && (
+                    <small>{t('HM đề xuất: ', 'Proposed by HM: ') + usd(j.hmRate)}</small>
+                  )}
+                </div>
+                {field('status', t('Nguồn ngân sách', 'Budget source'), ['Budgeted', 'Unbudgeted'])}
                 {f.outside > 0 &&
-                  field('approvedLow', t('Sàn lương (USD)', 'Salary floor (USD)'), 'number', {
-                    min: 1,
-                    step: 'any',
-                  })}
+                  field(
+                    'approvedLow',
+                    t('Lương offer được duyệt – từ (USD)', 'Approved salary – min (USD)'),
+                    'number',
+                    { min: 1, step: 'any' },
+                  )}
+                {field('envelope', t('Trần chi mỗi tháng (USD)', 'Monthly spend cap (USD)'), 'number', {
+                  min: 1,
+                  required: false,
+                })}
               </div>
             )}
             {showTable(
               [t('Khoản mục', 'Item'), t('Giá trị', 'Value')],
               [
                 [
-                  'Allocation',
+                  t('Thời gian phân bổ', 'Allocation period'),
                   x.costDuration > 0 ? num(x.costDuration) + ' MM / ' + t('người', 'person') : '—',
                 ],
                 [
-                  'Billing',
+                  t('Thời gian tính phí', 'Billing period'),
                   x.duration > 0 ? num(x.duration) + ' MM / ' + t('người', 'person') : '—',
                 ],
                 [
-                  t('Lương TAM / tháng', 'TA salary range'),
+                  t('Lương offer đề xuất / tháng', 'Proposed salary / month'),
                   j.low && j.high ? usd(j.low) + ' – ' + usd(j.high) : '—',
                 ],
-                [t('Giá bán HM / MM', 'HM rate / MM'), usd(j.hmRate)],
-                !cpo && [t('Giá bán CPO / MM', 'CPO rate / MM'), usd(draft.monthly)],
-                [t('GM mục tiêu', 'Target GM'), pc(x.targetGM)],
-                [t('Phụ phí trên lương', 'Salary overhead'), pc(overhead)],
+                !cpo && [t('Giá bán cho khách / tháng', 'Client rate / month'), usd(draft.monthly)],
+                [t('Biên lợi nhuận tối thiểu', 'Minimum margin'), pc(x.targetGM)],
+                [t('Chi phí ngoài lương', 'Overhead'), pc(overhead)],
                 [
-                  t('Trần tổng chi cả kỳ', 'Term cost limit'),
                   hint(
-                    usd(x.cap),
-                    t('Doanh thu cả kỳ × (1 − GM mục tiêu)', 'Term revenue × (1 − target GM)'),
+                    t('Lương offer tối đa / tháng', 'Salary ceiling / month'),
+                    t(
+                      'Mức lương cao nhất vẫn giữ biên lợi nhuận tối thiểu',
+                      'Highest salary that keeps the minimum margin',
+                    ),
                   ),
-                ],
-                [
-                  t('Trần chi mỗi người / MM', 'Cost limit per person / MM'),
-                  usd(x.max != null ? x.max / f.count : null),
-                ],
-                [
-                  t('Lương tối đa bình quân / MM', 'Average salary limit / MM'),
                   usd(
                     x.max != null
                       ? Math.floor((x.max / f.count / (1 + overhead / 100)) * 100) / 100
@@ -218,14 +224,14 @@ export function FinanceReview({ common, section, select }) {
                 ],
               ],
             )}
-            <h2>{t('Chi phí theo người', 'Cost by person')} / USD/MM</h2>
+            <h2>{t('Chi phí theo người (USD/tháng)', 'Cost by person (USD/month)')}</h2>
             {showTable(
               [
                 t('Nhân sự', 'Person'),
                 t('Nguồn', 'Source'),
-                t('Lương TAM', 'TA salary'),
-                t('Trần lương', 'Salary cap'),
-                t('Chi phí', 'Cost'),
+                t('Lương offer đề xuất', 'Proposed salary'),
+                t('Lương offer được duyệt', 'Approved salary'),
+                t('Chi phí mỗi người / tháng', 'Monthly cost per head'),
               ],
               people.map(({ id, type }, i) => {
                 const internal = type === 'internal',
@@ -265,23 +271,23 @@ export function FinanceReview({ common, section, select }) {
                   internal
                     ? '—'
                     : cpo
-                      ? input('high', t('Trần lương', 'Salary cap'), high, +v.approvedLow || 1)
+                      ? input('high', t('Lương offer được duyệt', 'Approved salary'), high, +v.approvedLow || 1)
                       : usd(row?.high ?? j.budget),
                   internal && cpo
-                    ? input('cost', t('Chi phí', 'Cost'), cost, 0.01)
+                    ? input('cost', t('Chi phí mỗi người / tháng', 'Monthly cost per head'), cost, 0.01)
                     : usd(row ? row.cost || null : internal ? j.internalCost || j.cost : j.cost),
                 ];
               }),
               true,
             )}
-            <h2>{t('Hiệu quả tài chính', 'Financials')}</h2>
+            <h2>{t('Hiệu quả tài chính', 'Financial outcome')}</h2>
             {showTable(
               [t('Chỉ tiêu', 'Metric'), t('Tháng đủ công', 'Full month'), t('Cả kỳ', 'Full term')],
               [
                 [t('Doanh thu', 'Revenue'), usd(f.revenue), usd(x.revenue)],
-                [t('Chi phí', 'Cost'), usd(f.total), usd(x.total)],
+                [t('Tổng chi', 'Total cost'), usd(f.total), usd(x.total)],
                 [t('Lợi nhuận gộp', 'Gross profit'), usd(f.profit), usd(x.result)],
-                ['GM', pc(f.margin), pc(x.margin)],
+                [t('Biên lợi nhuận dự kiến', 'Projected margin'), pc(f.margin), pc(x.margin)],
                 [
                   t('So với mục tiêu', 'Vs target'),
                   f.margin == null ? '—' : num(f.margin - x.targetGM) + ' pp',
@@ -297,22 +303,26 @@ export function FinanceReview({ common, section, select }) {
                   num((x.costDuration - x.duration) * f.count) + ' MM',
                 ],
                 loss && [t('Chi phí chưa tính phí khách hàng', 'Unbilled cost'), usd(loss)],
-                [t('Giá bán cần đạt / MM', 'Required selling rate / MM'), usd(x.rate)],
-                x.cap != null &&
-                  x.total != null && [
-                    t('Trần chi còn lại', 'Remaining allowance'),
-                    usd(x.cap - x.total),
-                  ],
+                [t('Giá bán cần đạt / tháng', 'Required client rate / month'), usd(x.rate)],
               ],
             )}
             {cpo ? (
               <div className="finActions">
-                {check('escalate', t('Chủ động trình CEO', 'Request CEO review'))}
+                {below ? (
+                  <div className="finWarning" role="status">
+                    {t(
+                      `Biên ${pc(gm)} thấp hơn ${pc(x.targetGM)}, cần CEO duyệt`,
+                      `Margin ${pc(gm)} is below ${pc(x.targetGM)}, CEO approval required`,
+                    )}
+                  </div>
+                ) : (
+                  check('escalate', t('Trình CEO duyệt', 'Escalate to CEO'))
+                )}
                 {f.pool > 0 &&
                   check('fallback', l.tr('Allow external sourcing if Talent Pool falls through'))}
                 {!!notices.length && <div className="finWarning">{notices.join(' / ')}</div>}
-                {field('cpoNote', t('Ý kiến CPO', 'CPO rationale'), 'area', {
-                  required: v.escalate || x.margin == null || pct < -1e-9,
+                {field('cpoNote', t('Lý do / ý kiến CPO', 'CPO reason'), 'area', {
+                  required: v.escalate || x.margin == null || below,
                 })}
               </div>
             ) : (
@@ -323,12 +333,6 @@ export function FinanceReview({ common, section, select }) {
           <>
             {section === 'summary' && j.reason && <blockquote>{j.reason}</blockquote>}
             <JobSummary section={section} review j={j} d={app} funded={cpo ? f.count : j.funded} />
-            {section === 'sources' && cpo && (
-              <details>
-                <summary>{t('Đối chiếu hồ sơ', 'Compare profiles')}</summary>
-                <Candidates {...common} mode="cpo" />
-              </details>
-            )}
           </>
         )}
       </article>
