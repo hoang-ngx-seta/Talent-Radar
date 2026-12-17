@@ -1,3 +1,5 @@
+@import "../brand.css";
+
 * {
   box-sizing: border-box;
 }
@@ -31,17 +33,23 @@ footer,
 }
 header {
   padding: 12px 22px;
-  background: #152641;
-  color: white;
+  background: white;
+  color: var(--humora-navy);
+  border-bottom: 1px solid #dfe5ed;
   gap: 16px;
   flex-wrap: wrap;
+}
+header .requestTitle {
+  margin-left: 6px;
+  padding-left: 14px;
+  border-left: 1px solid #dfe5ed;
 }
 header strong {
   font-size: 16px;
   margin-right: auto;
 }
 nav {
-  background: #0b1930;
+  background: #eef2fa;
   padding: 3px;
   border-radius: 9px;
   gap: 1px;
@@ -60,17 +68,17 @@ button {
 header button {
   border: none;
   background: transparent;
-  color: #c4d0e4;
+  color: var(--humora-blue);
   padding: 6px 13px;
   font-size: 13px;
 }
 button:hover {
   background: #e9effc;
-  color: #244790;
+  color: var(--humora-link);
 }
 button[aria-pressed="true"] {
-  color: #152641;
-  background: #fff;
+  color: white;
+  background: var(--humora-blue);
 }
 .stage {
   display: grid;
@@ -111,7 +119,7 @@ h4 {
 }
 main h4 {
   background: #e2ebff;
-  color: #284d9c;
+  color: var(--humora-link);
 }
 form {
   flex: 1;
@@ -134,7 +142,7 @@ article {
   color: #167257;
 }
 .current {
-  color: #315aaa;
+  color: var(--humora-link);
   background: #e3ebff;
   padding: 3px 9px;
   border-radius: 5px;
@@ -224,7 +232,7 @@ textarea {
 input[type="checkbox"] {
   width: 17px;
   height: 17px;
-  accent-color: #315aaa;
+  accent-color: var(--humora-link);
 }
 .pick {
   display: flex;
@@ -271,7 +279,7 @@ blockquote,
   margin: 0 0 8px;
 }
 .summary {
-  color: #244790;
+  color: var(--humora-link);
   background: #edf3ff;
   font-weight: 600;
 }
@@ -301,12 +309,12 @@ footer input {
   min-width: 155px;
 }
 .primary {
-  background: #315aae;
+  background: var(--humora-blue);
   color: white;
-  border-color: #315aae;
+  border-color: var(--humora-blue);
 }
 .primary:hover {
-  background: #22468e;
+  background: var(--humora-violet);
   color: white;
 }
 .reject,
@@ -339,7 +347,10 @@ footer input {
     gap: 6px;
     padding: 8px;
   }
-  header strong {
+  header .humora-wordmark {
+    font-size: 16px;
+  }
+  header .requestTitle {
     display: none;
   }
   header button {
@@ -389,11 +400,11 @@ footer input {
   margin-left: auto;
 }
 a {
-  color: #284f9e;
+  color: var(--humora-link);
   text-underline-offset: 3px;
 }
 .attachment {
-  color: #284f9e;
+  color: var(--humora-link);
   gap: 8px;
 }
 .attachment details {
@@ -442,7 +453,7 @@ details[open] > :not(summary) {
   margin-top: 10px;
 }
 .facts b {
-  color: #234885;
+  color: var(--humora-blue);
 }
 label.row {
   display: flex;
@@ -643,7 +654,7 @@ form {
 .options th button {
   background: none;
   padding: 0;
-  color: #264f9e;
+  color: var(--humora-link);
   border: 0;
   font-weight: 600;
 }
@@ -656,9 +667,9 @@ form {
   justify-content: flex-end;
 }
 .planButtons button:first-child {
-  background: #315aae;
+  background: var(--humora-blue);
   color: white;
-  border-color: #315aae;
+  border-color: var(--humora-blue);
 }
 .planButtons button:last-child,
 .planReason b {

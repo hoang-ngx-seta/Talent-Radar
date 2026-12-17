@@ -244,8 +244,8 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
           ) : (
             <p>
               {t(
-                'CV tóm tắt đã ẩn thông tin liên hệ. Chuyên viên tuyển dụng sẽ liên hệ ứng viên.',
-                'CV summary with contact details removed. The recruiter contacts the candidate.',
+                'Bản tóm tắt CV ẩn thông tin liên hệ. Chuyên viên tuyển dụng sẽ trao đổi trực tiếp với ứng viên.',
+                'The CV summary hides contact details. The recruiter will contact the candidate directly.',
               )}
             </p>
           )}

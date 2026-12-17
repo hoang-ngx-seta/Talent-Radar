@@ -349,7 +349,7 @@ function App() {
   const pageTitle = tr(pages[page][0]);
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = `${pageTitle} | SETA`;
+    document.title = `${pageTitle} | HUMORA`;
   }, [lang, pageTitle]);
   const go = (change, replace = false) => {
     const data = { ...route, lang, ...change },
@@ -841,13 +841,7 @@ function App() {
           />
         )}
         <aside>
-          <div className="brand">
-            <svg viewBox="0 0 36 36" aria-hidden="true">
-              <path fill="#252832" d="M1 23L12 4h10L11 23zM14 23L25 4h10L24 23z" />
-              <path fill="#211e32" d="m1 32 4-7h20l-4 7z" />
-            </svg>
-            SETA <span>{tr('Workforce')}</span>
-          </div>
+          <div className="brand humora-wordmark"><span>HUMORA</span></div>
           <nav>
             {groups.map(
               ([name, ...items]) =>
@@ -891,10 +885,7 @@ function App() {
             >
               <Menu />
             </button>
-            <span className="crumb">
-              SETA International <ChevronRight />
-              {tr(pages[page][0])}
-            </span>
+            <span className="crumb">{tr(pages[page][0])}</span>
             <LanguagePicker />
             {!live && (
               <button
@@ -1797,7 +1788,7 @@ function CandidateRows(d) {
         {columns && (
           <Modal title="Table columns" close={() => B(false)}>
             <p>
-              {tr('Candidate, position and stage stay visible. Choices are saved for')} {tr(d.role)}
+              {tr('The Candidate, Position and Stage columns always stay visible. Other column settings are saved for')} {tr(d.role)}
               .
             </p>
             <label className="row">
@@ -2747,7 +2738,7 @@ function Panel(d) {
         'Add candidate',
         <p>
           {tr(
-            'No unrestricted openings. Use the approved shortlist or ask TA to change the source.',
+            'No openings remain for new candidates. Use the approved shortlist or ask TA to change the source.',
           )}
         </p>,
       );

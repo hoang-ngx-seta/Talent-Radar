@@ -1,3 +1,5 @@
+@import "./brand.css";
+
 @font-face {
   font-family: Geist;
   src: url("./fonts/latin-400.woff2");
@@ -25,7 +27,7 @@
 * {
   box-sizing: border-box;
 }
-/* Navy Slate+ */
+/* Workforce interface colors */
 :root {
   --canvas: #f7f8fa;
   --surface: #ffffff;
@@ -38,17 +40,17 @@
   --control: #d8dee6;
   --soft: #f1f3f5;
   --selected: #edf2f8;
-  --primary: #253b59;
-  --accent: #3659a7;
-  --accent-active: #294887;
-  --nav-active: #e8eefc;
+  --primary: var(--humora-navy);
+  --accent: var(--humora-blue);
+  --accent-active: var(--humora-violet);
+  --nav-active: var(--humora-tint);
   --calendar: #e3e8ff;
   --calendar-hover: #d3dcff;
-  --calendar-ink: #344280;
-  --calendar-active: #495bb5;
+  --calendar-ink: var(--humora-blue);
+  --calendar-active: var(--humora-link);
   --offer: #6941a5;
   --offer-soft: #f0e9ff;
-  --accent-ink: #293f60;
+  --accent-ink: var(--humora-blue);
   --accent-soft: var(--selected);
   --accent-hover: #dce6f3;
   --success: #146c50;
@@ -59,7 +61,7 @@
   --warning-soft: #fff1d6;
   --error: #b04444;
   --error-soft: #fcf0f0;
-  --allocated: #385789;
+  --allocated: var(--humora-blue);
   --available: #82c9be;
   --shortfall: #eee9fc;
   --shortfall-line: #baa9df;
@@ -85,8 +87,7 @@ b {
 h1,
 h2,
 h3,
-.person strong,
-.brand {
+.person strong {
   color: var(--ink);
 }
 h1 {
@@ -141,7 +142,6 @@ button,
 .chips,
 .pagehead,
 .profile,
-.brand,
 .tools,
 .result,
 .crumb,
@@ -224,21 +224,8 @@ aside {
   z-index: 3;
 }
 .brand {
-  height: 70px;
-  padding: 0 21px;
-  font-weight: 700;
-  font-size: 19px;
-  letter-spacing: -0.03em;
-  gap: 7px;
-}
-.brand span {
-  font-weight: 400;
-  font-size: 15px;
-  color: var(--secondary);
-}
-.brand svg {
-  width: 28px;
-  margin-right: 3px;
+  flex: 0 0 70px;
+  padding-inline: 20px;
 }
 nav {
   flex: 1;
@@ -997,10 +984,6 @@ textarea {
 
 :lang(vi) body {
   font-family: system-ui, sans-serif;
-}
-.brand svg {
-  height: 30px;
-  width: 30px;
 }
 aside {
   border-right: 1px solid var(--line);

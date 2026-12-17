@@ -78,7 +78,7 @@ it('blocks a removed permission on a direct link and in navigation', () => {
   const view = load(db, '/candidates?lang=en&modal=candidate&id=c0&role=recruiter');
   expect(view.container.querySelector('aside').textContent).not.toContain('Candidates');
   expect(view.container.querySelector('dialog')?.textContent || '').not.toContain('Alex Le');
-  expect(document.title).toBe('Overview | SETA');
+  expect(document.title).toBe('Overview | HUMORA');
 });
 it('creates and edits a role, assigns two roles to a user and records access history', async () => {
   const view = load(seed(), '/settings?lang=en&role=super_admin');
@@ -159,7 +159,7 @@ it('denies an unknown or disabled role and never grants mobility as a side effec
   for (const id of ['u', 'r1', 'missing']) {
     const view = load(db, `/mobility?lang=en&role=${id}`);
     expect(view.container.querySelector('aside').textContent).not.toContain('Internal mobility');
-    expect(document.title).toBe('Overview | SETA');
+    expect(document.title).toBe('Overview | HUMORA');
     if (id !== 'r1') expect(view.container.textContent).toContain('No access');
     view.unmount();
   }

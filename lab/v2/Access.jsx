@@ -72,7 +72,7 @@ function UserEditor({ db, user, list, save, close }) {
         </div>
       </fieldset>
       <small>
-        {tr('Roles combine their permissions. The scope below applies to all selected roles.')}
+        {tr('Users get the permissions of every selected role. All selected roles share the same data scope.')}
       </small>
       <div className="workpair">
         <label>

@@ -177,8 +177,8 @@ function Detail({ d, detail, close }) {
       <Grid
         sheet={sheet}
         note={t(
-          'Mã BI là hồ sơ lịch sử mô phỏng. Chọn tên ứng viên để mở hồ sơ hiện tại.',
-          'BI codes are simulated archive records. Select a candidate name for the current file.',
+          'Hồ sơ cũ có mã BI là dữ liệu mô phỏng. Chọn tên ứng viên để mở hồ sơ hiện tại.',
+          'Archived records with BI codes are simulated. Select a candidate’s name to open their current application.',
         )}
         select={(i) => {
           const c = rows[i];
@@ -830,7 +830,7 @@ function Hiring({ d, benchmark }) {
           </p>
           <small>
             {t(
-              'Tính cả người điều chuyển và ứng viên đã chốt tuyển, kể cả khi chưa đến ngày đi làm.',
+              'Số liệu bao gồm nhân sự điều chuyển và ứng viên đã đồng ý nhận việc, dù chưa đến ngày bắt đầu.',
               'Includes internal transfers and confirmed hires, even before their start date.',
             )}
           </small>
@@ -936,12 +936,12 @@ function Hiring({ d, benchmark }) {
         note={
           (money && demo
             ? t(
-                'Ký hiệu ≈ dùng trần lương cộng 20% chi phí. ',
+                'Các khoản có dấu ≈ được ước tính bằng mức lương tối đa cộng thêm 20% chi phí. ',
                 '≈ uses the salary ceiling plus 20% overhead. ',
               )
             : '') +
           t(
-            'Dự báo chỉ tính ứng viên đang xử lý. Chọn tên vị trí để xem yêu cầu.',
+            'Dự báo chỉ tính hồ sơ đang xét tuyển. Chọn tên vị trí để xem yêu cầu.',
             'Forecast based on active applications. Select a position to review its details.',
           )
         }
@@ -949,7 +949,7 @@ function Hiring({ d, benchmark }) {
         <div className="biRisk">
           {money && (
             <p>
-              {t('Doanh thu rủi ro USD/tháng', 'At risk USD/mo')}{' '}
+              {t('Doanh thu có nguy cơ mất (USD/tháng)', 'At risk USD/mo')}{' '}
               <b>
                 {priced.length
                   ? sum(priced, (r) => r.need * r.j.monthly).toLocaleString()
@@ -963,11 +963,16 @@ function Hiring({ d, benchmark }) {
             <p>
               {t('Có ', '')}
               {risks.length}
-              {t(' vị trí có xác suất đáp ứng dưới 50%. ', ' roles below 50% probability. ')}
+              {t(
+                ' vị trí có xác suất bố trí đủ người dưới 50%. ',
+                risks.length === 1
+                  ? ' position has less than a 50% chance of being filled. '
+                  : ' positions have less than a 50% chance of being filled. ',
+              )}
               {money &&
                 t(
-                  'Doanh thu rủi ro chỉ tính các vị trí này đã có giá bán. ',
-                  'Exposure includes only these roles with a known rate. ',
+                  'Doanh thu có nguy cơ mất chỉ tính trên các vị trí đã có giá bán trong nhóm này. ',
+                  'Revenue at risk includes only positions in this group with a known rate. ',
                 )}
               {risks.slice(0, 3).map(({ j }) => (
                 <button key={j.id} onClick={() => openJobAt(j)}>
@@ -1186,7 +1191,7 @@ function Hiring({ d, benchmark }) {
           <h2>{funnelSheet[0]}</h2>
           <p>
             {t(
-              'Theo tháng nộp CV. Thanh và tỷ lệ đều so với vòng trước.',
+              'Hồ sơ được nhóm theo tháng nộp CV. Độ dài mỗi thanh và tỷ lệ phần trăm đều tính theo số hồ sơ ở vòng trước.',
               'Grouped by application month. Bars and percentages compare with the previous stage.',
             )}
           </p>
@@ -1232,7 +1237,7 @@ function Hiring({ d, benchmark }) {
           sheet={sourceSheet}
           select={(i) => show([sourceSheet[2][i][0], sources[i][1]])}
           note={t(
-            'Theo tháng nộp CV. Phí agency đã nằm trong tổng chi phí nguồn.',
+            'Hồ sơ được nhóm theo tháng nộp CV. Tổng chi phí tìm ứng viên đã bao gồm phí dịch vụ tuyển dụng.',
             'By application month. Agency fees are included in source spend.',
           )}
         />

@@ -76,7 +76,7 @@ export function Rules({ d }) {
             defaultValue={rules.taSubmit || 48}
           />
         </div>
-        <small>{tr('Both start on receipt. Mon–Fri, 08–12 and 13–17 (Vietnam).')}</small>
+        <small>{tr('Both deadlines run from receipt. Count only working hours in Vietnam, Monday to Friday from 08:00 to 12:00 and 13:00 to 17:00.')}</small>
         <fieldset className="intake">
           <legend>{tr('Recruitment alerts')}</legend>
           <div className="workpair">

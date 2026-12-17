@@ -172,7 +172,7 @@ dialog .reviewSplit {
 .reviewRows button[aria-current='true'],
 .reviewMode button[aria-pressed='true'] {
   background: #e9effc;
-  color: #234eaa;
+  color: var(--humora-link);
 }
 .reviewRows button span {
   display: flex;
@@ -374,7 +374,7 @@ dialog .reviewSplit {
   white-space: nowrap;
 }
 .requestDialog .requestWorkspace .reviewShortcuts button:hover {
-  color: #234eaa;
+  color: var(--humora-link);
   text-decoration: underline;
   text-underline-offset: 4px;
 }

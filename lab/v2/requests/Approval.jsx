@@ -90,7 +90,7 @@ export function Alignment({ j, db, staff, pool, f, draft, cpo, t, l, flags }) {
       </div>
       <small>
         {t(
-          'USD mỗi người mỗi tháng. Ứng viên Talent Pool vẫn cần xác nhận nhận việc.',
+          'Đơn vị tính là USD/người/tháng. Ứng viên trong Talent Pool vẫn cần đồng ý với đề nghị tuyển dụng.',
           'USD per person per month. Talent Pool candidates still need to accept an offer.',
         )}
       </small>
@@ -153,8 +153,8 @@ export function Outlook({ f, draft, t, l, cpo, patch, db }) {
       {f.internal > 0 && f.outside > 0 && !draft.internalCost && (
         <p>
           {t(
-            'Chưa có chi phí nội bộ riêng. Tạm tính theo chi phí người mới.',
-            'Internal cost is estimated at the new hire cost until specified.',
+            'Chưa có chi phí riêng cho nhân sự nội bộ nên tạm tính theo chi phí của một nhân viên mới.',
+            'Until you enter a separate cost for internal staff, the estimate uses the cost per new hire.',
           )}
         </p>
       )}
@@ -223,7 +223,7 @@ export function Outlook({ f, draft, t, l, cpo, patch, db }) {
       {x.breakEven != null && (
         <small>
           {t(
-            'Giá bán mỗi người mỗi tháng tính phí, dựa trên chi phí cả kỳ.',
+            'Giá bán dựa trên chi phí cả kỳ, quy đổi theo từng người và từng tháng tính phí.',
             'Per person per billed month, based on full-term cost.',
           )}
         </small>

@@ -447,7 +447,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
       )}
       <small>
         {t(
-          'Chọn số vị trí để xem chi tiết. Duyệt một phương án sẽ đóng các lựa chọn khác.',
+          'Chọn số vị trí để xem chi tiết từng phương án. Khi bạn duyệt một phương án, hệ thống sẽ đóng các phương án còn lại.',
           'Select a seat count for details. Approving one plan closes the other options.',
         )}
       </small>

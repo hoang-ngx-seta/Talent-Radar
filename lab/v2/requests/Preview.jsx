@@ -5,7 +5,7 @@ import originalCSS from '../style.css?inline';
 import recruitingCSS from '../recruiting.css?inline';
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { RotateCcw, Layers } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { RequestForm } from '../Intake.jsx';
 import { Review } from '../Review.jsx';
 import { policyFor } from '../access.js';
@@ -221,7 +221,8 @@ export function Preview() {
     <div className="app">
       <header>
         <strong>
-          <Layers size={20} /> {t('Yêu cầu tuyển dụng', 'Staffing request')}
+          <span className="humora-wordmark"><span>HUMORA</span></span>
+          <span className="requestTitle">{t('Yêu cầu tuyển dụng', 'Staffing request')}</span>
         </strong>
         <nav>
           {roles.map((r, n) => (
