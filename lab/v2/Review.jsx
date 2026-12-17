@@ -77,7 +77,11 @@ export function Rules({ d }) {
         </div>
         <details className="metricHelp">
           <summary>{tr('Working hours')}</summary>
-          <p>{tr('Both deadlines run from receipt. Count only working hours in Vietnam, Monday to Friday from 08:00 to 12:00 and 13:00 to 17:00.')}</p>
+          <p>
+            {tr(
+              'Both deadlines run from receipt. Count only working hours in Vietnam, Monday to Friday from 08:00 to 12:00 and 13:00 to 17:00.',
+            )}
+          </p>
         </details>
         <fieldset className="intake">
           <legend>{tr('Recruitment alerts')}</legend>
@@ -192,20 +196,6 @@ export function Review({ d, j }) {
     );
   return (
     <section className="flow review">
-      <dl className="jobFacts">
-        <div>
-          <dt>{tr('Demand type')}</dt>
-          <dd>{tr(j.demandType)}</dd>
-        </div>
-        <div>
-          <dt>{tr('Requested by')}</dt>
-          <dd>{tr(j.requesterName || j.requestedBy)}</dd>
-        </div>
-        <div>
-          <dt>{tr('Current step')}</dt>
-          <dd>{tr(j.gate)}</dd>
-        </div>
-      </dl>
       {j.submittedBy && (
         <p>
           {tr('Prepared by')} <b>{j.submittedName}</b>{' '}
@@ -328,46 +318,42 @@ export function Review({ d, j }) {
           <strong>
             {tr('External hires needed')} {external - ids.length}
           </strong>
-          {external > 0 && (
+          <label>
+            {tr('Recruiter')}
+            <select required name="owner" defaultValue={j.selected ? j.owner : ''}>
+              <option value="">{tr('Choose a recruiter.')}</option>
+              {recruiters.map((x) => (
+                <option key={x} value={x}>
+                  {x} (
+                  {
+                    d.jobs.filter((y) => y.owner === x && y.gate === 'Approved' && y.filled < y.qty)
+                      .length
+                  }{' '}
+                  {tr('open positions')})
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="workpair">
+            <Field
+              name="low"
+              label="Minimum monthly salary (USD)"
+              type="number"
+              min={1}
+              {...value('low')}
+            />
+            <Field
+              name="high"
+              label="Maximum monthly salary (USD)"
+              type="number"
+              min={1}
+              {...value('high')}
+            />
+          </div>
+          {external > 0 && verdict && (
             <>
-              <label>
-                {tr('Recruiter')}
-                <select required name="owner" defaultValue={j.selected ? j.owner : ''}>
-                  <option value="">{tr('Choose a recruiter.')}</option>
-                  {recruiters.map((x) => (
-                    <option key={x} value={x}>
-                      {x} (
-                      {
-                        d.jobs.filter(
-                          (y) => y.owner === x && y.gate === 'Approved' && y.filled < y.qty,
-                        ).length
-                      }{' '}{tr('open positions')})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="workpair">
-                <Field
-                  name="low"
-                  label="Minimum monthly salary (USD)"
-                  type="number"
-                  min={1}
-                  {...value('low')}
-                />
-                <Field
-                  name="high"
-                  label="Maximum monthly salary (USD)"
-                  type="number"
-                  min={1}
-                  {...value('high')}
-                />
-              </div>
-              {verdict && (
-                <>
-                  <strong role="status">{tr(verdict)}</strong>
-                  <small>{tr('Estimate includes employer costs. CPO verifies the total.')}</small>
-                </>
-              )}
+              <strong role="status">{tr(verdict)}</strong>
+              <small>{tr('Estimate includes employer costs. CPO verifies the total.')}</small>
             </>
           )}
           <Field
@@ -559,32 +545,6 @@ export function Review({ d, j }) {
             </small>
             <Field name="reason" label="Reason" />
           </Action>
-        </details>
-      )}
-      {j.history?.length > 0 && (
-        <details>
-          <summary>{tr('Approval history')}</summary>
-          {j.history.map((entry) => (
-            <p key={entry.time}>
-              {entry.actor ? entry.actor + ' / ' : ''}
-              {entry.amendment && tr('Request changes') + ' / '}
-              {tr(entry.role)} → {tr(entry.gate)}{' '}
-              <small>
-                {new Date(entry.time).toLocaleString(locale, {
-                  dateStyle: 'short',
-                  timeStyle: 'short',
-                })}
-              </small>
-              {tr(entry.reason)}
-              {entry.changes?.map((x) => (
-                <small key={x.key} style={{ display: 'block' }}>
-                  {tr(x.key)}{' '}
-                  {Array.isArray(x.from) ? x.from.join(', ') : tr(String(x.from ?? '—'))} →{' '}
-                  {Array.isArray(x.to) ? x.to.join(', ') : tr(String(x.to ?? '—'))}
-                </small>
-              ))}
-            </p>
-          ))}
         </details>
       )}
     </section>

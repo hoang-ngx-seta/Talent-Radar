@@ -7,7 +7,7 @@ import { choices, regions, managers, jdLabels } from '../Intake.jsx';
 import { initialValues, saveIntake } from './submission.js';
 import { UploadJD } from './IntakePanel.jsx';
 import { Shortlist, profiles } from './Shortlist.jsx';
-import { grades, term } from './matching.js';
+import { grades, term, MD_PER_MM } from './matching.js';
 import './builder.css';
 const uid = () => crypto.randomUUID();
 const projectDefaults = ['client', 'am', 'projectStart', 'projectEnd', 'hmId'];
@@ -104,8 +104,8 @@ function dates(v) {
   return {
     billingStart,
     billingEnd,
-    months: term(billingStart, billingEnd) || v.months || '',
-    allocationMonths: term(v.due, v.endDate) || '',
+    months: term(billingStart, billingEnd) ?? (v.months || ''),
+    allocationMonths: term(v.due, v.endDate) ?? '',
   };
 }
 function ids(v) {
@@ -113,6 +113,24 @@ function ids(v) {
 }
 function fieldError(tab, message) {
   return Object.assign(new Error(message), { tab });
+}
+function validateDates(v, t) {
+  const x = { ...v, ...dates(v), daysPerMonth: MD_PER_MM, matchingVersion: 2 };
+  const timeline = [x.due, x.billingStart, x.billingEnd, x.endDate].filter(Boolean);
+  if (timeline.some((s, i) => i && s < timeline[i - 1]))
+    throw fieldError(
+      1,
+      t(
+        'Ngày bắt đầu và kết thúc tính phí phải nằm trong khoảng phân bổ đó.',
+        'Billing dates must fall within the assignment period.',
+      ),
+    );
+  if (x.allocationMonths === 0 || (x.client !== 'N/A' && x.months === 0 && x.billingEnd))
+    throw fieldError(
+      1,
+      t('Khoảng thời gian phải có ngày làm việc.', 'Include at least one working day.'),
+    );
+  return x;
 }
 function prepare(d, v, t) {
   if (v.pending)
@@ -152,24 +170,8 @@ function prepare(d, v, t) {
         'Check title, skills, headcount, location, project and start date.',
       ),
     );
-  const x = { ...v, ...dates(v), matchingVersion: 2 };
+  const x = validateDates(v, t);
   delete x.matchesConfirmed;
-  const timeline = [
-    x.projectStart,
-    x.due,
-    x.billingStart,
-    x.billingEnd,
-    x.endDate,
-    x.projectEnd,
-  ].filter(Boolean);
-  if (timeline.some((s, i) => i && s < timeline[i - 1]))
-    throw fieldError(
-      1,
-      t(
-        'Chỉ phân bổ nhân sự trong thời gian dự án diễn ra. Ngày bắt đầu và kết thúc tính phí phải nằm trong khoảng phân bổ đó.',
-        'Billing dates must fall within the assignment period. Check that the assignment also falls within the project dates.',
-      ),
-    );
   if (x.client === 'N/A') {
     x.billingStart = '';
     x.billingEnd = '';
@@ -181,12 +183,7 @@ function prepare(d, v, t) {
     );
   if (x.kind === 'backfill' && !x.vacancy?.trim())
     throw fieldError(0, t('Nhập mã vị trí cần thay thế.', 'Enter the vacancy ID.'));
-  if (
-    x.inputRate &&
-    (+x.inputRate <= 0 ||
-      (x.currency === 'VND' && !(+x.fx > 0)) ||
-      (x.unit === 'Day' && !(+x.daysPerMonth >= 1 && +x.daysPerMonth <= 31)))
-  )
+  if (x.inputRate && (+x.inputRate <= 0 || (x.currency === 'VND' && !(+x.fx > 0))))
     throw fieldError(1, 'Check the budget.');
   if (!v.matchesConfirmed && (ids(v).length || v.external))
     throw fieldError(2, t('Lưu nháp để kiểm tra lại đề xuất.', 'Save draft to review selections.'));
@@ -326,7 +323,47 @@ export function Builder({ d, original }) {
     )
       persist(rows);
   }, [rows, active]);
+  function canNavigate(target) {
+    for (let step = 0; step < target && target > tab; step++) {
+      const invalid = Array.from(
+        form.current.querySelector('#part-' + step).querySelectorAll('input,select,textarea'),
+      ).find((el) => el.willValidate && !el.validity.valid);
+      if (invalid) {
+        showTab(step);
+        invalid.focus();
+        invalid.reportValidity?.();
+        fail(
+          t(
+            'Kiểm tra các trường bắt buộc và giá trị đã nhập.',
+            'Check required fields and values.',
+          ),
+        );
+        return;
+      }
+      if (step === 0 && (!v.title.trim() || !split(v.skills).length || v.pending)) {
+        showTab(step);
+        fail(
+          t(
+            'Hoàn tất tên vị trí, kỹ năng và xử lý tệp JD trước khi tiếp tục.',
+            'Complete the title and skills and resolve any pending JD first.',
+          ),
+        );
+        return;
+      }
+      if (step === 1) {
+        try {
+          validateDates(v, t);
+        } catch (err) {
+          showTab(step);
+          fail(err.message);
+          return false;
+        }
+      }
+    }
+    return true;
+  }
   function confirmPosition(advance) {
+    if (advance && !canNavigate(tab + 1)) return;
     const next = rows.map((row, i) =>
       i === active
         ? { ...row, matchesConfirmed: !row.pending && split(row.skills).length > 0 }
@@ -397,8 +434,8 @@ export function Builder({ d, original }) {
     if (!copy)
       Object.assign(next, {
         city: v.city,
-        due: v.projectStart && v.projectStart >= date() ? v.projectStart : v.due,
-        endDate: v.projectEnd,
+        due: v.due,
+        endDate: v.endDate,
       });
     modify([...rows, next]);
     switchTo(rows.length);
@@ -495,7 +532,7 @@ export function Builder({ d, original }) {
     open = Math.max(0, +v.qty - selected),
     review = list.some((r) => !r.ready && ids(v).includes(r.key));
   const period = dates(v);
-  const revenue = +v.inputRate * (v.unit === 'Day' ? +v.daysPerMonth : 1) * +v.qty * period.months;
+  const revenue = +v.inputRate * (v.unit === 'Day' ? MD_PER_MM : 1) * +v.qty * period.months;
   const skills = split(v.skills),
     bonus = split(v.bonus || '').filter((s) => !skills.includes(s));
   const catalog = [
@@ -555,7 +592,7 @@ export function Builder({ d, original }) {
             aria-selected={tab === i}
             aria-controls={'part-' + i}
             tabIndex={i === tab ? 0 : -1}
-            onClick={() => showTab(i)}
+            onClick={() => canNavigate(i) && showTab(i)}
             onKeyDown={(e) => {
               if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) {
                 e.preventDefault();
@@ -565,6 +602,7 @@ export function Builder({ d, original }) {
                     : e.key === 'End'
                       ? 2
                       : (i + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+                if (!canNavigate(n)) return;
                 showTab(n);
                 form.current.querySelector('#part-tab-' + n).focus();
               }
@@ -869,23 +907,34 @@ export function Builder({ d, original }) {
             </div>
             <div className="jdDates">
               {[
-                [t('Dự án', 'Project'), 'projectStart', 'projectEnd'],
-                [t('Phân bổ nhân sự', 'Allocation'), 'due', 'endDate'],
+                ['Allocation', 'due', 'endDate'],
                 [t('Tính phí khách hàng', 'Billing'), 'billingStart', 'billingEnd'],
               ]
                 .filter(([, a]) => a === 'due' || v.client !== 'N/A')
                 .map(([label, a, b]) => (
                   <div key={a}>
-                    <strong>{label}</strong>
+                    <strong>
+                      {label}
+                      {(a === 'due' ? period.allocationMonths : period.months) > 0 && (
+                        <output style={{ float: 'right' }}>
+                          {Math.round(
+                            (a === 'due' ? period.allocationMonths : period.months) * MD_PER_MM,
+                          )}{' '}
+                          MD
+                        </output>
+                      )}
+                    </strong>
                     {field(a, t('Bắt đầu', 'Start'), 'date', {
                       'aria-label': label + ' / ' + t('Bắt đầu', 'Start'),
                       required: a === 'due',
                       min: a === 'due' ? date() : a === 'billingStart' ? v.due : undefined,
+                      max: a === 'billingStart' ? v.endDate || undefined : undefined,
                       value: a === 'billingStart' ? period.billingStart : v[a] || '',
                     })}
                     {field(b, t('Kết thúc', 'End'), 'date', {
                       'aria-label': label + ' / ' + t('Kết thúc', 'End'),
                       min: v[a] || v.due,
+                      max: b === 'billingEnd' ? v.endDate || undefined : undefined,
                       value: b === 'billingEnd' ? period.billingEnd || '' : v[b] || '',
                     })}
                   </div>
@@ -907,12 +956,7 @@ export function Builder({ d, original }) {
                 {field('unit', t('Đơn vị', 'Unit'), ['Month', 'Day'])}
                 {v.currency === 'VND' &&
                   field('fx', 'VND / USD', 'number', { min: 1, required: !!v.inputRate })}
-                {v.unit === 'Day' &&
-                  field('daysPerMonth', t('Ngày làm việc mỗi tháng', 'Days per month'), 'number', {
-                    min: 1,
-                    max: 31,
-                    required: true,
-                  })}
+
                 {field('months', t('Số tháng tính phí', 'Billable months'), 'number', {
                   min: 0,
                   step: 'any',

@@ -1,0 +1,565 @@
+.hmOverview,
+.hmDialog {
+  font-variant-numeric: tabular-nums;
+  --hm-blue: #3856d6;
+  --hm-green: #16816d;
+}
+.hmOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  container-type: inline-size;
+}
+.hmOverview .panel {
+  padding: 20px 22px;
+  overflow: visible;
+}
+.hmOverview .hmTabs button {
+  background: transparent;
+}
+.hmOverview .hmTabs button:hover {
+  color: var(--accent);
+}
+.hmOverview h2,
+.hmDialog h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.hmOverview h2 > span:not(.hmHint) {
+  color: var(--muted);
+  margin-left: 5px;
+}
+.hmHead,
+.hmFlex,
+.hmSwitch,
+.hmTabs,
+.hmRow,
+.hmLegend,
+.hmLegend span,
+.hmLink,
+.hmSources,
+.hmEmpty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hmHead,
+.hmFlex,
+.hmLegend,
+.hmSources {
+  flex-wrap: wrap;
+}
+.hmHead {
+  justify-content: space-between;
+  gap: 12px;
+}
+.hmToolbar {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.hmTabs {
+  gap: 20px;
+}
+.hmOverview button,
+.hmDialog button {
+  border: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--secondary);
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  height: auto;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.hmOverview button:hover,
+.hmDialog button:hover,
+.hmOverview .hmLink {
+  color: var(--accent);
+}
+.hmTabs button {
+  padding: 8px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 0;
+}
+.hmTabs button[aria-pressed='true'] {
+  color: var(--accent);
+  box-shadow: 0 2px var(--accent);
+}
+.hmOverview select,
+.hmOverview input {
+  font-size: 13px;
+  height: 34px;
+  width: auto;
+  max-width: 190px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--control);
+}
+.hmOverview input {
+  width: 145px;
+}
+.hmOverview .hmSources button:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.hmSwitch {
+  padding: 3px;
+  background: #f0f2f6;
+  border-radius: 8px;
+  gap: 2px;
+}
+.hmSwitch button {
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.hmSwitch button[aria-pressed='true'] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #23335a20;
+}
+.hmColumns,
+.hmInsights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(270px, 1fr);
+  gap: 18px;
+}
+.hmInsights {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hmStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  margin: 22px 0;
+}
+.hmStats > div {
+  display: grid;
+  gap: 4px;
+}
+.hmStats > div > span {
+  color: var(--small-text);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.hmStats strong {
+  font-size: 25px;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.hmHint {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  color: var(--muted);
+  cursor: help;
+}
+.hmHint span,
+.hmHover {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 6px);
+  width: 190px;
+  background: #202b43;
+  color: white;
+  border-radius: 7px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  letter-spacing: normal;
+  pointer-events: none;
+}
+.hmHint span {
+  right: -24px;
+}
+.hmHint:hover span,
+.hmHint:focus span,
+.hmBin:hover .hmHover,
+.hmBin:focus-visible .hmHover {
+  display: block;
+}
+.hmStats > div:first-child .hmHint span {
+  left: -50px;
+}
+.hmLegend {
+  gap: 8px 16px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.hmLegend span {
+  gap: 6px;
+}
+.hmLegend i {
+  height: 9px;
+  width: 9px;
+  border-radius: 2px;
+}
+.hmColor0 {
+  background: var(--hm-blue);
+}
+.hmColor1 {
+  background: #25a38a;
+}
+.hmColor2 {
+  background: #67738e;
+}
+.hmColor3 {
+  background: repeating-linear-gradient(135deg, #c2cbe0 0 3px, #e6ebf3 3px 6px);
+}
+.hmPlot {
+  height: 158px;
+  display: flex;
+  position: relative;
+  margin: 30px 0 30px 32px;
+}
+.hmGrid {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+}
+.hmGrid span {
+  position: absolute;
+  right: calc(100% + 7px);
+  font-size: 11px;
+  transform: translateY(-50%);
+}
+.hmPlot .hmBin {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4%;
+  border-radius: 0;
+}
+.hmPlot .hmBin:hover,
+.hmPlot .hmBin:focus-visible {
+  background: #4357d00a;
+}
+.hmBin[data-future='true'] {
+  background: #f4f6fb99;
+}
+.hmMissing {
+  position: absolute;
+  bottom: 6px;
+  left: 12%;
+  font-size: 11px;
+  color: var(--muted);
+}
+.hmBin > i,
+.hmStack {
+  width: 29%;
+  max-width: 27px;
+  position: relative;
+}
+.hmBin > i,
+.hmStack i:last-child {
+  border-radius: 4px 4px 0 0;
+}
+.hmStack {
+  display: flex;
+  flex-direction: column-reverse;
+  height: 100%;
+}
+.hmBin > i b {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--secondary);
+  font-weight: 500;
+}
+.hmBin .hmTick {
+  position: absolute;
+  top: calc(100% + 9px);
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-weight: 400;
+}
+.hmBin[data-now='true'] .hmTick {
+  color: var(--accent);
+  font-weight: 600;
+}
+.hmHover {
+  bottom: 60%;
+  width: 176px;
+}
+.hmHover span {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.hmTasks {
+  display: flex;
+  flex-direction: column;
+  max-height: 420px;
+  overflow: auto !important;
+}
+.hmOverview .hmRow,
+.hmDialog .hmRow {
+  width: 100%;
+  padding: 15px 0;
+  justify-content: flex-start;
+  gap: 14px;
+  text-align: left;
+  flex-wrap: wrap;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+.hmRow:last-child {
+  border-bottom: 0;
+}
+.hmRow b {
+  font-weight: 550;
+}
+.hmRow small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.hmRow span {
+  color: var(--small-text);
+}
+.hmRow span:first-of-type {
+  margin-left: auto;
+}
+.hmEmpty {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 22px;
+}
+.hmEmpty svg {
+  color: var(--hm-green);
+}
+.hmScroll {
+  overflow: auto;
+  margin-top: 16px;
+}
+.hmOverview table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: auto;
+  font-size: 13px;
+}
+.hmOverview :is(td, th) {
+  padding: 13px 9px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+  color: var(--secondary);
+  font-size: 13px;
+}
+.hmOverview thead th {
+  background: #f6f8fb;
+  color: var(--small-text);
+  font-size: 12px;
+  font-weight: 550;
+}
+.hmOverview tr:last-child td,
+.hmOverview tr:last-child th[scope='row'] {
+  border-bottom: 0;
+}
+.hmOverview tbody tr:hover {
+  background: #f8faff;
+}
+.hmOverview td .hmFlex {
+  flex-wrap: nowrap;
+}
+.hmOverview :is(td, th):nth-child(n + 4):nth-child(-n + 8),
+.hmMatrix :is(th, td):not(:first-child) {
+  text-align: center;
+}
+.hmOverview .hmBar {
+  display: inline-grid;
+  gap: 5px;
+  min-width: 58px;
+}
+.hmBar i {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--hm-green) var(--pct), #e9edf4 var(--pct));
+}
+.hmStatus {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--progress);
+  background: var(--progress-soft);
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+.hmStatus.risk {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+.hmStatus.late {
+  color: var(--error);
+  background: var(--error-soft);
+}
+.hmStatus.done {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.hmStatus.pending {
+  color: var(--secondary);
+  background: var(--soft);
+}
+.hmSources {
+  gap: 22px;
+  background: #f8faff;
+  padding: 12px;
+}
+.hmSources b {
+  margin-left: 6px;
+}
+.hmMatrix td {
+  padding: 4px;
+  min-width: 50px;
+}
+.hmMatrix .hmCell {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  background: var(--soft);
+}
+.hmCell[data-shade='1'] {
+  background: #edf2ff;
+}
+.hmCell[data-shade='2'] {
+  background: #cedaff;
+}
+.hmCell[data-shade='3'] {
+  background: #96afff;
+  color: #102353;
+}
+.hmCell[data-shade='4'] {
+  background: #3657c7;
+  color: white;
+}
+.hmMatrix .hmCell:hover {
+  background: #152e84;
+  color: white;
+}
+dialog.hmDialog {
+  margin: auto;
+  padding: 22px;
+  width: min(460px, 92vw);
+  max-height: 80dvh;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: auto;
+}
+.hmDialog::backdrop {
+  background: #11203e44;
+}
+.hmDialog h3 {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 18px 0 4px;
+}
+.hmDialog button:disabled {
+  opacity: 1;
+}
+@container (max-width:900px) {
+  .hmColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hmOverview .panel {
+    padding: 16px;
+  }
+  .hmOverview .hmScroll {
+    margin-inline: -8px;
+  }
+}
+@container (max-width:650px) {
+  .hmInsights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hmOverview .panel {
+    padding: 14px;
+  }
+  .hmStats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .hmToolbar .hmFlex {
+    width: 100%;
+  }
+  .hmToolbar select:first-child {
+    max-width: 135px;
+  }
+  .hmStats strong {
+    font-size: 22px;
+  }
+  .hmStats > div:nth-child(odd) .hmHint span {
+    left: -65px;
+  }
+  .hmPlot {
+    height: 136px;
+    margin-left: 22px;
+  }
+  .hmBin .hmTick {
+    font-size: 10px;
+  }
+  .hmBin .hmTick[data-skip='true'] {
+    visibility: hidden;
+  }
+  .hmBin:last-child .hmTick {
+    visibility: visible;
+    right: 0;
+  }
+  .hmBin:first-of-type .hmTick {
+    left: -5px;
+  }
+  .hmBin .hmHover {
+    width: 148px;
+  }
+  .hmBin > i b {
+    display: none;
+  }
+  .hmOverview .hmRow {
+    gap: 7px;
+  }
+  .hmOverview .hmRow span {
+    font-size: 12px;
+  }
+  .hmScroll tr > :first-child {
+    position: sticky;
+    left: 0;
+    background: white;
+    z-index: 1;
+    max-width: 155px;
+    white-space: normal;
+  }
+  .hmScroll td .hmLink {
+    white-space: normal;
+    text-align: left;
+  }
+}

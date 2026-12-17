@@ -41,10 +41,12 @@ export function roster(db, j) {
   };
   return [
     ...new Set([
-      'Linh Pham',
-      ...(directory.some((u) => u.name === 'Mai Tran') ? [] : ['Mai Tran']),
-      'TA Manager',
-      ...directory.filter(allowed).map((u) => u.name),
+      ...['Linh Pham', 'Mai Tran', 'TA Manager'].filter(
+        (name) => !directory.some((u) => u.name === name),
+      ),
+      ...directory.filter(allowed).filter((u) =>
+        !directory.some((other) => other.name === u.name && other.disabled),
+      ).map((u) => u.name),
     ]),
   ];
 }

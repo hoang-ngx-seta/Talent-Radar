@@ -1,3 +1,4 @@
+import { price, limits } from './approvalFinance.js';
 import { transfers } from './ta.js';
 import { roster } from './recruiting.js';
 import { ranked, different, historyEntry } from './evaluation.js';
@@ -68,15 +69,18 @@ export function transition(db, id, role, v) {
     if (different(j, selected, talentIds) && !v.reason?.trim()) throw Error('Reason required');
     if (v.support) throw Error('Choose another recruiter.');
     if (talentIds.length + selected.length > j.qty) throw Error('Outside funded headcount.');
-    if (external && !roster(db, j).includes(v.owner)) throw Error('Choose a recruiter.');
+    if (!roster(db, j).includes(v.owner)) throw Error('Choose a recruiter.');
     if (external && band(j, v.high, db.rules) === 'Below target' && !v.reason?.trim())
       throw Error('Reason required');
-    if (external && !(+v.low > 0 && +v.high >= +v.low && Number.isFinite(+v.high)))
+    if (!(+v.low >= 1 && +v.high >= +v.low && Number.isFinite(+v.high)))
       throw Error('Check the salary range.');
     Object.assign(update, {
       gate: 'CPO',
+      costRows: undefined,
+      targetGM: undefined,
+      overhead: undefined,
       talentIds,
-      owner: external ? v.owner : null,
+      owner: v.owner,
 
       internalCost: null,
       envelope: null,
@@ -90,8 +94,8 @@ export function transition(db, id, role, v) {
       checked: pool.map((p) => p.id),
       selected,
       benchReason: v.reason?.trim(),
-      low: external ? +v.low : null,
-      high: external ? +v.high : null,
+      low: +v.low,
+      high: +v.high,
       reason: null,
       exceptions: [],
     });
@@ -108,6 +112,21 @@ export function transition(db, id, role, v) {
         +v.funded > j.qty
       )
         throw Error('Outside funded headcount.');
+      if (v.costRows) {
+        v = { ...v, ...price(db, j, v) };
+        if (
+          !v.costRows.every(
+            (row, i) =>
+              Number.isFinite(row.cost) &&
+              row.cost > 0 &&
+              (i < j.selected.length ||
+                (Number.isFinite(row.high) &&
+                  row.high >= Number(v.approvedLow) &&
+                  row.cost >= row.high)),
+          )
+        )
+          throw Error('Check the budget.');
+      }
       Object.assign(update, proposal(j, v), { reason: null, fallback: !!v.fallback });
       const f = scenario(update);
       if (
@@ -132,7 +151,9 @@ export function transition(db, id, role, v) {
         )
       )
         throw Error('Check the budget.');
-      if ((f.margin === null || f.margin < 35 || v.escalate) && !update.cpoNote)
+      const term = limits(db, update, f);
+      const margin = v.costRows ? term.margin : f.margin;
+      if ((margin == null || margin + 1e-9 < term.targetGM || v.escalate) && !update.cpoNote)
         throw Error('Reason required');
       update.exceptions = exceptions(db, update);
     } else if (v.funded !== undefined) {
@@ -163,6 +184,7 @@ export function transition(db, id, role, v) {
   if (update.gate === 'Approved') {
     update.approvedAt = Date.now();
     const remaining = update.qty - update.funded;
+    if (update.costRows) update.costRows = update.costRows.slice(0, update.funded);
     if (!scenario(update).outside) {
       update.cost = update.internalCost || update.cost;
       update.budget = null;
@@ -225,6 +247,9 @@ export function transition(db, id, role, v) {
         approvedAt: null,
         holdUntil: null,
         sources: null,
+        costRows: undefined,
+        targetGM: undefined,
+        overhead: undefined,
         taken: [],
         closedSeats: [],
         sourceChanges: [],

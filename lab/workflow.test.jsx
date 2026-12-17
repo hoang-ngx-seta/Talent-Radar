@@ -175,5 +175,58 @@ it('toggles one item without navigating or clearing its task and follows the cor
   await click(/Review budget.*Backend Engineer/);
   expect(location.pathname).toBe('/approvals');
   expect(new URLSearchParams(location.search).get('id')).toBe('j6');
-  expect(document.querySelector('.reviewTitle h1').textContent).toBe('Backend Engineer');
+  expect(document.querySelector('.finHeader h2').textContent).toBe('Backend Engineer');
+});
+it('enforces recruiter and offer on an internal-only TAM transition independent of form validation', () => {
+  const { db, j, step } = setup();
+  j.qty = 1;
+  const data = { ...proposal, selected: [db.people.find((p) => eligible(p, j)).id] };
+  for (const changes of [
+    { owner: '' },
+    { owner: 'Unknown' },
+    { low: '' },
+    { high: '' },
+    { low: -1 },
+    { high: 100 },
+    { high: Infinity },
+    { reviewed: false },
+  ]) {
+    expect(() => step('TA Manager', { ...data, ...changes })).toThrow();
+    expect(j.gate).toBe('TA Manager');
+  }
+  step('TA Manager', data);
+  expect(j).toMatchObject({ gate: 'CPO', owner: data.owner, low: data.low, high: data.high });
+});
+
+it('rejects a disabled default recruiter at submit even with a stale form', () => {
+  const {db, j, step} = setup();
+  db.directory = [{name:proposal.owner, roles:['recruiter'], disabled:true}];
+  expect(() => step('TA Manager', proposal)).toThrow('Choose a recruiter.');
+  expect(j.gate).toBe('TA Manager');
+});
+it('routes old unreviewed positions through TAM before finance', () => {
+  const db = seed();
+  Object.assign(db.jobs[0], {workflow:false, gate:'CPO'});
+  const j = upgrade(db).jobs[0];
+  expect(j).toMatchObject({workflow:true,gate:'TA Manager'});
+  expect(() => transition(db,j.id,'CPO',budget)).toThrow();
+});
+it('resubmits a declined legacy position as a tracked TAM review', async () => {
+  const key = 'seta-workforce-sandbox-v2';
+  const db = seed();
+  Object.assign(db.jobs[0], {gate:'Declined', workflow:false, filled:0});
+  localStorage.clear();
+  localStorage.setItem(key,JSON.stringify(db));
+  history.replaceState({},'', '/positions?modal=job&id=j0&role=ta_manager&lang=en');
+  window.scrollTo=vi.fn();
+  const view = render(<App />);
+  try {
+    await userEvent.click(view.getByRole('button',{name:'Submit for review'}));
+    const j = JSON.parse(localStorage.getItem(key)).jobs[0];
+    expect(j).toMatchObject({workflow:true,gate:'TA Manager'});
+    expect(j.history.at(-1)).toMatchObject({gate:'TA Manager'});
+  } finally {
+    view.unmount();
+    localStorage.clear();
+  }
 });

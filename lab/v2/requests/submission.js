@@ -1,3 +1,5 @@
+import { roster } from '../recruiting.js';
+import { MD_PER_MM } from './matching.js';
 import { historyEntry } from '../evaluation.js';
 import { submitHM } from './IntakePanel.jsx';
 import { regions } from '../Intake.jsx';
@@ -15,6 +17,7 @@ export function initialValues(d, j) {
   const talentIds = ((revised ? j.hmTalent : j.talentIds) || j.hmTalent || [])
     .filter((id) => !ta || pool.some((p) => p.id === id))
     .slice(0, j.qty - selected.length);
+  const owner = (ta && j.taDraft ? j.taDraft.owner : j.owner) || '';
   let funded = j.funded || j.qty;
   if (j.gate === 'CEO') while (funded > 1 && j.rejectedPlans?.[funded]) funded--;
   return {
@@ -32,7 +35,7 @@ export function initialValues(d, j) {
     inputRate: j.inputRate ?? j.hmRate ?? '',
     currency: j.currency || 'USD',
     unit: j.unit || 'Month',
-    daysPerMonth: j.daysPerMonth || 22,
+    daysPerMonth: MD_PER_MM,
     am: j.am ?? managers[j.client] ?? '',
     priority: j.priority || 'Medium',
     kind: j.kind || 'new',
@@ -53,7 +56,6 @@ export function initialValues(d, j) {
     reason: j.benchReason || '',
     selected,
     talentIds,
-    owner: j.owner || '',
     low: j.low ?? '',
     high: j.high ?? '',
     funded,
@@ -72,6 +74,7 @@ export function initialValues(d, j) {
           talentIds: j.taDraft.talentIds.filter((id) => pool.some((p) => p.id === id)),
         }
       : {}),
+    owner: ta && !roster(d.db, j).includes(owner) ? '' : owner,
   };
 }
 

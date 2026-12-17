@@ -1,6 +1,6 @@
 import React from 'react';
 import { expect, it, vi } from 'vitest';
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, render, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './v2/main.jsx';
 import { seed, date, advance, withdrawHire, offerDecision, upgrade, release } from './v2/model.js';
@@ -116,7 +116,7 @@ it('repairs missing requester ids, splits the unapproved remainder and clears du
 it('estimates employer cost, normalizes daily VND and distinguishes unknown profit', () => {
   expect(
     normalizedRate({ monthly: 5000000, fx: 25000, currency: 'VND', unit: 'Day', daysPerMonth: 20 }),
-  ).toBe(4000);
+  ).toBe(4400);
   expect(band({ monthly: 4000, qty: 1 }, 2500, { overhead: 20 })).toBe('Review needed');
   expect(financials({ months: 3 }, scenario({ qty: 1, cost: 1200 })).result).toBeNull();
   expect(
@@ -238,7 +238,10 @@ it.each(['hiring_manager', 'ta_manager', 'recruiter', 'cpo', 'ceo', 'super_admin
         continue;
       }
       expect(dialog.textContent).not.toMatch(/NaN|undefined|Infinity/);
-      if (['ceo', 'cpo'].includes(role)) {
+      if(role==='cpo'){
+        fireEvent.click(within(dialog).getByRole('tab',{name:lang==='vi'?'Tài chính':'Financials'}));
+        expect(dialog.textContent).toContain(lang==='vi'?'Trần tổng chi cả kỳ':'Term cost limit');
+      }else if(role==='ceo'){
         expect(dialog.textContent).toContain(
           lang === 'vi' ? 'Tổng chi phí trong kỳ' : 'Cost over term',
         );
@@ -305,12 +308,12 @@ it('accepts optional price in VND per day, preserves overrides and uses the norm
     unit: 'Day',
   }))
     await userEvent.selectOptions(field(name), v);
-  await userEvent.clear(field('daysPerMonth'));
+  expect(field('daysPerMonth')).toBeNull();
   for (const [name, v] of Object.entries({
     title: 'UI lead',
     monthly: '5000000',
     fx: '25000',
-    daysPerMonth: '20',
+
     skills: 'Figma',
     level0: '3',
     years0: '2',
@@ -322,7 +325,7 @@ it('accepts optional price in VND per day, preserves overrides and uses the norm
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.at(-1)).toMatchObject({
     client: 'Test project',
-    monthly: 4000,
+    monthly: 4400,
     minimum: { Figma: 3 },
     years0: '2',
   });
@@ -363,11 +366,13 @@ it('walks one mixed request through five views and the recruiter inbox without m
   await submit();
   expect(saved().jobs.at(-1).gate).toBe('CPO');
   dialog = review('cpo');
-  await enter({ cost: '2500', envelope: '6000', delayDays: '5' });
+  await userEvent.click(within(dialog).getByRole('tab',{name:'Financials'}));
+  await userEvent.click(field('escalate'));
+  await enter({ 'high-0':'2000','high-1':'2200', cpoNote:'Review allocation' });
   await submit();
   expect(saved().jobs.at(-1).gate).toBe('CEO');
   dialog = review('ceo');
-  expect(dialog.textContent).toContain('37.5%');
+  expect(dialog.textContent).toContain('37%');
   await submit();
   expect(saved().jobs.at(-1).sources).toEqual({ 1: 'c18', 2: 'open' });
   dialog = open(saved(), '/overview?role=sample-mai&modal=notifications&lang=en');

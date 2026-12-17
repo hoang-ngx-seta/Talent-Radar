@@ -1,9 +1,12 @@
+import { JobSummary } from './JobSummary.jsx';
+import { BenchProfile } from './Resources.jsx';
 import { Resources } from './Resources.jsx';
 import './resources.css';
 import { Journey, Handoff } from './HiringSteps.jsx';
 import { nextStep } from './hiringSteps.js';
 import { ApprovalList } from './requests/Approval.jsx';
 import { TAQueue, ReleaseTasks, TATasks } from './TA.jsx';
+import HiringOverview from './HiringOverview.jsx';
 import { Workspace, ReviewInbox, reviewable } from './requests/Workspace.jsx';
 import { Report } from './Report.jsx';
 import { teamMean } from './bi.js';
@@ -24,7 +27,6 @@ import {
   Attention,
   attention,
   Board,
-  CapacityPlan,
   Cards,
   JobPlan,
   Layout,
@@ -35,7 +37,8 @@ import {
 } from './Flows.jsx';
 import { Applicant, IntakeSettings } from './Intake.jsx';
 import { Language, language, useLanguage } from './i18n.js';
-import { loadOn, readyForOffer, upgrade } from './model.js';
+import { historyEntry } from './evaluation.js';
+import { readyForOffer, upgrade } from './model.js';
 import {
   Action,
   Assignments,
@@ -50,7 +53,6 @@ import {
 import { Review, Rules } from './Review.jsx';
 import { Lobby, Room } from './Rooms.jsx';
 import { dayOf, due, Schedule, Views } from './Schedule.jsx';
-import { loadTone } from './tones.js';
 import { Calendar } from './Week.jsx';
 
 function LanguagePicker() {
@@ -118,6 +120,7 @@ import {
 } from './model.js';
 import './style.css';
 import './refinements.css';
+import './components.css';
 
 const pages = {
   overview: ['Overview', LayoutDashboard],
@@ -323,7 +326,7 @@ function Table({ head, rows, open, empty = 'No results for these filters.' }) {
   const { tr, lang } = useLanguage();
   return rows.length ? (
     <div className="scroll">
-      <table>
+      <table className="dataTable">
         <thead>
           <tr>
             {head.map((h) => (
@@ -343,7 +346,7 @@ function Table({ head, rows, open, empty = 'No results for these filters.' }) {
               onClick={() => open?.(id)}
             >
               {cells.map((c, i) => (
-                <td key={head[i]}>
+                <td key={head[i]} data-label={i && typeof head[i] === 'string' ? tr(head[i]) : undefined}>
                   {!i && open ? (
                     <button type="button" className="rowbutton">
                       {c}
@@ -444,7 +447,7 @@ function App() {
   const nav = (page, opts = {}) => {
     go({
       page,
-      allocationJob: null,
+      raMonth: null, allocationJob: null, matchId: null,
       effort: null,
       appointment: null,
       sort: null,
@@ -474,14 +477,14 @@ function App() {
       go({
         modal,
         id,
-        allocationJob: null,
+        raMonth: null, allocationJob: null, matchId: null,
         effort: null,
         slot: null,
         platform: null,
         appointment: null,
       }),
     close = () =>
-      go({ modal: null, id: null, allocationJob: null, effort: null, appointment: null }, true);
+      go({ modal: null, id: null, raMonth: null, allocationJob: null, matchId: null, effort: null, appointment: null }, true);
   useEffect(() => {
     const pop = () => R(initial()),
       sync = (e) => {
@@ -893,7 +896,7 @@ function App() {
         ? ['Add candidate', 'add']
         : page === 'allocation' && canAllocate
           ? ['New allocation', 'assign']
-          : ['overview', 'positions', 'demand'].includes(page) && permit('hiring.requisition.open')
+          : ['positions', 'demand'].includes(page) && permit('hiring.requisition.open')
             ? ['New demand', 'live-create']
             : page === 'candidates' && permit('hiring.candidate.create')
               ? ['Add candidate', 'live-add']
@@ -903,7 +906,7 @@ function App() {
                   ? null
                   : page === 'candidates' && canAdd
                     ? ['Add candidate', 'add']
-                    : ['overview', 'demand', 'positions'].includes(page) && create
+                    : ['demand', 'positions'].includes(page) && create
                       ? ['New demand', 'create']
                       : null;
   return (
@@ -1211,6 +1214,8 @@ function WorkQueue({ d }) {
 }
 function Dashboard({ d, benchmark }) {
   const { tr, lang } = useLanguage();
+  if (d.role === 'Hiring Manager' && !['bi', 'capacity', 'hiring'].includes(d.route.section))
+    return <HiringOverview key={d.access?.identity || 'live'} d={d} />;
   const manager =
     !d.live && d.role === 'TA Manager' && d.access.can('ta') && d.allowed('approvals');
   const recruiting = (manager || (d.rec && !d.live)) && d.allowed('candidates');
@@ -2228,12 +2233,11 @@ function Content(d) {
       </section>
     );
   }
-  if (!live && ['bench', 'allocation'].includes(page))
-    return <Resources key={page + d.access.identity} d={d} />;
-  if (['bench', 'skills', 'allocation'].includes(page)) {
+  if (['bench', 'allocation'].includes(page))
+    return <Resources key={page + (d.access?.identity || d.role)} d={d} />;
+  if (page === 'skills') {
     const list = people.filter(
       (p) =>
-        (page !== 'bench' || available(p)) &&
         search(p.name, p.title, p.project, p.skills) &&
         (!route.skill || p.skills.includes(route.skill)),
     );
@@ -2248,71 +2252,13 @@ function Content(d) {
             {list.length} {tr('people')}
           </small>
         </div>
-        {page === 'bench' && <CapacityPlan d={d} list={list} />}
-        {page === 'skills' ? (
-          <SkillMatrix
-            key={route.q || ''}
-            list={list}
-            skills={skills}
-            selected={route.skill}
-            open={open}
-          />
-        ) : page === 'bench' ? (
-          <Table
-            head={['Employee', 'Skills', 'Available', 'Matching roles']}
-            rows={list.map((p) => [
-              p.id,
-              <Person key="person" p={p} />,
-              p.skills.join(', '),
-              p.free <= date() ? tr('Now') : fmt(p.free),
-              active.filter((j) => gap(j) && eligible(p, j, d.jobs)).length,
-            ])}
-            open={(id) => open('worker', id)}
-            empty={tr('No confirmed availability in this view.')}
-          />
-        ) : (
-          <Table
-            head={[
-              'Employee',
-              'Project',
-              'Load',
-              ...(live ? ['Status'] : Array.from({ length: 6 }, (_, i) => fmt(date(i * 7)))),
-            ]}
-            rows={list.map((p) => [
-              p.id,
-              <Person key="person" p={p} />,
-              p.project || '—',
-              <span key="load" className="week" data-load={p.over ? 'over' : loadTone(p.load)}>
-                {p.load === null ? tr('Unknown') : `${p.load}%`}
-              </span>,
-              ...(live
-                ? [
-                    p.over
-                      ? tr('Overallocated')
-                      : available(p)
-                        ? tr('Bench')
-                        : p.load
-                          ? tr('Assigned')
-                          : tr('Unconfirmed'),
-                  ]
-                : Array.from({ length: 6 }, (_, i) => {
-                    const day = date(i * 7);
-                    const load = loadOn(p, day);
-                    const later = !load && p.ready > day;
-                    return (
-                      <span
-                        key={day}
-                        className="week"
-                        data-load={later ? 'unknown' : loadTone(load)}
-                      >
-                        {load ? `${load}%` : later ? tr('Busy') : tr('Free')}
-                      </span>
-                    );
-                  })),
-            ])}
-            open={(id) => open('worker', id)}
-          />
-        )}
+        <SkillMatrix
+          key={route.q || ''}
+          list={list}
+          skills={skills}
+          selected={route.skill}
+          open={open}
+        />
       </section>
     );
   }
@@ -2742,47 +2688,34 @@ function Panel(d) {
   }
   if (m === 'job' && job && (!member || (live && d.server.req))) {
     const j = job,
-      canApprove = !live && !j.workflow && d.canReview(j.gate),
       found = people
         .filter((p) => available(p) && matchedSkills(p, j).length)
         .sort((a, b) => matchedSkills(b, j).length - matchedSkills(a, j).length);
     const decide = (gate) =>
       write([j.title, gate], (n) => {
-        n.jobs.find((v) => v.id === j.id).gate = gate;
+        const record = n.jobs.find((v) => v.id === j.id);
+        if (record?.gate !== j.gate) throw Error('Access denied.');
+        const before = { ...record };
+        if (gate === 'TA Manager') {
+          record.workflow = true;
+          record.hmInternal ??= [];
+          record.hmTalent ??= [];
+          record.demandType ??= 'Confirmed';
+          record.hmRate ??= record.monthly;
+          delete record.taAccepted;
+          record.delegate = null;
+        }
+        record.gate = gate;
+        record.history = [...(record.history || []),
+          historyEntry(before, record, d.role, d.access.user?.name || d.role, '')];
       });
     return panel(
       'Staffing request',
       <>
         <div>
-          <Tag>{j.gate}</Tag>
           <h2>{j.title}</h2>
-          {j.requestGroup && <small>#{j.requestGroup.slice(0, 8)}</small>}
-          <dl className="jobFacts">
-            <div>
-              <dt>{tr('Client or project')}</dt>
-              <dd>{j.client}</dd>
-            </div>
-            <div>
-              <dt>{tr('Required by')}</dt>
-              <dd>{fmt(j.due)}</dd>
-            </div>
-            <div>
-              <dt>{tr(Number.isInteger(gap(j)) ? 'Vacancies' : 'Unfilled FTE')}</dt>
-              <dd>
-                {gap(j).toLocaleString(locale)} / {j.qty}
-              </dd>
-            </div>
-          </dl>
-          {j.reference && <small>{j.reference}</small>}
         </div>
-        <div className="chips">
-          {j.skills.map((s) => (
-            <span key={s}>
-              {s}
-              {j.minimum?.[s] ? ` ≥ ${j.minimum[s]}/5` : ''}
-            </span>
-          ))}
-        </div>
+        <JobSummary j={j} d={d} />
         {!live && <Handoff d={d} j={j} />}
         {!live && j.workflow && <Review d={d} j={j} key={j.id + j.gate + d.access.identity} />}
         {!live && <JobPlan d={d} j={j} />}
@@ -2805,9 +2738,7 @@ function Panel(d) {
                   j.gate === 'Approved'
                     ? 'Paused'
                     : j.gate === 'Declined'
-                      ? j.workflow
-                        ? 'TA Manager'
-                        : 'CPO'
+                      ? 'TA Manager'
                       : 'Approved',
                 )
               }
@@ -2827,87 +2758,12 @@ function Panel(d) {
             <br /> {j.reason}
           </p>
         )}
-        {canApprove && (
-          <div className="row">
-            <Action
-              label={j.gate === 'CPO' ? 'Send to CEO' : 'Approve position'}
-              run={(v) =>
-                write([j.title, j.gate === 'CPO' ? 'CEO' : 'Approved'], (n) => {
-                  const record = n.jobs.find((r) => r.id === j.id);
-                  if (record.gate !== j.gate) throw Error('Access denied.');
-                  if (j.gate === 'CPO') {
-                    record.budget = Number(v.budget);
-                    record.funded = Number(v.funded);
-                    if (
-                      !Number.isInteger(record.funded) ||
-                      record.funded < record.qty ||
-                      record.funded > (record.kind === 'backfill' ? 1 : 100)
-                    )
-                      throw Error('Outside funded headcount.');
-                  }
-                  record.gate = j.gate === 'CPO' ? 'CEO' : 'Approved';
-                })
-              }
-            >
-              {j.gate === 'CPO' ? (
-                <>
-                  <Field
-                    label="Funded seats"
-                    type="number"
-                    name="funded"
-                    min={j.qty}
-                    max={j.kind === 'backfill' ? 1 : 100}
-                    defaultValue={j.funded || j.qty}
-                  />
-                  <Field
-                    type="number"
-                    label="Budget"
-                    name="budget"
-                    defaultValue={j.salary || ''}
-                    min={1}
-                  />
-                </>
-              ) : (
-                <p>
-                  <strong>{tr('Budget')}</strong> {j.budget || '—'} USD
-                </p>
-              )}
-            </Action>
-
-            <details>
-              <summary>{tr('Decline')}</summary>
-              <Action
-                danger
-                label="Confirm decline"
-                run={(v) =>
-                  write(['Declined', j.title], (n) =>
-                    Object.assign(
-                      n.jobs.find((x) => x.id === j.id),
-                      { gate: 'Declined', reason: v.reason },
-                    ),
-                  )
-                }
-              >
-                <Field name="reason" label="Reason" />
-              </Action>
-            </details>
-          </div>
-        )}
-        <section>
-          <Title>{tr('Internal options')}</Title>
+        {found.length > 0 && d.canAllocate && j.gate === 'Approved' && gap(j) >= 1 && <details>
+          <summary>{tr('Internal options')}</summary>
           {found.map((p) => (
             <div className="option" key={p.id}>
               <button type="button" className="link" onClick={() => open('worker', p.id)}>
-                <Person
-                  p={p}
-                  sub={
-                    matchedSkills(p, j).length +
-                    '/' +
-                    j.skills.length +
-                    tr(' skills, ') +
-                    (p.free <= date() ? tr('Available now') : fmt(p.free))
-                  }
-                />
+                <Person p={p} />
               </button>
               {eligible(p, j, d.jobs) && j.gate === 'Approved' && gap(j) >= 1 && d.canAllocate ? (
                 <button
@@ -2929,8 +2785,7 @@ function Panel(d) {
               )}
             </div>
           ))}
-          {!found.length && <p>{tr('No available employees with overlapping skills.')}</p>}
-        </section>
+        </details>}
         {allowed('candidates') && (
           <section>
             <Title
@@ -3015,7 +2870,8 @@ function Panel(d) {
               }),
             field('Recorded skills', 'skills', 'text', p.skills.join(', ')),
           )}
-        {available(p) && !member && (
+        {d.page === 'bench' && <BenchProfile d={d} p={p} />}
+        {d.page !== 'bench' && available(p) && !member && (
           <>
             <Title>{tr('Eligible openings')}</Title>
             {active

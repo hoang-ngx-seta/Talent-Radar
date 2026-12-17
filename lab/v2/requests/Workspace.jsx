@@ -98,6 +98,8 @@ const searchKey = (text) =>
 export function ReviewInbox({ d, initial, children }) {
   const { lang, fmt, tr } = useLanguage();
   const t = (vi, en) => (lang === 'vi' ? vi : en);
+  const finance=['CPO','CEO'].includes(d.role);
+  const [financeSection,selectFinance]=useState(d.role==='CEO'?'plans':'summary');
   const [query, search] = useState(''),
     [selected, pick] = useState(initial?.id),
     [table, toggle] = useState(false),
@@ -144,9 +146,9 @@ export function ReviewInbox({ d, initial, children }) {
   return (
     <>
       {!initial && (
-        <div className="reviewMode">
+        <div className={finance?"reviewMode financeMode":"reviewMode"}>
           <button type="button" aria-pressed={!table} onClick={() => toggle(false)}>
-            {t('Hộp thư', 'Inbox')} ({rows.length})
+            {finance?t('Chờ duyệt','Pending'):t('Hộp thư', 'Inbox')} ({rows.length})
           </button>
           <button type="button" aria-pressed={table} onClick={() => toggle(true)}>
             {t('Danh sách', 'List')}
@@ -173,10 +175,11 @@ export function ReviewInbox({ d, initial, children }) {
                   aria-current={active?.id === j.id ? 'true' : undefined}
                   onClick={() => choose(j)}
                 >
-                  <strong>{j.title}</strong>
-                  {drafts.has(version(j)) && (
-                    <small className="pendingEdit">{t('Chưa lưu', 'Unsaved')}</small>
-                  )}
+                  <strong className="railJob">{j.title}
+                    {drafts.has(version(j)) && (
+                      <small className="pendingEdit">{t('Chưa lưu', 'Unsaved')}</small>
+                    )}
+                  </strong>
                   <span>
                     {j.client} <time>{fmt(j.due)}</time>
                   </span>
@@ -198,6 +201,7 @@ export function ReviewInbox({ d, initial, children }) {
               d={{
                 ...d,
                 job: active,
+                ...(finance?{financeSection,selectFinance}:{}),
                 onDraftSaved: () => remember(active, null),
                 discardEdit: drafts.has(version(active))
                   ? () => {

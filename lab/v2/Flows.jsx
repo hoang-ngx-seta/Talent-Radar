@@ -558,42 +558,12 @@ export function JobPlan({ d, j }) {
       <RecordFields
         data={j}
         labels={{
-          am: 'Account manager',
-          city: 'Work location',
-          region: 'Region',
-          priority: 'Priority',
-          contract: 'Contract type',
-          benefits: 'Benefits',
+
           ...(j.publicSalary || can || d.role === 'CEO' ? { salary: 'Monthly salary (USD)' } : {}),
         }}
       />
       <RecruitmentPlan d={d} j={j} />
-      {j.kind && (
-        <small>
-          {tr(j.kind === 'backfill' ? 'Backfill' : 'New headcount')} {j.vacancy} {j.grade}
-        </small>
-      )}
-      {j.description && <p>{j.description}</p>}
-      {Object.entries({
-        responsibilities: 'Responsibilities',
-        requirements: 'Requirements',
-        preferred: 'Nice to have',
-      }).map(
-        ([key, label]) =>
-          j[key] && (
-            <p key={key}>
-              <strong>{tr(label)}</strong>
-              <br />
-              {j[key]}
-            </p>
-          ),
-      )}
-      <small>
-        {tr('Funded seats')}{' '}
-        {j.workflow && j.gate !== 'Approved' && j.gate !== 'Paused' ? tr('Pending') : j.funded}
-        <br />
-        {tr('Round')} {j.rounds.map(tr).join(' → ')} (v{j.cardVersion})
-      </small>
+
       {d.db.moves
         .filter((m) => m.job === j.id)
         .map((m) => (

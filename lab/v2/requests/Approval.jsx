@@ -8,52 +8,17 @@ export const usd = (n) =>
     : (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 import './approval.css';
 
-export function Alignment({ j, db, staff, pool, f, draft, cpo, t, l, flags }) {
-  const names = (ids, people) =>
-    ids?.map((id) => people.find((p) => p.id === id)?.name || l.tr('Unavailable')).join(', ') ||
-    '—';
-  const people = [...staff, ...db.people];
-  const hm = j.hmInternal || [],
-    talent = j.hmTalent || [],
-    other = j.qty - hm.length - talent.length;
+export function Alignment({ j, pool, f, draft, cpo, t, l, flags }) {
   const range = (lo, hi) => (lo && hi ? usd(lo) + ' – ' + usd(hi) : '—');
   const rows = [
-    [
-      'HM',
-      j.qty,
-      names(hm, people),
-      names(talent, pool),
-      other && !j.external ? t('Chưa chọn nguồn', 'Undecided') : other,
-      '—',
-      usd(j.hmRate),
-    ],
-    [
-      'TA Manager',
-      j.qty,
-      names(j.selected, people),
-      names(j.talentIds, pool),
-      j.qty - j.selected.length - (j.talentIds?.length || 0),
-      range(j.low, j.high),
-      '—',
-    ],
-    [
-      'CPO',
-      cpo ? f.count : j.funded,
-      names(j.selected, people),
-      names(j.talentIds?.slice(0, (cpo ? f.count : j.funded) - f.internal), pool),
-      Math.max(0, (cpo ? f.count : j.funded) - f.internal - (j.talentIds?.length || 0)),
-      range(draft.approvedLow, draft.budget),
-      usd(draft.monthly),
-    ],
+    ['HM', '—', usd(j.hmRate)],
+    ['TAM', range(j.low, j.high), '—'],
+    ['CPO', range(draft.approvedLow, draft.budget), usd(draft.monthly)],
   ];
   const columns = [
-    t('Người đề xuất', 'Proposed by'),
-    t('Số người', 'Seats'),
-    t('Nội bộ', 'Internal'),
-    'Talent Pool',
-    t('Tìm mới', 'New search'),
+    t('Bên đề xuất', 'By'),
     t('Lương tháng', 'Monthly salary'),
-    t('Giá bán mỗi người', 'Rate per person'),
+    t('Đơn giá', 'Rate'),
   ];
   const reasons = cpo ? flags : j.exceptions || [];
   const payExceptions = (j.talentIds || [])
@@ -64,9 +29,9 @@ export function Alignment({ j, db, staff, pool, f, draft, cpo, t, l, flags }) {
     );
   return (
     <section className="widePanel alignment">
-      <h2>{t('Đối chiếu đề xuất', 'Proposal comparison')}</h2>
+      <h2>{t('Lương và đơn giá', 'Pay and rates')}</h2>
       <div className="sheet">
-        <table aria-label={t('Đối chiếu đề xuất', 'Proposal comparison')}>
+        <table aria-label={t('Lương và đơn giá', 'Pay and rates')}>
           <thead>
             <tr>
               {columns.map((x) => (
@@ -98,7 +63,7 @@ export function Alignment({ j, db, staff, pool, f, draft, cpo, t, l, flags }) {
       {payExceptions.length > 0 && (
         <p className="taLate">
           {t('Lương TA đề xuất nằm ngoài khoảng CPO duyệt cho ', 'TA pay outside CPO range for ')}
-          {names(payExceptions, pool)}.{' '}
+          {payExceptions.map(id => pool.find(p => p.id === id)?.name || l.tr('Unavailable')).join(', ')}.{' '}
           {t('Offer phải theo khoảng đã duyệt.', 'Offers must follow the approved range.')}
         </p>
       )}
@@ -127,8 +92,7 @@ export function Outlook({ f, draft, t, l, cpo, patch, db }) {
   const pct = (n) =>
     n == null ? '—' : n.toLocaleString(l.locale, { maximumFractionDigits: 2 }) + '%';
   const months = (n) => Number(n).toLocaleString(l.locale, { maximumFractionDigits: 2 });
-  const charge = +draft.months,
-    allocation = +draft.allocationMonths || charge;
+  const { duration: charge, costDuration: allocation } = x;
   const estimate = Math.ceil((draft.budget * (100 + Number(db.rules?.overhead ?? 20))) / 100);
   const show = (n) => <strong className={n < 0 ? 'loss' : ''}>{usd(n)}</strong>;
   const rows = [
@@ -327,7 +291,7 @@ export function ApprovalList({ d, Table, l }) {
           ...(money
             ? [
                 t('Chi phí tháng', 'Monthly cost'),
-                t('Biên tháng', 'Monthly margin'),
+                t('GM cả kỳ', 'Term GM'),
                 t('Lãi cả kỳ', 'Term profit'),
               ]
             : []),
@@ -345,9 +309,9 @@ export function ApprovalList({ d, Table, l }) {
           ...(money
             ? [
                 usd(amount?.total),
-                amount?.margin == null
+                term?.margin == null
                   ? '—'
-                  : amount.margin.toLocaleString(locale, { maximumFractionDigits: 1 }) + '%',
+                  : term.margin.toLocaleString(locale, { maximumFractionDigits: 1 }) + '%',
                 usd(term?.result),
               ]
             : []),

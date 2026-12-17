@@ -11,6 +11,7 @@ it('proposes, funds, approves', () => {
   render(<Preview />);
   fireEvent.click(screen.getByText('Gửi TAM'));
   fireEvent.click(screen.getByLabelText('Đã rà soát nguồn lực nội bộ'));
+  proposal();
   for (const label of ['Trình CPO', 'Trình CEO', 'Duyệt 3 vị trí', 'Xác nhận']) click(label);
   expect(screen.getByText('Đã phê duyệt')).toBeTruthy();
 });
@@ -26,6 +27,13 @@ it('returns to CPO with a reason, then declines', () => {
   }
   expect(screen.getByText('Đã từ chối')).toBeTruthy();
 });
+function proposal(high = '2350') {
+  for (const [name, value] of Object.entries({ owner: 'Linh Pham', low: '1800', high })) {
+    fireEvent.change(document.querySelector('.reviewProposal [name="' + name + '"]'), {
+      target: { value },
+    });
+  }
+}
 const click = (text) => fireEvent.click(screen.getByRole('button', { name: text }));
 const change = (key, value) => fireEvent.change(screen.getByLabelText(key), { target: { value } });
 it('imports and preserves a JD between roles', async () => {
@@ -44,7 +52,7 @@ it('imports and preserves a JD between roles', async () => {
   expect(screen.getByDisplayValue('QA Lead')).toBeTruthy();
   click('Gửi TAM');
   expect(screen.getByText('qa.txt')).toBeTruthy();
-  expect(screen.getByText('Review tests')).toBeTruthy();
+  expect(screen.getAllByText('Review tests').some(el=>!el.closest('.approvalLog'))).toBe(true);
   expect(screen.getByLabelText('Đã rà soát nguồn lực nội bộ').checked).toBe(false);
 });
 it('uses TA cap and internal cost on partial approval', () => {
@@ -70,7 +78,7 @@ it('blocks unchecked reviews, then carries the actual TAM cap', () => {
   click('TAM');
   click('Trình CPO');
   expect(screen.getByText('Đề xuất nguồn lực')).toBeTruthy();
-  change('Lương tối đa (USD/tháng)', '2500');
+  proposal('2500');
   fireEvent.click(screen.getByLabelText('Đã rà soát nguồn lực nội bộ'));
   click('Trình CPO');
   expect(screen.getByLabelText('Trần lương').value).toBe('2500');
@@ -136,15 +144,19 @@ it('shows the submitted HM values when inspecting earlier roles', () => {
   click('HM');
   expect(screen.getByDisplayValue('Cloud Developer')).toBeTruthy();
   click('TAM');
-  expect(screen.getByText(/3 × Senior Cloud Developer/)).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Cloud Developer' })).toBeTruthy();
+  expect(document.querySelector('.jobSummary').textContent).toContain('Senior');
+  expect(document.querySelector('.jobFacts').textContent).toContain('/ 3');
 });
 it('compares staffing sources live on the TAM screen', () => {
   render(<Preview />);
   click('TAM');
   const table = screen.getByRole('table', { name: 'Phân bổ nguồn lực' });
-  expect(table.rows[2].cells[3].textContent).toBe('2');
+  expect(table.rows[0].cells[2].textContent).toBe('TAM');
+  expect(table.rows[3].cells[0].textContent).toBe('Tuyển ngoài');
+  expect(table.rows[3].cells[2].textContent).toBe('2');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Liam Pham' }));
-  expect(table.rows[2].cells[3].textContent).toBe('3');
+  expect(table.rows[3].cells[2].textContent).toBe('3');
 });
 it('presents the monthly P&L and approval basis without status banners', () => {
   render(<Preview />);

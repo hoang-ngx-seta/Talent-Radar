@@ -42,6 +42,7 @@ export function sample(role) {
   ];
   Object.assign(j, {
     gate: gates[Math.min(2, roles.indexOf(role))],
+    ...(['hm', 'tam'].includes(role) ? { owner: null, low: null, high: null } : {}),
     project: j.client,
     city: 'Hà Nội',
     grade: 'Senior',
@@ -139,7 +140,7 @@ function inputs(j) {
     inputRate: j.inputRate ?? j.hmRate ?? '',
     currency: j.currency || 'USD',
     unit: j.unit || 'Month',
-    daysPerMonth: j.daysPerMonth || 22,
+    daysPerMonth: 22,
     am: j.am ?? managers[j.client] ?? '',
     priority: j.priority || 'Medium',
     hmTalent: j.hmTalent || [],
@@ -149,9 +150,9 @@ function inputs(j) {
     reason: j.benchReason || '',
     selected: j.selected || [],
     talentIds: j.talentIds || [],
-    owner: j.owner || 'Linh Pham',
-    low: j.low || 1800,
-    high: j.high || 2350,
+    owner: j.owner || '',
+    low: j.low ?? '',
+    high: j.high ?? '',
     ...(j.gate === 'CPO'
       ? {
           ...finance,
@@ -221,7 +222,9 @@ export function Preview() {
     <div className="app">
       <header>
         <strong>
-          <span className="humora-wordmark">HUMORA</span>
+          <span className="humora-wordmark">
+            <span>HUMORA</span>
+          </span>
           <span className="requestTitle">{t('Yêu cầu tuyển dụng', 'Staffing request')}</span>
         </strong>
         <nav>

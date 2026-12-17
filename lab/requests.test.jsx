@@ -19,10 +19,13 @@ it('uses the same shortlist in the actual create and approval dialogs', () => {
   for (const [role, id] of [['hiring_manager'], ['cpo', 'j6']]) {
     const panel = open(role, id);
     if (!id) {
+      for (const [key, value] of Object.entries({title:'Developer', city:'Hà Nội', client:'Aeris'}))
+        fireEvent.change(document.querySelector('dialog [name='+key+']'), {target:{value}});
       fireEvent.change(document.querySelector('dialog [name=skills]'), { target: { value: 'Go' } });
       fireEvent.click(panel.getByRole('button', { name: 'Lưu nháp' }));
       fireEvent.click(panel.getByRole('tab', { name: /Nhân sự phù hợp/ }));
     }
+    if(id){fireEvent.click(panel.getByRole('tab',{name:'Nguồn lực'}));fireEvent.click(panel.getByText('Đối chiếu hồ sơ'));}
     expect(panel.getByRole('table', { name: 'Nhân sự phù hợp' })).toBeTruthy();
     expect(panel.queryByText('Ngân sách · USD/tháng')).toBeNull();
   }

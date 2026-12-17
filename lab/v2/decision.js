@@ -1,4 +1,5 @@
 import { assign, roster } from './recruiting.js';
+import { limits } from './approvalFinance.js';
 import { ranked } from './evaluation.js';
 import { freeSources, terms } from './seats.js';
 import { date, samePerson } from './model.js';
@@ -28,9 +29,13 @@ export function scenario(j) {
     .filter((k) => !j.closedSeats?.includes(k));
   const total = active.length
     ? active.reduce((sum, k) => sum + Number(terms(j, k).cost), 0) || null
-    : +j.cost > 0
-      ? +j.cost * outside + Number(j.internalCost || j.cost) * internal
-      : null;
+    : j.costRows
+      ? j.costRows.length >= count && j.costRows.slice(0, count).every((r) => r.cost > 0)
+        ? j.costRows.slice(0, count).reduce((s, r) => s + r.cost, 0)
+        : null
+      : +j.cost > 0
+        ? +j.cost * outside + Number(j.internalCost || j.cost) * internal
+        : null;
   const cost = total / (active.length || count);
   const revenue = rate > 0 ? rate * count : null;
   const profit = total && revenue ? revenue - total : null;
@@ -59,13 +64,23 @@ export function scenario(j) {
   };
 }
 export function reasons(db, j) {
-  const { outside, margin } = scenario(j),
+  const f = scenario(j),
+    { outside } = f,
     flags = [];
-  if (outside) flags.push('External hire');
+  const projection = limits(db, j, f);
+  const margin = projection.margin;
+  if ((outside || j.costRows) && margin == null) flags.push('Incomplete term data');
   if (j.envelope > 0 && scenario(j).total > j.envelope) flags.push('Monthly budget exceeded');
   if (j.status === 'Unbudgeted') flags.push('Unbudgeted');
   if (db.rules?.types?.includes(j.demandType)) flags.push('Demand type');
-  if (margin != null && margin < Math.max(25, db.rules?.margin || 0))
+  if (
+    (margin != null && margin + 1e-9 < projection.targetGM) ||
+    (margin == null &&
+      !outside &&
+      !j.costRows &&
+      f.margin != null &&
+      f.margin < Math.max(25, db.rules?.margin || 0))
+  )
     flags.push('Below margin target');
   if (j.escalate) flags.push('Requested by CPO');
   return flags;
@@ -76,6 +91,9 @@ export function proposal(j, v) {
   return {
     ...j,
     funded,
+    costRows: v.costRows,
+    targetGM: v.targetGM,
+    overhead: v.overhead,
     status: v.status,
     monthly: v.monthly === undefined ? j.monthly : +v.monthly || null,
     approvedLow: outside ? Number(v.approvedLow || j.low) : null,

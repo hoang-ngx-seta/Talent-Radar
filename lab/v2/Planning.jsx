@@ -1,3 +1,4 @@
+import { MD_PER_MM, workdays } from './requests/matching.js';
 import { CheckWindow } from './Resources.jsx';
 import { plus } from './capacity.js';
 import React from 'react';
@@ -14,7 +15,7 @@ import {
   release,
   withdrawHire,
 } from './model.js';
-import { mutate, request } from './operations.js';
+import { mutate, createAllocations, monthRanges, updateAllocation } from './operations.js';
 import { finance } from './workflow.js';
 
 export function Action({
@@ -73,46 +74,68 @@ export function Field({ label, name, type = 'text', ...props }) {
   );
 }
 export function Capacity({ d }) {
-  const { tr, fmt } = useLanguage();
+  const { tr, fmt, lang, locale } = useLanguage();
+  const effort = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const initial = d.job || (!d.live && d.jobs.find((j) => j.id === d.route.allocationJob));
-  const begin = initial?.due > date() ? initial.due : date();
+  const month = d.route.raMonth;
+  const first = /^\d{4}-(0[1-9]|1[012])$/.test(month) ? month + '-01' : '';
+  const begin = [date(), first, initial?.due || ''].sort().at(-1);
+  const last =
+    first &&
+    new Date(Date.parse(first + 'T00:00Z') + 32 * 86400000).toISOString().slice(0, 7) + '-01';
   const [pid, pick] = React.useState(d.worker?.id || d.people[0]?.id);
   const [jid, choose] = React.useState(initial?.id || '');
   const p = d.people.find((x) => x.id === pid),
     j = d.jobs.find((x) => x.id === jid);
   const [start, setStart] = React.useState(begin),
-    [end, setEnd] = React.useState(initial?.endDate || plus(begin, 90)),
+    [end, setEnd] = React.useState(initial?.endDate || (last && plus(last, -1)) || plus(begin, 90)),
     [pct, setPct] = React.useState(
       +d.route.effort || Math.min(100, initial ? Math.round(gap(initial) * 100) : 100),
     );
+  const [rates, setRates] = React.useState({});
+  const [sending, lock] = React.useState(false);
+  const periods = d.live ? monthRanges(start, end) : [];
+  const monthly = periods.length > 1;
+  const separateRates = monthly && d.server.atomicAllocations === true;
   if (!p) return <p>{tr('No results for these filters.')}</p>;
   return (
     <Action
       label="Save allocation"
       run={async (v) => {
-        if (start > end || start < date()) throw Error('Check dates, effort and project.');
+        if (!workdays(start, end) || start < date()) throw Error('Check dates, effort and project.');
         if (d.live) {
-          const params = { worker_id: pid, date_from: start, date_to: end, planned_pct: pct };
-          const check = await request(
-            `/pm/v1/allocations/effort-check?${new URLSearchParams(params)}`,
-          );
-          if (check.exceeds !== false) throw Error('Capacity exceeds 100%.');
-          await mutate('/pm/v1/allocations', {
-            ...params,
-            project_id: v.project,
-            role: v.role,
-            bucket: v.bucket,
-            status: 'committed',
-          });
+          const rows = periods.map(row => ({
+            ...row, planned_pct: separateRates ? (rates[row.date_from.slice(0,7)] ?? pct) : pct,
+          }));
+          lock(true);
+          try {
+            await createAllocations(pid, {project_id: v.project, role: v.role, bucket:v.bucket},
+              rows, d.server.atomicAllocations);
+          } finally {
+            lock(false);
+          }
           d.saved('allocation');
         } else
           d.write(
             ['Allocation saved', p.name],
-            (n) => book(n, pid, { project: v.project, job: jid, pct, start, end }),
+            (n) =>
+              book(n, pid, {
+                project: v.project,
+                job: jid,
+                pct,
+                start,
+                end,
+                role: v.role,
+                work: v.work,
+                skills: v.usedSkills?.trim()
+                  ? v.usedSkills.split(',').map((s) => s.trim())
+                  : undefined,
+              }),
             () => d.nav('allocation'),
           );
       }}
     >
+      <fieldset style={{display:'contents'}} inert={sending}>
       <label>
         {tr('Employee')}
         <select value={pid} onChange={(e) => pick(e.target.value)}>
@@ -201,8 +224,9 @@ export function Capacity({ d }) {
           onChange={(e) => setEnd(e.target.value)}
         />
       </div>
+      {!separateRates && (
       <Field
-        label="Effort (%)"
+        label={monthly ? (lang === 'vi' ? 'Tỷ lệ cho cả kỳ (%)' : 'Effort for all months (%)') : 'Effort (%)'}
         name="pct"
         type="number"
         value={pct || ''}
@@ -210,6 +234,47 @@ export function Capacity({ d }) {
         max={100}
         onChange={(e) => setPct(Number(e.target.value))}
       />
+      )}
+      </fieldset>
+      {monthly && (
+        <div className="jobSheet">
+          <table>
+            <thead><tr><th>{lang==='vi'?'Tháng':'Month'}</th><th>RA (%)</th><th>MD</th><th>MM</th></tr></thead>
+            <tbody>{periods.map(({date_from:from, date_to:to}) => {
+              const key = from.slice(0,7);
+              const value = separateRates ? rates[key] ?? pct : pct;
+              const md = value * workdays(from,to) / 100;
+              return <tr key={key}>
+                <th scope="row">{key}</th>
+                <td>{!separateRates ? value + '%' :
+                  <input aria-label={'RA ' + key} type="number" min="1" max="100" required
+                    readOnly={sending} value={value || ''}
+                    onChange={e=>setRates({...rates,[key]:Number(e.target.value)})} />}</td>
+                <td>{effort.format(md)}</td><td>{effort.format(md / MD_PER_MM)}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      )}
+      {!d.live && (
+        <>
+          <Field
+            label="Position"
+            name="role"
+            defaultValue={j?.title || p.title}
+            key={jid + pid}
+            required={false}
+          />
+          <Field
+            label="Skills"
+            name="usedSkills"
+            key={pid + jid + 'skills'}
+            defaultValue={j?.skills.join(', ') || ''}
+            required={false}
+          />
+          <Field label="Responsibilities" name="work" required={false} />
+        </>
+      )}
       {!d.live && <CheckWindow {...{ d, p, j, start, end }} effort={pct} change={setPct} />}
     </Action>
   );
@@ -267,22 +332,7 @@ export function Assignments({ d, p }) {
               <Action
                 label="Save allocation"
                 run={async (v) => {
-                  const params = { date_from: v.start, date_to: v.end, planned_pct: +v.effort };
-                  if (v.start > v.end) throw Error('Check dates, effort and project.');
-                  const check = await request(
-                    '/pm/v1/allocations/effort-check?' +
-                      new URLSearchParams({
-                        ...params,
-                        worker_id: p.id,
-                        exclude_allocation_id: a.id,
-                      }),
-                  );
-                  if (check.exceeds !== false) throw Error('Capacity exceeds 100%.');
-                  await mutate(
-                    `/pm/v1/allocations/${a.id}`,
-                    { ...params, expected_version: a.version },
-                    'PATCH',
-                  );
+                  await updateAllocation(p.id, a, v.start, v.end, +v.effort);
                   d.saved('allocation');
                 }}
               >
@@ -467,12 +517,18 @@ export function Forecast({ d }) {
         </dl>
         <details className="metricHelp">
           <summary>{tr('Forecast calculation')}</summary>
-          <p>{lang === 'vi'
-            ? '1 FTE tương đương một người làm toàn thời gian. Nhu cầu dự kiến bằng số chỗ đã duyệt còn trống cộng số chỗ chờ duyệt nhân với xác suất được duyệt.'
-            : 'One FTE is one full-time employee. Expected demand adds approved vacancies to pending seats weighted by approval probability.'}</p>
-          {commercial && <p>{lang === 'vi'
-            ? 'Doanh thu tính theo đơn giá tháng của từng vị trí.'
-            : 'Revenue uses the monthly rate for each position.'}</p>}
+          <p>
+            {lang === 'vi'
+              ? '1 FTE tương đương một người làm toàn thời gian. Nhu cầu dự kiến bằng số chỗ đã duyệt còn trống cộng số chỗ chờ duyệt nhân với xác suất được duyệt.'
+              : 'One FTE is one full-time employee. Expected demand adds approved vacancies to pending seats weighted by approval probability.'}
+          </p>
+          {commercial && (
+            <p>
+              {lang === 'vi'
+                ? 'Doanh thu tính theo đơn giá tháng của từng vị trí.'
+                : 'Revenue uses the monthly rate for each position.'}
+            </p>
+          )}
         </details>
       </div>
       <div className="scroll">

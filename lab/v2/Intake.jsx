@@ -948,16 +948,7 @@ export function RequestForm({ d, original }) {
                   defaultValue={original?.fx}
                 />
               )}
-              {unit === 'Day' && (
-                <Field
-                  name="daysPerMonth"
-                  type="number"
-                  min={1}
-                  max={31}
-                  label="Billable days per month"
-                  defaultValue={original?.daysPerMonth || 22}
-                />
-              )}
+              {unit === 'Day' && <input type="hidden" name="daysPerMonth" value="22" />}
               <small>
                 {tr(
                   'Optional. HM can see their original rate. CPO and CEO can review the final rate.',

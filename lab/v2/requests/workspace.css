@@ -391,3 +391,21 @@ dialog .reviewSplit {
   margin-left: auto;
   color: #815128;
 }
+.requestDialog .requestWorkspace .reviewProposal {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 0 18px;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.reviewProposal .pair > label:only-child {
+  grid-column: 1 / -1;
+}
+.reviewProposal .pair > label {
+  min-width: 0;
+}
+.reviewProposal .pair :is(select,input) {
+  width: 100%;
+  min-width: 0;
+}

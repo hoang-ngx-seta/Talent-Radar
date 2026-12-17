@@ -1,0 +1,347 @@
+main:has(> .financeMode) {
+  padding-top: 14px;
+  gap: 12px;
+}
+main:has(> .financeMode) > .pagehead {
+  display: none;
+}
+main > .financeMode {
+  margin: 0;
+}
+main > .financeMode + .reviewSplit {
+  height: calc(100dvh - 148px);
+  grid-template-columns: clamp(218px, 23%, 300px) minmax(0, 1fr);
+}
+.requestWorkspace .finHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 22px 6px;
+  gap: 12px;
+}
+.requestWorkspace .finHeader h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+  margin: 0 0 5px;
+}
+.requestWorkspace .finHeader span {
+  font-size: 13px;
+  color: #58677d;
+}
+.requestDialog .requestWorkspace .finTabs {
+  padding-inline: 22px;
+  overflow: auto;
+  flex: none;
+  gap: 20px;
+}
+.requestDialog .requestWorkspace .finTabs button {
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  white-space: nowrap;
+  padding: 13px 0;
+}
+.requestDialog .requestWorkspace .finTabs [aria-selected='true'] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.requestDialog .requestWorkspace article.finBody {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 18px 22px 24px;
+  min-width: 0;
+  max-width: 100%;
+  background: white;
+}
+.finBody > * {
+  flex: none;
+  min-width: 0;
+}
+.requestWorkspace .finBody h2,
+.requestWorkspace .finBody h3 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.finBody .finMetrics,
+.finBody .finFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 14px;
+}
+.finMetrics > div {
+  display: grid;
+  gap: 4px;
+}
+.finMetrics span {
+  color: #596579;
+  font-size: 12px;
+}
+.finMetrics b {
+  font-size: 20px;
+  font-weight: 600;
+}
+.finMetrics .finLoss {
+  color: #ad462e;
+}
+.requestWorkspace .finBody .jobSheet {
+  overflow: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.requestWorkspace .finBody .jobSheet table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: auto;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.requestWorkspace .finBody .jobSheet :is(th, td) {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e6eaf1;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.requestWorkspace .finBody .jobSheet th {
+  font-weight: 550;
+  color: #46546c;
+  background: #f6f8fb;
+  white-space: nowrap;
+}
+.requestWorkspace .finBody > .jobSheet tr > :not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.requestWorkspace .finBody .jobSheet input {
+  width: 110px;
+  min-width: 95px;
+  text-align: right;
+}
+.requestWorkspace .finBody .jobSheet .jobFacts th {
+  width: 32%;
+}
+.requestWorkspace .finBody .jobSummary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.finBody .approvalLog {
+  min-width: 0;
+}
+.finBody .approvalLog > summary {
+  margin-bottom: 12px;
+}
+.finBody .approvalLog td:last-child {
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.finBody .approvalLog details summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.finBody .finWarning {
+  background: #fff6e6;
+  padding: 10px 14px;
+  color: #7e4b15;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.finBody .finWarning b {
+  margin-right: 8px;
+}
+.finBody .finHint {
+  cursor: help;
+  text-decoration: underline dotted #8693ab;
+  text-underline-offset: 4px;
+}
+.finActions {
+  display: grid;
+  gap: 14px;
+}
+.requestDialog .requestWorkspace .finBody .reviewPlans {
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.requestDialog .requestWorkspace form:has(.finTabs) > footer select {
+  width: auto;
+  max-width: 180px;
+}
+@container (max-width:560px) {
+  .requestDialog .requestWorkspace .finTabs {
+    padding-inline: 12px;
+    gap: 14px;
+  }
+  .requestDialog .requestWorkspace article.finBody,
+  .requestWorkspace .finHeader {
+    padding: 14px;
+  }
+  .requestWorkspace .finBody .jobSheet .jobFacts th {
+    white-space: normal;
+    min-width: 105px;
+  }
+  .finBody .finMetrics,
+  .finBody .finFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 800px) {
+  main > .financeMode + .reviewSplit {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100dvh - 185px);
+  }
+}
+.reviewRows .railJob {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.reviewRows .railJob .pendingEdit {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.requestDialog .requestWorkspace article.finBody {
+  scroll-padding-block: 16px;
+  padding: 20px var(--panel-inset, 24px) 28px;
+}
+.requestDialog .requestWorkspace .finTabs,
+.requestDialog .requestWorkspace .finHeader {
+  padding-inline: var(--panel-inset, 24px);
+}
+.requestDialog .requestWorkspace .finBody section.approvalLog {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+.requestWorkspace .finBody .jobSheet thead th {
+  height: 40px;
+  padding-block: 8px;
+}
+.requestWorkspace .finBody .jobSheet tbody :is(th, td) {
+  height: 44px;
+}
+.requestWorkspace .finBody .jobSheet .seatCosts td:nth-child(2),
+.requestWorkspace .finBody .jobSheet .seatCosts th:nth-child(2) {
+  text-align: left;
+}
+.requestWorkspace .finBody .profileScores table tr > :not(:first-child, :last-child) {
+  text-align: center;
+}
+.requestWorkspace .finBody .profileScores table tr > :first-child {
+  width: 30%;
+}
+.requestWorkspace .finBody .profileScores table tr > :last-child {
+  width: 32%;
+}
+.requestWorkspace .finBody .jobSheet tbody th {
+  white-space: normal;
+}
+.requestWorkspace .finBody .jobSheet td {
+  overflow-wrap: anywhere;
+}
+.requestWorkspace .finBody .jobSheet .seatCosts input {
+  min-height: 36px;
+  padding-block: 6px;
+}
+.requestWorkspace .finBody .finFields {
+  gap: 12px;
+  align-items: end;
+}
+.requestWorkspace .finBody .finFields label {
+  font-size: 13px;
+}
+@container (max-width:680px) {
+  .requestDialog .requestWorkspace article.finBody {
+    padding: 16px;
+  }
+  .requestDialog .requestWorkspace :is(.finTabs, .finHeader) {
+    padding-inline: 16px;
+  }
+  .requestWorkspace .finBody .jobSheet :is(th, td) {
+    padding-inline: 8px;
+  }
+  .requestWorkspace
+    .finBody
+    .jobSheet
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table) {
+    display: block;
+    min-width: 0;
+  }
+  .requestWorkspace
+    .finBody
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table)
+    > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .requestWorkspace
+    .finBody
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table)
+    > tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .requestWorkspace
+    .finBody
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table)
+    > tbody
+    > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .requestWorkspace
+    .finBody
+    .jobSheet
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table)
+    > tbody
+    > tr
+    > :is(td, th) {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    border: 0;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    gap: 6px;
+    padding: 0;
+    text-align: left;
+    background: transparent;
+  }
+  .requestWorkspace .finBody .jobSheet td[data-label]::before {
+    content: attr(data-label);
+    color: var(--small-text);
+    font-weight: 500;
+  }
+  .requestWorkspace .finBody .approvalLog td details {
+    flex-basis: 100%;
+    overflow: auto;
+  }
+  .requestWorkspace .finBody .jobSheet.profileScores > table > tbody > tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .requestWorkspace .finBody .profileScores > table > tbody > tr > :is(:first-child, :last-child) {
+    grid-column: 1/-1;
+  }
+  .requestWorkspace .finBody .profileScores td details {
+    width: 100%;
+  }
+}

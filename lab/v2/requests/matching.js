@@ -1,14 +1,17 @@
 export const grades = ['Intern', 'Fresher', 'Junior', 'Middle', 'Senior', 'Lead', 'Expert'];
+export const MD_PER_MM = 22;
+export function workdays(start, end) {
+  if (!start || !end || end < start) return 0;
+  const first = new Date(start + 'T00:00Z');
+  const count = (Date.parse(end + 'T00:00Z') - first.getTime()) / 86400000 + 1;
+  let result = Math.floor(count / 7) * 5;
+  for (let i = 0; i < count % 7; i++) {
+    if ((first.getUTCDay() + i + 6) % 7 < 5) result++;
+  }
+  return result;
+}
 export function term(start, end) {
-  if (!start || !end || end < start) return null;
-  const a = new Date(start + 'T00:00Z'),
-    b = new Date(end + 'T00:00Z');
-  const index = (d) => d.getUTCFullYear() * 12 + d.getUTCMonth();
-  const length = (d) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-  const months = index(b) - index(a);
-  return months === 0
-    ? (b.getUTCDate() - a.getUTCDate() + 1) / length(a)
-    : months - (a.getUTCDate() - 1) / length(a) + b.getUTCDate() / length(b);
+  return start && end && end >= start ? workdays(start, end) / MD_PER_MM : null;
 }
 export function fitProfile(p, j) {
   const map = new Map(p.skills.map((s) => [s.toLowerCase(), s]));

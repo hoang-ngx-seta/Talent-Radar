@@ -40,9 +40,9 @@ export function applicationSeats(j, c = {}) {
 export function terms(j, seat) {
   const change = j.sourceChanges?.find((v) => v.seat === seat);
   return {
-    cost: change?.cost ?? ((j.sources?.[seat] === 'internal' && j.internalCost) || j.cost),
+    cost: change?.cost ?? j.costRows?.[seat-1]?.cost ?? ((j.sources?.[seat] === 'internal' && j.internalCost) || j.cost),
     low: change?.low ?? j.approvedLow,
-    high: change?.high ?? j.budget,
+    high: change?.high ?? j.costRows?.[seat-1]?.high ?? j.budget,
   };
 }
 export function checkSeat(j, c) {

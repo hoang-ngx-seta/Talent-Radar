@@ -36,8 +36,11 @@ it('passes a new request from TA through both approvers and assigns exactly one 
   await role('cpo');
   await click(/^Approvals \d/);
   await click(/UX researcher/);
+  await userEvent.click(screen.getByRole('tab',{name:'Financials'}));
   await userEvent.selectOptions(screen.getByLabelText('Budget status'), 'Unbudgeted');
-  await userEvent.type(screen.getByLabelText('Monthly cost per person (USD)'), '2700');
+  await userEvent.clear(screen.getByLabelText(/Salary cap \/ Seat 1/));
+  await userEvent.type(screen.getByLabelText(/Salary cap \/ Seat 1/), '2250');
+  expect(screen.getAllByText('$2,700')[0]).toBeTruthy();
   await userEvent.type(screen.getByLabelText('CPO rationale'), 'Strategic project');
   await click('Send to CEO');
   await role('ceo');

@@ -17,7 +17,7 @@ it.each([
   const j = { ...data, cost };
   expect(scenario(j).verdict).toBe(verdict);
   expect(reasons({}, j).length > 0).toBe(ceo);
-  expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toContain('External hire');
+  expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toContain('Incomplete term data');
 });
 it('requires a rationale at 25%, supports internal approval and prevents double assignment', () => {
   const db = seed(),
@@ -50,20 +50,23 @@ it('both approvers see the same request with its cost, risk, rationale and staff
   };
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
   let panel = open('cpo');
+  await userEvent.click(panel.querySelectorAll('.finTabs button')[1]);
   expect(panel.textContent).toContain('Liam Pham');
-  await userEvent.type(panel.querySelector('[name=cost]'), '2700');
+  await userEvent.click(panel.querySelectorAll('.finTabs button')[2]);
+  await userEvent.type(panel.querySelector('[name=cost-0]'), '2460');
   await userEvent.type(panel.querySelector('[name=cpoNote]'), 'Confirm AVIA pipeline');
   await userEvent.click(panel.querySelector('form button[type=submit]'));
   panel = open('ceo');
   for (const text of [
     'Liam Pham',
     'Confirm AVIA pipeline',
-    '32,5%',
-    'Tuyển người ngoài công ty',
-    'Lợi nhuận gộp tháng',
+    'Thiếu thời hạn, giá bán hoặc chi phí',
+    'Lãi gộp cả kỳ',
     'Linh Pham',
   ])
     expect(panel.textContent).toContain(text);
+  await userEvent.click(panel.querySelectorAll('.finTabs button')[2]);
+  expect(panel.textContent).toContain('32,5%');
   const ta = open('ta_manager');
   expect(ta.textContent).not.toContain('32,5%');
   expect(ta.textContent).not.toContain('Confirm AVIA pipeline');

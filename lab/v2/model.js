@@ -1,3 +1,4 @@
+import { workdays } from './requests/matching.js';
 import { capacityWindow, holdsFor, overlaps } from './capacity.js';
 import { initSeats, applicationSeats, checkSeat, terms, freeSources } from './seats.js';
 export const roles = [
@@ -48,6 +49,7 @@ export function seed() {
     ['Commerce Canal', 'Mobile Engineer', 'Swift, iOS', 2, 39, 1],
   ].map(([client, title, skills, qty, due, filled, gate], i) => ({
     id: `j${i}`,
+    createdAt: date(-7 - i * 4),
     client,
     title,
     skills: split(skills),
@@ -373,6 +375,17 @@ export function upgrade(db) {
         funded: ceo ? j.qty : 0,
       });
     }
+    if (!j.workflow && ['TA Manager', 'CPO', 'CEO'].includes(j.gate)) {
+      // Old pending requests without a validated proposal must pass through TA.
+      j.workflow = true;
+      j.gate = 'TA Manager';
+      j.hmInternal ??= [];
+      j.hmTalent ??= [];
+      j.demandType ??= 'Confirmed';
+      j.hmRate ??= j.monthly;
+      j.taAccepted = null;
+      j.delegate = null;
+    }
     if (
       j.workflow &&
       !j.requesterId &&
@@ -452,7 +465,7 @@ export function forecast(jobs) {
       : round(rows.reduce((a, j) => a + j.revenue, 0)),
   };
 }
-export function book(db, pid, { job, project, pct, start, end }) {
+export function book(db, pid, { job, project, pct, start, end, role, work, skills }) {
   const p = db.people.find((p) => p.id === pid),
     j = db.jobs.find((j) => j.id === job);
   if (end === undefined) end = j?.endDate || forever;
@@ -468,7 +481,7 @@ export function book(db, pid, { job, project, pct, start, end }) {
     pct > 100 ||
     !valid(start) ||
     !valid(end) ||
-    start > end ||
+    !workdays(start, end) ||
     start < p.ready ||
     (!j && !project?.trim())
   )
@@ -488,7 +501,19 @@ export function book(db, pid, { job, project, pct, start, end }) {
   if (window.segments.some((x) => x.held)) throw Error('This match is no longer available.');
   if (window.peak + pct > 100) throw Error('Capacity exceeds 100%.');
   const id = crypto.randomUUID();
-  p.assignments.push({ id, job, project: j?.client || project.trim(), pct, start, end });
+  const used = (skills || j?.skills || []).filter((s) => p.skills.includes(s));
+  p.assignments.push({
+    id,
+    bookedAt: date(),
+    job,
+    project: j?.client || project.trim(),
+    pct,
+    start,
+    end,
+    role: role || j?.title || p.title,
+    work: work || j?.responsibilities || '',
+    skillLevels: Object.fromEntries(used.map((s) => [s, p.levels?.[s] ?? null])),
+  });
   if (j) {
     const before = Math.ceil(gap(j)),
       seat = j.sources
@@ -502,6 +527,45 @@ export function book(db, pid, { job, project, pct, start, end }) {
   }
   sync(p);
   return id;
+}
+// Split only ordinary project assignments. Funded seats retain their business workflow.
+export function reviseMonth(db, pid, id, month, pct) {
+  const p = db.people.find((person) => person.id === pid);
+  const a = p?.assignments.find((row) => row.id === id);
+  if (
+    !a ||
+    a.job ||
+    !/^\d{4}-(0[1-9]|1[012])$/.test(month) ||
+    !Number.isInteger(pct) ||
+    pct < 0 ||
+    pct > 100
+  )
+    throw Error('Check dates, effort and project.');
+  const start = [month + '-01', date(), a.start].sort().at(-1);
+  const end = [
+    new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10),
+    a.end,
+  ].sort()[0];
+  if (!workdays(start, end)) throw Error('Check dates, effort and project.');
+  if (pct === a.pct) return;
+  const others = p.assignments.filter((row) => row !== a);
+  const capacity = capacityWindow(
+    { ...p, assignments: others },
+    start,
+    end,
+    holdsFor(db.jobs, pid),
+  );
+  if (pct > capacity.free) throw Error('Capacity exceeds 100%.');
+  const shift = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
+  const parts = [];
+  if (a.start < start) parts.push({ ...a, end: shift(start, -1) });
+  if (pct) parts.push({ ...a, start, end, pct });
+  if (a.end > end) parts.push({ ...a, start: shift(end, 1) });
+  p.assignments = [
+    ...others,
+    ...parts.filter((part) => workdays(part.start, part.end)).map((part, i) => (i ? { ...part, id: crypto.randomUUID() } : part)),
+  ];
+  sync(p);
 }
 export function release(db, pid, id, reason = '', actor = 'PMO') {
   const p = db.people.find((x) => x.id === pid),
@@ -677,14 +741,14 @@ const phoneKey = (value) => value.replace(/\D/g, '').replace(/^84/, '0');
 export const samePerson = (a, b) =>
   Boolean(
     (a.person && a.person === b.person) ||
-    (a.phone?.trim() &&
-      b.phone?.trim() &&
-      phoneKey(a.phone).length >= 7 &&
-      phoneKey(a.phone) === phoneKey(b.phone)) ||
-    (a.email && a.email.trim().toLowerCase() === b.email?.trim().toLowerCase()) ||
-    (a.birthday &&
-      a.birthday === b.birthday &&
-      a.name.trim().toLowerCase() === b.name.trim().toLowerCase()),
+      (a.phone?.trim() &&
+        b.phone?.trim() &&
+        phoneKey(a.phone).length >= 7 &&
+        phoneKey(a.phone) === phoneKey(b.phone)) ||
+      (a.email && a.email.trim().toLowerCase() === b.email?.trim().toLowerCase()) ||
+      (a.birthday &&
+        a.birthday === b.birthday &&
+        a.name.trim().toLowerCase() === b.name.trim().toLowerCase()),
   );
 export function openSeats(j) {
   const unavailable = new Set([...(j.taken || []), ...(j.closedSeats || [])]);
@@ -849,6 +913,7 @@ export function reviewMove(db, id, role, action, reason = '', override = false, 
       m.assignment = crypto.randomUUID();
       p.assignments.push({
         id: m.assignment,
+        bookedAt: date(),
         seat: m.seat,
         job: j.id,
         project: j.client,
@@ -923,15 +988,15 @@ export function readyForOffer(c, j) {
   );
   return Boolean(
     rounds.length &&
-    rounds.every(
-      (m) =>
-        m.status === 'completed' && m.panel?.length && m.panel.every((p) => m.cards?.[p.user_id]),
-    ) &&
-    (j.rounds || ['Technical']).every((r) =>
-      rounds.some((m) => m.round === r && m.result === 'pass'),
-    ) &&
-    rounds.at(-1).result === 'pass' &&
-    rounds.at(-1).recommendation === 'Hire',
+      rounds.every(
+        (m) =>
+          m.status === 'completed' && m.panel?.length && m.panel.every((p) => m.cards?.[p.user_id]),
+      ) &&
+      (j.rounds || ['Technical']).every((r) =>
+        rounds.some((m) => m.round === r && m.result === 'pass'),
+      ) &&
+      rounds.at(-1).result === 'pass' &&
+      rounds.at(-1).recommendation === 'Hire',
   );
 }
 export function offerDecision(db, id, state, data = {}, role) {

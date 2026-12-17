@@ -432,7 +432,8 @@ export function policyFor(db, identity) {
     }
     if (!field('margin') || !field('rate') || !field('budget') || !field('offer')) {
       for (const e of j.history || []) delete e.changes;
-      strip(j, ['internalCost', 'envelope']);
+      strip(j, ['internalCost', 'envelope','costRows','overhead','targetGM']);
+      for(const h of j.history||[]) if(h.financeNote)delete h.financeNote;
     }
     if (!field('margin') || !field('rate')) {
       if (j.amendment) j.amendment = { gate: j.amendment.gate };
@@ -552,7 +553,7 @@ export function policyFor(db, identity) {
     ),
   );
   for (const p of people) {
-    if (!field('salary')) strip(p, ['salary', 'currentSalary']);
+    if (!field('salary')) strip(p, ['salary', 'currentSalary','monthlyCost']);
     if (!field('contact')) strip(p, ['email', 'phone', 'work_email']);
     if (!['all', 'default'].includes(scope)) {
       p.allocationHistory = p.allocationHistory?.filter((a) =>
@@ -765,6 +766,7 @@ export function assertWrite(db, next, a) {
               ((old.monthly ?? null) === (old.hmRate ?? null) && row.monthly === row.hmRate)) &&
               !diff(
                 'budget',
+                'costRows', 'overhead', 'targetGM',
                 'cost',
                 'selected',
                 'high',
@@ -843,6 +845,9 @@ export function assertWrite(db, next, a) {
           row.cost === (old.internalCost || old.cost) &&
           row.budget === null &&
           row.approvedLow === null;
+        if(diff('costRows','targetGM','overhead')) check(writable('budget') ||
+         (a.can('ta')&&!row.costRows&&row.targetGM==null&&row.overhead==null)||
+         (old.gate==='CEO'&&row.gate==='Approved'&&a.can('exception')&&row.targetGM===old.targetGM&&row.overhead===old.overhead&&JSON.stringify(row.costRows)===JSON.stringify(old.costRows?.slice(0,row.qty))));
         if (diff('approvedLow')) check(internalOnly || writable('budget') || a.can('ta'));
         if (diff('internalCost', 'envelope', 'cpoNote', 'escalate'))
           check(writable('budget') || a.can('ta'));

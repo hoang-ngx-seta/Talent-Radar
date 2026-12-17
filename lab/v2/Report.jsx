@@ -97,7 +97,7 @@ function Grid({ sheet, select, note, children, tableClass }) {
   return (
     <section className="panel">
       <h2>{title}</h2>
-      {note && <div className="forecastScope">{note}</div>}
+      {note && <details className="metricHelp"><summary>{t('Phạm vi', 'Scope')}</summary><p>{note}</p></details>}
       {children}
       <div className="biScroll">
         <table className={tableClass}>

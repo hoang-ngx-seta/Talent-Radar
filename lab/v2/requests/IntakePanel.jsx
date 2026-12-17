@@ -368,11 +368,7 @@ export function IntakePanel(props) {
             {field('unit', t('Đơn vị', 'Unit'), ['Month', 'Day'])}
             {v.currency === 'VND' &&
               field('fx', 'VND / USD', 'number', { min: 1, required: !!v.inputRate })}
-            {v.unit === 'Day' &&
-              field('daysPerMonth', t('Ngày tính phí / tháng', 'Days per month'), 'number', {
-                min: 1,
-                max: 31,
-              })}
+
           </div>
           {field('backup', t('Phương án dự phòng', 'Fallback plan'), 'area', optional)}
         </details>

@@ -804,6 +804,8 @@ const vi = {
   'End date': 'Ngày kết thúc',
   'Effort (%)': 'Công suất (%)',
   'Peak load': 'Công suất cao nhất',
+  'This server cannot save different monthly rates together. No changes saved.':
+    'Máy chủ chưa hỗ trợ lưu nhiều tỷ lệ trong một lần. Chưa lưu tháng nào.',
   'Capacity exceeds 100%.': 'Tổng công suất vượt 100%.',
   'Check dates, effort and project.': 'Kiểm tra thời gian, tỷ lệ phân bổ và dự án.',
   'Other project': 'Dự án khác',

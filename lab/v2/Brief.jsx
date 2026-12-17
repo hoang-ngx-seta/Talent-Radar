@@ -37,9 +37,7 @@ export function Brief({ d, j, draft }) {
         });
   const names = (ids = [], source) =>
     ids.map((id) => source.find((x) => x.id === id)?.name || tr('Unavailable')).join(', ') || '—';
-  const people = (ids) => names(ids, d.people);
   const talent = (ids) => names(ids, d.candidates.length ? [...pool, ...d.candidates] : pool);
-  const hmOpen = Math.max(0, j.qty - (j.hmInternal?.length || 0) - (j.hmTalent?.length || 0));
   const flags = j.gate === 'CEO' ? j.exceptions || [] : reasons(d.db, draft);
   const changed =
     (j.qty > j.selected?.length && available.some((p) => !j.checked?.includes(p.id))) ||
@@ -66,7 +64,7 @@ export function Brief({ d, j, draft }) {
   );
   return (
     <section className="brief">
-      <small>{[j.grade, j.city, tr(j.priority), j.contract].filter(Boolean).join(' / ')}</small>
+
       {hours != null && ['CPO', 'CEO', 'TA Manager'].includes(j.gate) && (
         <small>
           {tr(hours >= (d.db.rules?.sla || 48) ? 'Review overdue' : 'Review time')} {hours} /{' '}
@@ -78,70 +76,13 @@ export function Brief({ d, j, draft }) {
           {tr('Reserved until')} {new Date(j.holdUntil).toLocaleString(locale)}
         </small>
       )}
-      {j.contractRef && (
-        <span>
-          {tr('Contract reference')} {j.contractRef}
-        </span>
-      )}
-      {j.endDate && (
-        <span>
-          {tr('Allocation end')} {fmt(j.endDate)}
-        </span>
-      )}
-      {j.months && (
-        <span>
-          {tr('Billable months')} {j.months}
-        </span>
-      )}
-      {j.bonus?.length > 0 && (
-        <small>
-          {tr('Nice to have')} {j.bonus.join(', ')}
-        </small>
-      )}
-      {j.skills.map(
-        (s, i) =>
-          j['years' + i] && (
-            <small key={s}>
-              {s} / {tr('Years of experience')} {j['years' + i]}
-            </small>
-          ),
-      )}
-      {j.backup && (
-        <p>
-          <b>{tr('Fallback plan')}</b>
-          <br />
-          {j.backup}
-        </p>
-      )}
-      {j.purpose && (
-        <p>
-          <b>{tr('Business justification')}</b>
-          <br />
-          {j.purpose}
-        </p>
-      )}
-      <div className="compare">
-        {cols('Source', 'HM', 'TA Manager')}
-        {cols('Internal matches', people(j.hmInternal), people(j.selected))}
-        {cols('Talent Pool', talent(j.hmTalent), talent(j.talentIds))}
-        {cols(
-          'External hires needed',
-          j.external ? hmOpen : hmOpen ? tr('TA to decide') : 0,
-          j.selected ? j.qty - j.selected.length - (j.talentIds?.length || 0) : '—',
-        )}
-        {(j.hmReason || j.benchReason) &&
-          cols('Proposal rationale', j.hmReason || '—', j.benchReason || '—')}
-      </div>
+
       {j.hmRate != null && (
         <span>
           {tr('Original HM rate')} <b>{money(j.hmRate)}</b>
         </span>
       )}
-      {j.selected && j.qty > j.selected.length && (
-        <span>
-          {tr('Recruiter')} <b>{j.owner}</b>{' '}
-        </span>
-      )}
+
       {j.high && d.access.field('offer') > 0 && (
         <span>
           {tr('Proposed monthly salary')}{' '}
@@ -184,27 +125,6 @@ export function Brief({ d, j, draft }) {
             <p role="alert">
               {tr('Internal or Talent Pool availability changed. Return for review.')}
             </p>
-          )}
-          {available.length > 0 && (
-            <details>
-              <summary>
-                {tr('Internal matches')} ({available.length})
-              </summary>
-              {available.map((p) => (
-                <p key={p.id}>
-                  {p.name} / {fmt(p.free)} / {p.skills.join(', ')}
-                </p>
-              ))}
-            </details>
-          )}
-          {pool.length > 0 && (
-            <small>
-              Talent Pool / {tr('Confirm availability')}:{' '}
-              {names(
-                pool.map((x) => x.id),
-                pool,
-              )}
-            </small>
           )}
           {!!financial && (
             <>
@@ -288,7 +208,7 @@ export function Brief({ d, j, draft }) {
                 <small>
                   {tr('Original HM rate')} {j.inputRate} {j.currency} / {tr(j.unit)}{' '}
                   {j.fx && ' / ' + j.fx + ' VND/USD'}{' '}
-                  {j.unit === 'Day' && ' / ' + j.daysPerMonth + ' ' + tr('Billable days per month')}
+                  {j.unit === 'Day' && ' / ' + 22 + ' ' + tr('Billable days per month')}
                 </small>
               )}
               <dl className="jobFacts">
@@ -329,7 +249,7 @@ export function Brief({ d, j, draft }) {
               {draft.delayDays > 0 && (
                 <small>
                   {tr('Delay in working days')} {draft.delayDays} / {tr('Billable days per month')}{' '}
-                  {j.daysPerMonth || 22}
+                  22
                 </small>
               )}
               {f.margin === null && (

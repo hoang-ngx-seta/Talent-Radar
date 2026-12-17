@@ -1,3 +1,4 @@
+import { ScoreHint } from '../ScoreHint.jsx';
 import React, { useState } from 'react';
 import { fitProfile, grades } from './matching.js';
 import { MatchReasons } from './Tables.jsx';
@@ -109,16 +110,8 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
             {name} <b>{list.length}</b>
           </button>
         ))}
-        <details>
-          <summary>{t('Cách tính điểm', 'Scoring')}</summary>
-          <p>
-            {t(
-              'Kỹ năng 40%, kinh nghiệm 20%, cấp bậc 15%, ngày bắt đầu 15%, kỹ năng ưu tiên 10%. Bỏ tiêu chí không yêu cầu và quy đổi phần còn lại về 100. Dữ liệu chưa xác minh không được cộng điểm.',
-              'Skills 40%, experience 20%, seniority 15%, availability 15%, preferred skills 10%. Unrequested criteria are excluded and remaining weights normalized. Unknowns earn no points.',
-            )}
-          </p>
-        </details>
       </div>
+
       <div className="jdScroll">
         <table className="jdPeople" aria-label={t('Nhân sự phù hợp', 'Matching people')}>
           <thead>
@@ -132,7 +125,10 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
                 t('Điểm', 'Score'),
                 t('Đối chiếu yêu cầu', 'Requirement check'),
               ].map((h) => (
-                <th key={h}>{h}</th>
+                <th key={h}>
+                  {h}
+                  {h === t('Điểm', 'Score') && <ScoreHint t={t} />}
+                </th>
               ))}
             </tr>
           </thead>

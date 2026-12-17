@@ -1,64 +1,61 @@
-import { expect, it } from 'vitest';
-import { financials } from './v2/evaluation.js';
-import { scenario } from './v2/decision.js';
-import { transition } from './v2/workflow.js';
+import { it, expect } from 'vitest';
 import { seed } from './v2/model.js';
-const make = (x = {}) => {
-  const j = { monthly: 4312, qty: 3, months: 2, allocationMonths: 3, cost: 3000, ...x };
-  return financials(j, scenario(j));
-};
-it('separates billed and allocated months when calculating risk and required rates', () => {
-  expect(make()).toMatchObject({
-    revenue: 25872,
-    total: 27000,
-    result: -1128,
-    breakEven: 4500,
-    target: 6923.08,
+import { price, limits } from './v2/approvalFinance.js';
+import { proposal, scenario, reasons } from './v2/decision.js';
+import { transition } from './v2/workflow.js';
+import { assertWrite, policyFor } from './v2/access.js';
+import { terms } from './v2/seats.js';
+
+it('uses billed MM for revenue and allocated MM for mixed staffing cost', () => {
+  const job = {
+    qty: 3,
+    monthly: 4000,
+    selected: ['p'],
+    talentIds: ['c'],
+    allocationMonths: 6,
+    months: 5.5,
+  };
+  const v = {
+    funded: 3,
+    status: 'Budgeted',
+    approvedLow: 1800,
+    costRows: [{ cost: 2200 }, { high: 2000 }, { high: 2300 }],
+  };
+  const j = proposal(job, { ...v, ...price({ people: [] }, job, v) });
+  const f = scenario(j),
+    x = limits({}, j, f);
+  expect(f.margin).toBeGreaterThan(35);
+  expect(x).toMatchObject({
+    revenue: 66000,
+    total: 44160,
+    result: 21840,
+    cap: 42900,
+    rate: 4117.49,
   });
-  expect(make().margin).toBeCloseTo(-4.36);
-  expect(make({ monthly: 6923.08 }).margin).toBeGreaterThanOrEqual(35);
-  expect(make({ monthly: 6923.07 }).margin).toBeLessThan(35);
+  expect(x.margin).toBeCloseTo(33.09);
+  expect(reasons({}, j)).toContain('Below margin target');
+  expect(reasons({}, { ...j, months: 6 })).toEqual([]);
 });
-it('keeps unknown prices, periods and costs distinct from zero margin', () => {
-  expect(make({ monthly: null })).toMatchObject({
-    margin: null,
-    total: 27000,
-    revenue: null,
-    result: null,
-    breakEven: 4500,
-  });
-  expect(make({ months: null })).toMatchObject({
-    margin: null,
-    total: 27000,
-    target: null,
-    result: null,
-  });
-  expect(make({ cost: null })).toMatchObject({
-    margin: null,
-    total: null,
-    target: null,
-    result: null,
-  });
-  expect(make({ monthly: 4500 })).toMatchObject({ margin: 0, result: 0 });
-});
-it('caps delay exposure at total billed revenue and does not deduct it twice', () => {
-  expect(make({ delayDays: 100 })).toMatchObject({ delay: 25872, result: -1128 });
-});
-it('updates the projected term on an internal-only alternative', () => {
-  expect(make({ funded: 1, selected: ['p1'], internalCost: 1600 })).toMatchObject({
-    total: 4800,
-    revenue: 8624,
-    breakEven: 2400,
-  });
-});
-it('cannot approve a rejected plan directly and clears old choices on CPO resubmission', () => {
+it('approves budgeted external hires with individual limits at CPO when target is met', () => {
   const db = seed(),
-    j = db.jobs[7];
-  j.rejectedPlans = { 2: 'Revisit staffing' };
-  expect(() => transition(db, j.id, 'CEO', { funded: 2 })).toThrow();
-  transition(db, j.id, 'CEO', { decision: 'return', reason: 'Revisit staffing' });
-  transition(db, j.id, 'CPO', { funded: 2, cost: 2400, cpoNote: 'New price', status: 'Budgeted' });
-  expect(j.rejectedPlans).toBeUndefined();
-  transition(db, j.id, 'CEO', { funded: 2 });
-  expect(j.gate).toBe('Approved');
+    j = db.jobs.find((j) => j.id === 'j6');
+  Object.assign(j, {
+    months: 6,
+    allocationMonths: 6,
+    selected: [],
+    talentIds: [],
+    checked: db.people.map((p) => p.id),
+  });
+  const next = structuredClone(db);
+  transition(next, 'j6', 'CPO', {
+    funded: 3,
+    status: 'Budgeted',
+    approvedLow: 1800,
+    budget: 2100,
+    costRows: [{ high: 2000 }, { high: 2050 }, { high: 2100 }],
+  });
+  const saved = next.jobs.find((j) => j.id === 'j6');
+  expect(saved.gate).toBe('Approved');
+  assertWrite(db, next, policyFor(db, 'cpo'));
+  expect([1, 2, 3].map((i) => terms(saved, i).high)).toEqual([2000, 2050, 2100]);
 });

@@ -1,3 +1,4 @@
+import { ScoreHint } from '../ScoreHint.jsx';
 import { Outlook, usd } from './Approval.jsx';
 import { Popup } from './FilePreview.jsx';
 import React from 'react';
@@ -32,42 +33,6 @@ function Table({ name, columns, rows }) {
     </div>
   );
 }
-export function Sources({ j, v, t }) {
-  const hm = j.hmInternal?.length || 0,
-    pool = j.hmTalent?.length || 0;
-  const name = t('Phân bổ nguồn lực', 'Staffing mix');
-  return (
-    <>
-      <h2>{name}</h2>
-      <Table
-        name={name}
-        columns={[
-          t('Phương án', 'Plan'),
-          t('Nội bộ', 'Internal'),
-          'Pool',
-          t('Tìm mới', 'New'),
-          t('Tổng', 'Total'),
-        ]}
-        rows={[
-          ['HM', hm, pool, j.external ? j.qty - hm - pool : '—', j.qty],
-          [
-            'TAM',
-            v.selected.length,
-            v.talentIds.length,
-            j.qty - v.selected.length - v.talentIds.length,
-            <b>{j.qty}</b>,
-          ],
-        ]}
-      />
-      {!j.external && j.qty > hm + pool && (
-        <small>
-          {t('HM giao TAM chọn nguồn cho', 'HM asks TAM to source')} {j.qty - hm - pool}{' '}
-          {t('vị trí', 'seats')}
-        </small>
-      )}
-    </>
-  );
-}
 export function MatchReasons({ t, met, gaps, unknown }) {
   return (
     <dl className="jdReasons">
@@ -80,7 +45,13 @@ export function MatchReasons({ t, met, gaps, unknown }) {
           items.length > 0 && (
             <div key={kind} data-kind={kind}>
               <dt>{label}</dt>
-              <dd>{items.join(' / ')}</dd>
+              <dd>
+                <ul>
+                  {items.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </dd>
             </div>
           ),
       )}
@@ -224,6 +195,7 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                   <td>{level}</td>
                   <td>
                     <b>{p.fit.score}%</b>
+                    <ScoreHint t={t} />
                   </td>
                   <td>
                     <MatchReasons {...{ t, met, gaps, unknown }} />
@@ -296,16 +268,15 @@ export function Economics(props) {
                 usd(calc.delay),
               ],
             !app &&
-              draft.months > 0 && [
+              calc.duration > 0 && [
                 l.tr('Cost over term'),
-                (+draft.allocationMonths || +draft.months).toFixed(2) +
-                  t(' tháng phân bổ', ' allocated months'),
+                calc.costDuration.toFixed(2) + t(' tháng phân bổ', ' allocated months'),
                 usd(calc.total),
               ],
             !app &&
-              draft.months > 0 && [
+              calc.duration > 0 && [
                 t('Lãi gộp cả kỳ', 'Total gross profit'),
-                (+draft.months).toFixed(2) + t(' tháng tính phí', ' billed months'),
+                calc.duration.toFixed(2) + t(' tháng tính phí', ' billed months'),
                 profit(calc.result),
               ],
           ]}
@@ -340,7 +311,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
     t('Tìm mới', 'New'),
     t('Chi phí/tháng', 'Monthly cost'),
     t('Lãi gộp/tháng', 'Monthly profit'),
-    t('Biên gộp', 'Margin'),
+    app?t('GM cả kỳ','Term GM'):t('Biên gộp', 'Margin'),
     ...(app ? [t('Lãi cả kỳ', 'Term profit'), t('Còn lại', 'Deferred')] : []),
     t('Quyết định', 'Decision'),
   ];
@@ -368,6 +339,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
             {Array.from({ length: Math.min(5, total - page * 5) }, (_, index) => {
               const n = j.funded - page * 5 - index,
                 plan = scenario({ ...j, funded: n }),
+                gm=app?financials(j,plan).margin:plan.margin,
                 reason = j.rejectedPlans?.[n],
                 qty = n + t(' vị trí', n === 1 ? ' seat' : ' seats');
               return (
@@ -394,9 +366,9 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
                     plan.open,
                     usd(plan.total),
                     usd(plan.profit),
-                    plan.margin == null
+                    gm == null
                       ? '—'
-                      : plan.margin.toLocaleString(l.locale, { maximumFractionDigits: 2 }) + '%',
+                      : gm.toLocaleString(l.locale, { maximumFractionDigits: 2 }) + '%',
                     ...(app ? [usd(financials(j, plan).result), j.qty - n] : []),
                   ].map((cell, i) => (
                     <td key={columns[i + 1]} data-label={columns[i + 1]}>
@@ -484,9 +456,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
             .join(', ') || '—'}
         </p>
         <p>{(j.exceptions || []).map((k) => l.tr(k)).join(' / ')}</p>
-        <p>
-          {t('Ngân sách tháng', 'Monthly budget')} / {usd(j.envelope)}
-        </p>
+        {!!j.envelope&&<p>{t('Ngân sách tháng', 'Monthly budget')} / {usd(j.envelope)}</p>}
         <p>
           {t('Đơn giá bán', 'Selling rate')} / {usd(j.monthly)}
         </p>

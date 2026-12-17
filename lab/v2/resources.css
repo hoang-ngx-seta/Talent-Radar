@@ -176,3 +176,49 @@
 .resourceView .scroll th:last-child {
   padding-right: 20px;
 }
+
+@media (max-width: 660px) {
+  .resourceView .scroll table.benchGrid,
+  .resourceView .benchGrid tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .benchGrid thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .resourceView .benchGrid tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr 1fr;
+    padding: 16px;
+    gap: 12px 8px;
+    border-top: 1px solid var(--line);
+  }
+  .resourceView .scroll .benchGrid tbody tr td {
+    display: block;
+    grid-column: 1 / -1;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+    text-align: left;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .resourceView .scroll .benchGrid tbody tr td:nth-child(n+3):nth-child(-n+5) {
+    grid-column: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .benchGrid [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .resourceView .benchGrid button.raMatch { min-height: 36px; }
+}

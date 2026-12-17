@@ -1,0 +1,209 @@
+/* Shared controls. Keep icon-only actions and inline links in table rows compact. */
+.app {
+  --control-height: 36px;
+  --panel-inset: 24px;
+  --field-gap: 6px;
+}
+.app main :is(.pagehead, .tools, .title, .result, .monthbar),
+.app .modalhead {
+  gap: 8px;
+  align-items: center;
+}
+.app main .pagehead h1 {
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.app main .pagehead > button.primary {
+  flex-shrink: 0;
+}
+.app
+  main
+  :is(.pagehead, .tools, .title, .monthbar, .result)
+  > :is(button, select, input:not([type='checkbox'], [type='radio'])),
+.app .reviewRail > input,
+.app .requestWorkspace footer :is(select, button),
+.app .requestWorkspace .finHeader button,
+.app
+  :is(dialog, .requestWorkspace, .accessPanel)
+  label:not(.search)
+  > :is(
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']),
+    select
+  ) {
+  min-height: var(--control-height);
+  padding-block: 7px;
+  font-size: 13px;
+  line-height: 20px;
+  border-radius: 8px;
+}
+.app main .tools > .search {
+  padding-block: 0;
+  min-width: min(220px, 100%);
+}
+.app main .tools > .search input {
+  padding-block: 0;
+  min-height: calc(var(--control-height) - 2px);
+  line-height: 20px;
+}
+.app main .tools > .switcher {
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+}
+.app main .tools > .switcher button {
+  min-height: calc(var(--control-height) - 6px);
+  padding: 5px 12px;
+  line-height: 20px;
+}
+.app
+  :is(dialog, .requestWorkspace, .accessPanel)
+  label:not(.row, .search):has(
+    > :is(select, textarea, input:not([type='checkbox'], [type='radio']))
+  ) {
+  row-gap: var(--field-gap);
+}
+.app main .tablepanel > :is(.tools, .tabs, .result) {
+  padding-inline: var(--panel-inset);
+}
+.app main .tablepanel > .tools {
+  padding-block: 16px;
+}
+.app main .tablepanel > .tabs button {
+  min-height: 44px;
+  padding-block: 10px;
+  white-space: nowrap;
+}
+.app .tag {
+  font-size: 12px;
+  line-height: 16px;
+  padding-block: 4px;
+  border-radius: 6px;
+}
+.app :is(.scroll, .jobSheet, .biScroll, .options) table {
+  font-variant-numeric: tabular-nums;
+}
+.app main .tablepanel > .scroll > table.dataTable > thead > tr > th {
+  height: 40px;
+  padding-block: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.app main .tablepanel:not(.compact) > .scroll > table.dataTable > tbody > tr > td {
+  height: 44px;
+  padding-block: 10px;
+  line-height: 1.45;
+}
+.app main .tablepanel > .scroll > table.dataTable > :is(thead, tbody) > tr > :first-child {
+  padding-left: var(--panel-inset);
+}
+.app :is(button, summary, select, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.app .search input:focus-visible {
+  outline: none;
+}
+@media (max-width: 800px) {
+  .app {
+    --panel-inset: 16px;
+    --control-height: 40px;
+  }
+  .app main .pagehead {
+    flex-wrap: wrap;
+  }
+  .app main .tools > .search {
+    flex-basis: 100%;
+  }
+  .app main .tools > select {
+    min-width: min(128px, 100%);
+  }
+  .app main .tablepanel > .tools {
+    padding-block: 12px;
+  }
+}
+.app .approvalRules form > .workpair {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.app .approvalRules .workpair > label {
+  display: grid;
+  gap: var(--field-gap);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.app .approvalRules .workpair input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding-block: 7px;
+}
+.app .interviewPanel table.dataTable td:nth-child(2) {
+  min-width: 120px;
+  overflow-wrap: normal;
+}
+@media (max-width: 620px) {
+  .app .approvalRules form > .workpair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .app main .tablepanel > .scroll > table.dataTable {
+    display: block;
+    min-width: 0;
+  }
+  .app main .tablepanel > .scroll > table.dataTable > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .app main .tablepanel > .scroll > table.dataTable > tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app main .tablepanel > .scroll > table.dataTable > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 14px var(--panel-inset);
+    gap: 6px 8px;
+    border-top: 1px solid var(--line);
+  }
+  .app main .tablepanel[class] > .scroll > table.dataTable > tbody > tr > td:nth-child(n) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 0;
+    height: auto;
+    min-width: 0;
+    width: auto;
+    border: 0;
+    grid-column: 1/-1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app
+    main
+    .tablepanel
+    > .scroll
+    > table.dataTable
+    > tbody
+    > tr.interactive
+    > td:is(:first-child, :last-child):nth-child(n) {
+    grid-column: auto;
+    grid-row: 1;
+  }
+  .app main .tablepanel .dataTable > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    color: var(--small-text);
+    margin-right: auto;
+  }
+  .app main .tablepanel .dataTable .rowbutton {
+    min-height: 36px;
+    max-width: 100%;
+  }
+}
