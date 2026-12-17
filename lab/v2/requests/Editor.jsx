@@ -56,6 +56,7 @@ export function Editor({
     cpo = i === 2;
   const finance = app && (cpo || i === 3);
   const [page, changePage] = React.useState(cpo ? 'summary' : 'plans');
+  const [pane, setPane] = React.useState('request');
   const section = app?.financeSection || page;
   const select = app?.selectFinance || changePage;
   const patch = (o) => {
@@ -79,6 +80,7 @@ export function Editor({
   const f = scenario(draft),
     flags = cpo || i === 3 ? reasons(db, draft) : [],
     outside = f.outside;
+  const unpriced = cpo && (!(draft.monthly > 0) || (outside > 0 && !(draft.budget > 0)));
   const reviewers = hm
     ? []
     : delegates(db, j).filter(
@@ -136,6 +138,7 @@ export function Editor({
     );
   };
   const common = {
+    unpriced,
     db,
     j,
     v,
@@ -304,16 +307,36 @@ export function Editor({
         <FinanceReview common={{ ...common, staff, pool }} section={section} select={select} />
       ) : (
         <>
-          {app && !hm && (
+          {app && ta && (
+            <div className="reviewShortcuts jobTabs" role="tablist">
+              {[
+                ['request', t('Yêu cầu', 'Request')],
+                ['people', t('Nhân sự', 'People')],
+                ['proposal', t('Đề xuất', 'Proposal')],
+              ].map(([id, label]) => (
+                <button
+                  type="button"
+                  key={id}
+                  role="tab"
+                  aria-selected={pane === id}
+                  tabIndex={pane === id ? 0 : -1}
+                  onClick={() => setPane(id)}
+                >
+                  {label}
+                </button>
+              ))}
+              {app.discardEdit && (
+                <button type="button" className="discardReview" onClick={app.discardEdit}>
+                  {t('Bỏ thay đổi', 'Discard edits')}
+                </button>
+              )}
+            </div>
+          )}
+          {app && !hm && !ta && (
             <div className="reviewShortcuts">
               {[
                 ['.reviewTitle', t('Yêu cầu', 'Request')],
-                ...(ta
-                  ? [
-                      ['.sourcing .widePanel', t('Nhân sự', 'People')],
-                      ['.reviewProposal', t('Đề xuất', 'Proposal')],
-                    ]
-                  : cpo
+                ...(cpo
                     ? [
                         ['.alignment', t('Đối chiếu', 'Comparison')],
                         ['.reviewBudget', t('Đến ngân sách', 'Go to budget')],
@@ -358,7 +381,7 @@ export function Editor({
               )}
             </div>
           )}
-          <article>
+          <article data-pane={app && ta ? pane : undefined}>
             {app && !hm ? (
               <div className="reviewTitle">
                 <h1>{j.title}</h1>
@@ -502,7 +525,12 @@ export function Editor({
                           </>
                         )}
                       </div>
-                      {cpo && check('escalate', t('Trình CEO duyệt', 'Escalate to CEO'))}
+                      {cpo && unpriced && (
+                        <div className="finWarning" role="alert">
+                          {l.tr('Enter the client rate and salary before approving.')}
+                        </div>
+                      )}
+                      {cpo && !unpriced && check('escalate', t('Trình CEO duyệt', 'Escalate to CEO'))}
                       {cpo &&
                         f.pool > 0 &&
                         check(
@@ -660,7 +688,7 @@ export function Editor({
             {i !== 3 && (
               <button
                 type="submit"
-                disabled={busy || !!v.pending}
+                disabled={busy || !!v.pending || (unpriced && (!finance || section === 'finance'))}
                 className="primary"
                 aria-label={
                   app && l.lang === 'en'

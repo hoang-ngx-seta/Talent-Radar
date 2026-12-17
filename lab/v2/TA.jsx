@@ -210,9 +210,7 @@ export function TATasks({ d }) {
       <h2>{t('Hạn xử lý yêu cầu tuyển dụng', 'Request deadlines')}</h2>
       {rows.map((j) => (
         <button key={j.id} onClick={() => d.open('job', j.id)}>
-          <b>
-            {j.title} / {j.client}
-          </b>
+          <b>{j.title}</b>
           <span className={j.clock.late ? 'taLate' : ''}>
             {j.clock.late ? tr('Overdue') + ' / ' : ''}
             {j.taAccepted ? t('Trình CPO', 'Submit to CPO') : t('Tiếp nhận', 'Accept')}　

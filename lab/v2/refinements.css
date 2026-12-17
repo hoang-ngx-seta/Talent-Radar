@@ -417,3 +417,21 @@ dialog:has(.candidateHead) {
 .nowrap {
   white-space: nowrap;
 }
+.jobTabs {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.jobTabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 0;
+  white-space: nowrap;
+}
+.jobTabs [aria-selected='true'] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}

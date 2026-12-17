@@ -129,6 +129,8 @@ export function transition(db, id, role, v) {
       }
       Object.assign(update, proposal(j, v), { reason: null, fallback: !!v.fallback });
       const f = scenario(update);
+      if (!(update.monthly > 0) || (f.outside && !(update.budget > 0)))
+        throw Error('Enter the client rate and salary before approving.');
       if (
         !['Budgeted', 'Unbudgeted'].includes(v.status) ||
         (f.outside &&

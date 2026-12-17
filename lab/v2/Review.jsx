@@ -174,6 +174,8 @@ export function Review({ d, j }) {
   const flags = exceptions(d.db, draft);
   const f = scenario(draft);
   const own = d.canReview(role);
+  const unpriced =
+    role === 'CPO' && (!(draft.monthly > 0) || (f.outside > 0 && !(draft.budget > 0)));
   const [decision, decide] = React.useState(role === 'TA Manager' ? 'decline' : 'return');
   const decisionLabel =
     decision === 'decline'
@@ -372,7 +374,11 @@ export function Review({ d, j }) {
         </Action>
       )}
       {own && role === 'CPO' && (
-        <Action label={flags.length ? 'Send to CEO' : 'Approve position'} run={submit}>
+        <Action
+          label={flags.length ? 'Send to CEO' : 'Approve position'}
+          run={submit}
+          disabled={unpriced}
+        >
           <h2>{tr('Funding')}</h2>
           <div className="workpair">
             <label>
@@ -472,15 +478,20 @@ export function Review({ d, j }) {
             />
           </div>
           <small>{tr('Include all costs. The approved maximum is the offer limit.')}</small>
-          <label className="row">
-            <input
-              type="checkbox"
-              name="escalate"
-              checked={values.escalate}
-              onChange={(e) => change({ ...values, escalate: e.target.checked })}
-            />
-            {tr('Requested by CPO')}
-          </label>
+          {unpriced && (
+            <p role="alert">{tr('Enter the client rate and salary before approving.')}</p>
+          )}
+          {!unpriced && (
+            <label className="row">
+              <input
+                type="checkbox"
+                name="escalate"
+                checked={values.escalate}
+                onChange={(e) => change({ ...values, escalate: e.target.checked })}
+              />
+              {tr('Requested by CPO')}
+            </label>
+          )}
           {f.pool > 0 && (
             <label className="row">
               <input name="fallback" type="checkbox" defaultChecked={!!j.fallback} />

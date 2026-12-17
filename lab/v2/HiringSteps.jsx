@@ -173,9 +173,6 @@ export function Journey({ d, c, j }) {
         <div>
           <b>{tr(screen.decision)}</b>
           <p className="handoffNotes">{screen.summary}</p>
-          <small>
-            {screen.actor} / {fmt(screen.at)}
-          </small>
           {screen.skills.length > 0 && (
             <p>
               {tr('Verified in screening')} / {screen.skills.join(', ')}

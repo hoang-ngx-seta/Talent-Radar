@@ -390,6 +390,8 @@ const vi = {
   'Internal availability changed. Return to TA.':
     'Khả năng bố trí nhân sự nội bộ đã thay đổi. Trả lại yêu cầu để quản lý tuyển dụng kiểm tra.',
   'Check the budget.': 'Kiểm tra lại ngân sách.',
+  'Enter the client rate and salary before approving.':
+    'Cần nhập giá bán cho khách và lương offer trước khi duyệt.',
   Pipeline: 'Đang đàm phán',
   Confirmed: 'Đã xác nhận',
   Strategic: 'Tuyển chiến lược',
@@ -581,11 +583,7 @@ const vi = {
   'Use sample CVs only. PDF, DOCX and TXT are read and stored in this browser.':
     'Chỉ dùng CV mẫu. PDF, DOCX và TXT được đọc và lưu trong trình duyệt này.',
   'Project shortfall': 'Số người dự án còn thiếu',
-  'Demand reference': 'Mã nhu cầu dự án',
-  'Check demand and staffed seats.': 'Số người cần phải lớn hơn số đã bố trí.',
   'Demand already linked.': 'Mã nhu cầu đã có yêu cầu tuyển dụng.',
-  'Preview requisition': 'Xem trước yêu cầu tuyển',
-  'Confirm and submit': 'Xác nhận và gửi duyệt',
   Edit: 'Chỉnh sửa',
   'Skills to develop': 'Kỹ năng cần bổ sung',
   'Proposed skill levels': 'Mức năng lực đề xuất',

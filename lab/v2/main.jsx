@@ -213,6 +213,43 @@ function Meter({ a, b, c }) {
     </span>
   );
 }
+function JobTabs({ panes }) {
+  const { lang } = useLanguage();
+  const names = {
+    request: lang === 'vi' ? 'Yêu cầu' : 'Request',
+    people: lang === 'vi' ? 'Nhân sự' : 'People',
+    proposal: lang === 'vi' ? 'Đề xuất' : 'Proposal',
+  };
+  const shown = panes.filter(([, body]) => body);
+  const [tab, set] = useState(shown[0]?.[0]);
+  const current = shown.some(([id]) => id === tab) ? tab : shown[0]?.[0];
+  return (
+    <>
+      {shown.length > 1 && (
+        <div className="jobTabs" role="tablist">
+          {shown.map(([id]) => (
+            <button
+              type="button"
+              key={id}
+              role="tab"
+              aria-selected={id === current}
+              tabIndex={id === current ? 0 : -1}
+              onClick={() => set(id)}
+            >
+              {names[id]}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown.map(([id, body]) => (
+        <div key={id} role="tabpanel" aria-label={names[id]} hidden={id !== current}>
+          {body}
+        </div>
+      ))}
+    </>
+  );
+}
+
 function Modal({ children, close, title, wide, workspace }) {
   const { tr } = useLanguage();
   const ref = React.useRef();
@@ -2079,6 +2116,13 @@ function Content(d) {
       </>
     );
   }
+  if (page === 'demand' && !live)
+    return (
+      <>
+        {d.hm && <ReleaseTasks d={d} />}
+        <TAQueue d={d} />
+      </>
+    );
   if (['positions', 'demand', 'approvals'].includes(page)) {
     const list = (
       page === 'approvals'
@@ -2100,7 +2144,6 @@ function Content(d) {
       );
     return (
       <section className="panel tablepanel">
-        {page === 'demand' && !live && d.hm && <ReleaseTasks d={d} />}
         <div className="tools">
           {page === 'positions' && <Layout d={d} />}
           {query('Find a position or account')}
@@ -2711,10 +2754,24 @@ function Panel(d) {
         <div>
           <h2>{j.title}</h2>
         </div>
-        <JobSummary j={j} d={d} />
-        {!live && <Handoff d={d} j={j} />}
-        {!live && j.workflow && <Review d={d} j={j} key={j.id + j.gate + d.access.identity} />}
-        {!live && <JobPlan d={d} j={j} />}
+        <JobTabs
+          panes={[
+            [
+              'request',
+              <>
+                <JobSummary j={j} d={d} />
+                {!live && <Handoff d={d} j={j} />}
+              </>,
+            ],
+            ['people', !live && <JobPlan d={d} j={j} />],
+            [
+              'proposal',
+              !live && j.workflow && (
+                <Review d={d} j={j} key={j.id + j.gate + d.access.identity} />
+              ),
+            ],
+          ]}
+        />
         {d.connected && <RequestActions d={d} j={j} />}
         {d.canAllocate && j.gate === 'Approved' && gap(j) > 0 && (
           <button type="button" onClick={() => open('assign', j.id)}>

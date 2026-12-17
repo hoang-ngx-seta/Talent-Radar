@@ -41,6 +41,7 @@ it('passes a new request from TA through both approvers and assigns exactly one 
   await userEvent.clear(screen.getByLabelText(/Approved salary \/ Seat 1/));
   await userEvent.type(screen.getByLabelText(/Approved salary \/ Seat 1/), '2250');
   expect(screen.getAllByText('$2,700')[0]).toBeTruthy();
+  await userEvent.type(screen.getByLabelText(/^Client rate/), '3000');
   await userEvent.type(screen.getByLabelText('CPO reason'), 'Strategic project');
   await click('Send to CEO');
   await role('ceo');

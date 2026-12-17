@@ -344,48 +344,33 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
       {(!section || section === 'sources') && (j.workflow || j.hmInternal || j.selected) && (
         <>
           <h3>{t('Đề xuất nguồn tuyển', 'Staffing proposals')}</h3>
-          <div className="jobSheet">
-            <table aria-label={t('Phân bổ nguồn lực', 'Staffing mix')}>
-              <thead>
-                <tr>
-                  <th>{tr('Source')}</th>
-                  <th>HM</th>
-                  <th>TAM</th>
-                  {section && <th>Δ</th>}
-                  {approved && <th>CPO</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  t('Nội bộ', 'Internal'),
-                  'Talent Pool',
-                  t('Tuyển ngoài', 'External'),
-                  t('Tổng', 'Total'),
-                ].map((k, i) => (
-                  <tr key={k}>
-                    <th scope="row">{k}</th>
-                    <td>{hm[i]}</td>
-                    <td>{tam[i]}</td>
-                    {section && (
-                      <td>
-                        {Number.isFinite(hm[i]) && Number.isFinite(tam[i]) ? tam[i] - hm[i] : '—'}
-                      </td>
-                    )}
-                    {approved && <td>{approved[i]}</td>}
-                  </tr>
-                ))}
-                {(j.hmReason || j.benchReason) && (
-                  <tr>
-                    <th>{tr('Proposal rationale')}</th>
-                    <td>{j.hmReason || '—'}</td>
-                    <td>{j.benchReason || '—'}</td>
-                    {section && <td>—</td>}
-                    {approved && <td>{j.cpoNote || '—'}</td>}
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <dl className="jobFacts factGrid" aria-label={t('Phân bổ nguồn lực', 'Staffing mix')}>
+            {[
+              t('Nội bộ', 'Internal'),
+              'Talent Pool',
+              t('Tuyển ngoài', 'External'),
+              t('Tổng', 'Total'),
+            ].map((k, i) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>
+                  {[['HM', hm[i]], ['TAM', tam[i]], ...(approved ? [['CPO', approved[i]]] : [])]
+                    .map(([r, x]) => r + ' ' + x)
+                    .join(', ')}
+                </dd>
+              </div>
+            ))}
+            {(j.hmReason || j.benchReason) && (
+              <div className="wide">
+                <dt>{tr('Proposal rationale')}</dt>
+                <dd>
+                  {[['HM', j.hmReason], ['TAM', j.benchReason], ...(approved ? [['CPO', j.cpoNote]] : [])]
+                    .map(([r, x]) => r + ': ' + (x || '—'))
+                    .join(', ')}
+                </dd>
+              </div>
+            )}
+          </dl>
           {(() => {
             const rows = [
               ['hmInternal', 'selected', d?.people, true],

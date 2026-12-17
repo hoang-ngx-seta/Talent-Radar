@@ -28,7 +28,7 @@ const proposal = {
   selected: [],
 };
 const budget = { budget: 2300, cost: 2500, cpoNote: 'Pipeline', funded: 2, status: 'Budgeted' };
-it('requires a bench decision and keeps unsigned projects eligible without a price', () => {
+it('requires a bench decision and blocks CPO approval until a client rate is entered', () => {
   const { db, j, step } = setup();
   expect(db.people.some((p) => eligible(p, j))).toBe(true);
   expect(() => step('CPO', budget)).toThrow();
@@ -37,7 +37,9 @@ it('requires a bench decision and keeps unsigned projects eligible without a pri
   expect(j.gate).toBe('CPO');
   expect(upgrade(db).jobs[0].monthly).toBeNull();
   expect(forecast([j]).revenue).toBeNull();
-  step('CPO', budget);
+  expect(() => step('CPO', budget)).toThrow('Enter the client rate and salary before approving.');
+  expect(() => step('CPO', { ...budget, escalate: true })).toThrow('Enter the client rate');
+  step('CPO', { ...budget, monthly: 3000 });
   expect(j.gate).toBe('CEO');
   step('CEO', {});
   expect(j.gate).toBe('Approved');
@@ -57,7 +59,7 @@ it('assigns internal candidates once, before opening remaining vacancies', () =>
   const { db, j, step } = setup();
   const person = db.people.find((p) => eligible(p, j));
   step('TA Manager', { ...proposal, selected: [person.id] });
-  step('CPO', budget);
+  step('CPO', { ...budget, monthly: 3000 });
   expect(j.filled).toBe(0);
   step('CEO', {});
   expect(j.filled).toBe(1);

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useLanguage } from '../i18n.js';
 import { Editor } from './Editor.jsx';
 import { initialValues } from './submission.js';
+import { dueLabel } from '../model.js';
 import styles from './preview.css?inline';
 import './workspace.css';
 
@@ -181,14 +182,12 @@ export function ReviewInbox({ d, initial, children }) {
                     )}
                   </strong>
                   <span>
-                    {j.client} <time>{fmt(j.due)}</time>
+                    {j.client} <time className="nowrap">{dueLabel(j.due)}</time>
                   </span>
                   <small>
-                    {j.qty} {t('người', j.qty === 1 ? 'hire' : 'hires')}{' '}
-                    {j.grade && ' / ' + j.grade}{' '}
                     {j.taAccepted && j.gate === 'TA Manager'
-                      ? ' / ' + t('Đang xử lý', 'In progress')
-                      : ''}
+                      ? t('Đang xử lý', 'In progress')
+                      : tr(j.gate)}
                   </small>
                 </button>
               ))}

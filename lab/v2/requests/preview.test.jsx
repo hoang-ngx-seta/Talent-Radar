@@ -151,12 +151,11 @@ it('shows the submitted HM values when inspecting earlier roles', () => {
 it('compares staffing sources live on the TAM screen', () => {
   render(<Preview />);
   click('TAM');
-  const table = screen.getByRole('table', { name: 'Phân bổ nguồn lực' });
-  expect(table.rows[0].cells[2].textContent).toBe('TAM');
-  expect(table.rows[3].cells[0].textContent).toBe('Tuyển ngoài');
-  expect(table.rows[3].cells[2].textContent).toBe('2');
+  const mix = screen.getByLabelText('Phân bổ nguồn lực');
+  const external = () => [...mix.children].find((x) => x.querySelector('dt').textContent === 'Tuyển ngoài');
+  expect(external().querySelector('dd').textContent).toContain('TAM 2');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Liam Pham' }));
-  expect(table.rows[3].cells[2].textContent).toBe('3');
+  expect(external().querySelector('dd').textContent).toContain('TAM 3');
 });
 it('presents the monthly P&L and approval basis without status banners', () => {
   render(<Preview />);

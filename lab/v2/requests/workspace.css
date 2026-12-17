@@ -409,3 +409,8 @@ dialog .reviewSplit {
   width: 100%;
   min-width: 0;
 }
+article[data-pane='request'] > :is(.sourcing, .reviewProposal),
+article[data-pane='people'] > :not(.sourcing, .reviewTitle),
+article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle) {
+  display: none;
+}

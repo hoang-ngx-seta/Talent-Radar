@@ -6,7 +6,7 @@ import { usd } from './Approval.jsx';
 import './finance-review.css';
 
 export function FinanceReview({ common, section, select }) {
-  const { t, j, l, v, db, cpo, app, f, draft, flags, field, patch, check } = common;
+  const { t, j, l, v, db, cpo, app, f, draft, flags, field, patch, check, unpriced } = common;
   const tabs = [
     ['summary', t('Yêu cầu', 'Request')],
     ['sources', t('Nhân sự', 'People')],
@@ -308,7 +308,11 @@ export function FinanceReview({ common, section, select }) {
             )}
             {cpo ? (
               <div className="finActions">
-                {below ? (
+                {unpriced ? (
+                  <div className="finWarning" role="alert">
+                    {l.tr('Enter the client rate and salary before approving.')}
+                  </div>
+                ) : below ? (
                   <div className="finWarning" role="status">
                     {t(
                       `Biên ${pc(gm)} thấp hơn ${pc(x.targetGM)}, cần CEO duyệt`,

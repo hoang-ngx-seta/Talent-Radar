@@ -233,24 +233,6 @@ it('QA24: overdue demand has an actionable alert', () => {
   render(React.createElement(App));
   expect(screen.getByRole('button', { name: /Overdue.*Platform Engineer/ })).toBeTruthy();
 });
-// Spec A5 removed the "Project shortfall" panel from the demand list.
-it.skip('QA31/32/49: previews shortages without writing and creates one linked request only on confirmation', async () => {
-  history.replaceState({}, '', '/demand?lang=en&role=hiring_manager');
-  render(React.createElement(App));
-  await userEvent.click(screen.getByText('Project shortfall'));
-  await userEvent.type(screen.getByLabelText('Demand reference'), 'PM-298');
-  await userEvent.type(screen.getByLabelText('Position title'), 'Engineer');
-  await userEvent.type(screen.getByLabelText('Required skills, separated by commas'), 'Java, SQL');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview requisition' }));
-  expect(localStorage.getItem('seta-workforce-sandbox-v2')).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Confirm and submit' }));
-  const rows = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs.filter(
-    (j) => j.reference === 'PM-298',
-  );
-  expect(rows).toHaveLength(1);
-  expect(rows[0].gate).toBe('TA Manager');
-  expect(rows[0].qty).toBe(1);
-});
 it('QA40: decline leaves other candidates and supports a revised offer', () => {
   const db = seed();
   issue(db);
@@ -301,6 +283,7 @@ it('QA5/35/36: review a local CV before saving and open it from the same candida
 it('QA49: change a scorecard plan without altering already booked rounds', async () => {
   history.replaceState({}, '', '/positions?modal=job&id=j0&lang=en');
   render(React.createElement(App));
+  await userEvent.click(screen.getByRole('tab', { name: 'People' }));
   const input = screen.getByLabelText('Scoring criteria');
   await userEvent.clear(input);
   await userEvent.type(input, 'Go, Design');
@@ -554,6 +537,7 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   await userEvent.clear(screen.getByLabelText(/Approved salary \/ Seat 1/));
   await userEvent.type(screen.getByLabelText(/Approved salary \/ Seat 1/), '2250');
   expect(screen.getAllByText('$2,700')[0]).toBeTruthy();
+  await userEvent.type(screen.getByLabelText(/^Client rate/), '3000');
   await userEvent.type(screen.getByLabelText('CPO reason'), 'Strategic project');
   await click('Send to CEO');
   expect(read().gate).toBe('CEO');
@@ -662,6 +646,7 @@ it('Dev JD: import into a reviewable request, keep AM, priority, benefits and lo
 it('Dev plan: create Vietnamese before English, check dates and control internal visibility', async () => {
   history.replaceState({}, '', '/positions?modal=job&id=j0&lang=en');
   render(React.createElement(App));
+  await userEvent.click(screen.getByRole('tab', { name: 'People' }));
   await userEvent.click(screen.getByText('Recruitment plan'));
   for (const [k, v] of [
     ['Department', 'IT'],
