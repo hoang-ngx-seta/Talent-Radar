@@ -305,9 +305,11 @@ function Table({ head, rows, open, empty = 'No results for these filters.' }) {
         <thead>
           <tr>
             {head.map((h) => (
-              <th key={h}>{tr(h)}</th>
+              <th key={h} data-col={h}>
+                {tr(h)}
+              </th>
             ))}
-            {open && <th aria-label={lang === 'vi' ? 'Mở' : 'Open'} />}
+            {open && <th data-col="open" aria-label={lang === 'vi' ? 'Mở' : 'Open'} />}
           </tr>
         </thead>
         <tbody>

@@ -207,3 +207,497 @@
     max-width: 100%;
   }
 }
+
+/* language-stable tables */
+/* Columns used to size themselves from translated headers and cells, so every
+   column moved when the language changed. Fixed layout with one width per column
+   (the wider of the two languages) keeps them still. Widths are per column count. */
+.app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(1) {
+  width: 16.1%;
+}
+.app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(2) {
+  width: 14.6%;
+}
+.app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(3) {
+  width: 9.9%;
+}
+.app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(4) {
+  width: 16.4%;
+}
+.app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(5) {
+  width: 10.2%;
+}
+.app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(6) {
+  width: 17.9%;
+}
+.app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(7) {
+  width: 14.9%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(1) {
+  width: 23.0%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(2) {
+  width: 27.4%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(3) {
+  width: 15.2%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(4) {
+  width: 12.8%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(5) {
+  width: 11.1%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(6) {
+  width: 10.4%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(1) {
+  width: 18.7%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(2) {
+  width: 22.3%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(3) {
+  width: 12.3%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(4) {
+  width: 10.4%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(5) {
+  width: 9.0%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(6) {
+  width: 19.8%;
+}
+.app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(7) {
+  width: 7.5%;
+}
+.app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(1) {
+  width: 22.8%;
+}
+.app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(2) {
+  width: 11.0%;
+}
+.app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(3) {
+  width: 10.8%;
+}
+.app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(4) {
+  width: 16.9%;
+}
+.app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(5) {
+  width: 15.9%;
+}
+.app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(6) {
+  width: 14.3%;
+}
+.app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(7) {
+  width: 8.2%;
+}
+.app table.decTable.optionTable:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(1) {
+  width: 17.0%;
+}
+.app table.decTable.optionTable:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(2) {
+  width: 20.1%;
+}
+.app table.decTable.optionTable:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(3) {
+  width: 13.3%;
+}
+.app table.decTable.optionTable:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(4) {
+  width: 13.6%;
+}
+.app table.decTable.optionTable:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(5) {
+  width: 7.8%;
+}
+.app table.decTable.optionTable:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(6) {
+  width: 28.2%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(1) {
+  width: 21.9%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(2) {
+  width: 12.3%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(3) {
+  width: 13.0%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(4) {
+  width: 11.5%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(5) {
+  width: 11.0%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(6) {
+  width: 11.0%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) > thead > tr > th:nth-child(7) {
+  width: 19.2%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(1) {
+  width: 14.0%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(2) {
+  width: 8.3%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(3) {
+  width: 8.2%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(4) {
+  width: 12.2%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(5) {
+  width: 12.2%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(6) {
+  width: 7.6%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(7) {
+  width: 8.0%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(8) {
+  width: 10.1%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(9) {
+  width: 10.9%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(10) {
+  width: 8.5%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(1) {
+  width: 26.5%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(2) {
+  width: 16.1%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(3) {
+  width: 15.7%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(4) {
+  width: 15.0%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(5) {
+  width: 13.3%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(6):last-child) > thead > tr > th:nth-child(6) {
+  width: 13.3%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(1) {
+  width: 14.6%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(2) {
+  width: 8.7%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(3) {
+  width: 8.7%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(4) {
+  width: 14.0%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(5) {
+  width: 13.4%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(6) {
+  width: 8.0%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(7) {
+  width: 8.2%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(8) {
+  width: 11.3%;
+}
+.app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) > thead > tr > th:nth-child(9) {
+  width: 13.2%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(1) {
+  width: 23.1%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(2) {
+  width: 6.7%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(3) {
+  width: 6.7%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(4) {
+  width: 10.5%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(5) {
+  width: 6.3%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(6) {
+  width: 4.4%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(7) {
+  width: 8.7%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(8) {
+  width: 6.0%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(9) {
+  width: 17.5%;
+}
+.app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) > thead > tr > th:nth-child(10) {
+  width: 10.2%;
+}
+@media (min-width: 931px) {
+  .app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(6):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app main .resourceView table.benchGrid:has(> thead > tr:first-child > th:nth-child(7):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app table.decTable.optionTable:has(> thead > tr:first-child > th:nth-child(6):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(6):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  .app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) {
+    table-layout: fixed;
+    width: 100%;
+  }
+  /* Month grid and label/value pairs keep automatic layout; only the label columns are pinned. */
+  .app main .resourceView table.allocationGrid tr > :first-child {
+    width: 176px;
+    min-width: 176px;
+    max-width: 176px;
+  }
+  .app main .resourceView table.allocationGrid tr > :nth-child(2) {
+    width: 100px;
+    min-width: 100px;
+    max-width: 100px;
+  }
+  .app table.decPairs th {
+    width: 190px;
+    min-width: 190px;
+    white-space: normal;
+  }
+}
+
+/* language-stable controls */
+/* Filters, view switches and tabs took the width of their translated label and
+   pushed their neighbours. Each gets a width that holds the longer language. */
+@media (min-width: 931px) {
+  .app main .tools > select {
+    width: 200px;
+    flex: none;
+    text-overflow: ellipsis;
+  }
+  .app main .tools > select.filterSelect {
+    width: 224px;
+  }
+  .app main .tools > button:not(.link) {
+    min-width: 108px;
+    justify-content: center;
+  }
+  .app main .tools > button.link {
+    min-width: 44px;
+  }
+  .app main .tools > small {
+    min-width: 62px;
+    text-align: right;
+  }
+  .app main .weekBar > select {
+    width: 134px;
+  }
+  .app main .weekBar > button.period {
+    min-width: 182px;
+  }
+  .app main .hmHead > select {
+    width: 120px;
+  }
+  .app main .raLegend > button {
+    min-width: 150px;
+  }
+}
+.app main .tools .switcher button {
+  min-width: 116px;
+  justify-content: center;
+}
+.app main .dashboardTabs > button {
+  min-width: 72px;
+}
+.app main .skillTabs > button {
+  min-width: 96px;
+}
+.app main .hmTabs > button {
+  min-width: 128px;
+}
+.app main .hmSwitch > button {
+  min-width: 72px;
+}
+.app main :is(.weekBar, .raNav) > button:not(:has(svg)):not(.period) {
+  min-width: 82px;
+}
+.app main .viewSwitch > button {
+  min-width: 96px;
+  justify-content: center;
+}
+.app main .finTabs > button {
+  min-width: 72px;
+}
+@media (min-width: 931px) {
+  .app main .raLegend > button:first-child {
+    min-width: 204px;
+  }
+  .app main .weekBar > .quickBook {
+    min-width: 208px;
+  }
+  .app main .title > select,
+  .app main .hmFlex > select {
+    width: 160px;
+    flex: none;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 930px) {
+  /* These tables scroll sideways on narrow screens; a fixed width keeps the same columns in both languages. */
+  .app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) {
+    table-layout: fixed;
+    width: 900px;
+    min-width: 900px;
+  }
+  .app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) {
+    table-layout: fixed;
+    width: 780px;
+    min-width: 780px;
+  }
+  .app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) {
+    table-layout: fixed;
+    width: 780px;
+    min-width: 780px;
+  }
+  .app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) {
+    table-layout: fixed;
+    width: 990px;
+    min-width: 990px;
+  }
+  .app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(6):last-child) {
+    table-layout: fixed;
+    width: 620px;
+    min-width: 620px;
+  }
+  .app main .hiringGrid > .hireScroll > table:has(> thead > tr:first-child > th:nth-child(9):last-child) {
+    table-layout: fixed;
+    width: 880px;
+    min-width: 880px;
+  }
+  .app main .hmOverview .hmScroll > table:has(> thead > tr:first-child > th:nth-child(10):last-child) {
+    table-layout: fixed;
+    width: 780px;
+    min-width: 780px;
+  }
+  .app main .resourceView table.allocationGrid tr > :nth-child(2) {
+    width: 98px;
+    min-width: 98px;
+    max-width: 98px;
+  }
+}
+/* Controls that keep their own width at every screen size. */
+.app main .tools > button:not(.link):not(.primary) {
+  min-width: 108px;
+  justify-content: center;
+}
+.app main .tools > button.link {
+  min-width: 44px;
+}
+.app main .tools > small {
+  min-width: 62px;
+  text-align: right;
+}
+.app main .weekBar > select {
+  width: 134px;
+}
+.app main .weekBar > button.period {
+  min-width: 182px;
+}
+.app main .hmHead > select {
+  width: 120px;
+}
+.app main .raLegend > button {
+  min-width: 150px;
+}
+.app main .raLegend > button:first-child {
+  min-width: 204px;
+}
+.app main .hmHead > button.hmLink {
+  min-width: 108px;
+  justify-content: flex-end;
+}
+
+/* language-stable shared tables */
+/* The shared list table sets widths by column name, so the same column is the
+   same width on every screen and in both languages. The first column takes
+   what is left. */
+@media (min-width: 621px) {
+  .app main table:is(.dataTable, :not([class])):has(> thead th[data-col='Candidate'], > thead th[data-col='Recruiter']) {
+    table-layout: fixed;
+    width: 100%;
+  }
+}
+.app main table > thead th[data-col='open'] {
+  width: 49px;
+}
+.app main table > thead th[data-col='Project'] {
+  width: 12.5%;
+}
+.app main table > thead th:is([data-col='Due date'], [data-col='Date'], [data-col='Time'], [data-col='Applied'], [data-col='Since']) {
+  width: 9.5%;
+}
+.app main table > thead th[data-col='Progress'] {
+  width: 15%;
+}
+.app main table > thead th:is([data-col='Applicants'], [data-col='AI score'], [data-col='Action']) {
+  width: 9%;
+}
+.app main table > thead th[data-col='Recruiter'] {
+  width: 15%;
+}
+.app main table > thead th[data-col='Status'] {
+  width: 19%;
+}
+.app main table > thead th[data-col='Position']:not(:first-child) {
+  width: 15%;
+}
+.app main table > thead th[data-col='Stage'] {
+  width: 15%;
+}
+.app main table > thead th[data-col='Rating'] {
+  width: 10%;
+}
+.app main table > thead th[data-col='Next action'] {
+  width: 17%;
+}
+.app main table > thead th[data-col='Room'] {
+  width: 25%;
+}
+.app main table > thead th[data-col='Start date'] {
+  width: 22%;
+}
+@media (min-width: 931px) {
+  .app main .resourceView table.allocationGrid {
+    table-layout: fixed;
+  }
+}
