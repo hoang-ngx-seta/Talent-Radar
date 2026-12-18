@@ -4,6 +4,7 @@ import { limits, lines } from '../approvalFinance.js';
 import { shortlist } from '../decision.js';
 import { Candidates } from './Tables.jsx';
 import { percent, usd } from './DecisionParts.jsx';
+import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
 import './finance-review.css';
 
 export function FinanceReview({ common, section, select }) {
@@ -64,7 +65,7 @@ export function FinanceReview({ common, section, select }) {
       >
         {section === 'finance' ? (
           <DecisionTab
-            {...{ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced }}
+            {...{ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff }}
           />
         ) : section === 'sources' ? (
           <>
@@ -84,7 +85,7 @@ export function FinanceReview({ common, section, select }) {
   );
 }
 
-function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced }) {
+function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff }) {
   const x = limits(db, draft, f);
   const [each, setEach] = React.useState(false);
   const num = (n) => n.toLocaleString(l.locale, { maximumFractionDigits: 2 });
@@ -479,6 +480,20 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
     </tr>
   );
 
+  const options = sourcingOptions({
+    db,
+    j,
+    count,
+    staff,
+    f,
+    overhead,
+    salary: Number(limit || j.high) || 0,
+    rate: Number(draft.monthly) || 0,
+  });
+  const base = proposedKind(j, count);
+  const wanted = j.askedOption?.kind;
+  const chosen = options.some((o) => o.kind === v.option && !o.blocked) ? v.option : base;
+  const other = chosen !== base;
   return (
     <div className="decPane">
       {j.reason && <blockquote>{j.reason}</blockquote>}
@@ -505,6 +520,109 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
         </table>
       )}
 
+      <h3>{t('Chọn phương án', 'Choose an option')}</h3>
+      <table className="decTable optionTable" aria-label={t('Chọn phương án', 'Choose an option')}>
+        <thead>
+          <tr>
+            {[
+              t('Phương án', 'Option'),
+              t('Nguồn', 'Sources'),
+              t('Chi phí / tháng', 'Cost / month'),
+              t('Lãi gộp / tháng', 'Profit / month'),
+              t('Biên', 'Margin'),
+              t('Lưu ý', 'Note'),
+            ].map((h, n) => (
+              <th key={h} scope="col" className={n > 1 && n < 5 ? 'num' : undefined}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {options.map((o) => {
+            const name = optionName(o.kind, t);
+            const mixOf = [
+              o.internal > 0 && o.internal + t(' nội bộ', ' internal'),
+              o.outside > 0 && o.outside + t(' tuyển ngoài', ' external'),
+            ]
+              .filter(Boolean)
+              .join(', ');
+            const warn =
+              o.blocked === 'short'
+                ? t(
+                    `Chỉ ${o.available}/${o.kind === 'mix' ? 1 : count} người nội bộ khớp và rảnh`,
+                    `Only ${o.available} of ${o.kind === 'mix' ? 1 : count} internal people match and are free`,
+                  )
+                : o.blocked === 'single'
+                  ? t('Cần từ 2 người trở lên', 'Needs two or more people')
+                  : o.blocked === 'unpriced'
+                    ? t('TAM chưa đề xuất mức lương', 'TAM has not proposed a salary')
+                    : o.estimate && o.margin != null && o.margin + 1e-9 < x.targetGM
+                      ? t(`Biên dưới ${pc(x.targetGM)}`, `Margin below ${pc(x.targetGM)}`)
+                      : o.estimate && o.kind === 'external' && o.available > 0
+                        ? t(
+                            `Có ${o.available} người nội bộ khớp, cần ghi lý do`,
+                            `${o.available} internal ${o.available === 1 ? 'person matches' : 'people match'}, give a reason`,
+                          )
+                        : null;
+            return (
+              <tr
+                key={o.kind}
+                data-option={o.kind}
+                data-chosen={chosen === o.kind || undefined}
+                data-blocked={!!o.blocked || undefined}
+              >
+                <th scope="row">
+                  <label>
+                    <input
+                      type="radio"
+                      name="option"
+                      aria-label={name}
+                      checked={chosen === o.kind}
+                      disabled={!!o.blocked}
+                      onChange={() => patch({ option: o.kind })}
+                    />
+                    <span>{name}</span>
+                  </label>
+                  {o.proposed && <em className="proposedTag">{t('TAM đề xuất', 'TAM proposal')}</em>}
+                  {wanted === o.kind && !o.proposed && (
+                    <em className="proposedTag asked">
+                      {j.askedOption.by} {t('yêu cầu', 'asked')}
+                    </em>
+                  )}
+                  {o.estimate && !o.blocked && <small>{t('Ước tính', 'Estimate')}</small>}
+                </th>
+                <td data-label={t('Nguồn', 'Sources')}>{o.blocked ? '—' : mixOf}</td>
+                <td data-label={t('Chi phí / tháng', 'Cost / month')} className="num">
+                  {money(o.total)}
+                </td>
+                <td data-label={t('Lãi gộp / tháng', 'Profit / month')} className="num">
+                  {money(o.profit)}
+                </td>
+                <td data-label={t('Biên', 'Margin')} className="num">
+                  {mark(o.margin)}
+                </td>
+                <td className="decNote">{warn && note(warn, true)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      {other ? (
+        <p className="optionAway" role="status">
+          {cpo
+            ? t(
+                `Phương án ${optionName(chosen, t)} khác đề xuất của TAM. Yêu cầu sẽ quay về TAM để chọn lại người, số tiền trên là ước tính.`,
+                `${optionName(chosen, t)} differs from the TAM proposal. The request goes back to TAM to pick the people; the amounts above are estimates.`,
+              )
+            : t(
+                `Phương án ${optionName(chosen, t)} khác phương án đang trình. Yêu cầu sẽ quay về CPO, số tiền trên là ước tính.`,
+                `${optionName(chosen, t)} differs from the submitted option. The request goes back to the CPO; the amounts above are estimates.`,
+              )}
+        </p>
+      ) : (
+        <>
       <h3>{t('Doanh thu, chi phí, lợi nhuận', 'Revenue, cost and profit')}</h3>
       <table
         className="decTable ledger"
@@ -543,6 +661,8 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
             { required: needsCEO },
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

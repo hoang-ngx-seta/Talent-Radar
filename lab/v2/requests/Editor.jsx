@@ -1,7 +1,8 @@
+import { returnedBy } from '../workflow.js';
 import { FinanceReview } from './FinanceReview.jsx';
 import { price } from '../approvalFinance.js';
+import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
 import { flushSync } from 'react-dom';
-import { Alignment, usd } from './Approval.jsx';
 import { DraftButton } from '../TA.jsx';
 import React from 'react';
 import { ArrowRight, Check, ChevronRight, CornerUpLeft } from 'lucide-react';
@@ -55,7 +56,7 @@ export function Editor({
     ta = i === 1,
     cpo = i === 2;
   const finance = app && (cpo || i === 3);
-  const [page, changePage] = React.useState(cpo ? 'summary' : 'plans');
+  const [page, changePage] = React.useState('finance');
   const [pane, setPane] = React.useState('request');
   const section = app?.financeSection || page;
   const select = app?.selectFinance || changePage;
@@ -64,11 +65,21 @@ export function Editor({
     warn('');
   };
   const onlyInternal = cpo && j.selected?.length > 0 && +v.funded === j.selected.length;
+  const priced = finance && cpo ? price(db, j, v) : {};
   const values = cpo
     ? {
         ...v,
         cost: onlyInternal ? v.internalCost || v.cost : v.cost,
-        ...(finance ? price(db, j, v) : {}),
+        ...priced,
+        // TAM's lower bound stands unless the CPO approves less than it.
+        ...(finance
+          ? {
+              approvedLow: Math.min(
+                Number(v.approvedLow || j.low) || 1,
+                ...(priced.costRows || []).map((row) => row.high).filter((n) => n > 0),
+              ),
+            }
+          : {}),
         fallback: v.funded > (j.selected?.length || 0) && !!j.talentIds?.length && !!v.fallback,
       }
     : v;
@@ -77,9 +88,13 @@ export function Editor({
     : i === 3
       ? { ...j, funded: Number(v.funded) }
       : j;
+  const pool = app ? app.talentMatches(j) : talent(db, j),
+    staff = matches(db, j);
   const f = scenario(draft),
     flags = cpo || i === 3 ? reasons(db, draft) : [],
     outside = f.outside;
+  // A missing cost has to be filled in first; it is not a reason to involve the CEO.
+  const needsCEO = flags.some((x) => x !== 'Incomplete term data');
   const unpriced = cpo && (!(draft.monthly > 0) || (outside > 0 && !(draft.budget > 0)));
   const reviewers = hm
     ? []
@@ -137,6 +152,34 @@ export function Editor({
       </label>
     );
   };
+  // An approver who picks another staffing option does not approve: the request goes back.
+  const base = finance ? proposedKind(j, f.count) : null;
+  const other =
+    finance &&
+    v.option &&
+    v.option !== base &&
+    sourcingOptions({
+      db,
+      j,
+      count: f.count,
+      staff,
+      f,
+      overhead: Number(draft.overhead ?? db.rules?.overhead ?? 20),
+      salary: Number(draft.budget || j.high) || 0,
+      rate: Number(draft.monthly) || 0,
+    }).some((o) => o.kind === v.option && !o.blocked);
+  const sendBack = () => {
+    act('return');
+    write(
+      t(
+        `Chọn phương án ${optionName(v.option, t)}, ${f.count} người. Chọn lại người theo phương án này.`,
+        `Chosen option: ${optionName(v.option, t)}, ${f.count} people. Pick the people again for this option.`,
+      ),
+    );
+  };
+  const backLabel = cpo
+    ? t('Trả về TAM chọn lại người', 'Return to TAM to pick people')
+    : t('Trả về CPO', 'Return to CPO');
   const common = {
     unpriced,
     db,
@@ -147,6 +190,7 @@ export function Editor({
     f,
     draft,
     flags,
+    needsCEO,
     ta,
     cpo,
     field,
@@ -163,15 +207,13 @@ export function Editor({
     ? t('Gửi TAM', 'Send to TAM')
     : ta
       ? t('Trình CPO', 'Submit to CPO')
-      : cpo && flags.length
+      : cpo && (finance ? needsCEO : flags.length)
         ? t('Trình CEO', 'Submit to CEO')
         : t('Phê duyệt', 'Approve');
-  const pool = app ? app.talentMatches(j) : talent(db, j),
-    staff = matches(db, j);
 
   function submit(e) {
     e.preventDefault();
-    if (finance && cpo && !action && section !== 'finance') {
+    if (finance && !action && section !== 'finance') {
       flushSync(() => select('finance'));
       e.currentTarget.reportValidity();
       return;
@@ -180,8 +222,7 @@ export function Editor({
       const fullApproval =
         app &&
         i === 3 &&
-        +v.funded === j.funded &&
-        !j.rejectedPlans?.[j.funded] &&
+        !j.rejectedPlans?.[+v.funded] &&
         e.nativeEvent.submitter?.name === 'approveFull';
       if (i === 3 && !action && !fullApproval) return;
       save((next, x) => {
@@ -196,7 +237,7 @@ export function Editor({
           );
         const actor = app?.access.user?.name || app?.role || j.delegate?.name || j.gate;
         if (!action && ta && !v.reviewed)
-          throw Error(t('Cần rà soát nguồn lực nội bộ.', 'Review internal availability first.'));
+          throw Error(t('Cần kiểm tra nhân sự nội bộ trước.', 'Review internal availability first.'));
         if (action === 'approvePlan' || action === 'rejectPlan') {
           const n = Number(v.funded),
             min = Math.max(1, j.selected.length);
@@ -250,13 +291,21 @@ export function Editor({
         } else if (hm) {
           if (app) saveIntake(next, x, v, t, app, creating);
           else submitHM(next, x, v, t);
-        } else
+        } else {
+          if (action === 'return' && other)
+            x.askedOption = { kind: v.option, count: f.count, by: cpo ? 'CPO' : 'CEO' };
+          else if (finance && !action) delete x.askedOption;
           transition(
             next,
             j.id,
             j.gate,
-            action ? { decision: action, reason: note, actor } : { ...values, actor },
+            action
+              ? { decision: action, reason: note, actor }
+              : i === 3
+                ? { funded: Number(v.funded), actor }
+                : { ...values, actor },
           );
+        }
         if ((cpo && !action) || x.gate === 'Approved') delete x.rejectedPlans;
         if (x.gate === 'Approved') {
           const remainder = next.jobs.find(
@@ -272,8 +321,28 @@ export function Editor({
   return (
     <form
       onInvalidCapture={(e) => {
-        if (finance && !action && e.target === e.currentTarget.querySelector(':invalid'))
-          e.target.focus();
+        if (finance && !action) {
+          // Say what is wrong in our own words, at the field, not in a browser bubble.
+          e.preventDefault();
+          const el = e.target;
+          el.setAttribute('aria-invalid', 'true');
+          el.addEventListener('input', () => el.removeAttribute('aria-invalid'), { once: true });
+          if (el === e.currentTarget.querySelector(':invalid')) {
+            const name = el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '';
+            const s = el.validity;
+            warn(
+              s.valueMissing
+                ? t(`Chưa nhập ${name}.`, `${name} is missing.`)
+                : s.rangeOverflow
+                  ? t(`${name} không được lớn hơn ${el.max}.`, `${name} cannot be more than ${el.max}.`)
+                  : s.rangeUnderflow
+                    ? t(`${name} không được nhỏ hơn ${el.min}.`, `${name} cannot be less than ${el.min}.`)
+                    : t(`Kiểm tra lại ${name}.`, `Check ${name}.`),
+            );
+            el.focus();
+            el.scrollIntoView?.({ block: 'center' });
+          }
+        }
         if (ta && !action) {
           const first = e.currentTarget.querySelector(
             'input:invalid,select:invalid,textarea:invalid',
@@ -288,11 +357,27 @@ export function Editor({
             }[first.name];
             warn(
               first.name === 'reviewed'
-                ? t('Cần rà soát nguồn lực nội bộ.', 'Review internal availability first.')
+                ? t('Cần kiểm tra nhân sự nội bộ trước.', 'Review internal availability first.')
                 : l.tr(issue || first.validationMessage),
             );
+            // Open the tab that holds the field, then put the cursor in it.
+            const home = first.closest('.reviewProposal, .reviewReason')
+              ? 'proposal'
+              : first.closest('.sourcing')
+                ? 'people'
+                : null;
+            if (home && app) flushSync(() => setPane(home));
+            first.setAttribute('aria-invalid', 'true');
+            first.addEventListener(
+              first.tagName === 'SELECT' ? 'change' : 'input',
+              () => first.removeAttribute('aria-invalid'),
+              { once: true },
+            );
+            first.focus?.();
             first.scrollIntoView?.({ block: 'center' });
           }
+          // Our own message replaces the browser bubble.
+          e.preventDefault();
         }
         let el = e.target.closest('details');
         while (el) {
@@ -321,55 +406,6 @@ export function Editor({
                   aria-selected={pane === id}
                   tabIndex={pane === id ? 0 : -1}
                   onClick={() => setPane(id)}
-                >
-                  {label}
-                </button>
-              ))}
-              {app.discardEdit && (
-                <button type="button" className="discardReview" onClick={app.discardEdit}>
-                  {t('Bỏ thay đổi', 'Discard edits')}
-                </button>
-              )}
-            </div>
-          )}
-          {app && !hm && !ta && (
-            <div className="reviewShortcuts">
-              {[
-                ['.reviewTitle', t('Yêu cầu', 'Request')],
-                ...(cpo
-                    ? [
-                        ['.alignment', t('Đối chiếu', 'Comparison')],
-                        ['.reviewBudget', t('Đến ngân sách', 'Go to budget')],
-                        ['.economics', t('Tài chính', 'Financials')],
-                      ]
-                    : [
-                        ['.reviewPlans', t('Phương án duyệt', 'Approval options')],
-                        ['.economics', t('Tài chính', 'Financials')],
-                      ]),
-              ].map(([selector, label]) => (
-                <button
-                  type="button"
-                  key={selector}
-                  onClick={(e) => {
-                    const form = e.currentTarget.form;
-                    const panel = form.querySelector(selector);
-                    if (!panel) return;
-                    if (selector === '.reviewBudget') {
-                      const name = !f.total
-                        ? onlyInternal
-                          ? 'internalCost'
-                          : 'cost'
-                        : !f.revenue && app.access.field('rate') === 2
-                          ? 'monthly'
-                          : 'funded';
-                      form.elements.namedItem(name)?.focus({ preventScroll: true });
-                    } else {
-                      const heading = panel.querySelector('h1,h2') || panel;
-                      heading.tabIndex = -1;
-                      heading.focus({ preventScroll: true });
-                    }
-                    panel.scrollIntoView?.({ block: 'start' });
-                  }}
                 >
                   {label}
                 </button>
@@ -413,15 +449,28 @@ export function Editor({
                       app && !creating
                         ? t('Cập nhật yêu cầu', 'Revise request')
                         : t('Tạo yêu cầu tuyển dụng', 'Create staffing request'),
-                      t('Đề xuất nguồn lực', 'Propose staffing'),
+                      t('Đề xuất nhân sự', 'Propose staffing'),
                       t('Thẩm định ngân sách', 'Review budget'),
-                      t('Duyệt đề xuất', 'Executive review'),
+                      t('Duyệt đề xuất', 'CEO review'),
                     ][i]
                   }
                 </h1>
               </>
             )}
-            {j.reason && <blockquote>{j.reason}</blockquote>}
+            {j.reason && (
+              <dl className="jobFacts returnNote">
+                <div>
+                  <dt>
+                    {returnedBy(j)
+                      ? t(`Lý do ${returnedBy(j)} trả về`, `Why ${returnedBy(j)} returned it`)
+                      : j.gate === 'Hiring Manager' && j.history?.length
+                        ? t('Lý do TAM trả về', 'Why TAM returned it')
+                        : t('Lý do', 'Reason')}
+                  </dt>
+                  <dd>{j.reason}</dd>
+                </div>
+              </dl>
+            )}
             {j.delegate && (
               <p className="summary">
                 {t('Người duyệt', 'Reviewer')} {j.delegate.name}
@@ -437,21 +486,11 @@ export function Editor({
                 <Sourcing {...common} staff={staff} pool={pool} />
               ) : (
                 <>
-                  {app && <Alignment {...common} staff={staff} pool={pool} />}
-                  {cpo &&
-                    (app ? (
-                      <details className="widePanel">
-                        <summary>
-                          {t('Đối chiếu hồ sơ nhân sự', 'Review matching profiles')} (
-                          {staff.length + pool.length})
-                        </summary>
-                        <Candidates {...common} staff={staff} pool={pool} mode="cpo" />
-                      </details>
-                    ) : (
-                      <section className="widePanel">
-                        <Candidates {...common} staff={staff} pool={pool} mode="cpo" />
-                      </section>
-                    ))}
+                  {cpo && (
+                    <section className="widePanel">
+                      <Candidates {...common} staff={staff} pool={pool} mode="cpo" />
+                    </section>
+                  )}
                   {i === 3 && (
                     <section className="widePanel reviewPlans">
                       <h2>{t('So sánh phương án', 'Compare decisions')}</h2>
@@ -465,21 +504,12 @@ export function Editor({
                     <section className="reviewBudget">
                       <h2>{t('Ngân sách', 'Budget')}</h2>
                       <div className="pair">
-                        {field('funded', t('Số người duyệt tuyển', 'Approved headcount'), 'number', {
+                        {field('funded', t('Số người được duyệt', 'Approved headcount'), 'number', {
                           min: Math.max(1, f.internal),
                           max: cpo ? j.qty : j.funded,
                         })}
                         {cpo && (
                           <>
-                            {field(
-                              'envelope',
-                              t('Trần chi mỗi tháng', 'Monthly spend cap'),
-                              'number',
-                              {
-                                required: false,
-                                min: 1,
-                              },
-                            )}
                             {outside > 0 && (
                               <>
                                 {field('approvedLow', t('Lương offer được duyệt – từ', 'Approved salary – min'), 'number', {
@@ -530,7 +560,7 @@ export function Editor({
                           {l.tr('Enter the client rate and salary before approving.')}
                         </div>
                       )}
-                      {cpo && !unpriced && check('escalate', t('Trình CEO duyệt', 'Escalate to CEO'))}
+                      {cpo && !unpriced && check('escalate', t('Trình CEO duyệt', 'Send to the CEO'))}
                       {cpo &&
                         f.pool > 0 &&
                         check(
@@ -538,7 +568,7 @@ export function Editor({
                           l.tr('Allow external sourcing if Talent Pool falls through'),
                         )}
                       {cpo &&
-                        field('cpoNote', t('Lý do / ý kiến CPO', 'CPO reason'), 'area', {
+                        field('cpoNote', t('Lý do của CPO', 'CPO reason'), 'area', {
                           required: v.escalate || f.margin == null || f.margin < 30,
                         })}
                     </section>
@@ -568,7 +598,7 @@ export function Editor({
                   returnHM: t('Trả về HM', 'Return to HM'),
                   return: t('Trả về', 'Return to') + ' ' + (cpo ? 'TAM' : 'CPO'),
                   decline: t('Từ chối', 'Decline'),
-                  assign: t('Chuyển duyệt', 'Assign review'),
+                  assign: t('Giao người khác duyệt', 'Assign review'),
                 }[action]
               }
             </strong>
@@ -628,7 +658,7 @@ export function Editor({
           </>
         ) : (
           <>
-            {!hm && i !== 3 && (
+            {!hm && (finance || i !== 3) && (
               <button type="button" className="reject" onClick={() => act('decline')}>
                 {t('Từ chối', 'Decline')}
               </button>
@@ -637,7 +667,7 @@ export function Editor({
               <>
                 {reviewers.length > 0 && (
                   <button type="button" onClick={() => act('assign')}>
-                    {t('Chuyển duyệt', 'Assign review')}
+                    {t('Giao người khác duyệt', 'Assign review')}
                   </button>
                 )}
                 {cpo && j.requesterId ? (
@@ -657,9 +687,30 @@ export function Editor({
                     {t('Trả về', 'Return to')} {cpo ? 'TAM' : 'CPO'}
                   </button>
                 )}
-                {!cpo && section !== 'plans' && (
-                  <button type="button" className="primary" onClick={() => select('plans')}>
-                    {t('Xem phương án', 'Review options')}
+                {!cpo && other && section === 'finance' && (
+                  <button type="button" className="primary" onClick={sendBack}>
+                    {backLabel}
+                    <ArrowRight size={16} />
+                  </button>
+                )}
+                {!cpo && !(other && section === 'finance') && (
+                  <button
+                    type="submit"
+                    name="approveFull"
+                    className="primary"
+                    aria-label={
+                      l.lang === 'en' && section === 'finance' && +v.funded === j.qty
+                        ? 'Approve position'
+                        : undefined
+                    }
+                  >
+                    {section !== 'finance'
+                      ? t('Xem quyết định', 'Go to decision')
+                      : t(
+                          `Duyệt ${v.funded} người`,
+                          `Approve ${v.funded} ${+v.funded === 1 ? 'person' : 'people'}`,
+                        )}
+                    <ArrowRight size={16} />
                   </button>
                 )}
               </>
@@ -668,7 +719,7 @@ export function Editor({
                 {' '}
                 {reviewers.length > 0 && (
                   <button type="button" onClick={() => act('assign')}>
-                    {t('Chuyển duyệt', 'Assign review')}
+                    {t('Giao người khác duyệt', 'Assign review')}
                   </button>
                 )}
                 {ta && app && <DraftButton {...common} />}
@@ -685,7 +736,13 @@ export function Editor({
                 )}
               </>
             )}
-            {i !== 3 && (
+            {cpo && other && section === 'finance' && (
+              <button type="button" className="primary" onClick={sendBack}>
+                {backLabel}
+                <ArrowRight size={16} />
+              </button>
+            )}
+            {i !== 3 && !(cpo && other && section === 'finance') && (
               <button
                 type="submit"
                 disabled={busy || !!v.pending || (unpriced && (!finance || section === 'finance'))}
@@ -693,19 +750,19 @@ export function Editor({
                 aria-label={
                   app && l.lang === 'en'
                     ? finance && section !== 'finance'
-                      ? 'Review financials'
+                      ? 'Go to decision'
                       : hm
                         ? 'Send to TA Manager'
                         : ta
                           ? 'Send to CPO'
-                          : flags.length
+                          : (finance ? needsCEO : flags.length)
                             ? 'Send to CEO'
                             : 'Approve position'
                     : undefined
                 }
               >
                 {finance && section !== 'finance'
-                  ? t('Xem tài chính', 'Review financials')
+                  ? t('Xem quyết định', 'Go to decision')
                   : app && hm
                     ? l.tr('Send to TA Manager')
                     : primary}

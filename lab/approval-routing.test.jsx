@@ -152,3 +152,91 @@ it('warns when the approved salary is above the TAM proposal', () => {
     'Cao hơn TAM $100',
   );
 });
+
+const openAs = (role, id, db) => {
+  window.scrollTo = vi.fn();
+  cleanup();
+  if (db) localStorage.setItem(KEY, JSON.stringify(db));
+  history.replaceState({}, '', `/approvals?role=${role}&modal=job&id=${id}&lang=vi`);
+  render(<App />);
+  return document.querySelector('dialog');
+};
+const choose = (panel, kind) => fireEvent.click(panel.querySelector(`tr[data-option=${kind}] input`));
+
+it('TC5 the option table compares three ways to staff and marks the TAM proposal', () => {
+  localStorage.clear();
+  const panel = openAs('cpo', 'j6', seed());
+  const table = panel.querySelector('table[aria-label="Chọn phương án"]');
+  const rows = [...table.querySelectorAll('tbody tr')];
+  expect(rows.map((r) => r.dataset.option)).toEqual(['mix', 'external', 'internal']);
+  const mix = rows[0];
+  expect(mix.querySelector('input').checked).toBe(true);
+  expect(mix.querySelector('.proposedTag').textContent).toBe('TAM đề xuất');
+  expect(mix.textContent).toContain('1 nội bộ, 2 tuyển ngoài');
+  expect(mix.textContent).toContain('$6,320');
+  expect(mix.textContent).toContain('47,3%');
+  // Three external hires at the proposed ceiling: 3 x 2,050 x 1.2.
+  expect(rows[1].textContent).toContain('Ước tính');
+  expect(rows[1].textContent).toContain('$7,380');
+  expect(rows[1].textContent).toContain('38,5%');
+  expect(rows[1].textContent).toContain('Có 1 người nội bộ khớp, cần ghi lý do');
+  expect(rows[2].querySelector('input').disabled).toBe(true);
+  expect(rows[2].textContent).toContain('Chỉ 1/3 người nội bộ khớp và rảnh');
+  expect(panel.querySelector('table.ledger')).toBeTruthy();
+});
+
+it('TC6 choosing another option sends the request back to TAM with that option', () => {
+  localStorage.clear();
+  const panel = openAs('cpo', 'j6', seed());
+  choose(panel, 'external');
+  expect(panel.querySelector('table.ledger')).toBeNull();
+  expect(panel.querySelector('.optionAway').textContent).toContain('quay về TAM');
+  const main = panel.querySelector('form footer button.primary');
+  expect(main.textContent).toContain('Trả về TAM chọn lại người');
+  fireEvent.click(main);
+  const reason = panel.querySelector('footer input[required]');
+  expect(reason.value).toContain('Ngoài toàn bộ, 3 người');
+  fireEvent.click(within(panel).getByRole('button', { name: 'Xác nhận' }));
+  const j = read().jobs.find((x) => x.id === 'j6');
+  expect(j.gate).toBe('TA Manager');
+  expect(j.askedOption).toEqual({ kind: 'external', count: 3, by: 'CPO' });
+  expect(j.history.at(-1).reason).toContain('Ngoài toàn bộ');
+});
+
+it('TC7 TAM sees the option that was asked for and it clears when TAM submits again', () => {
+  localStorage.clear();
+  let panel = openAs('cpo', 'j6', seed());
+  choose(panel, 'external');
+  fireEvent.click(panel.querySelector('form footer button.primary'));
+  fireEvent.click(within(panel).getByRole('button', { name: 'Xác nhận' }));
+  panel = openAs('ta_manager', 'j6');
+  fireEvent.click(within(panel).getByRole('tab', { name: /Nhân sự/ }));
+  expect(panel.querySelector('.askedOption').textContent).toBe('CPO yêu cầu: Ngoài toàn bộ, 3 người');
+  const db = read();
+  const j = db.jobs.find((x) => x.id === 'j6');
+  transition(db, 'j6', 'TA Manager', {
+    owner: j.owner,
+    reviewed: true,
+    low: j.low,
+    high: j.high,
+    selected: [],
+    talentIds: [],
+    reason: 'Tuyển ngoài toàn bộ theo yêu cầu của CPO',
+  });
+  expect(j.gate).toBe('CPO');
+  expect(j.askedOption).toBeNull();
+});
+
+it('TC8 the CEO choosing another option returns the request to the CPO', () => {
+  localStorage.clear();
+  const panel = openAs('ceo', 'j7', seed());
+  expect(panel.querySelector('form footer button.primary').textContent).toContain('Duyệt 2 người');
+  choose(panel, 'external');
+  const main = panel.querySelector('form footer button.primary');
+  expect(main.textContent).toContain('Trả về CPO');
+  fireEvent.click(main);
+  fireEvent.click(within(panel).getByRole('button', { name: 'Xác nhận' }));
+  const j = read().jobs.find((x) => x.id === 'j7');
+  expect(j.gate).toBe('CPO');
+  expect(j.askedOption).toMatchObject({ kind: 'external', by: 'CEO' });
+});

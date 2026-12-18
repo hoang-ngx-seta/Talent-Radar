@@ -43,6 +43,8 @@ export function transition(db, id, role, v) {
     update.reason = v.reason.trim();
     update.gate = v.decision === 'decline' ? 'Declined' : role === 'CEO' ? 'CPO' : 'TA Manager';
   } else if (role === 'TA Manager') {
+    // TAM answers the option an approver asked for by submitting again.
+    update.askedOption = null;
     const selected = [...new Set(v.selected || [])];
     if (
       !v.reviewed ||

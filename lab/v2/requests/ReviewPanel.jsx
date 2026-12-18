@@ -3,6 +3,7 @@ import { Team, Research, Benchmark } from '../TA.jsx';
 import { timing, transfers } from '../ta.js';
 import { rank, ranked } from '../evaluation.js';
 import { shortlist } from '../decision.js';
+import { optionName } from '../sourcingOptions.js';
 import React from 'react';
 
 import { Candidates } from './Tables.jsx';
@@ -76,6 +77,14 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
   return (
     <>
       <section className="widePanel">
+        {j.askedOption && (
+          <p className="taVerdict askedOption" role="status">
+            {t(
+              `${j.askedOption.by} yêu cầu: ${optionName(j.askedOption.kind, t)}, ${j.askedOption.count} người`,
+              `${j.askedOption.by} asked for: ${optionName(j.askedOption.kind, t)}, ${j.askedOption.count} people`,
+            )}
+          </p>
+        )}
         <Candidates
           {...{ staff: all.staff, pool: all.pool, v, patch, t, l, j, app }}
         />

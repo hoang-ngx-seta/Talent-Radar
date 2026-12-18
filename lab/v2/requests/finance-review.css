@@ -560,3 +560,128 @@ table.ledger td.num select {
     max-width: 100%;
   }
 }
+
+/* Option comparison: one row per way to staff the request. */
+table.optionTable {
+  margin-bottom: 22px;
+}
+table.optionTable th.num,
+table.optionTable td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+table.optionTable tbody th {
+  font-weight: 500;
+  text-align: left;
+}
+table.optionTable tbody th label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.requestDialog .requestWorkspace table.optionTable tbody th input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
+table.optionTable tbody th small {
+  display: block;
+  margin: 2px 0 0 24px;
+  color: #6a778c;
+  font-size: 12px;
+  font-weight: 400;
+}
+table.optionTable .proposedTag {
+  vertical-align: 1px;
+}
+table.optionTable .proposedTag.asked {
+  background: #fdf3df;
+  color: #8a5a12;
+}
+table.optionTable tr[data-chosen] :is(th, td) {
+  background: #f2f5ff;
+}
+table.optionTable tr[data-blocked] :is(th label, td) {
+  color: #8a94a6;
+  cursor: default;
+}
+.finBody .optionAway {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e3d3ad;
+  border-radius: 10px;
+  background: #fdf8ec;
+  color: #5c4310;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.taVerdict.askedOption {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fdf3df;
+  color: #6b470c;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  table.optionTable thead {
+    display: none;
+  }
+  table.optionTable,
+  table.optionTable tbody,
+  table.optionTable tr,
+  table.optionTable th,
+  table.optionTable td {
+    display: block;
+  }
+  table.optionTable tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line, #e2e6ee);
+  }
+  table.optionTable :is(th, td) {
+    padding: 3px 10px;
+    border: 0;
+  }
+  table.optionTable td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+  table.optionTable td[data-label]::before {
+    content: attr(data-label);
+    color: #6a778c;
+    text-align: left;
+  }
+  table.optionTable td.decNote:empty {
+    display: none;
+  }
+}
+table.optionTable tbody th,
+table.optionTable td[data-label]:first-of-type {
+  white-space: nowrap;
+}
+table.optionTable tbody th .proposedTag {
+  display: block;
+  width: fit-content;
+  margin: 3px 0 0 24px;
+}
+@media (max-width: 720px) {
+  table.optionTable tr[data-chosen] {
+    border-radius: 10px;
+    background: #f2f5ff;
+  }
+  table.optionTable tr[data-chosen] :is(th, td) {
+    background: none;
+  }
+  table.optionTable tr[data-blocked] td[data-label] {
+    display: none;
+  }
+  table.optionTable td.decNote {
+    padding-left: 34px;
+  }
+}
