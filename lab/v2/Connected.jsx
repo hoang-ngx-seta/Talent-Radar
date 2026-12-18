@@ -132,7 +132,7 @@ export function NewRequest({ d }) {
             <option value="">{tr('Manual entry')}</option>
             {lines.map((line) => (
               <option key={line.line_id} value={`PM/${line.line_id}/v${line.version}`}>
-                {line.role} ({line.effort_mm || '—'} MM)
+                {line.role} ({line.effort_mm || '—'} {tr('person-months')})
               </option>
             ))}
           </select>

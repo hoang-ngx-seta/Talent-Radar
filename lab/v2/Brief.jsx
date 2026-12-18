@@ -1,4 +1,5 @@
 import { financials, progress } from './evaluation.js';
+import { usd } from './money.js';
 import React from 'react';
 import { date } from './model.js';
 import { useLanguage } from './i18n.js';
@@ -27,14 +28,7 @@ export function Brief({ d, j, draft }) {
   const median = benchmark.length % 2 ? benchmark[mid] : (benchmark[mid - 1] + benchmark[mid]) / 2;
   const last = j.history?.findLast((e) => !e.assignment)?.time;
   const hours = last ? Math.floor((Date.now() - last) / 3600000) : null;
-  const money = (v) =>
-    v == null
-      ? '—'
-      : Number(v).toLocaleString(locale, {
-          style: 'currency',
-          currency: 'USD',
-          maximumFractionDigits: 2,
-        });
+  const money = usd;
   const names = (ids = [], source) =>
     ids.map((id) => source.find((x) => x.id === id)?.name || tr('Unavailable')).join(', ') || '—';
   const talent = (ids) => names(ids, d.candidates.length ? [...pool, ...d.candidates] : pool);
@@ -199,7 +193,7 @@ export function Brief({ d, j, draft }) {
                 </details>
                 {f.margin != null && (
                   <small>
-                    {tr('Cost ceiling for 35% margin')} {money(+draft.monthly * 0.65)}
+                    {tr('Cost ceiling for 30% margin')} {money(+draft.monthly * 0.7)}
                   </small>
                 )}
               </div>
@@ -207,7 +201,7 @@ export function Brief({ d, j, draft }) {
                 <small>
                   {tr('Original HM rate')} {j.inputRate} {j.currency} {lang === 'vi' ? 'mỗi' : 'per'} {tr(j.unit).toLowerCase()}{' '}
                   {j.fx && ' / ' + j.fx + ' VND/USD'}{' '}
-                  {j.unit === 'Day' && ' / ' + 22 + ' ' + tr('Billable days per month')}
+                  {j.unit === 'Day' && ' / ' + (j.daysPerMonth || 22) + ' ' + tr('Billable days per month')}
                 </small>
               )}
               <dl className="jobFacts">
@@ -216,9 +210,6 @@ export function Brief({ d, j, draft }) {
                   metrics('Internal cost per person (USD)', money(draft.internalCost))}
                 {f.outside > 0 &&
                   metrics('External cost per person (USD)', money(draft.cost || null))}
-                {draft.envelope > 0 &&
-                  metrics('Monthly spend cap (USD)', money(draft.envelope))}
-                {metrics('Budget remaining', money(calc.balance))}
                 {metrics('Revenue at risk from delay', draft.delayDays ? money(calc.delay) : '—')}
                 {metrics('Cost over term', money(calc.total))}
                 {metrics('Gross profit over term', money(calc.result))}
@@ -248,15 +239,15 @@ export function Brief({ d, j, draft }) {
               {draft.delayDays > 0 && (
                 <small>
                   {tr('Delay in working days')} {draft.delayDays} / {tr('Billable days per month')}{' '}
-                  22
+                  {j.daysPerMonth || 22}
                 </small>
               )}
               {f.margin === null && (
                 <small>{tr('A rate and full cost are needed to evaluate profitability.')}</small>
               )}
-              {f.margin != null && f.margin < 35 && (
+              {f.margin != null && f.margin < 30 && (
                 <p>
-                  {tr('Monthly gap to 35% margin')} <b>{money(f.total - f.revenue * 0.65)}</b>
+                  {tr('Monthly gap to 30% margin')} <b>{money(f.total - f.revenue * 0.7)}</b>
                 </p>
               )}
               <strong>{tr(flags.length ? 'CEO approval required' : 'Within CPO authority')}</strong>

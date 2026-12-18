@@ -77,8 +77,8 @@ it('keeps a manager’s project selection across dashboard tabs and language cha
   fireEvent.click(view.getByText('People'));
   fireEvent.click(view.getByText('Workforce'));
   expect(view.getByLabelText('Filter projects').value).toBe('Aeris');
-  fireEvent.click(view.getByText('MM'));
+  fireEvent.click(view.getByText('Person-months'));
   fireEvent.click(within(container).getAllByText('VIE')[0]);
   expect(view.getByLabelText('Lọc dự án').value).toBe('Aeris');
-  expect(view.getByText('MM').getAttribute('aria-pressed')).toBe('true');
+  expect(view.getByText('Tháng công').getAttribute('aria-pressed')).toBe('true');
 });

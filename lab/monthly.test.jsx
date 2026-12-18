@@ -83,7 +83,7 @@ it('shows employee skills, matching reasons and project history from Bench', () 
   window.scrollTo = vi.fn();
   history.replaceState({}, '', '/bench?role=ta_manager&lang=en');
   const { container } = render(<App />);
-  expect(container.querySelector('.benchSkills').textContent).toMatch(/L[1-5]/);
+  expect(container.querySelector('.benchSkills').textContent).toMatch(/ [1-5]/);
   const job = container.querySelector('.raMatch');
   expect(job.textContent).toContain('%');
   fireEvent.click(job);
@@ -226,7 +226,7 @@ it.each(roles)(
     for (const lang of ['vi', 'en']) {
       const viLang = lang === 'vi';
       const overview = visit(role, 'overview', lang);
-      expect(overview.textContent).not.toContain(viLang ? 'Tạo yêu cầu tuyển dụng' : 'New demand');
+      expect(overview.textContent).not.toContain(viLang ? 'Tạo yêu cầu tuyển dụng' : 'New staffing request');
       const ra = visit(role, 'allocation', lang);
       const cells = ra.querySelectorAll('.monthTotal:first-child .raWeek');
       expect(cells.length).toBe(6);

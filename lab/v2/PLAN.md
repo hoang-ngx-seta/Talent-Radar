@@ -16,15 +16,15 @@ Dùng một hồ sơ trình duyệt riêng nếu muốn giữ nguyên các yêu 
 
 1. [HM tạo yêu cầu](http://localhost:5176/demand?role=hiring_manager&modal=create&lang=vi). Chọn Aeris, Hà Nội, đặt tên vị trí riêng để dễ tìm. Cần 2 người có Figma. Nhập 4.000 USD mỗi tháng và 6 tháng tính phí. Chọn Talent Pool #c18, để TA đề xuất suất còn lại.
 2. [TA Manager](http://localhost:5176/approvals?role=ta_manager&lang=vi) chọn Mai Tran, đề xuất 1.700 đến 2.100 USD, ghi lý do bỏ qua gợi ý nội bộ và xác nhận đã kiểm tra. TA chỉ thấy kết luận về biên lợi nhuận.
-3. [CPO](http://localhost:5176/approvals?role=cpo&lang=vi) xác nhận 2 suất trong ngân sách, tổng chi phí mỗi người 2.500 USD, ngân sách tháng 6.000 USD, dự kiến chậm 5 ngày làm việc. Kiểm tra ngân sách còn 1.000 USD trước khi gửi CEO.
-4. [CEO](http://localhost:5176/approvals?role=ceo&lang=vi) đối chiếu doanh thu 8.000 USD, chi phí 5.000 USD, lợi nhuận gộp 3.000 USD mỗi tháng, biên 37,5% và lợi nhuận 18.000 USD trong 6 tháng. Duyệt 2 suất.
+3. [CPO](http://localhost:5176/approvals?role=cpo&lang=vi) xác nhận 2 suất trong ngân sách, lương offer tối đa 2.083 USD, tương đương chi phí khoảng 2.500 USD mỗi người. Chọn Vẫn trình CEO duyệt và ghi lý do.
+4. [CEO](http://localhost:5176/approvals?role=ceo&lang=vi) đối chiếu doanh thu 8.000 USD, chi phí, lợi nhuận gộp (khoảng 5.000 và 3.000 USD mỗi tháng), biên 37,5% và lợi nhuận khoảng 18.000 USD trong 6 tháng. Duyệt 2 suất.
 5. [Mai Tran mở chuông](http://localhost:5176/overview?role=sample-mai&modal=notifications&lang=vi). Mở yêu cầu, tạo hồ sơ Sam Pham. Quay lại yêu cầu để thử thêm ứng viên cho suất thứ hai. Mai Tran là tài khoản mẫu của vai Recruiter. Lựa chọn Recruiter mặc định dùng Linh Pham.
 
 ## Kiểm tra ngoại lệ
 
 - [CPO trả yêu cầu về HM](http://localhost:5176/approvals?role=cpo&modal=job&id=j6&lang=vi). [HM mở lại](http://localhost:5176/demand?role=hiring_manager&modal=job&id=j6&lang=vi), chọn địa điểm nếu thiếu, sửa yêu cầu và gửi TA. Giá bán CPO chỉnh riêng được giữ lại.
 - [CEO duyệt một phần](http://localhost:5176/approvals?role=ceo&modal=job&id=j7&lang=vi). Chọn 1 trong 2 suất. Yêu cầu con ở CPO không lặp lại người đã phân bổ hoặc ghi nhận duyệt nhầm.
-- Thử lại với 1 suất Talent Pool và chưa tạo hồ sơ. TA đổi nguồn, nâng lương tối đa lên 2.600 USD. CPO ghi chi phí 3.000 USD, CEO duyệt. Giá bán 4.000 USD cho biên 25%, thuộc mức cần xem xét. Offer 2.550 USD nằm trong giới hạn mới.
+- Thử lại với 1 suất Talent Pool và chưa tạo hồ sơ. TA đổi nguồn, nâng lương tối đa lên 2.600 USD. Chi phí 3.120 USD trên giá bán 4.000 USD cho biên 22%, nên CPO phải ghi lý do và trình CEO. Offer 2.550 USD nằm trong giới hạn mới.
 - CPO có thể giao cho tài khoản khác đã có quyền duyệt và đúng phạm vi dự án. Việc giao không cấp thêm quyền và không khóa những người duyệt hợp lệ khác.
 - [Sơ đồ nghiệp vụ](http://localhost:5176/flows.html#demand) và [cấu hình](http://localhost:5176/settings?role=super_admin&lang=vi).
 

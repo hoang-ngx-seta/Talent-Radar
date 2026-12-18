@@ -1,3 +1,4 @@
+import { usd } from './money.js';
 import { defaults, thresholds, roster } from './recruiting.js';
 import { Amendment } from './Amendment.jsx';
 import { different } from './evaluation.js';
@@ -10,20 +11,33 @@ import React from 'react';
 import { useLanguage } from './i18n.js';
 import { PayLevel } from './CandidateReview.jsx';
 import { Action, Field } from './Planning.jsx';
-import { demandTypes, exceptions, marginOf, matches, policy, transition } from './workflow.js';
+import { demandTypes, exceptions, marginOf, matches, outcome, policy, transition } from './workflow.js';
+// Public holidays are typed as dd/mm/yyyy, one per line or separated by commas.
+const holidayList = (text) =>
+  [...new Set(String(text || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean))].map((s) => {
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const iso = m && `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    if (!iso || new Date(iso + 'T00:00Z').toISOString().slice(0, 10) !== iso)
+      throw Error('Enter each holiday as dd/mm/yyyy.');
+    return iso;
+  }).sort();
 export function Rules({ d }) {
-  const { tr } = useLanguage(),
+  const { tr, lang } = useLanguage(),
     rules = policy(d.db);
+  const floor = Math.max(30, Number(rules.margin ?? 30));
   return (
     <section className="flow review approvalRules">
       <h2>{tr('Approval rules')}</h2>
       <Action
         label="Save approval rules"
-        run={(v, form) =>
-          d.write(
+        run={(v, form) => {
+          // Checked before saving, so the form can say what to fix.
+          if (+v.taSubmit < +v.taAccept) throw Error('Submission must follow acceptance.');
+          if (v.margin !== '' && +v.margin < 30) throw Error('The minimum margin cannot go below 30%.');
+          const holidays = holidayList(v.holidays);
+          return d.write(
             'Approval rules saved',
             (db) => {
-              if (+v.taSubmit < +v.taAccept) throw Error('Submission must follow acceptance.');
               db.rules = {
                 taAccept: +v.taAccept,
                 taSubmit: +v.taSubmit,
@@ -34,11 +48,14 @@ export function Rules({ d }) {
                 overhead: +v.overhead,
                 sla: +v.sla,
                 types: form.getAll('types'),
+                fx: v.fx === '' ? null : +v.fx,
+                days: +v.days,
+                holidays,
               };
             },
             () => {},
-          )
-        }
+          );
+        }}
       >
         <div className="workpair">
           <Field
@@ -100,20 +117,51 @@ export function Rules({ d }) {
             ))}
           </div>
         </fieldset>
+        <fieldset className="intake systemValues">
+          <legend>{tr('System values')}</legend>
+          <div className="workpair">
+            <Field
+              name="fx"
+              label="VND per USD"
+              type="number"
+              min={1}
+              step="any"
+              required={false}
+              defaultValue={rules.fx ?? ''}
+            />
+            <Field
+              name="days"
+              label="Billable days per month"
+              type="number"
+              min={1}
+              max={31}
+              defaultValue={rules.days || 22}
+            />
+          </div>
+          <label>
+            <span>{tr('Public holidays (dd/mm/yyyy)')}</span>
+            <textarea
+              name="holidays"
+              rows={3}
+              defaultValue={(rules.holidays || [])
+                .map((x) => x.split('-').reverse().join('/'))
+                .join('\n')}
+            />
+          </label>
+        </fieldset>
         <strong>{tr('Send to CEO if any condition applies')}</strong>
         <p>
-          {tr(
-            'All external hires, unbudgeted requests and margins below 30% require CEO approval.',
-          )}
+          {lang === 'vi'
+            ? `Yêu cầu ngoài ngân sách hoặc có biên lợi nhuận dưới ${floor}% phải trình CEO.`
+            : `Unbudgeted requests and margins below ${floor}% need CEO approval.`}
         </p>
         <Field
           label="Minimum gross margin (%, optional)"
           type="number"
           name="margin"
-          min={25}
           max={100}
           step="any"
-          defaultValue={rules.margin == null ? '' : Math.max(30, rules.margin)}
+          defaultValue={floor}
           required={false}
         />
         <fieldset className="intake">
@@ -157,7 +205,6 @@ export function Review({ d, j }) {
     cost: j.cost ?? '',
     internalCost: j.internalCost ?? '',
     delayDays: j.delayDays ?? '',
-    envelope: j.envelope ?? '',
     budget: j.budget ?? j.high ?? '',
     approvedLow: j.approvedLow ?? j.low ?? '',
     status: j.status || 'Budgeted',
@@ -191,8 +238,9 @@ export function Review({ d, j }) {
   const recruiters = roster(d.db, j);
   const reviewers = own ? delegates(d.db, j).filter((u) => u.id !== d.access.identity) : [];
   const submit = (v) =>
-    d.write(['Review saved', j.title], (db) =>
-      transition(db, j.id, role, { ...v, actor: d.access.user?.name }),
+    d.write(
+      (db) => [outcome(j, db.jobs.find((x) => x.id === j.id)), j.title],
+      (db) => transition(db, j.id, role, { ...v, actor: d.access.user?.name }),
     );
   return (
     <section className="flow review">
@@ -254,7 +302,18 @@ export function Review({ d, j }) {
         </details>
       )}
       {j.parent && <small>{tr('Remaining seats after partial approval')}</small>}
-      {j.reason && <p className="notice">{j.reason}</p>}
+      {j.reason && (
+        <dl className="jobFacts returnNote">
+          <div>
+            <dt>
+              {j.gate === 'Hiring Manager' && j.history?.length
+                ? tr('Why TAM returned it')
+                : tr('Reason')}
+            </dt>
+            <dd>{j.reason}</dd>
+          </div>
+        </dl>
+      )}
       {role === 'Hiring Manager' && j.requesterId === d.access.identity && d.create ? (
         <RequestForm original={j} d={d} />
       ) : (
@@ -301,7 +360,7 @@ export function Review({ d, j }) {
             {tr('Approved salary')}
             {b.seat ? ' ' + tr('Seat') + ' ' + b.seat : ''}:{' '}
             <b>
-              {b.low} – {b.high} USD
+              {usd(b.low)} – {usd(b.high)}
             </b>
           </p>
         ))}
@@ -457,25 +516,15 @@ export function Review({ d, j }) {
               {...value('internalCost')}
             />
           )}
-          <div className="workpair">
-            <Field
-              name="envelope"
-              label="Monthly spend cap (USD)"
-              type="number"
-              min={1}
-              required={false}
-              {...value('envelope')}
-            />
-            <Field
-              name="delayDays"
-              label="Delay in working days"
-              type="number"
-              min={0}
-              max={365}
-              required={false}
-              {...value('delayDays')}
-            />
-          </div>
+          <Field
+            name="delayDays"
+            label="Delay in working days"
+            type="number"
+            min={0}
+            max={365}
+            required={false}
+            {...value('delayDays')}
+          />
           <small>{tr('Include all costs. The approved maximum is the offer limit.')}</small>
           {unpriced && (
             <p role="alert">{tr('Enter the client rate and salary before approving.')}</p>

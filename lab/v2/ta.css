@@ -137,3 +137,11 @@
   padding: 8px 0;
   border-bottom: 1px solid #e8ebf0;
 }
+/* Request deadlines as a table inside its panel. */
+.taTasks > div.scroll {
+  display: block;
+  margin: 12px -24px -8px;
+}
+.taTasks table.dataTable {
+  width: 100%;
+}

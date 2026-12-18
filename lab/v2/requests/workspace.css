@@ -443,9 +443,7 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
 .reviewRows button[aria-current='true'] {
   background: #fff;
   border-color: var(--line);
-  box-shadow:
-    inset 3px 0 0 var(--humora-link, #2437d6),
-    0 1px 2px rgb(15 23 42 / 0.05);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
   color: var(--ink);
 }
 .reviewRows button .railTop {
@@ -517,4 +515,55 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   .reviewRows button {
     min-width: 220px;
   }
+}
+
+/* Inbox header: what the list is, and a switch between its two views. */
+.reviewMode {
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reviewMode h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.reviewMode h2 b {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eef1f6;
+  color: #44536b;
+  font-size: 12px;
+  font-weight: 600;
+}
+.reviewMode .viewSwitch {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+  background: #eef1f6;
+}
+.reviewMode .viewSwitch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
+  color: #44536b;
+  font-size: 13px;
+  font-weight: 500;
+}
+.reviewMode .viewSwitch button:hover {
+  background: none;
+  color: var(--ink);
+}
+.reviewMode .viewSwitch button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.1);
 }

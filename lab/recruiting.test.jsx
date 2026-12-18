@@ -106,7 +106,7 @@ it('persists alert settings and uses the same thresholds for the bell and the de
   db.jobs[0].approvedAt = Date.now() - 3600000 * 3;
   db.candidates = db.candidates.filter((c) => c.job !== 'j0');
   localStorage.setItem(key, JSON.stringify(db));
-  history.replaceState({}, '', '/settings?role=super_admin&lang=en');
+  history.replaceState({}, '', '/settings?role=super_admin&lang=en&tab=rules');
   render(<App />);
   const f = screen.getByLabelText('Hours to first CV');
   await userEvent.clear(f);

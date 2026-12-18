@@ -6,6 +6,8 @@ import { useLanguage } from './i18n.js';
 import { date, gap, pendingMove } from './model.js';
 
 import { platforms } from './Rooms.jsx';
+const localDay = (d) =>
+  [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 
 const pad = (n) => String(n).padStart(2, '0');
 export function dayOf(value) {
@@ -186,6 +188,7 @@ export function Schedule({ d }) {
         minutes >= 540 &&
         minutes + duration <= 1080 &&
         ![0, 6].includes(day.getDay()) &&
+        !d.db?.rules?.holidays?.includes(localDay(day)) &&
         !overlaps(t)
       )
         return day;
@@ -207,7 +210,9 @@ export function Schedule({ d }) {
         (db) => {
           const x = (c.internal ? db.moves : db.candidates).find((a) => a.id === id);
           x.previousMeetings ??= [];
-          if (x.meeting)
+          // A booking that still has no outcome is being moved, not followed by a new round.
+          const moved = (!x.status || x.status === 'Scheduled') && !x.result && !x.recommendation;
+          if (x.meeting && !moved)
             x.previousMeetings.push({
               id: crypto.randomUUID(),
               roomId: x.roomId,
@@ -239,7 +244,7 @@ export function Schedule({ d }) {
             location: provider === 'onsite' ? location.trim() : null,
             invitation: {
               position: form.get('position'),
-              type: form.get('category'),
+              type: form.get('round') || catalogOptions(d.db, 'Interview type')[0],
               contact: form.get('contact'),
               phone: form.get('contactPhone'),
               message: form.get('message'),
@@ -252,7 +257,7 @@ export function Schedule({ d }) {
             round,
             criteria: [...j.criteria],
             cardVersion: j.cardVersion,
-            cards: {},
+            cards: moved ? x.cards || {} : {},
             recommendation: null,
             reminder: Number(form.get('reminder')),
             meeting: start,
@@ -332,29 +337,29 @@ export function Schedule({ d }) {
           ))}
         </select>
       </label>
-      <label>
-        {tr('Local time')}
-        <input
-          type="datetime-local"
-          required
-          value={start}
-          onChange={(e) => change(e.target.value)}
-        />
-      </label>
-      <small>
-        {['Asia/Saigon', 'Asia/Ho_Chi_Minh'].includes(zone) ? tr('Vietnam time (UTC+7)') : zone}
-      </small>
-      <label>
-        {tr('Duration in minutes')}
-        <input
-          type="number"
-          min="15"
-          max="240"
-          required
-          value={duration || ''}
-          onChange={(e) => setDuration(+e.target.value)}
-        />
-      </label>
+      <div className="workpair">
+        <label>
+          {tr('Local time')}
+          <input
+            title={['Asia/Saigon', 'Asia/Ho_Chi_Minh'].includes(zone) ? tr('Vietnam time (UTC+7)') : zone}
+            type="datetime-local"
+            required
+            value={start}
+            onChange={(e) => change(e.target.value)}
+          />
+        </label>
+        <label>
+          {tr('Duration in minutes')}
+          <input
+            type="number"
+            min="15"
+            max="240"
+            required
+            value={duration || ''}
+            onChange={(e) => setDuration(+e.target.value)}
+          />
+        </label>
+      </div>
       <div className="panelPicker">
         <input
           aria-label={tr('Find interviewer')}
@@ -398,7 +403,7 @@ export function Schedule({ d }) {
         {unavailable && <small>{tr('Unavailable')}</small>}
       </div>
       {!live && c && (
-        <>
+        <div className="workpair">
           <label>
             {tr('Round')}
             <select key={c.id} name="round" defaultValue={nextRound(c, position(c)) || c.round}>
@@ -413,7 +418,7 @@ export function Schedule({ d }) {
             {tr('Reminder hours before interview')}
             <input type="number" min="0" max="168" name="reminder" defaultValue="24" />
           </label>
-        </>
+        </div>
       )}
       <label>
         {tr('Meeting platform')}
@@ -429,20 +434,8 @@ export function Schedule({ d }) {
       {!live && (
         <fieldset className="intake" key={id}>
           <legend>{tr('Interview details')}</legend>
-          <label>
-            {tr('Interview type')}
-            <select name="category">
-              {catalogOptions(d.db, 'Interview type').map((k) => (
-                <option value={k} key={k}>
-                  {tr(k)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {tr('Applied position')}
-            <input name="position" required defaultValue={c.position || position(c).title} />
-          </label>
+          {/* The position is chosen above and the type follows the round, so neither is asked twice. */}
+          <input type="hidden" name="position" value={c.position || position(c).title} />
           <div className="workpair">
             <label>
               {tr('Contact person')}
@@ -559,7 +552,30 @@ export function Schedule({ d }) {
         </div>
       )}
       {error && <p role="alert">{tr(error)}</p>}
-      <button type="submit" disabled={!c || busy || !ready || conflict} className="primary">
+      {/* A locked button says what is still missing. */}
+      {c && !busy && (!ready || conflict) && (
+        <small id="scheduleNeed" className="lockNote">
+          {tr(
+            conflict
+              ? 'This time overlaps another interview.'
+              : !panel.length
+                ? 'Add at least one interviewer.'
+                : panel.some((p) => p.user_id === c.pid)
+                  ? 'The candidate cannot sit on their own panel.'
+                  : provider === 'onsite'
+                    ? 'Enter the room or address.'
+                    : manualMode
+                      ? 'Enter a valid meeting link.'
+                      : 'Choose a meeting tool.',
+          )}
+        </small>
+      )}
+      <button
+        type="submit"
+        disabled={!c || busy || !ready || conflict}
+        aria-describedby={c && !busy && (!ready || conflict) ? 'scheduleNeed' : undefined}
+        className="primary"
+      >
         <Video />
         {tr(
           busy

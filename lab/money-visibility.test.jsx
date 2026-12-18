@@ -178,7 +178,7 @@ it('notifies the CPO about the rate change', async () => {
   db.jobs.find((x) => x.id === 'j2').rateChange = { at: Date.now(), by: 'CEO' };
   localStorage.setItem(key, JSON.stringify(db));
   const view = visit('/overview?modal=notifications', 'cpo');
-  expect(view.textContent).toContain('Selling rate changed');
+  expect(view.textContent).toContain('Client rate changed');
 });
 
 it('lets the CEO write the rate change with its offer re-check', () => {

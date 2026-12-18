@@ -1,5 +1,6 @@
 import { ask } from '../Confirm.jsx';
 import React, { useState } from 'react';
+import { PanelLeft, Rows3 } from 'lucide-react';
 import { useLanguage } from '../i18n.js';
 import { Editor } from './Editor.jsx';
 import { initialValues } from './submission.js';
@@ -185,12 +186,20 @@ export function ReviewInbox({ d, initial, children }) {
     <>
       {!initial && (
         <div className={finance?"reviewMode financeMode":"reviewMode"}>
-          <button type="button" aria-pressed={!table} onClick={() => toggle(false)}>
-            {finance ? t('Chờ duyệt', 'Pending') : t('Cần xử lý', 'To do')} ({rows.length})
-          </button>
-          <button type="button" aria-pressed={table} onClick={() => toggle(true)}>
-            {t('Danh sách', 'List')}
-          </button>
+          <h2>
+            {finance ? t('Chờ duyệt', 'Pending') : t('Cần xử lý', 'To do')} <b>{rows.length}</b>
+          </h2>
+          {/* One list, two ways to look at it. */}
+          <div className="viewSwitch" role="group" aria-label={t('Kiểu xem', 'View')}>
+            <button type="button" aria-pressed={!table} onClick={() => toggle(false)}>
+              <PanelLeft size={16} aria-hidden="true" />
+              {t('Chi tiết', 'Detail')}
+            </button>
+            <button type="button" aria-pressed={table} onClick={() => toggle(true)}>
+              <Rows3 size={16} aria-hidden="true" />
+              {t('Bảng', 'Table')}
+            </button>
+          </div>
         </div>
       )}
       {table ? (

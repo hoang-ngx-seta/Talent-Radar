@@ -349,3 +349,36 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* What the item is waiting for, on the same row as its name. */
+.workItem .workNote {
+  margin-left: auto;
+  flex: none;
+  max-width: 55%;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workItem .workNote + svg {
+  margin-left: 4px;
+}
+/* Reassigning a recruiter: choice and buttons on one line. */
+form.assignRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+form.assignRow select {
+  width: auto;
+  min-width: 140px;
+  height: 36px;
+}
+form.assignRow button {
+  height: 36px;
+  width: auto;
+}

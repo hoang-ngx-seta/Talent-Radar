@@ -1,3 +1,4 @@
+import { ask } from './Confirm.jsx';
 import { normalizedRate, historyEntry } from './evaluation.js';
 import { freeSources } from './seats.js';
 import { flushSync } from 'react-dom';
@@ -159,10 +160,16 @@ export function Applicant({ d, targets }) {
     const v = Object.fromEntries(new FormData(form.current));
     return { ...v, skills: split(v.skills || ''), cvText: file?.text };
   };
+  // Only approved positions can take an application.
   const scored = targets
+    .filter((j) => j.gate === 'Approved')
     .map((j) => ({ j, fit: scoreFit({ ...draft }, j) }))
     .sort((a, b) => b.fit.score - a.fit.score);
-  const suggested = jobs.length ? [] : scored.slice(0, 3).map((x) => x.j.id);
+  // Kept while ticking, so rows do not move under the pointer.
+  const suggested = scored
+    .filter((x) => x.fit.score > 0)
+    .slice(0, 3)
+    .map((x) => x.j.id);
   async function read(f) {
     if (file)
       for (const key of aiFields) {
@@ -234,6 +241,17 @@ export function Applicant({ d, targets }) {
         footer={(message, locked) => (
           <footer className="jdFoot">
             {message && <span role="alert">{message}</span>}
+            {/* While the next step is locked, say what is still missing. */}
+            {!message && part === 0 && (!source || !open) && (
+              <span className="stepNeed">
+                {!source
+                  ? tr('Choose where the candidate comes from.')
+                  : tr('Tick the consent box to continue.')}
+              </span>
+            )}
+            {!message && part === 3 && duplicate && (
+              <span className="stepNeed">{tr('This candidate is already in the list.')}</span>
+            )}
             {part > 0 && (
               <button type="button" onClick={() => selectPart(part - 1)}>
                 {tr('Previous')}
@@ -306,12 +324,21 @@ export function Applicant({ d, targets }) {
           };
           const ids = [];
           d.write(
-            jobs.length ? 'Application received' : 'Kept in Talent Pool',
+            jobs.length
+              ? 'Application received'
+              : source === 'Contacted'
+                ? 'Kept as contacted'
+                : 'Kept in Talent Pool',
             (db) => {
               if (!jobs.length) {
                 const id = crypto.randomUUID();
                 ids.push(id);
-                db.candidates.push({ ...base, id, pool: true, events: ['Kept in Talent Pool'] });
+                db.candidates.push({
+                  ...base,
+                  id,
+                  pool: true,
+                  events: [source === 'Contacted' ? 'Kept as contacted' : 'Kept in Talent Pool'],
+                });
                 return;
               }
               for (const jid of jobs) {
@@ -332,7 +359,14 @@ export function Applicant({ d, targets }) {
                 recordPay(db, db.candidates.at(-1), j, String(base.expected || '').replace(/[^\d.]/g, ''), 'screening', d.access.user?.name || d.role);
               }
             },
-            () => d.nav('candidates', { modal: 'candidate', id: ids[0] }),
+            () =>
+              jobs.length
+                ? d.nav('candidates', { modal: 'candidate', id: ids[0] })
+                : d.nav('talent', {
+                    group: source === 'Contacted' ? 'contacted' : null,
+                    modal: 'candidate',
+                    id: ids[0],
+                  }),
           );
         }}
       >
@@ -413,7 +447,7 @@ export function Applicant({ d, targets }) {
               {error && <p role="alert">{tr(error)}</p>}
               {unsure.length > 0 && (
                 <p className="notice aiLegend">
-                  {t('Ô tô vàng: AI chưa đọc được, cần nhập hoặc kiểm tra.', 'Yellow fields: the AI could not read them, check or fill in.')}
+                  {t('Ô màu vàng: AI chưa đọc được, cần nhập hoặc kiểm tra lại.', 'Yellow fields: the AI could not read them, check or fill in.')}
                 </p>
               )}
               <div className="workpair">
@@ -466,7 +500,7 @@ export function Applicant({ d, targets }) {
             <Group title={t('Gắn JD (không bắt buộc)', 'Attach JD (optional)')}>
               {!jobs.length && (
                 <p className="notice">
-                  {t('Chưa chọn JD. AI gợi ý 3 JD khớp nhất, hoặc lưu vào Talent Pool.', 'No JD chosen. The AI suggests the 3 closest matches, or save to Talent Pool.')}
+                  {t('Chưa chọn JD. Chọn một vị trí AI gợi ý, hoặc lưu vào Talent Pool.', 'No JD chosen. Pick one the AI suggests, or save to Talent Pool.')}
                 </p>
               )}
               <table className="jdPick">
@@ -476,7 +510,7 @@ export function Applicant({ d, targets }) {
                     <th>{t('Vị trí', 'Position')}</th>
                     <th>{t('Dự án', 'Project')}</th>
                     <th>{t('Điểm AI', 'AI score')}</th>
-                    <th>{t('Trạng thái', 'Status')}</th>
+                    <th>{t('Ghi chú', 'Note')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -500,10 +534,8 @@ export function Applicant({ d, targets }) {
                       <td className="nowrap">
                         {suggested.includes(j.id) ? (
                           <span className="tag approved">{t('Gợi ý', 'Suggested')}</span>
-                        ) : j.gate !== 'Approved' ? (
-                          <span className="tag pending">{t('Chưa duyệt', 'Not approved')}</span>
                         ) : (
-                          <span className="tag">{t('Đã duyệt', 'Approved')}</span>
+                          '—'
                         )}
                       </td>
                     </tr>
@@ -973,7 +1005,7 @@ export function RequestForm({ d, original }) {
                 label={
                   unit === 'Month' && currency === 'USD'
                     ? 'Client rate (USD/month, optional)'
-                    : 'Selling rate'
+                    : 'Client rate'
                 }
                 type="number"
                 name="monthly"
@@ -1005,10 +1037,10 @@ export function RequestForm({ d, original }) {
                   min={1}
                   label="VND per USD"
                   required={false}
-                  defaultValue={original?.fx}
+                  defaultValue={original?.fx ?? d.db.rules?.fx ?? ''}
                 />
               )}
-              {unit === 'Day' && <input type="hidden" name="daysPerMonth" value="22" />}
+              {unit === 'Day' && <input type="hidden" name="daysPerMonth" value={original?.daysPerMonth || d.db.rules?.days || 22} />}
               <small>
                 {tr(
                   'Optional. HM can see their original rate. CPO and CEO can review the final rate.',
@@ -1288,17 +1320,71 @@ export function IntakeSettings({ d }) {
   const [category, setCategory] = useState('Source');
 
   if (d.live || !d.admin) return null;
+  const own = d.db.catalog?.[category] || [];
+  const change = (msg, run) => d.write(msg, run, () => {});
   return (
     <div className="flow intakeWrap">
+      <Choice
+        label="Catalog"
+        items={Object.keys(catalogs)}
+        value={category}
+        onChange={(e) => setCategory(e.target.value)}
+      />
+      <table className="dataTable catalogTable">
+        <thead>
+          <tr>
+            <th>{tr('Value name')}</th>
+            <th>{tr('Kind')}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {(catalogs[category] || []).map((x) => (
+            <tr key={x}>
+              <td>{tr(x)}</td>
+              <td>{tr('Built in')}</td>
+              <td />
+            </tr>
+          ))}
+          {own.map((x, i) => (
+            <tr key={x}>
+              <td>{x}</td>
+              <td>{tr('Added')}</td>
+              <td className="rowActions">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = await ask(tr('New name for this value'), tr('Save'), true);
+                    if (!next) return;
+                    // A name already in the list is refused by the write itself, with its message.
+                    change('Save value', (db) => {
+                      if (choices(db, category).some((v) => v.toLowerCase() === next.toLowerCase()))
+                        throw Error('Choose a new value.');
+                      db.catalog[category][i] = next;
+                    });
+                  }}
+                >
+                  {tr('Edit')}
+                </button>
+                <button
+                  type="button"
+                  className="reject"
+                  onClick={async () => {
+                    if (!(await ask(tr('Delete this value?') + ' ' + x, tr('Delete')))) return;
+                    change('Value deleted', (db) => {
+                      db.catalog[category] = db.catalog[category].filter((v) => v !== x);
+                    });
+                  }}
+                >
+                  {tr('Delete')}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <details>
         <summary>{tr('Add catalog value')}</summary>
-        <Choice
-          label="Catalog"
-          items={Object.keys(catalogs)}
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        />
-        <p>{choices(d.db, category).map(tr).join(', ')}</p>
         <Action
           label="Save value"
           key={category + choices(d.db, category).length}

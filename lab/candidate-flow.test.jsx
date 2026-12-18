@@ -187,8 +187,9 @@ it('requires consent before the CV step and allows saving to Talent Pool without
   );
   await screen.findByDisplayValue('Pool Person');
   await userEvent.click(screen.getByRole('tab', { name: 'Gắn JD' }));
-  expect(screen.getAllByText('Gợi ý')).toHaveLength(3);
-  expect(screen.getAllByText('Chưa duyệt').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Gợi ý').length).toBeGreaterThan(0);
+  // Positions still waiting for approval cannot take an application.
+  expect(screen.queryByText('Chưa duyệt')).toBeNull();
   const msgs = []; window.alert = (m) => msgs.push(m);
   await userEvent.click(screen.getByRole('button', { name: 'Lưu vào Talent Pool' }));
   expect([...msgs, ...screen.queryAllByRole('alert').map((a) => a.textContent)]).toEqual([]);

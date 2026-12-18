@@ -2,6 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { useLanguage } from './i18n.js';
 import {
   completeHandoff,
+  handoffOwners,
   confirmTransfer,
   declineToPool,
   handoffSteps,
@@ -79,7 +80,7 @@ function FitHint() {
       <button
         type="button"
         className="scoreHint"
-        aria-label={t('Cách AI chấm điểm', 'How the AI scores')}
+        aria-label={t('AI chấm điểm thế nào', 'How the AI scores')}
         aria-describedby={id}
         onClick={open}
         onFocus={open}
@@ -140,7 +141,7 @@ export function FitReview({ c, j }) {
           <PayLevel level={check.level} />
           {j.budget && pay.want ? (
             <span className="payFigures">
-              {pay.want} USD, {t('trần', 'ceiling')} {pay.cap} USD
+              {pay.want} USD, {t('tối đa', 'ceiling')} {pay.cap} USD
             </span>
           ) : null}
         </p>
@@ -168,7 +169,7 @@ export function FitReview({ c, j }) {
       <div className="fitNotes">
         {[
           [t('Điểm mạnh', 'Strengths'), fit.strengths],
-          [t('Khoảng trống', 'Gaps'), fit.gaps],
+          [t('Điểm yếu', 'Gaps'), fit.gaps],
           [t('Câu hỏi gợi ý khi phỏng vấn', 'Suggested interview questions'), fit.questions],
         ].map(([title, rows]) => (
           <div key={title}>
@@ -180,7 +181,7 @@ export function FitReview({ c, j }) {
                 ))}
               </ul>
             ) : (
-              <p>{tr('None')}</p>
+              <p>{t('Chưa có', 'Nothing noted')}</p>
             )}
           </div>
         ))}
@@ -196,11 +197,18 @@ export function AfterHire({ d, c, j, write, manage }) {
   const done = (x) => (x ? fmt(x) : t('Chưa xong', 'Not done'));
   const run = (msg, fn) => write(msg, (n) => fn(n), () => {});
   const steps = {
-    hr: t('HR onboarding', 'HR onboarding'),
-    pm: t('PM phân bổ vào dự án', 'PM allocation'),
-    finance: t('Finance bắt đầu tính phí', 'Finance billing start'),
+    hr: t('tiếp nhận nhân viên', 'onboarding'),
+    pm: t('phân bổ vào dự án', 'project allocation'),
+    finance: t('bắt đầu tính phí', 'billing start'),
   };
   const nextStep = c.handoff && handoffSteps.find((k) => !c.handoff[k]);
+  const step = nextStep || 'hr';
+  const mine = handoffOwners[step].filter((r) => d.access.has(r));
+  const owners = {
+    hr: t('TAM hoặc Recruiter', 'TAM or the Recruiter'),
+    pm: t('Hiring Manager', 'the Hiring Manager'),
+    finance: 'CPO',
+  };
   return (
     <>
       {c.origin === 'Internal' && c.stage !== 'Hired' && (
@@ -212,7 +220,7 @@ export function AfterHire({ d, c, j, write, manage }) {
               <dd>{done(c.transfer?.receiving)}</dd>
             </div>
             <div>
-              <dt>{t('PM bên nhả', 'Releasing PM')}</dt>
+              <dt>{t('PM bên giao', 'Releasing PM')}</dt>
               <dd>{done(c.transfer?.releasing)}</dd>
             </div>
           </dl>
@@ -225,7 +233,7 @@ export function AfterHire({ d, c, j, write, manage }) {
               )}
               {!c.transfer?.releasing && (
                 <button type="button" onClick={() => run('Releasing PM confirmed', (n) => confirmTransfer(n, c.id, 'releasing'))}>
-                  {t('PM bên nhả xác nhận', 'Releasing PM confirms')}
+                  {t('PM bên giao xác nhận', 'Releasing PM confirms')}
                 </button>
               )}
             </div>
@@ -246,20 +254,27 @@ export function AfterHire({ d, c, j, write, manage }) {
           <dl className="jobFacts factGrid">
             {handoffSteps.map((k) => (
               <div key={k}>
-                <dt>{steps[k]}</dt>
+                <dt>{steps[k][0].toUpperCase() + steps[k].slice(1)}</dt>
                 <dd>{done(c.handoff?.[k])}</dd>
               </div>
             ))}
           </dl>
-          {d.manage && (c.handoff ? nextStep : true) && (
-            <button
-              type="button"
-              className="primary"
-              onClick={() => run(steps[nextStep || 'hr'], (n) => completeHandoff(n, c.id, nextStep || 'hr'))}
-            >
-              {t('Xác nhận', 'Confirm')} {steps[nextStep || 'hr']}
-            </button>
-          )}
+          {(c.handoff ? nextStep : true) &&
+            (mine.length ? (
+              <button
+                type="button"
+                className="primary"
+                onClick={() =>
+                  run(steps[step], (n) => completeHandoff(n, c.id, step, mine))
+                }
+              >
+                {t('Xác nhận', 'Confirm')} {steps[step]}
+              </button>
+            ) : (
+              <p className="handoffWait">
+                {t('Đang chờ ', 'Waiting for ') + owners[step] + t(' xác nhận.', ' to confirm.')}
+              </p>
+            ))}
         </section>
       )}
     </>

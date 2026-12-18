@@ -774,7 +774,8 @@ textarea {
 }
 .toast {
   position: fixed;
-  bottom: 24px;
+  /* Under the top bar, clear of the buttons at the bottom of a form. */
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
   background: var(--primary);
@@ -2481,8 +2482,8 @@ dialog.wide {
   margin-top: 3px;
 }
 .accessScroll {
-  max-height: min(55vh, max(280px, calc(100vh - 500px)));
-  overflow: auto;
+  /* The matrix scrolls with the page; only sideways scrolling stays inside. */
+  overflow-x: auto;
   isolation: isolate;
   border: 1px solid var(--line);
   border-radius: 8px;

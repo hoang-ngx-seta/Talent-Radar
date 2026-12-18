@@ -45,11 +45,11 @@ it('shows the interview round as V1 to V3', () => {
   expect(stageKey({ pool: true })).toBe('Talent Pool');
   const vi = language('vi').tr,
     en = language('en').tr;
-  expect(vi('Interview V2')).toBe('Phỏng vấn V2');
-  expect(vi('Attached')).toBe('Đã gắn');
+  expect(vi('Interview V2')).toBe('Phỏng vấn vòng 2');
+  expect(vi('Attached')).toBe('Đã gắn vị trí');
   expect(vi('OfferDeclined')).toBe('Từ chối offer');
-  expect(vi('Withdrawn')).toBe('Ứng viên rút');
-  expect(vi('Rejected')).toBe('Rớt');
+  expect(vi('Withdrawn')).toBe('Ứng viên rút hồ sơ');
+  expect(vi('Rejected')).toBe('Đã loại');
   expect(en('OfferDeclined')).toBe('Offer declined');
   expect(en('NoShow')).toBe('No show');
 });
@@ -67,4 +67,9 @@ it('lists interview rounds in the candidate status filter and names the progress
   expect(demand.container.textContent).not.toMatch(/Đã tuyển \/ Cần|Đã có người \/ Được duyệt/);
   expect(screen.getAllByText('Tiến độ').length).toBeGreaterThan(0);
   demand.unmount();
+});
+
+import { split as splitSkills } from './v2/model.js';
+it('treats skills that differ only by letter case as one', () => {
+  expect(splitSkills('Go, go, AWS, aws , React')).toEqual(['Go', 'AWS', 'React']);
 });

@@ -1,6 +1,6 @@
 import { workdays } from './requests/matching.js';
 import { capacityWindow, holdsFor, overlaps } from './capacity.js';
-import { offerRoute, pauseSiblings, recordPay } from './candidateFlow.js';
+import { offerNeedsCEO, offerRoute, rateChangePending, pauseSiblings, recordPay } from './candidateFlow.js';
 import { initSeats, applicationSeats, checkSeat, terms, freeSources } from './seats.js';
 export const roles = [
   'CEO',
@@ -42,14 +42,14 @@ export const dueLabel = (d) => {
   const [y, m, day] = d.slice(0, 10).split('-');
   return y === String(new Date().getFullYear()) ? `${day}/${m}` : `${day}/${m}/${y.slice(2)}`;
 };
-export const split = (s) => [
-  ...new Set(
-    s
-      .split(',')
-      .map((v) => v.trim())
-      .filter(Boolean),
-  ),
-];
+// "Go, go" is one skill: the first spelling typed is the one kept.
+export const split = (s) => {
+  const seen = new Set();
+  return s
+    .split(',')
+    .map((v) => v.trim())
+    .filter((v) => v && !seen.has(v.toLowerCase()) && seen.add(v.toLowerCase()));
+};
 export function seed() {
   const jobs = [
     ['Aeris', 'Platform Engineer', 'AWS, Kubernetes, Go', 5, 3, 2],
@@ -101,6 +101,8 @@ export function seed() {
     title,
     skills: split(skills),
     grade: ['Senior', 'Middle', 'Lead', 'Junior'][i % 4],
+    // Sample monthly cost by grade, so an internal pick arrives with its cost filled in.
+    monthlyCost: [2900, 2100, 3600, 1400][i % 4],
     experience: Object.fromEntries(split(skills).map((s, k) => [s, Math.max(1, 6 - (i % 4) - k)])),
     load: 0,
     project: '',
@@ -204,7 +206,8 @@ export function scoped(db, role) {
   const candidates = db.candidates.filter(
     (c) =>
       (c.consent !== 'Pending' || ['TA Manager', 'Recruiter', 'Super Admin'].includes(role)) &&
-      jobs.some((j) => j.id === c.job) &&
+      // Talent Pool and contacted records are shared, so job scope cannot hide them.
+      (jobs.some((j) => j.id === c.job) || (c.pool && !member && !hm)) &&
       (!member || onPanel(c)),
   );
   const people = member
@@ -403,7 +406,7 @@ export function upgrade(db) {
         approvedLow: ceo ? 1800 : null,
         cost: ceo ? 3120 : null,
         status: 'Budgeted',
-        exceptions: ceo ? ['External hire'] : [],
+        exceptions: ceo ? ['Below margin target'] : [],
         cpoNote: ceo ? 'Biên dự kiến dưới 30%, cần CEO duyệt.' : '',
         funded: ceo ? j.qty : 0,
       });
@@ -519,17 +522,21 @@ export function book(db, pid, { job, project, pct, start, end, role, work, skill
     (!j && !project?.trim())
   )
     throw Error('Check dates, effort and project.');
-  if (
-    job &&
-    (j?.gate !== 'Approved' ||
-      (j.sources &&
-        (pct !== 100 || !freeSources(j, j.selected.includes(pid) ? 'internal' : 'open').length)) ||
+  if (job) {
+    // Say which rule stopped the allocation, so the person can fix it.
+    if (j?.gate !== 'Approved') throw Error('This match is no longer available.');
+    if (j.sources && pct !== 100) throw Error('This position takes one full-time person (100%).');
+    if (
       gap(j) < pct / 100 ||
-      matchedSkills(p, j).length !== j.skills.length ||
-      (j.due && (start > (j.due < date() ? date() : j.due) || end < j.due)) ||
-      (j.endDate && end > j.endDate))
-  )
-    throw Error('This match is no longer available.');
+      (j.sources && !freeSources(j, j.selected.includes(pid) ? 'internal' : 'open').length)
+    )
+      throw Error('This position has no opening left for an internal person.');
+    if (matchedSkills(p, j).length !== j.skills.length)
+      throw Error('This person does not have every required skill.');
+    if (j.due && (start > (j.due < date() ? date() : j.due) || end < j.due))
+      throw Error('The allocation must start by the date the position needs someone.');
+    if (j.endDate && end > j.endDate) throw Error('The allocation ends after the position does.');
+  }
   const window = capacityWindow(p, start, end, holdsFor(db.jobs, pid, job));
   if (window.segments.some((x) => x.held)) throw Error('This match is no longer available.');
   if (window.peak + pct > 100) throw Error('Capacity exceeds 100%.');
@@ -849,7 +856,15 @@ function settle(db, j, seat, winner) {
       cancelBookings(m);
     }
   for (const c of db.candidates)
-    if (c.job === j.id && c.id !== winner && (seat === c.seat || !gap(j))) stop(c, 'Seat filled');
+    if (c.job === j.id && c.id !== winner && !closed(c)) {
+      if (!gap(j)) stop(c, 'Seat filled');
+      else if (seat === c.seat) {
+        // The position still needs people: keep the application and move it to a free opening.
+        const [next] = applicationSeats(j, c);
+        if (next) c.seat = next;
+        else stop(c, 'Seat filled');
+      }
+    }
 }
 export function closeJob(db, id, state, reason) {
   const j = db.jobs.find((j) => j.id === id);
@@ -960,11 +975,28 @@ export function reviewMove(db, id, role, action, reason = '', override = false, 
   if (!pendingMove(m)) cancelBookings(m);
   m.history.push({ role, action, reason, available, at: date() });
 }
+// The interviewers' verdict: average of the scorecards handed in for the latest scored round.
+export function cardScore(c) {
+  for (const m of [c, ...(c.previousMeetings || []).slice().reverse()]) {
+    const cards = Object.values(m.cards || {}).filter((x) => Number.isFinite(x?.rating));
+    if (cards.length)
+      return Math.round((cards.reduce((n, x) => n + x.rating, 0) / cards.length) * 10) / 10;
+  }
+  return null;
+}
+// Where an interview stands, taken from the scorecards and not from free-text comments.
+export function roundState(m, overdue) {
+  if (m.status && m.status !== 'Scheduled') return m.status;
+  const total = m.panel?.length || 0,
+    done = (m.panel || []).filter((p) => m.cards?.[p.user_id]).length;
+  if (total && done === total) return 'Scorecards complete';
+  if (done) return done + '/' + total;
+  return overdue ? 'Feedback due' : 'Scheduled';
+}
 export function scoreRound(m, pid, v) {
   const valid = (n) => Number.isInteger(n) && n >= 1 && n <= 5;
   if (
     !m.panel?.some((p) => p.user_id === pid) ||
-    m.cards?.[pid] ||
     (m.status && m.status !== 'Scheduled') ||
     Date.parse(m.meeting) > Date.now() ||
     !['pass', 'hold', 'fail'].includes(v.result) ||
@@ -977,6 +1009,8 @@ export function scoreRound(m, pid, v) {
     })
   )
     throw Error('Incomplete scorecard');
+  if (v.rating <= 2 && (v.result === 'pass' || v.recommendation === 'Hire'))
+    throw Error('A rating of 1 or 2 cannot go with Pass or Hire.');
   m.cards ??= {};
   m.cards[pid] = structuredClone({ ...v, version: m.cardVersion, at: date() });
 }
@@ -1019,9 +1053,9 @@ export function readyForOffer(c, j) {
   );
 }
 // Offers within the CPO-approved salary need no approval; above it the margin decides CPO or CEO.
-function routeOf(db, j, salary) {
-  if (!j.budget || j.sources) return {};
-  const { route, margin } = offerRoute(db, j, salary);
+function routeOf(db, j, salary, cap) {
+  if (!cap) return {};
+  const { route, margin } = offerRoute(db, j, salary, cap);
   return route === 'recruiter'
     ? { route, margin, state: 'Approved', approver: 'Within approved salary' }
     : { route, margin };
@@ -1040,13 +1074,15 @@ export function offerDecision(db, id, state, data = {}, role) {
   if (state === 'Approved' || state === 'Returned') {
     if (o?.expires < date()) throw Error('Offer expired');
     if (!approve || o?.state !== 'Draft' || role === o.author) throw Error('Access denied.');
-    if (state === 'Approved' && j.workflow && limit && o.salary > limit && role !== 'CEO')
-      throw Error('CEO approval required');
-    if (state === 'Approved' && o.route === 'ceo' && role !== 'CEO') throw Error('CEO approval required');
+    if (state === 'Approved' && offerNeedsCEO(o) && role !== 'CEO') throw Error('CEO approval required');
     if (state === 'Returned' && !data.reason?.trim()) throw Error('Reason');
     Object.assign(o, { state, approver: role, reason: data.reason });
   } else if (!manage) throw Error('Access denied.');
-  else if (state === 'Draft') {
+  else if (state === 'Withdrawn') {
+    // The author takes back an offer nobody has decided on yet, to correct it.
+    if (o?.state !== 'Draft') throw Error('Access denied.');
+    Object.assign(o, { state: 'Returned', reason: 'Withdrawn by the author', approver: undefined });
+  } else if (state === 'Draft') {
     if (o && !['Counter', 'Expired', 'Returned', 'Declined'].includes(o.state))
       throw Error('Access denied.');
     if (
@@ -1069,7 +1105,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       author: role,
       salary: Number(data.salary),
       overLimit: !!(j.workflow && limit && +data.salary > limit),
-      ...routeOf(db, j, +data.salary),
+      ...(j.workflow || !j.sources ? routeOf(db, j, +data.salary, limit) : {}),
       expires: data.expires,
       start: data.start,
       checks: !!data.checks,
@@ -1080,6 +1116,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     };
     recordPay(db, c, j, c.offer.salary, 'offer', data.actor || role);
   } else if (state === 'Sent' && o?.state === 'Approved' && o.expires >= date()) {
+    if (rateChangePending(j)) throw Error('A client rate change is awaiting approval.');
     o.state = state;
     o.sent = date();
     o.letter = [

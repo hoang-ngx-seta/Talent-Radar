@@ -108,7 +108,7 @@ it('lets HM submit without a rate and records why a qualified person was skipped
   const send = screen.getByRole('button', { name: 'Send to TA Manager' });
   await userEvent.click(send);
   expect(localStorage.getItem('seta-workforce-sandbox-v2')).toBeNull();
-  await userEvent.type(screen.getByLabelText('Proposal rationale'), 'Customer needs Japanese');
+  await userEvent.type(screen.getByLabelText('Reason'), 'Customer needs Japanese');
   await userEvent.click(send);
   const j = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs.at(-1);
   expect(j).toMatchObject({
@@ -130,9 +130,10 @@ it('keeps a stale shortlist out of allocation until TA reviews it again', () => 
 });
 it('saves custom CEO rules from settings', async () => {
   localStorage.clear();
-  history.replaceState({}, '', '/settings?lang=en&role=super_admin');
+  history.replaceState({}, '', '/settings?lang=en&role=super_admin&tab=rules');
   render(React.createElement(App));
-  await userEvent.click(screen.getByLabelText('Pipeline'));
+  await userEvent.click(screen.getByLabelText('In negotiation'));
+  await userEvent.clear(screen.getByLabelText('Minimum gross margin (%, optional)'));
   await userEvent.type(screen.getByLabelText('Minimum gross margin (%, optional)'), '30');
   await userEvent.click(screen.getByRole('button', { name: 'Save approval rules' }));
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
@@ -176,7 +177,8 @@ it('toggles one item without navigating or clearing its task and follows the cor
   expect(location.pathname).toBe('/overview');
   await click(/Review budget.*Backend Engineer/);
   expect(location.pathname).toBe('/approvals');
-  expect(new URLSearchParams(location.search).get('id')).toBe('j6');
+  // The item opens inside the inbox, not as a dialog over it.
+  expect(new URLSearchParams(location.search).get('modal')).toBeNull();
   expect(document.querySelector('.finHeader h2').textContent).toBe('Backend Engineer');
 });
 it('enforces recruiter and offer on an internal-only TAM transition independent of form validation', () => {
@@ -223,6 +225,7 @@ it('resubmits a declined legacy position as a tracked TAM review', async () => {
   window.scrollTo=vi.fn();
   const view = render(<App />);
   try {
+    await userEvent.click(view.getByRole('tab',{name:'Manage'}));
     await userEvent.click(view.getByRole('button',{name:'Submit for review'}));
     const j = JSON.parse(localStorage.getItem(key)).jobs[0];
     expect(j).toMatchObject({workflow:true,gate:'TA Manager'});

@@ -35,7 +35,9 @@ export function initialValues(d, j) {
     inputRate: j.inputRate ?? j.hmRate ?? '',
     currency: j.currency || 'USD',
     unit: j.unit || 'Month',
-    daysPerMonth: MD_PER_MM,
+    // System values: kept as saved on the request, taken from settings for a new one.
+    daysPerMonth: +j.daysPerMonth || +d.db?.rules?.days || MD_PER_MM,
+    fx: j.fx ?? d.db?.rules?.fx ?? '',
     am: j.am ?? managers[j.client] ?? '',
     priority: j.priority || 'Medium',
     kind: j.kind || 'new',
@@ -64,7 +66,6 @@ export function initialValues(d, j) {
     budget: j.budget ?? j.high ?? '',
     cost: j.cost ?? '',
     internalCost: j.internalCost ?? '',
-    envelope: j.envelope ?? '',
     monthly: j.monthly ?? j.hmRate ?? '',
     cpoNote: j.cpoNote || '',
     escalate: !!j.escalate,
@@ -137,7 +138,7 @@ export function saveIntake(db, row, v, t, d, creating) {
   )
     throw Error(
       t(
-        'Nguồn nhân sự đã thay đổi. Hãy chọn lại.',
+        'Nhân sự phù hợp đã thay đổi. Hãy chọn lại.',
         'Availability changed. Review your selections.',
       ),
     );

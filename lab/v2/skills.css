@@ -1,0 +1,142 @@
+.skillGroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+  padding: 18px 22px;
+}
+.skillGroups section {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 8px 8px;
+  min-width: 0;
+}
+.skillGroups h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.skillGroups h3::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.skillGroups [data-tone='short'] h3::before {
+  background: var(--error);
+}
+.skillGroups [data-tone='spare'] h3::before {
+  background: var(--progress);
+}
+.skillGroups ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.skillGroups p {
+  margin: 0 8px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.skillGroups li button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 400;
+}
+.skillGroups li button:hover {
+  background: var(--soft);
+}
+.skillGroups li b {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.skillGroups [data-tone='short'] li b {
+  color: var(--error);
+}
+.skillTabs {
+  padding: 0 22px;
+  margin: 0;
+}
+.skillBoard .scroll table.skillTable {
+  width: 100%;
+  min-width: 760px;
+  font-variant-numeric: tabular-nums;
+}
+.skillBoard .skillTable :is(th, td) {
+  padding: 11px 12px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: normal;
+}
+.skillBoard .skillTable :is(th, td):first-child {
+  padding-left: 22px;
+}
+.skillBoard .skillTable:not(.skillPeople) :is(th, td):not(:first-child) {
+  text-align: center;
+}
+.skillBoard .skillTable td[data-weak] {
+  color: var(--error);
+  font-weight: 600;
+}
+.skillTag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--soft);
+}
+.skillTag[data-tone='short'] {
+  background: var(--error-soft);
+  color: var(--error);
+}
+.skillTag[data-tone='ok'] {
+  background: var(--success-soft);
+  color: var(--success);
+}
+.skillTag[data-tone='spare'] {
+  background: var(--progress-soft);
+  color: var(--progress);
+}
+.skillChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.skillChips > span {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  background: var(--soft);
+}
+.skillChips > [data-level='4'],
+.skillChips > [data-level='5'] {
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 600;
+}
+.skillChips > [data-level='3'] {
+  background: var(--progress-soft);
+  color: var(--progress);
+}
+.skillChips > [data-on] {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.skillBoard .skillTable td.skillFrom {
+  white-space: nowrap;
+}

@@ -1,6 +1,7 @@
 // Candidate flow rules: simulated AI CV-vs-JD scoring, offer routing, rejection
 // destinations, stuck alerts and internal transfers. Pure functions on the sandbox db.
 import { date, gap, samePerson, split, openStages } from './model.js';
+import { terms } from './seats.js';
 
 export const candidateSources = ['Internal', 'Talent Pool', 'Contacted', 'New candidate'];
 export const rejectDestinations = ['Talent Pool', 'Contacted', 'Erase data'];
@@ -96,13 +97,17 @@ export function marginAt(db, j, salary) {
 
 // Who must approve an offer: within the approved salary the recruiter sends it,
 // above it CPO approves while margin stays at or above 30%, below that CEO approves.
-export function offerRoute(db, j, salary) {
-  const cap = salaryCeiling(j),
-    margin = marginAt(db, j, salary);
+export function offerRoute(db, j, salary, cap = salaryCeiling(j)) {
+  const margin = marginAt(db, j, salary);
   if (cap && salary <= cap) return { route: 'recruiter', margin, cap };
   if (margin == null) return { route: 'blocked', margin, cap };
   return { route: margin >= MARGIN_FLOOR ? 'cpo' : 'ceo', margin, cap };
 }
+
+// CPO decides an offer above the approved salary while margin holds; otherwise the CEO does.
+export const offerNeedsCEO = (o) => (o?.route ? ['ceo', 'blocked'].includes(o.route) : !!o?.overLimit);
+export const rateChangePending = (j) =>
+  !!(j?.amendment && (j.amendment.rate || Object.hasOwn(j.amendment.changes || {}, 'monthly')));
 
 export const personKey = (c) => c.person || c.id;
 export const applicationsOf = (db, c) =>
@@ -230,8 +235,16 @@ export function confirmTransfer(db, id, side) {
 
 // After hire: HR onboarding, then PM allocation, then Finance billing, in order.
 export const handoffSteps = ['hr', 'pm', 'finance'];
-export function completeHandoff(db, id, step) {
+// Who signs each step off: recruiting does onboarding, the receiving manager confirms the
+// allocation, and the CPO starts billing.
+export const handoffOwners = {
+  hr: ['ta_manager', 'recruiter'],
+  pm: ['hiring_manager'],
+  finance: ['cpo'],
+};
+export function completeHandoff(db, id, step, roles) {
   const c = db.candidates.find((x) => x.id === id);
+  if (roles && !handoffOwners[step]?.some((r) => roles.includes(r))) throw Error('Access denied.');
   if (c?.stage !== 'Hired') throw Error('This application is no longer open.');
   c.handoff ??= { hr: null, pm: null, finance: null };
   const i = handoffSteps.indexOf(step);
@@ -270,8 +283,8 @@ export function payLevel(db, j, salary) {
   if (margin < MARGIN_FLOOR) return 'Over';
   return cap ? 'Review' : 'Within';
 }
-// Evaluated only when a form is saved, never while typing, and logged so repeated
-// probing for the ceiling leaves a trail (who, when, level).
+// The offer form shows the level while the salary is typed; what gets logged (who, when,
+// level) is the value that was saved.
 export function recordPay(db, target, j, salary, kind, by) {
   const level = payLevel(db, j, salary);
   if (!level) {
@@ -298,13 +311,15 @@ export function applyRateChange(db, j, previous, by) {
   for (const c of db.candidates.filter((x) => x.job === j.id && x.offer)) {
     const o = c.offer;
     if (!['Draft', 'Returned', 'Approved'].includes(o.state)) continue;
-    const { route, margin } = offerRoute(db, j, o.salary);
+    const { route, margin } = offerRoute(db, j, o.salary, terms(j, c.seat).high || undefined);
     o.margin = margin;
     if (route === 'recruiter') Object.assign(o, { route, state: 'Approved', approver: 'Within approved salary' });
     else {
       o.route = route;
       if (o.state === 'Approved' && o.approver === 'Within approved salary') {
         o.state = 'Draft';
+        // Shown to the approver, so the returning offer explains itself.
+        o.recheck = 'rate';
         delete o.approver;
       }
     }

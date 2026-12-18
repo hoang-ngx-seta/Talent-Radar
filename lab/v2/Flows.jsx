@@ -1,12 +1,15 @@
+import { DecisionBar } from './requests/DecisionParts.jsx';
+import { usd } from './money.js';
 import { Notifications } from './Notifications.jsx';
 import { nextStep } from './hiringSteps.js';
 import { timing } from './ta.js';
 import { alerts } from './recruiting.js';
 import { proposeEdit } from './amendments.js';
+import { historyEntry } from './evaluation.js';
 import { sourceCapacity } from './decision.js';
 import React from 'react';
 import { RecordFields, RecruitmentPlan } from './Intake.jsx';
-import { FIT_THRESHOLD, STUCK_RECRUITER, STUCK_TA, suggestJobs } from './candidateFlow.js';
+import { FIT_THRESHOLD, offerNeedsCEO, STUCK_RECRUITER, STUCK_TA, suggestJobs } from './candidateFlow.js';
 import { useLanguage } from './i18n.js';
 import { days, metrics } from './insights.js';
 import {
@@ -53,6 +56,10 @@ export function Mobility({ d }) {
         ? ['Release review', 'Receiving review'].includes(m.state)
         : d.jobs.some((j) => j.id === m.job),
   );
+  // What this manager already decided, kept as a record.
+  const done = db.moves.filter(
+    (m) => !pendingMove(m) && m.history.some((h) => h.role === 'Hiring Manager'),
+  );
   return (
     <>
       {moves.length > 0 && (
@@ -81,69 +88,97 @@ export function Mobility({ d }) {
             const period = moveCapacity(db, p, j),
               over = period.peak > 0;
             return (
-              <article key={m.id}>
-                <div className="row">
-                  <strong>
-                    {p.name}
-                    <small>
-                      {j.title} ({j.client})
-                    </small>
-                  </strong>
-                  <b>{tr(m.state)}</b>
+              <article key={m.id} className="moveCard">
+                <div className="row moveHead">
+                  <strong>{p.name}</strong>
+                  <span className="tag">{tr(m.state)}</span>
                 </div>
-                <p>{m.note}</p>
-                <small>
-                  {p.project || tr('Bench')} → {j.client}
-                </small>
-                {m.history.map((h) => (
-                  <small key={h.action}>
-                    <time>{fmt(h.at)}</time> <strong>{tr(h.role)}</strong> {tr(h.action)} {h.reason}{' '}
-                    {h.available != null && (
-                      <>
-                        <br />
-                        {tr('Spare capacity')} {h.available}%
-                      </>
-                    )}
-                  </small>
-                ))}
-                {d.canBook && pendingMove(m) && j.gate === 'Approved' && gap(j) >= 1 && (
-                  <button type="button" onClick={() => d.open('schedule', m.id)}>
-                    {tr('Schedule interview')}
-                  </button>
+                <dl className="jobFacts factGrid candidateFacts">
+                  {[
+                    [tr('Position'), `${j.title} (${j.client})`],
+                    [
+                      lang === 'vi' ? 'Dự án hiện tại' : 'Current project',
+                      p.project || tr('No active assignment'),
+                    ],
+                    [tr('Spare capacity'), !member && period.free + '%'],
+                    [tr('Motivation'), m.note],
+                  ]
+                    .filter(([, value]) => value)
+                    .map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                </dl>
+                {m.history.length > 0 && (
+                  <table className="decTable logTable">
+                    <thead>
+                      <tr>
+                        {[
+                          lang === 'vi' ? 'Ngày' : 'Date',
+                          lang === 'vi' ? 'Người làm' : 'By',
+                          lang === 'vi' ? 'Việc đã làm' : 'Action',
+                          tr('Reason'),
+                        ].map((x) => (
+                          <th key={x}>{x}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {m.history.map((h, i) => (
+                        <tr key={i}>
+                          <td>
+                            <time>{fmt(h.at)}</time>
+                          </td>
+                          <td>{tr(h.role)}</td>
+                          <td>
+                            {tr(
+                              {
+                                Applied: 'Application submitted',
+                                release: 'Endorse release',
+                                receive: 'Endorse receipt',
+                                reject: 'Declined',
+                                withdraw: 'Withdraw application',
+                              }[h.action] || h.action,
+                            )}
+                          </td>
+                          <td>{h.reason || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 )}
-                {member && pendingMove(m) && (
-                  <button type="button" onClick={() => act('withdraw')}>
-                    {tr('Withdraw application')}
-                  </button>
-                )}
+                <div className="row">
+                  {d.canBook && pendingMove(m) && j.gate === 'Approved' && gap(j) >= 1 && (
+                    <button type="button" onClick={() => d.open('schedule', m.id)}>
+                      {tr('Schedule interview')}
+                    </button>
+                  )}
+                  {member && pendingMove(m) && (
+                    <button type="button" onClick={() => act('withdraw')}>
+                      {tr('Withdraw application')}
+                    </button>
+                  )}
+                </div>
                 {can && (
-                  <div className="flow">
-                    <Action
-                      label={step === 'release' ? 'Endorse release' : 'Endorse receipt'}
-                      run={(v) => act(step, v)}
-                    >
-                      <small>
-                        {tr('Spare capacity')} {period.free}%
-                      </small>
-                      {over && step === 'receive' && (
-                        <label className="row">
-                          <input required name="override" type="checkbox" />
-                          {tr('Allow capacity above 100%')}
-                        </label>
-                      )}
-                      <Field
-                        name="reason"
-                        label="Decision note"
-                        required={over && step === 'receive'}
-                      />
-                    </Action>
-                    <details>
-                      <summary>{tr('Reject')}</summary>
-                      <Action danger label="Confirm decline" run={(v) => act('reject', v)}>
-                        <Field name="reason" label="Reason" />
-                      </Action>
-                    </details>
-                  </div>
+                  // Agree or decline side by side; declining always asks why.
+                  <DecisionBar
+                    approveLabel={
+                      over && step === 'receive'
+                        ? lang === 'vi'
+                          ? 'Đồng ý nhận, vượt 100% công suất'
+                          : 'Receive above 100% capacity'
+                        : tr(step === 'release' ? 'Endorse release' : 'Endorse receipt')
+                    }
+                    approve={(text) =>
+                      act(step, { reason: text, override: over && step === 'receive' })
+                    }
+                    rejectLabel={lang === 'vi' ? 'Từ chối' : 'Decline'}
+                    reject={(text) => act('reject', { reason: text })}
+                    reason={over && step === 'receive' ? 'required' : 'optional'}
+                    reasonLabel={tr('Decision note')}
+                  />
                 )}
               </article>
             );
@@ -180,6 +215,21 @@ export function Mobility({ d }) {
                     {tr(follow ? 'Following' : 'Follow')}
                   </button>
                 </div>
+                {me && j.skills.length > 0 && (
+                  <dl className="jobFacts factGrid candidateFacts">
+                    <div>
+                      <dt>{lang === 'vi' ? 'Kỹ năng yêu cầu' : 'Required skills'}</dt>
+                      <dd>{j.skills.join(', ')}</dd>
+                    </div>
+                    <div>
+                      <dt>{lang === 'vi' ? 'Bạn đã có' : 'You already have'}</dt>
+                      <dd>
+                        {matchedSkills(me, j).join(', ') ||
+                          (lang === 'vi' ? 'Chưa có kỹ năng nào' : 'None yet')}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
                 {listing.description && <p>{listing.description}</p>}
                 <RecordFields
                   data={listing}
@@ -208,11 +258,55 @@ export function Mobility({ d }) {
       ) : (
         !moves.length && <p className="empty">{tr('No applications awaiting review.')}</p>
       )}
+      {hm && done.length > 0 && (
+        <section className="panel tablepanel">
+          <h2 className="panelHead">{lang === 'vi' ? 'Đã xử lý' : 'Handled'}</h2>
+          <div className="scroll">
+            <table className="dataTable">
+              <thead>
+                <tr>
+                  {[
+                    lang === 'vi' ? 'Nhân viên' : 'Employee',
+                    tr('Position'),
+                    lang === 'vi' ? 'Kết quả' : 'Result',
+                    lang === 'vi' ? 'Ngày' : 'Date',
+                    tr('Reason'),
+                  ].map((x) => (
+                    <th key={x}>{x}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {done.map((m) => {
+                  const j = db.jobs.find((x) => x.id === m.job),
+                    p = db.people.find((x) => x.id === m.pid),
+                    last = m.history.at(-1);
+                  return (
+                    <tr key={m.id}>
+                      <td>{p?.name}</td>
+                      <td>
+                        {j?.title} ({j?.client})
+                      </td>
+                      <td>{tr(m.state)}</td>
+                      <td>{last ? fmt(last.at) : '—'}</td>
+                      <td>{last?.reason || '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </>
   );
 }
 export function Cards({ d, m }) {
-  const { tr } = useLanguage();
+  const { tr, lang } = useLanguage();
+  const vi = lang === 'vi';
+  const grades = vi
+    ? ['Yếu', 'Dưới yêu cầu', 'Đạt yêu cầu', 'Tốt', 'Xuất sắc']
+    : ['Poor', 'Below the bar', 'Meets the bar', 'Strong', 'Outstanding'];
   const open = !m.status || m.status === 'Scheduled';
   const future = Date.parse(m.meeting) > Date.now();
   const save = (label, fn) =>
@@ -226,16 +320,80 @@ export function Cards({ d, m }) {
   return (
     <section className="flow">
       <h2>
-        {tr('Scorecards')}{' '}
-        <small>
-          {tr(m.round)} (v{m.cardVersion || 1})
-        </small>
+        {tr('Scorecards')}
       </h2>
       {m.provider === 'onsite' && <strong>{m.location}</strong>}
       {m.panel?.map((p) => {
         const card = m.cards?.[p.user_id];
+        const mine = open && !future && d.access.can('feedback') && (d.manage || p.user_id === d.access.person);
+        const scale = (name, label, value) => (
+          <label>
+            {tr(label)}
+            <select name={name} required defaultValue={value ?? ''}>
+              <option value="" disabled>
+                {vi ? 'Chọn điểm 1 đến 5' : 'Pick 1 to 5'}
+              </option>
+              {grades.map((text, i) => (
+                <option key={i} value={i + 1}>
+                  {i + 1 + ' – ' + text}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+        const choice = (name, label, options, value) => (
+          <label>
+            {tr(label)}
+            <select name={name} required defaultValue={value ?? ''}>
+              <option value="" disabled>
+                {vi ? 'Chọn' : 'Choose'}
+              </option>
+              {options.map((x) => (
+                <option key={x} value={x}>
+                  {tr(x)}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+        const form = (
+          <Action
+            label={card ? 'Save scorecard' : 'Submit scorecard'}
+            run={(v) =>
+              save('Scorecard submitted', (target) =>
+                scoreRound(target, p.user_id, {
+                  rating: +v.rating,
+                  result: v.verdict,
+                  recommendation: v.recommendation,
+                  transcript: v.transcript,
+                  scores: m.criteria.map((criterion, i) => ({
+                    criterion,
+                    rating: +v[`mark${i}`],
+                    evidence: v[`proof${i}`],
+                  })),
+                }),
+              )
+            }
+          >
+            {m.criteria.map((k, i) => (
+              <div className="workpair" key={k}>
+                {scale(`mark${i}`, k, card?.scores[i]?.rating)}
+                <Field name={`proof${i}`} label="Evidence" defaultValue={card?.scores[i]?.evidence} />
+              </div>
+            ))}
+            <div className="workpair">
+              {scale('rating', 'Overall rating', card?.rating)}
+              {choice('verdict', 'Result', ['pass', 'hold', 'fail'], card?.result)}
+            </div>
+            {choice('recommendation', 'Recommendation', ['Hire', 'Next round', 'No hire'], card?.recommendation)}
+            <label>
+              {tr('Transcript')}
+              <textarea name="transcript" defaultValue={card?.transcript} />
+            </label>
+          </Action>
+        );
         return (
-          <details key={p.user_id}>
+          <details key={p.user_id} open={mine && !card ? true : undefined}>
             <summary>
               {p.display_name}{' '}
               <span className="metaValue">{card ? tr(card.result) : tr('Pending')}</span>
@@ -255,63 +413,15 @@ export function Cards({ d, m }) {
                   </p>
                 ))}
                 <p>{card.transcript}</p>
+                {mine && (
+                  <details>
+                    <summary>{vi ? 'Sửa phiếu' : 'Edit scorecard'}</summary>
+                    {form}
+                  </details>
+                )}
               </>
             ) : (
-              open &&
-              !future &&
-              d.access.can('feedback') &&
-              (d.manage || p.user_id === d.access.person) && (
-                <Action
-                  label="Submit scorecard"
-                  run={(v) =>
-                    save('Scorecard submitted', (target) =>
-                      scoreRound(target, p.user_id, {
-                        rating: +v.rating,
-                        result: v.verdict,
-                        recommendation: v.recommendation,
-                        transcript: v.transcript,
-                        scores: m.criteria.map((criterion, i) => ({
-                          criterion,
-                          rating: +v[`mark${i}`],
-                          evidence: v[`proof${i}`],
-                        })),
-                      }),
-                    )
-                  }
-                >
-                  {m.criteria.map((k, i) => (
-                    <div className="workpair" key={k}>
-                      <Field name={`mark${i}`} label={k} type="number" min={1} max={5} />
-                      <Field name={`proof${i}`} label="Evidence" />
-                    </div>
-                  ))}
-                  <Field label="Overall rating" type="number" min={1} max={5} name="rating" />
-                  <label>
-                    {tr('Result')}
-                    <select name="verdict">
-                      {['hold', 'pass', 'fail'].map((x) => (
-                        <option key={x} value={x}>
-                          {tr(x)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {tr('Recommendation')}
-                    <select name="recommendation">
-                      {['Next round', 'Hire', 'No hire'].map((x) => (
-                        <option key={x} value={x}>
-                          {tr(x)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {tr('Transcript')}
-                    <textarea name="transcript" />
-                  </label>
-                </Action>
-              )
+              mine && form
             )}
           </details>
         );
@@ -393,7 +503,7 @@ export function Board({ d, rows, positions = false }) {
   );
 }
 export function Profile({ d, c }) {
-  const { tr, locale } = useLanguage();
+  const { tr, locale, day } = useLanguage();
   const privateView = d.access.field('contact') || d.access.field('expected');
   if (!privateView) return <small>{tr('Restricted contact and compensation')}</small>;
   const targets = d.active
@@ -422,7 +532,6 @@ export function Profile({ d, c }) {
           years: 'Years of experience',
           languages: 'Languages',
           finder: 'Sourced by',
-          owner: 'Assigned recruiter',
           referrer: 'Referred by',
           expected: 'Expected salary',
           available: 'Available from',
@@ -448,9 +557,8 @@ export function Profile({ d, c }) {
         <small>
           {tr(c.consentLog.source)}{' '}
           <time>
-            {new Date(c.consentLog.at).toLocaleDateString(locale, { dateStyle: 'medium' })}
-          </time>{' '}
-          ({c.consentLog.policy})
+            {day(c.consentLog.at)}
+          </time>
         </small>
       )}
       {c.cv && (
@@ -627,12 +735,29 @@ export function JobPlan({ d, j }) {
             <Action
               label="Save openings"
               run={(v) => {
-                if (+v.qty > j.funded || +v.qty < j.filled)
-                  throw Error('Outside funded headcount.');
+                if (+v.qty > j.funded) throw Error('More openings than were approved.');
+                if (+v.qty < Math.max(1, Math.ceil(j.filled)))
+                  throw Error('Fewer openings than people already placed.');
+                if (+v.qty === j.qty) throw Error('The number of openings has not changed.');
+                if (+v.qty < j.qty && !v.reason?.trim())
+                  throw Error('Enter a reason for reducing the openings.');
                 d.write(
                   'Manage openings',
                   (db) => {
+                    const job = db.jobs.find((x) => x.id === j.id),
+                      before = { ...job };
                     resizeOpenings(db, j.id, +v.qty);
+                    // Keep the change, who made it and why in the position history.
+                    job.history = [
+                      ...(job.history || []),
+                      historyEntry(
+                        before,
+                        job,
+                        d.role,
+                        d.access.user?.name || d.role,
+                        v.reason?.trim() || '',
+                      ),
+                    ];
                   },
                   stay,
                 );
@@ -643,9 +768,12 @@ export function JobPlan({ d, j }) {
                 name="qty"
                 label="Seats needed"
                 type="number"
-                min={Math.max(1, Math.ceil(j.filled))}
-                max={j.funded}
                 defaultValue={j.qty}
+              />
+              <Field
+                name="reason"
+                label="Reason (required when reducing)"
+                required={false}
               />
             </Action>
             {gap(j) >= 1 && j.qty > 1 && (
@@ -715,6 +843,11 @@ export function attention(d) {
     const id = JSON.stringify([label, name, page, opts, stamp]);
     a.push({ label, name, page, opts, id, task, read: state.read.includes(id) });
   };
+  // CPO and CEO work from one inbox, so their notifications select the item there.
+  const finance = ['CPO', 'CEO'].includes(d.role);
+  const at = (id) => (finance ? { item: id } : { modal: 'job', id });
+  for (const c of d.offersPending || [])
+    add('Offer to approve', c.name, 'approvals', { item: c.id }, c.offer?.version);
   if (d.rec || d.access.can('ta'))
     for (const alert of alerts(d)) add(alert.label, alert.name, alert.page, alert.opts);
   for (const r of d.db.releases || []) {
@@ -734,7 +867,9 @@ export function attention(d) {
       add('Selling rate changed', j.title, 'approvals', { modal: 'job', id: j.id }, j.rateChange.at);
     if (d.canReview('TA Manager') && timing(j, d.db.rules).late)
       add(
-        j.taAccepted ? 'Proposal overdue' : 'Acceptance overdue',
+        j.taAccepted || ['CPO', 'CEO'].includes(j.history?.findLast((e) => !e.assignment)?.role)
+          ? 'Proposal overdue'
+          : 'Acceptance overdue',
         j.title,
         'approvals',
         { modal: 'job', id: j.id },
@@ -763,13 +898,19 @@ export function attention(d) {
         j.history?.length,
       );
     else if (j.amendment && d.canReview(j.amendment.gate))
-      add('Request changes', j.title, 'approvals', { modal: 'job', id: j.id }, j.history?.length);
-    else if (j.changeSource && d.canReview(j.changeSource.gate))
       add(
-        'Switch to external sourcing',
+        Object.hasOwn(j.amendment.changes || {}, 'monthly') ? 'Rate change' : 'Request change',
         j.title,
         'approvals',
-        { modal: 'job', id: j.id },
+        at(j.id),
+        j.history?.length,
+      );
+    else if (j.changeSource && d.canReview(j.changeSource.gate))
+      add(
+        'Source change',
+        j.title,
+        'approvals',
+        at(j.id),
         j.history.length,
       );
     else if (j.delegate?.id === d.access.identity && d.canReview(j.gate))
@@ -783,7 +924,7 @@ export function attention(d) {
             : 'Review exception',
         j.title,
         'approvals',
-        { modal: 'job', id: j.id },
+        at(j.id),
         j.history?.length,
       );
     else if (
@@ -842,7 +983,7 @@ export function attention(d) {
       c.stage === 'Offer' &&
       c.offer?.state === 'Draft' &&
       c.offer.authorId !== d.access.identity &&
-      ((!c.offer.overLimit && c.offer.route !== 'ceo') || d.access.has('ceo')) &&
+      (!offerNeedsCEO(c.offer) || d.access.has('ceo')) &&
       d.access.can('approveOffer') &&
       d.allowed('approvals') &&
       d.access.field('offer') > 0
@@ -1077,7 +1218,7 @@ export function Analytics({ d, apps, Table }) {
               'Hire rate',
               'Time to hire',
               'On time',
-              ...(title === 'Source' ? ['Source spend (USD)'] : []),
+              ...(title === 'Source' && d.access.field('margin') > 0 ? ['Source spend'] : []),
             ]}
             rows={items.map((r) => [
               r.name,
@@ -1087,7 +1228,7 @@ export function Analytics({ d, apps, Table }) {
               pct(r.hires, r.applications),
               duration(r.time),
               pct(r.onTime, r.hires),
-              ...(title === 'Source' ? [r.spend ? r.spend.toLocaleString(locale) : '—'] : []),
+              ...(title === 'Source' && d.access.field('margin') > 0 ? [r.spend ? usd(r.spend) : '—'] : []),
             ])}
           />
         </section>
@@ -1169,9 +1310,7 @@ export function CapacityPlan({ d, list }) {
       <p>
         {idle} {tr('Unassigned person-days')}
         <br />{' '}
-        {rate
-          ? Number(idle * rate).toLocaleString(locale, { style: 'currency', currency: 'USD' })
-          : '—'}
+        {rate ? usd(idle * rate) : '—'}
       </p>
       {free.map((p) => (
         <button className="pick" key={p.id} type="button" onClick={() => d.open('worker', p.id)}>
@@ -1206,13 +1345,34 @@ export function Verification({ d, p }) {
     <section className="flow">
       {p.proposal && (
         <>
-          <h2>{tr('Proposed skill levels')}</h2>
-          <p>
-            {Object.entries(p.proposal.levels)
-              .map(([k, n]) => `${k} ${n || '—'}`)
-              .join(', ')}
-          </p>
-          <p>{p.proposal.evidence}</p>
+          <h2>
+            {tr('Proposed skill levels')}{' '}
+            <span className="tag wait">{tr('Awaiting verification')}</span>
+          </h2>
+          <table className="decTable logTable">
+            <thead>
+              <tr>
+                <th>{tr('Skill')}</th>
+                <th>{tr('Current level')}</th>
+                <th>{tr('Proposed level')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(p.proposal.levels).map(([k, n]) => (
+                <tr key={k}>
+                  <td>{k}</td>
+                  <td>{p.levels?.[k] ? p.levels[k] + '/5' : '—'}</td>
+                  <td>{n ? n + '/5' : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <dl className="jobFacts returnNote">
+            <div>
+              <dt>{tr('Evidence')}</dt>
+              <dd>{p.proposal.evidence || '—'}</dd>
+            </div>
+          </dl>
           {d.access.can('verify') && (
             <div className="row">
               {['Verify skills', 'Return for revision'].map((op) => (

@@ -1,5 +1,5 @@
 import { date, gap, readyForOffer } from './model.js';
-import { recordPay } from './candidateFlow.js';
+import { offerNeedsCEO, recordPay } from './candidateFlow.js';
 export const deadlineFor = (j) => j.targetDate || j.due;
 export function nextRound(c, j) {
   return (j.rounds || ['Technical']).find(
@@ -41,7 +41,11 @@ export function nextStep(c, j) {
       return 'Offer expired';
     return (
       {
-        Draft: o?.overLimit ? 'Awaiting CEO approval' : 'Awaiting CPO or CEO approval',
+        Draft: offerNeedsCEO(o)
+          ? 'Awaiting CEO approval'
+          : o?.route === 'cpo'
+            ? 'Awaiting CPO approval'
+            : 'Awaiting CPO or CEO approval',
         Returned: 'Revise offer',
         Expired: 'Offer expired',
         Approved: 'Send approved offer',

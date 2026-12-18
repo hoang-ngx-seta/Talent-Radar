@@ -101,16 +101,16 @@ it('shows sample planning controls only to eligible roles', async () => {
   history.replaceState({}, '', '/allocation?lang=vi');
   render(React.createElement(App));
   await userEvent.click(screen.getByRole('button', { name: 'Tạo phân bổ' }));
-  expect(screen.getByLabelText('Công suất (%)')).toBeTruthy();
+  expect(screen.getByLabelText('Tỷ lệ phân bổ (%)')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Đóng' }));
   await userEvent.selectOptions(screen.getByLabelText('Vai trò thử nghiệm'), 'member');
-  await userEvent.click(screen.getByRole('button', { name: 'Phân bổ' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Lịch dự án của tôi' }));
   expect(screen.queryByText('Tạo phân bổ')).toBeNull();
 });
 it('records a sent offer and starts the onboarding queue without creating a worker early', async () => {
   history.replaceState({}, '', '/offers?modal=candidate&id=c2&lang=en');
   render(React.createElement(App));
-  await userEvent.type(screen.getByLabelText('Monthly salary (USD)'), '2100');
+  await userEvent.type(screen.getByLabelText('Proposed salary / month (USD)'), '2100');
   await userEvent.click(screen.getByRole('button', { name: 'Submit offer for approval' }));
   // 2100 USD is within the approved salary, so the offer needs no CPO approval.
   for (const [role, action] of [['ta_manager', null]]) {
@@ -127,6 +127,23 @@ it('records a sent offer and starts the onboarding queue without creating a work
   }
   expect(screen.getByLabelText('Documents verified')).toBeTruthy();
   expect(screen.getByText('Complete all tasks on or after the start date.')).toBeTruthy();
+});
+it('lets the author withdraw an offer that is still waiting for approval', async () => {
+  history.replaceState({}, '', '/offers?modal=candidate&id=c2&lang=en');
+  render(React.createElement(App));
+  await userEvent.type(screen.getByLabelText('Proposed salary / month (USD)'), '9000');
+  await userEvent.click(screen.getByRole('button', { name: 'Submit offer for approval' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Offers' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: new RegExp(seed().candidates[2].name) }),
+  );
+  expect(screen.queryByLabelText('Proposed salary / month (USD)')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Withdraw to edit' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Offers' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: new RegExp(seed().candidates[2].name) }),
+  );
+  expect(screen.getByLabelText('Proposed salary / month (USD)')).toBeTruthy();
 });
 it('supports cancelling one appointment and keeps it out of upcoming events', async () => {
   history.replaceState({}, '', '/interviews?lang=en');

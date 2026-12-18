@@ -1,3 +1,5 @@
+import { gateLabel } from './workflow.js';
+import { usd } from './money.js';
 import { deadlineFor, nextStep } from './hiringSteps.js';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
@@ -31,12 +33,13 @@ function Queue({ title, items, action }) {
         {action}
       </div>
       {!items.length && <p>{tr('Nothing pending')}</p>}
-      {items.slice(0, all ? items.length : 5).map(({ label, run, time }, i) => (
+      {items.slice(0, all ? items.length : 5).map(({ label, run, time, note }, i) => (
         <button type="button" className="workItem" onClick={run} key={i}>
           {time && <time>{time}</time>}
           <span>
             <b>{label}</b>
           </span>
+          {note && <span className="workNote">{note}</span>}
           <ChevronRight size={15} />
         </button>
       ))}
@@ -192,7 +195,7 @@ export function Pipeline({ d, apps, mine }) {
   );
 }
 function Positions({ d, jobs, team, people, apps, risks, scope }) {
-  const { tr, fmt } = useLanguage();
+  const { tr, fmt, lang, day } = useLanguage();
   const [filter, set] = useState('');
   const [editing, edit] = useState(null);
   const visible = jobs.filter((j) => !filter || j.owner === filter);
@@ -270,7 +273,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                   ...new Set(
                     (j.offerBands || [])
                       .filter((b) => !j.taken?.includes(b.seat) && b.high)
-                      .map((b) => b.low + '–' + b.high + ' USD'),
+                      .map((b) => usd(b.low) + ' – ' + usd(b.high)),
                   ),
                 ];
                 return (
@@ -286,10 +289,10 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                       </button>
                     </td>
                     <td>
-                      {fmt(j.due)}
+                      {day(j.due)}
                       {j.targetDate && j.targetDate !== j.due && (
                         <small>
-                          {tr('Recruitment deadline')} {fmt(j.targetDate)}
+                          {tr('Recruitment deadline')} {day(j.targetDate)}
                         </small>
                       )}
                       {count > 0 && (
@@ -320,7 +323,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                         </button>
                       ) : (
                         <form
-                          className="row"
+                          className="row assignRow"
                           onSubmit={(e) => {
                             e.preventDefault();
                             const owner = new FormData(e.currentTarget).get('owner');
@@ -343,7 +346,9 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                               </option>
                             ))}
                           </select>
-                          <button type="submit">{tr('Save')}</button>
+                          <button type="submit" className="primary">
+                            {lang === 'vi' ? 'Lưu' : 'Save'}
+                          </button>
                           <button type="button" onClick={() => edit(null)}>
                             {tr('Cancel')}
                           </button>
@@ -386,6 +391,7 @@ export function Recruiting({ d, team }) {
     .map((a) => ({
       ...a,
       label: tr(a.label),
+      note: a.name,
       run: () => d.nav(a.page, a.opts),
     }));
   const today = meetings
@@ -393,12 +399,14 @@ export function Recruiting({ d, team }) {
     .sort((a, b) => a.meeting.localeCompare(b.meeting))
     .map((m) => ({
       label: m.name,
+      note: d.jobBy(m.job)?.title,
       time: m.meeting.slice(11, 16),
       run: interview(m),
     }));
   const review = team
     ? d.pending.map((j) => ({
         label: j.title,
+        note: tr(gateLabel(j)),
         run: job(j, 'approvals'),
       }))
     : [];
@@ -406,11 +414,13 @@ export function Recruiting({ d, team }) {
     .filter((j) => ['CPO', 'CEO'].includes(j.gate))
     .map((j) => ({
       label: j.title,
+      note: tr(gateLabel(j)),
       run: job(j, 'demand'),
     }));
   const follow = jobs.flatMap((j) =>
     (j.followUp || []).map((c) => ({
       label: c.name,
+      note: tr('Contact shortlisted candidates'),
       deadline: deadlineFor(j),
       run: job(j),
     })),
@@ -421,6 +431,7 @@ export function Recruiting({ d, team }) {
       .filter((j) => !j.receivedAt && j.owner === me && d.allowed('positions'))
       .map((j) => ({
         label: j.title,
+        note: tr('Start recruitment'),
         deadline: deadlineFor(j),
         run: job(j),
       })),
@@ -436,6 +447,7 @@ export function Recruiting({ d, team }) {
       const meeting = meetings.find((m) => (m.app || m.id) === c.id && m.meeting === c.meeting);
       return {
         label: c.name,
+        note: step && tr(step),
         deadline,
         run:
           meeting && ['Record interview outcome', 'Collect scorecards'].includes(step)

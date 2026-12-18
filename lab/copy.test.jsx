@@ -68,7 +68,7 @@ it('audits sample navigation, dialogs, empty states and language variants', () =
         const node = view.container;
         if (path.includes('modal=')) expect(node.querySelector('dialog'), path).toBeTruthy();
         if (role === 'member' && path === 'settings')
-          expect(document.title).toBe(lang === 'vi' ? 'Tổng quan | HUMORA' : 'Overview | HUMORA');
+          expect(document.title).toBe(lang === 'vi' ? 'Việc của tôi | Talent Radar' : 'My work | Talent Radar');
         const values = new Set();
         const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
         while (walker.nextNode()) {
@@ -111,11 +111,11 @@ it('TC3 keeps report calculations on demand and respects page access in both lan
           expect(help.open).toBe(false);
           fireEvent.click(help.querySelector('summary'));
           expect(help.open).toBe(true);
-          expect(help.querySelector('p').textContent).toMatch(/FTE|Hồ sơ cũ|Stage entry/);
+          expect(help.querySelector('p').textContent).toMatch(/full-time|toàn thời gian|Hồ sơ cũ|Stage entry/);
         }
         view.unmount();
       }
-      history.replaceState({}, '', '/settings?' + new URLSearchParams({ role, lang }));
+      history.replaceState({}, '', '/settings?' + new URLSearchParams({ role, lang, tab: 'rules' }));
       const settings = render(<App />);
       expect(settings.container.textContent).not.toMatch(
         /Cả 7 vai trò mẫu|Changes are shared across|Page access and actions|Cấp quyền xem màn hình/,
@@ -140,7 +140,7 @@ it('shows the appointment once with date and duration, and identifies missing sk
   history.replaceState({}, '', '/candidates?lang=vi&modal=candidate&id=c0');
   const app = render(React.createElement(App));
   const dialog = app.container.querySelector('dialog');
-  expect(dialog.textContent).toContain('Còn thiếu');
+  expect(dialog.textContent).toContain('Kỹ năng thiếu');
   expect(dialog.textContent).toContain('60 phút');
   expect(dialog.textContent.match(/10:30/g)).toHaveLength(1);
 });

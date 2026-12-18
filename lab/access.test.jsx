@@ -78,7 +78,7 @@ it('blocks a removed permission on a direct link and in navigation', () => {
   const view = load(db, '/candidates?lang=en&modal=candidate&id=c0&role=recruiter');
   expect(view.container.querySelector('aside').textContent).not.toContain('Candidates');
   expect(view.container.querySelector('dialog')?.textContent || '').not.toContain('Alex Le');
-  expect(document.title).toBe('Overview | HUMORA');
+  expect(document.title).toBe('Overview | Talent Radar');
 });
 it('creates and edits a role, assigns two roles to a user and records access history', async () => {
   const view = load(seed(), '/settings?lang=en&role=super_admin');
@@ -159,7 +159,7 @@ it('denies an unknown or disabled role and never grants mobility as a side effec
   for (const id of ['u', 'r1', 'missing']) {
     const view = load(db, `/mobility?lang=en&role=${id}`);
     expect(view.container.querySelector('aside').textContent).not.toContain('Internal mobility');
-    expect(document.title).toBe('Overview | HUMORA');
+    expect(document.title).toBe('Overview | Talent Radar');
     if (id !== 'r1') expect(view.container.textContent).toContain('No access');
     view.unmount();
   }
@@ -410,4 +410,47 @@ it('changes scope and disables a sample user from settings without deleting thei
   expect(snapshot.accessHistory[0].after.disabled).toBe(true);
   expect(policyFor(snapshot, 'u').data.jobs).toEqual([]);
   expect(v.container.querySelector('select.roles').textContent).not.toContain('Tester');
+});
+
+it('refuses to disable or demote the last active administrator', () => {
+  const db = seed();
+  const admin = {
+    kind: 'user', id: 'u-admin', name: 'Only Admin', email: 'admin@example.test',
+    roles: ['super_admin'], scope: 'all', values: [],
+  };
+  changeAccess(db, 'super_admin', admin);
+  expect(() => changeAccess(db, 'super_admin', { ...admin, disabled: true })).toThrow(
+    'Keep at least one active administrator.',
+  );
+  expect(() => changeAccess(db, 'super_admin', { ...admin, roles: ['member'], scope: 'default' })).toThrow(
+    'Keep at least one active administrator.',
+  );
+  changeAccess(db, 'super_admin', { ...admin, id: 'u-admin2', email: 'second@example.test', name: 'Second' });
+  changeAccess(db, 'super_admin', { ...admin, disabled: true });
+  expect(db.directory.find((u) => u.id === 'u-admin').disabled).toBe(true);
+});
+it('lets the hiring manager read the client rate by default', () => {
+  expect(policyFor(seed(), 'hiring_manager').field('rate')).toBe(1);
+  expect(policyFor(seed(), 'hiring_manager').field('margin')).toBe(0);
+});
+it('requires a reason when any role is given sight of the gross margin', () => {
+  const db = seed(),
+    rows = roleList(db);
+  rows.find((r) => r.id === 'ta_manager').fields.margin = 1;
+  const op = { kind: 'matrix', id: 'Data access', rows };
+  expect(() => change(db, op)).toThrow();
+  expect(policyFor(db, 'ta_manager').field('margin')).toBe(0);
+  change(db, { ...op, reason: 'Covering for CPO' });
+  expect(policyFor(db, 'ta_manager').field('margin')).toBe(1);
+});
+it('keeps the agreed role rules: recruiter manages openings and scorecards, TA roles see no margin', async () => {
+  const { reasons } = await import('./v2/decision.js');
+  const db = seed();
+  const rec = policyFor(db, 'recruiter'),
+    ta = policyFor(db, 'ta_manager');
+  expect(rec.can('plan') && rec.can('manage') && rec.can('feedback')).toBe(true);
+  // "Source spend" is only shown to roles that can see the margin.
+  expect(rec.field('margin')).toBe(0);
+  expect(ta.field('margin')).toBe(0);
+  expect(reasons(db, { ...db.jobs[0], status: 'Unbudgeted' })).toContain('Unbudgeted');
 });

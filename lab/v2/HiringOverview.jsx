@@ -1,3 +1,4 @@
+import { gateLabel } from './workflow.js';
 import React, { useState, useEffect, useRef, Fragment } from 'react';
 import {
   ChevronDown,
@@ -268,7 +269,7 @@ function Progress({ ctx }) {
                 j.filled - j.hires.length - j.staff.reduce((s, a) => s + a.pct / 100, 0),
               );
               const status =
-                j.status === 'pending' ? t('Chờ ', 'Awaiting ') + tr(j.gate) : statuses[j.status];
+                j.status === 'pending' ? tr(gateLabel(j)) : statuses[j.status];
               return (
                 <Fragment key={j.id}>
                   <tr>
@@ -484,7 +485,7 @@ function Hiring({ ctx }) {
                 ),
               ],
               [
-                t('Số ngày TB', 'Avg days'),
+                t('Số ngày TB', 'Average days'),
                 timed.length
                   ? num(
                       Math.round(
@@ -594,7 +595,7 @@ function Team({ ctx }) {
   const current = points[count - 1];
   const labels = [
     t('Đang phân bổ', 'Assigned'),
-    'Bench',
+    t('Chờ dự án', 'Unassigned'),
     t('Đã duyệt', 'Approved demand'),
     t('Chờ duyệt', 'Pending demand'),
   ];
@@ -632,13 +633,13 @@ function Team({ ctx }) {
   const risks = data.filter((r) => r.need && (r.short || r.experts === 1));
   const insights = (list, isRisk) => (
     <section className="panel">
-      <h2>{isRisk ? t('Rủi ro kỹ năng', 'Skill risks') : t('Điểm mạnh', 'Strengths')}</h2>
+      <h2>{isRisk ? t('Kỹ năng thiếu người', 'Skills short of people') : t('Điểm mạnh', 'Strengths')}</h2>
       {list.length ? (
         list.slice(0, 4).map((r) => {
           const next = min === 1 ? [] : r.groups[min - 1];
           const action = r.short
             ? r.qualified.length >= r.need
-              ? t('Rà soát phân bổ', 'Review allocation')
+              ? t('Xem lại phân bổ', 'Review allocation')
               : next.length
                 ? t('Đào tạo lên L', 'Train to L') + min
                 : t('Tìm thêm nhân sự', 'Source talent')
@@ -651,7 +652,7 @@ function Team({ ctx }) {
               key={r.name}
               onClick={() =>
                 show(r.name, [
-                  [t('Đạt cấp độ', 'Qualified'), personRows(r.qualified, r.name)],
+                  [t('Đạt mức yêu cầu', 'Qualified'), personRows(r.qualified, r.name)],
                   [t('Có thể đào tạo', 'Training candidates'), personRows(next, r.name)],
                   [
                     t('Vị trí liên quan', 'Related positions'),
@@ -682,8 +683,8 @@ function Team({ ctx }) {
             value={mm}
             change={unit}
             items={[
-              [false, 'Headcount'],
-              [true, 'MM'],
+              [false, t('Số người', 'People')],
+              [true, t('Tháng công', 'Person-months')],
             ]}
           />
         </div>
@@ -694,8 +695,8 @@ function Team({ ctx }) {
               num(assigned == null ? null : assigned + free),
               mm
                 ? t(
-                    'Tỷ lệ phân bổ và phần trống theo ngày làm việc. 22 MD = 1 MM',
-                    'Working-day allocation and free capacity. 22 MD = 1 MM',
+                    'Tính theo ngày làm việc. 22 ngày công bằng 1 tháng công',
+                    'Counted in working days. 22 days make one person-month',
                   )
                 : t(
                     'Hiện tại trong tháng này, cuối tháng ở các kỳ khác',
@@ -703,7 +704,7 @@ function Team({ ctx }) {
                   ),
             ],
             [labels[0], num(assigned)],
-            ['Bench', num(free)],
+            [labels[1], num(free)],
             [
               t('Nhu cầu', 'Demand'),
               num(confirmed + pending),
@@ -726,7 +727,7 @@ function Team({ ctx }) {
                 [labels[2], jobRows(p.confirmed)],
                 [labels[3], jobRows(p.pending)],
               ].map(([name, rows], i) => [
-                name + ' · ' + num(p.values[i]) + (mm ? ' MM' : ''),
+                name + ', ' + num(p.values[i]) + (mm ? t(' tháng công', ' person-months') : ''),
                 rows,
               ]),
             )
@@ -738,7 +739,7 @@ function Team({ ctx }) {
           <section className="panel">
             <div className="hmHead">
               <h2>
-                {t('Ma trận năng lực', 'Skill matrix')}{' '}
+                {t('Kỹ năng và nhu cầu', 'Skills and demand')}{' '}
                 <Hint
                   text={t(
                     'Tính riêng từng kỹ năng. Thiếu nếu không đủ người đạt cấp độ và sẵn sàng toàn thời gian cho các yêu cầu đã duyệt trong 3 tháng tới.',
@@ -755,7 +756,7 @@ function Team({ ctx }) {
                   onChange={(e) => search(e.target.value)}
                 />
                 <select
-                  aria-label={t('Cấp độ tối thiểu', 'Minimum level')}
+                  aria-label={t('Mức tối thiểu', 'Minimum level')}
                   value={min}
                   onChange={(e) => level(+e.target.value)}
                 >
@@ -771,7 +772,7 @@ function Team({ ctx }) {
                   onChange={(e) => mode(e.target.value)}
                 >
                   <option value="all">{t('Tất cả', 'All staff')}</option>
-                  <option value="bench">Bench</option>
+                  <option value="bench">{t('Chờ dự án', 'Unassigned')}</option>
                   <option value="soon">{t('Sắp rảnh (30 ngày)', 'Freeing up (30 days)')}</option>
                 </select>
               </div>
@@ -782,13 +783,9 @@ function Team({ ctx }) {
                   <tr>
                     {[
                       t('Kỹ năng', 'Skill'),
-                      'L1',
-                      'L2',
-                      'L3',
-                      'L4',
-                      'L5',
+                      ...[1, 2, 3, 4, 5].map((n) => t('Mức ', 'Level ') + n),
                       t('Chưa rõ', 'Unknown'),
-                      'L' + min + '+',
+                      t('Từ mức ', 'Level ') + min + t(' trở lên', ' and up'),
                       t('Cần', 'Need'),
                       t('Thiếu', 'Short'),
                     ].map((k) => (

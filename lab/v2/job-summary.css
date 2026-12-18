@@ -437,3 +437,55 @@ table.logTable tr.logNext td {
 .jobSheet.profileScores th {
   white-space: nowrap;
 }
+
+/* History: narrow fixed columns on the left so the list of changes gets the room. */
+table.logTable {
+  table-layout: fixed;
+}
+table.logTable thead th:nth-child(1) {
+  width: 104px;
+}
+table.logTable thead th:nth-child(2) {
+  width: 96px;
+}
+table.logTable thead th:nth-child(3) {
+  width: 132px;
+}
+table.logTable thead th:nth-child(5) {
+  width: 22%;
+}
+table.logTable td:nth-child(2),
+table.logTable td:nth-child(3) {
+  white-space: normal;
+}
+table.logTable ul.logChanges {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 10px;
+}
+table.logTable .logChanges li {
+  display: contents;
+}
+table.logTable .logChanges li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  table.logTable thead th {
+    width: auto;
+  }
+  table.logTable td:nth-child(4):has(ul) {
+    display: block;
+    text-align: left;
+  }
+  table.logTable td:nth-child(4):has(ul)::before {
+    display: block;
+    margin-bottom: 6px;
+  }
+  table.logTable ul.logChanges {
+    text-align: left;
+  }
+}

@@ -57,6 +57,5 @@ export function price(db, j, v) {
     budget: highest,
     cost: top,
     internalCost: j.selected?.length ? costs[0].cost : null,
-    envelope: null,
   };
 }

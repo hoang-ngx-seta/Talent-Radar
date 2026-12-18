@@ -405,7 +405,9 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
                   (h.role === 'Hiring Manager' && !i && j.hmReason);
                 return (
                   <tr key={i}>
-                    <td data-label={t('Thời gian', 'Time')}>{when(h.time)}</td>
+                    <td data-label={t('Thời gian', 'Time')} title={when(h.time)}>
+                      {when(h.time).split(' ')[0]}
+                    </td>
                     <td data-label={t('Người làm', 'By')}>
                       {who || role(h.role)}
                       {who && <span className="logRole">{role(h.role)}</span>}
@@ -417,13 +419,15 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
                           {h.changes.map((c) => (
                             <li key={c.key}>
                               <span>{tr(labels[c.key])}</span>
-                              {c.from != null && c.from !== '' && c.from !== 0 && (
-                                <>
-                                  <i>{changeValue(c.key, c.from)}</i>
-                                  <i aria-hidden="true">→</i>
-                                </>
-                              )}
-                              <b>{changeValue(c.key, c.to)}</b>
+                              <div>
+                                {c.from != null && c.from !== '' && c.from !== 0 && (
+                                  <>
+                                    <i>{changeValue(c.key, c.from)}</i>
+                                    <i aria-hidden="true">→</i>
+                                  </>
+                                )}
+                                <b>{changeValue(c.key, c.to)}</b>
+                              </div>
                             </li>
                           ))}
                         </ul>

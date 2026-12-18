@@ -17,7 +17,7 @@ Các kiểm thử trong [access.test.jsx](../access.test.jsx) dùng bộ nhớ r
 ## Luồng mới trên dữ liệu mẫu
 
 - Chuông trên thanh công cụ thay cho trang thông báo. Trạng thái đã đọc và tùy chọn nhắc lịch lưu theo vai trò trong trình duyệt. Theo dõi lịch sử phê duyệt trong chi tiết yêu cầu.
-- Mọi suất tuyển ngoài kể cả Talent Pool đều qua CEO. Ngoài ngân sách, vượt ngân sách tháng, biên dưới 25% hoặc CPO chủ động trình cũng cần CEO duyệt. Offer vượt giới hạn đã duyệt của suất cần CEO duyệt riêng. Có thể bổ sung loại nhu cầu và ngưỡng biên lợi nhuận. Chỉ tính biên khi có cả giá bán và chi phí. Trạng thái chưa ký không chặn Offer.
+- Biên từ 30% và trong ngân sách thì CPO tự duyệt. Biên dưới 30%, ngoài ngân sách hoặc CPO chủ động trình thì cần CEO duyệt. Chưa có thời hạn hợp đồng thì xét theo biên mỗi tháng. Offer vượt lương đã duyệt và yêu cầu đổi nguồn cũng theo mức 30% này. Đổi giá bán sau khi duyệt luôn qua CPO rồi CEO, trong lúc chờ không gửi được offer của vị trí đó. Có thể bổ sung loại nhu cầu và ngưỡng biên lợi nhuận. Chỉ tính biên khi có cả giá bán và chi phí. Trạng thái chưa ký không chặn Offer.
 - Phê duyệt cuối cùng sẽ phân bổ toàn thời gian người đã chọn từ ngày yêu cầu. Chỉ phần còn thiếu mở tuyển. Các yêu cầu cũ giữ luồng cũ. Phân quyền ở bản mẫu chỉ áp dụng trên giao diện. Không dùng dữ liệu nhạy cảm thực tế.
 
 ## Kết quả đã kiểm tra

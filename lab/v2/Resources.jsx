@@ -5,7 +5,7 @@ import { reviseMonth } from './model.js';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
 import { date, gap, matchedSkills } from './model.js';
-import { capacityWindow, forecastCapacity, holdsFor, indefinite, plus } from './capacity.js';
+import { workday, capacityWindow, forecastCapacity, holdsFor, indefinite, plus } from './capacity.js';
 import { freeSources } from './seats.js';
 import { ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react';
 import './resources.css';
@@ -248,7 +248,10 @@ function MonthEdit({ d, p, a, show, day }) {
 }
 function monthTotals(days, series, live) {
   return days.map((day) => {
-    const work = series.filter((x) => x.day.startsWith(day.slice(0, 7)) && workdays(x.day, x.day));
+    const month = series.filter((x) => x.day.startsWith(day.slice(0, 7)) && workdays(x.day, x.day));
+    // The running month is judged on the days that are left, not on days already gone.
+    const left = month.filter((x) => x.day >= date());
+    const work = left.length ? left : month;
     const md = work.reduce((n, x) => n + x.load, 0) / 100;
     const free = work.reduce((n, x) => n + x.free, 0) / 100;
     const peak = Math.max(...work.map((x) => x.load));
@@ -261,103 +264,127 @@ function monthTotals(days, series, live) {
     return { day, work, md, free, peak, status };
   });
 }
-function Months({ d, p, months, days, focus, show }) {
-  const { t, locale } = useText();
+// What a person does in one month: each project with its share and any start or end inside it.
+function monthProjects(work) {
+  const found = new Map();
+  work.forEach((x, i) =>
+    x.assignments.forEach((a) => {
+      const row = found.get(a.project) || { project: a.project, pct: 0, first: i, last: i };
+      const load = x.assignments
+        .filter((b) => b.project === a.project)
+        .reduce((n, b) => n + b.pct, 0);
+      found.set(a.project, { ...row, pct: Math.max(row.pct, load), last: i });
+    }),
+  );
+  return [...found.values()]
+    .map((r) => ({
+      ...r,
+      from: r.first > 0 ? work[r.first].day : null,
+      to: r.last < work.length - 1 ? work[r.last].day : null,
+    }))
+    .sort((a, b) => b.pct - a.pct);
+}
+function Months({ d, p, months, days, focus, show, from, share }) {
+  const { t, tr, locale, fullDate } = useText();
   const fmt = (n) => n.toLocaleString(locale, { maximumFractionDigits: 2 });
+  const short = (day) => day.slice(8, 10) + '/' + day.slice(5, 7);
+  const name = (
+    <td>
+      <button className="rowbutton" onClick={() => d.open('worker', p.id)}>
+        {p.name}
+      </button>
+      <small>{p.title}</small>
+    </td>
+  );
   if (d.live && !p.assignments)
     return (
       <tr>
-        <td>
-          <button className="rowbutton" onClick={() => d.open('worker', p.id)}>
-            {p.name}
-          </button>
-        </td>
-        <td>{p.project || '—'}</td>
+        {name}
+        <td>—</td>
         {days.map((day) => (
           <td key={day}>—</td>
         ))}
       </tr>
     );
-  const projects = [
-    ...new Set(
-      months
-        .flatMap((m) => m.work)
-        .flatMap((x) => x.assignments.map((a) => a.project))
-        .filter(Boolean),
-    ),
-  ];
   const active = focus?.id === p.id && months.find((m) => m.day === focus.day);
   const toggle = (day) => show(active?.day === day ? null : { id: p.id, day });
+  const cell = ({ work, peak, status, free }) => {
+    const projects = monthProjects(work);
+    if (!projects.length) {
+      const ready = work.find((x) => x.ready);
+      return (
+        <b>
+          {status === 'held'
+            ? t('Giữ chỗ', 'Reserved')
+            : status === 'unknown'
+              ? t('Chưa sẵn sàng', 'Not ready')
+              : t('Trống', 'Free') + (ready && ready !== work[0] ? ' ' + t('từ ', 'from ') + short(ready.day) : '')}
+        </b>
+      );
+    }
+    return (
+      <>
+        {projects.slice(0, 2).map((r) => (
+          <span key={r.project || 'other'}>
+            <b>{r.project || tr('Other project')}</b> {fmt(r.pct)}%
+            {r.from && ' ' + t('từ ', 'from ') + short(r.from)}
+            {r.to && ' ' + t('đến ', 'to ') + short(r.to)}
+          </span>
+        ))}
+        {projects.length > 2 && (
+          <span>+{projects.length - 2 + ' ' + t('dự án', 'more')}</span>
+        )}
+        {peak > 100 ? (
+          <strong>
+            {t('Quá tải', 'Overload')} {fmt(peak)}%
+          </strong>
+        ) : (
+          free > 0 && (
+            <span>{t('Trống ', 'Free ') + fmt(Math.round((free * 100) / work.length)) + '%'}</span>
+          )
+        )}
+      </>
+    );
+  };
   return (
     <>
       <tr className="monthTotal">
+        {name}
         <td>
-          <button className="rowbutton" onClick={() => d.open('worker', p.id)}>
-            {p.name}
-          </button>
-          <small>{p.title}</small>
+          {from ? (from <= date() ? t('Hôm nay', 'Today') : fullDate(from)) : '—'}
+          {from && share < 100 && ' (' + fmt(share) + '%)'}
         </td>
-        <td>{t('Tổng', 'Total')}</td>
-        {months.map(({ day, work, md, peak, status }) => (
-          <td key={day} data-over={peak > 100}>
+        {months.map((m) => (
+          <td key={m.day}>
             <button
               className="raWeek"
-              data-tone={status}
-              aria-expanded={active?.day === day}
-              aria-label={p.name + ' ' + day.slice(0, 7) + ' ' + fmt(md) + ' MD'}
-              onClick={() => toggle(day)}
+              data-tone={m.status}
+              aria-expanded={active?.day === m.day}
+              aria-label={p.name + ' ' + m.day.slice(0, 7) + ' ' + fmt(m.md) + t(' ngày công', ' days')}
+              onClick={() => toggle(m.day)}
             >
-              <b>{fmt((md * 100) / work.length)}%</b>
-              <span>{fmt(md)} MD</span>
-              <span>{fmt(md / MD_PER_MM)} MM</span>
-              {peak > 100 && (
-                <strong>
-                  {t('Quá tải', 'Overload')} {peak}%
-                </strong>
-              )}
+              {cell(m)}
             </button>
           </td>
         ))}
       </tr>
-      {projects.map((project) => (
-        <tr key={project} className="monthProject">
-          <td>{project}</td>
-          <td>RA</td>
-          {months.map(({ day, work }) => {
-            const load = work.reduce(
-              (n, x) =>
-                n +
-                x.assignments.filter((a) => a.project === project).reduce((v, a) => v + a.pct, 0),
-              0,
-            );
-            return (
-              <td key={day}>
-                <button className="link" onClick={() => toggle(day)}>
-                  {load ? fmt(load / work.length) + '%' : '—'}
-                </button>
-              </td>
-            );
-          })}
-        </tr>
-      ))}
-      {!d.live && (
-        <tr className="monthProject">
-          <td>{t('Còn trống', 'Free')}</td>
-          <td>MD / MM</td>
-          {months.map((m) => (
-            <td key={m.day}>
-              {fmt(m.free)} MD <small>{fmt(m.free / MD_PER_MM)} MM</small>
-            </td>
-          ))}
-        </tr>
-      )}
       {active && (
         <tr>
           <td colSpan={days.length + 2}>
             <div className="raDays monthEditor">
               <strong>
-                {p.name}, {active.day.slice(0, 7)}
+                {p.name}, {active.day.slice(5, 7) + '/' + active.day.slice(0, 4)}
               </strong>
+              <span>
+                {t('Đã phân bổ ', 'Allocated ')}
+                {fmt(active.md)} {t('ngày công', 'days')}
+                {!d.live && (
+                  <>
+                    {t(', còn trống ', ', free ')}
+                    {fmt(active.free)} {t('ngày công', 'days')}
+                  </>
+                )}
+              </span>
               {(p.assignments || [])
                 .filter((a) => a.start < monthStart(active.day, 1) && a.end >= active.day)
                 .map((a) => (
@@ -395,9 +422,9 @@ export function Resources({ d }) {
   const start = bench ? date() : monthStart(from),
     count = bench ? horizon : (Date.parse(monthStart(start, 6)) - Date.parse(start)) / 86400000;
   const names = {
-    free: t('Trống toàn thời gian', 'Fully free'),
-    part: t('Còn công suất', 'Partly available'),
-    busy: t('Đủ tải', 'Fully booked'),
+    free: t('Trống hoàn toàn', 'Fully free'),
+    part: t('Trống một phần', 'Partly free'),
+    busy: t('Kín lịch', 'Fully booked'),
     held: t('Giữ chỗ', 'Reserved'),
     unknown: t('Chưa sẵn sàng', 'Not ready'),
     over: t('Quá tải', 'Over capacity'),
@@ -411,7 +438,7 @@ export function Resources({ d }) {
       }
     : names;
   const days = Array.from({ length: 6 }, (_, i) => monthStart(start, i));
-  const list = d.people
+  const everyone = d.people
     .filter(
       (p) =>
         d.search(p.name, p.title, p.skills, p.project) &&
@@ -426,7 +453,8 @@ export function Resources({ d }) {
         : [];
       const months = bench ? [] : monthTotals(days, result.days, d.live);
       return { p, months, ...result, now: result.days[0], roles, holds };
-    })
+    });
+  const list = everyone
     .filter((r) =>
       bench
         ? r.first &&
@@ -438,10 +466,16 @@ export function Resources({ d }) {
                 : status === 'later'
                   ? !r.now.free
                   : tone(r.now) === 'part'))
-        : !status || r.months.some((m) => m.status === status),
+        : // The chips describe the first month shown, so each person is counted once.
+          !status || r.months[0]?.status === status,
     )
     .sort((a, b) =>
-      bench ? a.first.day.localeCompare(b.first.day) || b.now.free - a.now.free : b.peak - a.peak,
+      bench
+        ? a.first.day.localeCompare(b.first.day) || b.now.free - a.now.free
+        : // Problems first: overloaded people, then whoever is free soonest.
+          (b.peak > 100) - (a.peak > 100) ||
+          (a.first?.day || '9999').localeCompare(b.first?.day || '9999') ||
+          a.p.name.localeCompare(b.p.name),
     );
   const idle = list.reduce((sum, r) => sum + r.idle, 0);
   const fmtNum = (n) => n.toLocaleString(locale, { maximumFractionDigits: 2 });
@@ -449,14 +483,14 @@ export function Resources({ d }) {
     ? [
         tr('Employee'),
         tr('Skills'),
-        t('Còn trống', 'Free today'),
+        t('Trống hôm nay', 'Free today'),
         t('Rảnh từ', 'Free from'),
-        t('Ngày rảnh', 'Days free'),
+        t('Đã chờ', 'Waiting'),
         tr('Matching roles'),
       ]
     : [
         tr('Employee'),
-        t('Chỉ số', 'Metric'),
+        t('Rảnh từ', 'Free from'),
         ...days.map((day) => day.slice(5, 7) + '/' + day.slice(0, 4)),
       ];
   const assign = (p, x) =>
@@ -466,8 +500,8 @@ export function Resources({ d }) {
       <div className="tools">
         {d.query('Name, skill or project')}
         {d.select('skill', 'All skills', [...new Set(d.people.flatMap((p) => p.skills))].sort())}
-        <select
-          aria-label={t('Lọc công suất', 'Capacity filter')}
+        {bench && <select
+          aria-label={t('Lọc tình trạng', 'Availability filter')}
           value={status}
           onChange={(e) => filter(e.target.value)}
         >
@@ -477,7 +511,7 @@ export function Resources({ d }) {
               {label}
             </option>
           ))}
-        </select>
+        </select>}
         {bench && (
           <select
             aria-label={tr('Forecast horizon')}
@@ -513,23 +547,26 @@ export function Resources({ d }) {
         <div className="resourceSummary">
           <div>
             <strong>
-              {fmtNum(idle)} {t('ngày công trống', 'free person-days')}
+              {fmtNum(idle)} {t('ngày chưa có dự án', 'days without a project')}
             </strong>
           </div>
-          <label>
-            {tr('Daily cost per person (USD)')}
-            <input
-              type="number"
-              min="0"
-              placeholder="USD"
-              value={cost}
-              onChange={(e) => price(e.target.value)}
-            />
-          </label>
-          {+cost > 0 && (
-            <strong>
-              {(idle * cost).toLocaleString(locale, { style: 'currency', currency: 'USD' })}
-            </strong>
+          {d.access.field('margin') > 0 && (
+            <label>
+              {tr('Daily cost per person (USD)')}
+              <input
+                type="number"
+                min="0"
+                placeholder="USD"
+                value={cost}
+                onChange={(e) => price(e.target.value)}
+              />
+            </label>
+          )}
+          {d.access.field('margin') > 0 && +cost > 0 && (
+            <div>
+              {t('Chi phí chờ dự án', 'Cost of waiting')}{' '}
+              <strong>{'$' + Math.round(idle * cost).toLocaleString('en-US')}</strong>
+            </div>
           )}
         </div>
       ) : (
@@ -576,12 +613,21 @@ export function Resources({ d }) {
             />
           </div>
           <div className="raLegend">
-            {Object.entries(names).map(([key, name]) => (
-              <span key={key}>
-                <i data-tone={key} />
-                {name}
-              </span>
-            ))}
+            {Object.entries(names).map(([key, name]) => {
+              const n = everyone.filter((r) => r.months[0]?.status === key).length;
+              return n || status === key ? (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={status === key}
+                  onClick={() => filter(status === key ? '' : key)}
+                >
+                  <i data-tone={key} />
+                  {name}
+                  <b>{n + t(' người', '')}</b>
+                </button>
+              ) : null;
+            })}
           </div>
         </div>
       )}
@@ -594,10 +640,21 @@ export function Resources({ d }) {
               ))}
               {bench && d.canAllocate && <th>{tr('Action')}</th>}
             </tr>
+            {!bench && list.length > 0 && (
+              <tr className="monthFree">
+                <th scope="row">{t('Số người còn trống', 'People with free time')}</th>
+                <th />
+                {days.map((day, i) => (
+                  <th key={day}>
+                    {list.filter((r) => ['free', 'part'].includes(r.months[i].status)).length}
+                  </th>
+                ))}
+              </tr>
+            )}
           </thead>
           <tbody>
             {list.map(({ p, months, now, first, roles, holds }) => {
-              if (!bench) return <Months key={p.id} {...{ d, p, months, days, focus, show }} />;
+              if (!bench) return <Months key={p.id} {...{ d, p, months, days, focus, show }} from={first && workday(first.day, d.db?.rules?.holidays)} share={first?.free} />;
               const freeFrom = d.live && now.free ? p.benchSince :
                 now.free && p.ready && p.ready > '1900-01-01' && p.ready <= date()
                   ? capacityWindow(p, p.ready, date(), holds).segments.reduce(
@@ -605,6 +662,12 @@ export function Resources({ d }) {
                       p.ready,
                     )
                   : first.day;
+              // Same rule as the allocation and skills pages: a weekend rolls to the next working day.
+              const shown = freeFrom && freeFrom >= date() ? workday(freeFrom, d.db?.rules?.holidays) : freeFrom;
+              const waited =
+                now.free && freeFrom && freeFrom <= date() && (d.live || p.ready > '1900-01-01')
+                  ? workdays(freeFrom, date())
+                  : 0;
               return (
                 <tr key={p.id}>
                   <td>
@@ -617,17 +680,18 @@ export function Resources({ d }) {
                     <div className="benchSkills">
                       {p.skills.map((s) => (
                         <span key={s}>
-                          {s} {p.levels?.[s] ? 'L' + p.levels[s] : '—'}
+                          {s}
+                          {p.levels?.[s] ? ' ' + p.levels[s] : ''}
                         </span>
                       ))}
                     </div>
                   </td>
                   <td data-label={headers[2]}>{pct(now.free)}</td>
-                  <td data-label={headers[3]}>{freeFrom ? fullDate(freeFrom) : '—'}</td>
+                  <td data-label={headers[3]}>
+                    {!shown ? '—' : shown <= date() ? t('Hôm nay', 'Today') : fullDate(shown)}
+                  </td>
                   <td data-label={headers[4]}>
-                    {now.free && freeFrom && (d.live || p.ready > '1900-01-01')
-                      ? workdays(freeFrom, date())
-                      : '—'}
+                    {waited > 1 ? waited + t(' ngày', ' days') : '—'}
                   </td>
                   <td data-label={headers[5]}>
                     {roles.length
@@ -700,7 +764,7 @@ export function CheckWindow({ d, p, j, start, end, effort, change }) {
         max > 0 &&
         max < effort && (
           <button type="button" className="link" onClick={() => change(max)}>
-            {t('Dùng công suất còn trống', 'Use remaining capacity')} {max}%
+            {t('Dùng phần còn trống', 'Use remaining capacity')} {max}%
           </button>
         )
       )}
@@ -735,7 +799,7 @@ export function CheckWindow({ d, p, j, start, end, effort, change }) {
       {j && j.endDate && end < j.endDate && (
         <p className="warning">
           {t(
-            'Phân bổ kết thúc trước ngày cần người cuối cùng',
+            'Phân bổ kết thúc trước khi hết nhu cầu',
             'Allocation ends before demand ends',
           )}{' '}
           ({fullDate(j.endDate)})
@@ -744,7 +808,7 @@ export function CheckWindow({ d, p, j, start, end, effort, change }) {
       {j && gap(j) >= effort / 100 && (
         <p>
           {t('Nhu cầu còn lại sau phân bổ', 'Remaining after allocation')} /{' '}
-          {Number((gap(j) - effort / 100).toFixed(2))} FTE
+          {Number((gap(j) - effort / 100).toFixed(2))} {tr('people')}
         </p>
       )}
     </div>

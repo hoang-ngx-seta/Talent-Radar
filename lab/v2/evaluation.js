@@ -10,7 +10,7 @@ export function ranked(list, j) {
 export function normalizedRate(v) {
   if (!+v.monthly) return null;
   const amount =
-    (Number(v.monthly) * (v.unit === 'Day' ? MD_PER_MM : 1)) /
+    (Number(v.monthly) * (v.unit === 'Day' ? +v.daysPerMonth || MD_PER_MM : 1)) /
     (v.currency === 'VND' ? +v.fx : 1);
   if (!Number.isFinite(amount) || amount <= 0) throw Error('Check the budget.');
   return Math.round(amount * 100) / 100;
@@ -30,15 +30,14 @@ export function financials(j, f) {
     revenue,
     margin: revenue && total ? ((revenue - total) * 100) / revenue : null,
     breakEven: unit ? up(unit) : null,
-    target: unit ? up(unit / 0.65) : null,
+    target: unit ? up(unit / 0.7) : null,
     result:
       duration && profit != null
         ? duration * profit - (costDuration - duration) * (f.total || 0)
         : null,
-    balance: +j.envelope > 0 && f.total ? j.envelope - f.total : null,
     delay:
       f.revenue && +j.delayDays > 0
-        ? Math.min(revenue ?? Infinity, (f.revenue * +j.delayDays) / MD_PER_MM)
+        ? Math.min(revenue ?? Infinity, (f.revenue * +j.delayDays) / (+j.daysPerMonth || MD_PER_MM))
         : null,
     savings: j.internalCost && j.cost ? (j.cost - j.internalCost) * f.internal : null,
     alternative: j.cost ? j.cost * f.count : null,
@@ -78,7 +77,6 @@ export function historyEntry(before, after, role, actor, reason) {
     'cost',
     'internalCost',
     'costRows',
-    'envelope',
     'funded',
     'budget',
     'approvedLow',

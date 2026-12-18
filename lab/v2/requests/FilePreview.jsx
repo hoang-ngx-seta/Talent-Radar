@@ -61,7 +61,7 @@ export function FilePreview({ file, t }) {
     title: 'Position title',
     client: 'Project',
     skills: 'Skills',
-    grade: 'Grade',
+    grade: 'Seniority',
     contract: 'Contract type',
     ...jdLabels,
   };
