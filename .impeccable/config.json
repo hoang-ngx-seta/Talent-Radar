@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "files": [
+          "lab/v2/style.css"
+        ],
+        "createdAt": "2026-12-16T14:57:06.228Z",
+        "reason": "Project design spec lab/v2/DESIGN.md line 4 explicitly requires Geist for English, with system UI for Vietnamese."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "lab/v2/refinements.css"
+        ],
+        "createdAt": "2026-12-17T03:25:55.671Z",
+        "reason": "Codex review: .stepTrack li has border-radius 0 at line 294. The 3px top edge marks progress on the square-ended application timeline."
+      }
+    ]
+  }
+}

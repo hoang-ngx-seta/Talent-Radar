@@ -1,4 +1,5 @@
 import { financials, progress } from './evaluation.js';
+import { usd } from './money.js';
 import React from 'react';
 import { date } from './model.js';
 import { useLanguage } from './i18n.js';
@@ -6,7 +7,7 @@ import { scenario, reasons } from './decision.js';
 import { matches } from './workflow.js';
 
 export function Brief({ d, j, draft }) {
-  const { tr, locale, fmt } = useLanguage();
+  const { tr, locale, fmt, lang } = useLanguage();
   const f = scenario(draft),
     pool = d.talentMatches(j),
     available = matches(d.db, j);
@@ -27,19 +28,10 @@ export function Brief({ d, j, draft }) {
   const median = benchmark.length % 2 ? benchmark[mid] : (benchmark[mid - 1] + benchmark[mid]) / 2;
   const last = j.history?.findLast((e) => !e.assignment)?.time;
   const hours = last ? Math.floor((Date.now() - last) / 3600000) : null;
-  const money = (v) =>
-    v == null
-      ? '—'
-      : Number(v).toLocaleString(locale, {
-          style: 'currency',
-          currency: 'USD',
-          maximumFractionDigits: 2,
-        });
+  const money = usd;
   const names = (ids = [], source) =>
     ids.map((id) => source.find((x) => x.id === id)?.name || tr('Unavailable')).join(', ') || '—';
-  const people = (ids) => names(ids, d.people);
   const talent = (ids) => names(ids, d.candidates.length ? [...pool, ...d.candidates] : pool);
-  const hmOpen = Math.max(0, j.qty - (j.hmInternal?.length || 0) - (j.hmTalent?.length || 0));
   const flags = j.gate === 'CEO' ? j.exceptions || [] : reasons(d.db, draft);
   const changed =
     (j.qty > j.selected?.length && available.some((p) => !j.checked?.includes(p.id))) ||
@@ -66,82 +58,24 @@ export function Brief({ d, j, draft }) {
   );
   return (
     <section className="brief">
-      <small>{[j.grade, j.city, tr(j.priority), j.contract].filter(Boolean).join(' / ')}</small>
-      {hours != null && ['CPO', 'CEO', 'TA Manager'].includes(j.gate) && (
-        <small>
-          {tr(hours >= (d.db.rules?.sla || 48) ? 'Review overdue' : 'Review time')} {hours} /{' '}
-          {d.db.rules?.sla || 48} {tr('hours')}
-        </small>
-      )}
+
+      {hours != null &&
+        hours >= (d.db.rules?.sla || 48) &&
+        ['CPO', 'CEO', 'TA Manager'].includes(j.gate) && (
+          <span className="lateFlag">{tr('Review overdue')}</span>
+        )}
       {j.holdUntil > Date.now() && (
         <small>
           {tr('Reserved until')} {new Date(j.holdUntil).toLocaleString(locale)}
         </small>
       )}
-      {j.contractRef && (
-        <span>
-          {tr('Contract reference')} {j.contractRef}
-        </span>
-      )}
-      {j.endDate && (
-        <span>
-          {tr('Allocation end')} {fmt(j.endDate)}
-        </span>
-      )}
-      {j.months && (
-        <span>
-          {tr('Billable months')} {j.months}
-        </span>
-      )}
-      {j.bonus?.length > 0 && (
-        <small>
-          {tr('Nice to have')} {j.bonus.join(', ')}
-        </small>
-      )}
-      {j.skills.map(
-        (s, i) =>
-          j['years' + i] && (
-            <small key={s}>
-              {s} / {tr('Years of experience')} {j['years' + i]}
-            </small>
-          ),
-      )}
-      {j.backup && (
-        <p>
-          <b>{tr('Fallback plan')}</b>
-          <br />
-          {j.backup}
-        </p>
-      )}
-      {j.purpose && (
-        <p>
-          <b>{tr('Business justification')}</b>
-          <br />
-          {j.purpose}
-        </p>
-      )}
-      <div className="compare">
-        {cols('Source', 'HM', 'TA Manager')}
-        {cols('Internal matches', people(j.hmInternal), people(j.selected))}
-        {cols('Talent Pool', talent(j.hmTalent), talent(j.talentIds))}
-        {cols(
-          'External hires needed',
-          j.external ? hmOpen : hmOpen ? tr('TA to decide') : 0,
-          j.selected ? j.qty - j.selected.length - (j.talentIds?.length || 0) : '—',
-        )}
-        {(j.hmReason || j.benchReason) &&
-          cols('Proposal rationale', j.hmReason || '—', j.benchReason || '—')}
-      </div>
+
       {j.hmRate != null && (
         <span>
           {tr('Original HM rate')} <b>{money(j.hmRate)}</b>
         </span>
       )}
-      {j.selected && j.qty > j.selected.length && (
-        <span>
-          {tr('Recruiter')} <b>{j.owner}</b>{' '}
-        </span>
-      )}
+
       {j.high && d.access.field('offer') > 0 && (
         <span>
           {tr('Proposed monthly salary')}{' '}
@@ -170,7 +104,7 @@ export function Brief({ d, j, draft }) {
           </dl>
           {j.sourceChanges?.map((v) => (
             <p key={v.seat}>
-              #{v.seat} {v.owner} / {money(v.low)} – {money(v.high)} / {tr('Monthly cost')}{' '}
+              {tr('Seat')} {v.seat}: {v.owner}, {money(v.low)} – {money(v.high)}, {tr('Monthly cost')}{' '}
               {money(v.cost || j.cost)}
               <br />
               {v.reason} {v.note}
@@ -184,27 +118,6 @@ export function Brief({ d, j, draft }) {
             <p role="alert">
               {tr('Internal or Talent Pool availability changed. Return for review.')}
             </p>
-          )}
-          {available.length > 0 && (
-            <details>
-              <summary>
-                {tr('Internal matches')} ({available.length})
-              </summary>
-              {available.map((p) => (
-                <p key={p.id}>
-                  {p.name} / {fmt(p.free)} / {p.skills.join(', ')}
-                </p>
-              ))}
-            </details>
-          )}
-          {pool.length > 0 && (
-            <small>
-              Talent Pool / {tr('Confirm availability')}:{' '}
-              {names(
-                pool.map((x) => x.id),
-                pool,
-              )}
-            </small>
           )}
           {!!financial && (
             <>
@@ -265,7 +178,7 @@ export function Brief({ d, j, draft }) {
                 </strong>
                 <dl>
                   {metrics('Monthly rate (USD)', money(draft.monthly || null))}
-                  {metrics('Monthly cost per person (USD)', money(draft.cost ? f.cost : null))}
+                  {metrics('Monthly cost per head (USD)', money(draft.cost ? f.cost : null))}
                   {metrics('Monthly revenue', money(f.revenue))}
                   {metrics('Monthly cost', money(draft.cost ? f.total : null))}
                   {metrics('Gross profit', money(draft.cost ? f.profit : null))}
@@ -280,15 +193,15 @@ export function Brief({ d, j, draft }) {
                 </details>
                 {f.margin != null && (
                   <small>
-                    {tr('Cost ceiling for 35% margin')} {money(+draft.monthly * 0.65)}
+                    {tr('Cost ceiling for 30% margin')} {money(+draft.monthly * 0.7)}
                   </small>
                 )}
               </div>
               {j.inputRate > 0 && (
                 <small>
-                  {tr('Original HM rate')} {j.inputRate} {j.currency} / {tr(j.unit)}{' '}
+                  {tr('Original HM rate')} {j.inputRate} {j.currency} {lang === 'vi' ? 'mỗi' : 'per'} {tr(j.unit).toLowerCase()}{' '}
                   {j.fx && ' / ' + j.fx + ' VND/USD'}{' '}
-                  {j.unit === 'Day' && ' / ' + j.daysPerMonth + ' ' + tr('Billable days per month')}
+                  {j.unit === 'Day' && ' / ' + (j.daysPerMonth || 22) + ' ' + tr('Billable days per month')}
                 </small>
               )}
               <dl className="jobFacts">
@@ -297,9 +210,6 @@ export function Brief({ d, j, draft }) {
                   metrics('Internal cost per person (USD)', money(draft.internalCost))}
                 {f.outside > 0 &&
                   metrics('External cost per person (USD)', money(draft.cost || null))}
-                {draft.envelope > 0 &&
-                  metrics('Available monthly budget (USD)', money(draft.envelope))}
-                {metrics('Budget remaining', money(calc.balance))}
                 {metrics('Revenue at risk from delay', draft.delayDays ? money(calc.delay) : '—')}
                 {metrics('Cost over term', money(calc.total))}
                 {metrics('Gross profit over term', money(calc.result))}
@@ -335,9 +245,9 @@ export function Brief({ d, j, draft }) {
               {f.margin === null && (
                 <small>{tr('A rate and full cost are needed to evaluate profitability.')}</small>
               )}
-              {f.margin != null && f.margin < 35 && (
+              {f.margin != null && f.margin < 30 && (
                 <p>
-                  {tr('Monthly gap to 35% margin')} <b>{money(f.total - f.revenue * 0.65)}</b>
+                  {tr('Monthly gap to 30% margin')} <b>{money(f.total - f.revenue * 0.7)}</b>
                 </p>
               )}
               <strong>{tr(flags.length ? 'CEO approval required' : 'Within CPO authority')}</strong>
@@ -359,7 +269,7 @@ export function Brief({ d, j, draft }) {
               )}
               {j.cpoNote && (
                 <p>
-                  <b>{tr('CPO rationale')}</b>
+                  <b>{tr('CPO reason')}</b>
                   <br />
                   {j.cpoNote}
                 </p>

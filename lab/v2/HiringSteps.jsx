@@ -4,12 +4,13 @@ import { Action, Field } from './Planning.jsx';
 import { date, gap, onboardingTasks } from './model.js';
 import { identity } from './recruiting.js';
 import { acknowledge, saveScreen, deadlineFor, nextStep } from './hiringSteps.js';
+import { PayLevel } from './CandidateReview.jsx';
 import { sourceCapacity } from './decision.js';
 
 export function Handoff({ d, j }) {
   const { tr, fullDate } = useLanguage();
   const owner = identity(d);
-  const apps = d.candidates.filter((c) => c.job === j.id && c.stage !== 'Pool');
+  const apps = d.candidates.filter((c) => c.job === j.id && !c.pool);
   const accepted = j.receivedBy === owner && !!j.receivedAt;
   if (j.owner !== owner || !d.manage || !d.allowed('candidates') || j.gate !== 'Approved')
     return null;
@@ -66,7 +67,7 @@ export function Handoff({ d, j }) {
         </p>
       )}
       <div className="stepTrack">
-        {['New', 'Screening', 'Interview', 'Offer', 'Hired'].map((k) => (
+        {['Attached', 'Screening', 'Interview', 'Offer', 'Hired'].map((k) => (
           <button
             key={k}
             type="button"
@@ -85,7 +86,7 @@ export function Handoff({ d, j }) {
         </small>
       )}
       {apps
-        .filter((c) => !['Rejected', 'Hired'].includes(c.stage))
+        .filter((c) => !['Hired', 'Rejected', 'Withdrawn', 'OfferDeclined'].includes(c.stage))
         .map((c) => (
           <button
             className="handoffLine"
@@ -103,11 +104,11 @@ export function Handoff({ d, j }) {
 
 export function Journey({ d, c, j }) {
   const { tr, fmt, fullDate } = useLanguage();
-  const steps = ['New', 'Screening', 'Interview', 'Offer', 'Hired'];
+  const steps = ['Attached', 'Screening', 'Interview', 'Offer', 'Hired'];
   const next = nextStep(c, j),
     screen = c.screen;
   const pending = c.onboarding?.status === 'Pending';
-  const open = ['New', 'Screening'].includes(c.stage) && j.gate === 'Approved' && gap(j) >= 1;
+  const open = ['Attached', 'Screening'].includes(c.stage) && j.gate === 'Approved' && gap(j) >= 1;
   const viewMeeting =
     d.allowed('interviews') &&
     ['View schedule', 'Record interview outcome', 'Collect scorecards', 'Review feedback'].includes(
@@ -120,7 +121,7 @@ export function Journey({ d, c, j }) {
         {steps.map((k) => {
           const entry =
             c.history?.findLast((e) => e.stage === k)?.at ||
-            (k === c.stage ? c.since : k === 'New' ? c.applied : null);
+            (k === c.stage ? c.since : k === 'Attached' ? c.applied : null);
           return (
             <li key={k} data-recorded={!!entry} aria-current={c.stage === k ? 'step' : undefined}>
               {tr(k)}
@@ -161,28 +162,9 @@ export function Journey({ d, c, j }) {
       {c.stage === 'Interview' && (
         <div>
           {j.rounds?.map((round) => {
-            const m = [c, ...(c.previousMeetings || [])].find(
-              (x) => x.round === round && x.meeting,
-            );
             return (
               <div className="handoffLine" key={round}>
                 <span>{tr(round)}</span>
-                <small>
-                  {m
-                    ? [
-                        tr(m.result || m.status || 'scheduled'),
-                        m.panel?.length
-                          ? m.panel.filter((p) => m.cards?.[p.user_id]).length +
-                            '/' +
-                            m.panel.length +
-                            ' ' +
-                            tr('Scorecards')
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' / ')
-                    : tr('Not scheduled')}
-                </small>
               </div>
             );
           })}
@@ -192,24 +174,34 @@ export function Journey({ d, c, j }) {
         <div>
           <b>{tr(screen.decision)}</b>
           <p className="handoffNotes">{screen.summary}</p>
-          <small>
-            {screen.actor} / {fmt(screen.at)}
-          </small>
-          {screen.skills.length > 0 && (
-            <p>
-              {tr('Verified in screening')} / {screen.skills.join(', ')}
-            </p>
-          )}
-          {screen.available && (
-            <p>
-              {tr('Available from')} / {fullDate(screen.available)}
-            </p>
-          )}
-          {screen.follow && open && (
-            <p className={screen.follow <= date() ? 'riskText' : ''}>
-              {tr('Follow-up date')} / {fullDate(screen.follow)}
-            </p>
-          )}
+          <dl className="labelGrid">
+            {screen.skills.length > 0 && (
+              <div>
+                <dt>{tr('Verified in screening')}</dt>
+                <dd>{screen.skills.join(', ')}</dd>
+              </div>
+            )}
+            {screen.available && (
+              <div>
+                <dt>{tr('Available from')}</dt>
+                <dd>{fullDate(screen.available)}</dd>
+              </div>
+            )}
+            {screen.follow && open && (
+              <div>
+                <dt>{tr('Follow-up date')}</dt>
+                <dd className={screen.follow <= date() ? 'riskText' : ''}>{fullDate(screen.follow)}</dd>
+              </div>
+            )}
+            {c.payCheck?.screening && (
+              <div>
+                <dt>{tr('Expected salary')}</dt>
+                <dd>
+                  <PayLevel level={c.payCheck.screening.level} />
+                </dd>
+              </div>
+            )}
+          </dl>
         </div>
       )}
       {open && (
@@ -247,6 +239,12 @@ export function Journey({ d, c, j }) {
                 ))}
               </select>
             </label>
+            <Field
+              name="expected"
+              label="Expected salary"
+              required={false}
+              defaultValue={c.expected || ''}
+            />
             <div className="workpair">
               <Field
                 name="available"

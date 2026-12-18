@@ -347,7 +347,7 @@ footer input {
     gap: 6px;
     padding: 8px;
   }
-  header .humora-wordmark {
+  header .talentRadar {
     font-size: 16px;
   }
   header .requestTitle {
@@ -711,4 +711,22 @@ form {
   .sheet.options td:last-child {
     width: 96px;
   }
+}
+/* Matching people: skills get the room, headers stay on one line, no tinted name cell. */
+.sheet.talent th {
+  white-space: nowrap;
+}
+.sheet.talent :is(th, td):nth-child(3) {
+  width: 32%;
+}
+.sheet.talent td:last-child {
+  width: auto;
+  min-width: 120px;
+}
+.sheet.talent td:first-child {
+  background: none;
+}
+.sheet.talent td:nth-child(2),
+.sheet.talent td:nth-child(5) {
+  white-space: nowrap;
 }

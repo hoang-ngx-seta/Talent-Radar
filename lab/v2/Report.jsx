@@ -1,8 +1,10 @@
+import { usd } from './money.js';
+import { xlsx } from './xlsx.js';
 import { dayCapacity, holdsFor } from './capacity.js';
 import React, { useState, useRef, useEffect } from 'react';
 import { Download, ArrowUpRight } from 'lucide-react';
 import { useLanguage } from './i18n.js';
-import { date, gap, matchedSkills, loadOn, stages } from './model.js';
+import { date, gap, matchedSkills, loadOn, stages, stageKey } from './model.js';
 import { roleList, users as directoryUsers } from './access.js';
 import { days } from './insights.js';
 import { alerts, openJob, defaultTargets, identity, roster, current } from './recruiting.js';
@@ -28,8 +30,8 @@ const pct = (n) => display(n, '%');
 const rate = (a, b) => pct(percent(a, b));
 const group = (rows, key) => uniq(rows.map(key)).map((k) => [k, rows.filter((r) => key(r) === k)]);
 function useWords() {
-  const { lang, tr, locale, event } = useLanguage();
-  return { t: (vi, en) => (lang === 'vi' ? vi : en), tr, locale, event };
+  const { lang, tr, locale, event, fullDate } = useLanguage();
+  return { t: (vi, en) => (lang === 'vi' ? vi : en), tr, locale, event, fullDate };
 }
 export function workbook(sheets) {
   const xml = (s) =>
@@ -76,11 +78,13 @@ function Export({ sheets }) {
   const { t } = useWords();
   function download() {
     const url = URL.createObjectURL(
-      new Blob([workbook(sheets)], { type: 'application/vnd.ms-excel' }),
+      new Blob([xlsx(sheets)], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
     );
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'SETA-' + date() + '.xml';
+    a.download = 'HUMORA-' + date() + '.xlsx';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -91,13 +95,32 @@ function Export({ sheets }) {
     </button>
   );
 }
-function Grid({ sheet, select, note, children, tableClass }) {
-  const { t } = useWords(),
-    [title, head, rows] = sheet;
+// A sheet is also what Excel receives, so it keeps raw values. On screen dates and money are
+// written the app's way, and `hide` drops columns that only matter in the export.
+const monthLabel = (v) => (/^\d{4}-\d\d$/.test(v) ? v.slice(5) + '/' + v.slice(0, 4) : v);
+function Grid({ sheet, select, note, children, tableClass, hide = [] }) {
+  const { t, fullDate } = useWords(),
+    [title, top, all] = sheet;
+  const keep = top.map((_, i) => i).filter((i) => !hide.includes(i));
+  const cash = top.map((h) => /USD/.test(h));
+  const cell = (v, i) =>
+    cash[i] && typeof v === 'number'
+      ? usd(v)
+      : typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v)
+        ? fullDate(v)
+        : typeof v === 'string'
+          ? monthLabel(v)
+          : v;
+  const head = keep.map((i) =>
+    monthLabel(String(top[i]).replace(/\s*\(USD\/(tháng|month)\)/, ' / $1').replace(/\s*USD\/(tháng|month)/, ' / $1')),
+  );
+  const rows = all.map((r) => keep.map((i) => cell(r[i], i)));
+  // An empty table is noise; the section simply does not show.
+  if (!all.length && !children) return null;
   return (
     <section className="panel">
       <h2>{title}</h2>
-      {note && <div className="forecastScope">{note}</div>}
+      {note && <details className="metricHelp"><summary>{t('Phạm vi', 'Scope')}</summary><p>{note}</p></details>}
       {children}
       <div className="biScroll">
         <table className={tableClass}>
@@ -157,7 +180,7 @@ function Detail({ d, detail, close }) {
       c.name,
       job(c)?.title,
       tr(c.source || '—'),
-      tr(c.stage),
+      tr(stageKey(c)),
       c.applied,
       c.history?.find((h) => h.stage === 'Interview')?.at || '—',
       c.offer?.sent || '—',
@@ -183,7 +206,7 @@ function Detail({ d, detail, close }) {
               c.name,
               ...c.history.map((h) => tr(h.stage) + ' ' + h.at),
               tr(c.offer?.state || ''),
-              tr(c.stage) + ' ' + c.since,
+              tr(stageKey(c)) + ' ' + c.since,
             ].join(' → ');
           } else {
             close();
@@ -229,7 +252,7 @@ function Special({ d }) {
       .sort((a, b) => b.have.length / b.j.skills.length - a.have.length / a.j.skills.length);
     const skills = [
       tr('My skills'),
-      [tr('Skills'), t('Cấp độ', 'Level'), t('Vị trí cần kỹ năng', 'Relevant roles')],
+      [tr('Skills'), t('Mức', 'Level'), t('Vị trí cần kỹ năng', 'Relevant roles')],
       me.skills.map((s) => [
         s,
         me.levels?.[s] ?? '—',
@@ -241,7 +264,7 @@ function Special({ d }) {
       [
         tr('Position'),
         tr('Project'),
-        t('Đáp ứng', 'Matched'),
+        t('Mức đáp ứng', 'Matched'),
         t('Cần bổ sung hoặc xác minh', 'Missing or unverified'),
       ],
       openings.map(({ j, have }) => [
@@ -355,7 +378,7 @@ export function Report({ d, benchmark }) {
   return <Hiring d={d} benchmark={benchmark} />;
 }
 function Hiring({ d, benchmark }) {
-  const { t, tr, locale } = useWords();
+  const { t, tr, locale, fullDate } = useWords();
   const [metric, chooseMetric] = useState(0),
     [offset, setMonth] = useState(0),
     [filters, set] = useState({}),
@@ -370,7 +393,7 @@ function Hiring({ d, benchmark }) {
   const labels = [
     t('Đã nhận việc', 'Onboarded'),
     t('CV mới', 'New CVs'),
-    t('Thư mời đã gửi', 'Offers sent'),
+    t('Offer đã gửi', 'Offers sent'),
     t('Tỷ lệ nhận offer', 'Offer acceptance'),
     t('Ngày tuyển TB', 'Average days to hire'),
   ];
@@ -420,7 +443,7 @@ function Hiring({ d, benchmark }) {
   const byId = new Map(scope.map((j) => [j.id, j]));
   const ownerFilter = d.rec ? identity(d) : filters.owner;
   const personal = (c) => !ownerFilter || (c.owner || byId.get(c.job)?.owner) === ownerFilter;
-  const live = d.candidates.filter((c) => c.stage !== 'Pool' && byId.has(c.job) && personal(c));
+  const live = d.candidates.filter((c) => !c.pool && byId.has(c.job) && personal(c));
   const rows = [...live, ...(demo ? archive(scope).filter(personal) : [])];
   const now = events(rows, range),
     prev = events(rows, previous),
@@ -521,7 +544,7 @@ function Hiring({ d, benchmark }) {
       t('Đủ đúng hạn (%)', 'On time %'),
       t('Rủi ro', 'Risk'),
       t('Phụ trách', 'Recruiter'),
-      ...(money ? [t('Thiếu USD/tháng', 'Unfilled USD/mo'), tr('Gross margin')] : []),
+      ...(money ? [t('Doanh thu chưa có người làm (USD/tháng)', 'Unfilled revenue (USD/month)'), tr('Gross margin')] : []),
     ],
     risk.map(({ j, need, active, chance }) => [
       j.title,
@@ -577,13 +600,13 @@ function Hiring({ d, benchmark }) {
       'CV',
       tr('Interview'),
       labels[0],
-      t('CV → Nhận việc', 'CV to start'),
+      t('Từ CV đến nhận việc', 'CV to start'),
       ...(costs
         ? [
-            t('Chi phí USD', 'Spend USD'),
-            t('Phí agency USD', 'Agency fee USD'),
-            t('USD / tuyển', 'Cost per hire (USD)'),
-            t('USD / nhận việc', 'USD / start'),
+            t('Chi phí (USD)', 'Spend (USD)'),
+            t('Phí agency (USD)', 'Agency fee (USD)'),
+            t('Chi phí mỗi người tuyển (USD)', 'Cost per hire (USD)'),
+            t('Chi phí mỗi người nhận việc (USD)', 'Cost per start (USD)'),
           ]
         : []),
     ],
@@ -636,7 +659,7 @@ function Hiring({ d, benchmark }) {
       t('Điểm', 'Score'),
       labels[0],
       tr('Targets'),
-      t('CV → Nhận việc', 'CV to start'),
+      t('Từ CV đến nhận việc', 'CV to start'),
       labels[3],
     ],
     people.map(({ name, score, e }) => [
@@ -649,7 +672,7 @@ function Hiring({ d, benchmark }) {
     ]),
   ];
   const mature = funnel(
-    rows.filter((c) => days(c.applied) >= 30 && ['Hired', 'Rejected'].includes(c.stage)),
+    rows.filter((c) => days(c.applied) >= 30 && ['Hired', 'Rejected', 'Withdrawn', 'OfferDeclined'].includes(c.stage)),
   );
   const short = Math.max(0, (goal[0] || 0) - now.onboard.length - (future || 0));
   const needed = (i) =>
@@ -659,7 +682,7 @@ function Hiring({ d, benchmark }) {
     (c) => c.tags?.[0] || c.rejectedAt || t('Chưa rõ', 'Unknown'),
   ).sort((a, b) => b[1].length - a[1].length);
   const reasonSheet = [
-    t('Lý do dừng tuyển', 'Exit reasons'),
+    t('Lý do dừng tuyển', 'Why candidates left'),
     [t('Lý do hoặc vòng dừng', 'Reason or last stage'), 'CV'],
     lost.map(([k, r]) => [tr(k), r.length]),
   ];
@@ -671,7 +694,7 @@ function Hiring({ d, benchmark }) {
   ];
   const funnelSheet = [
     t('Chuyển đổi theo vòng', 'Stage conversion'),
-    [tr('Stage'), 'CV', t('Qua vòng', 'Conversion'), t('Chờ TB (ngày)', 'Avg wait (days)')],
+    [tr('Stage'), 'CV', t('Qua vòng', 'Conversion'), t('Chờ TB (ngày)', 'Average wait (days)')],
     flow.map((list, i) => {
       const waiting = list.filter((c) => current(c) && c.stage === stages[i] && c.since);
       return [
@@ -700,7 +723,7 @@ function Hiring({ d, benchmark }) {
       tr('Project'),
       t('Có thể điều chuyển', 'Internal matches'),
       t('Thiếu sau điều chuyển', 'Remaining gap'),
-      t('Bench thiếu kỹ năng', 'Skills absent from bench'),
+      t('Kỹ năng không có ai đang rảnh', 'Skills absent from bench'),
     ],
     capacity.map((j) => [
       j.title,
@@ -731,8 +754,8 @@ function Hiring({ d, benchmark }) {
       ...(d.access.field('salary')
         ? [
             estimatedPay
-              ? t('Ước tính USD/tháng', 'Est. bench pay (USD/mo)')
-              : t('Lương USD/tháng', 'Known bench pay (USD/mo)'),
+              ? t('Ước tính USD/tháng', 'Estimated bench pay (USD/month)')
+              : t('Lương USD/tháng', 'Known bench pay (USD/month)'),
           ]
         : []),
     ],
@@ -749,6 +772,8 @@ function Hiring({ d, benchmark }) {
     ],
   ];
   const risks = risk.filter((r) => r.chance != null && r.chance < 50);
+  const lacking = sum(risk, (r) => r.need);
+  const soon = risk.filter((r) => r.j.due && r.j.due <= date(14));
   const priced = risks.filter((r) => r.j.monthly > 0);
   const projects = group(approved, (j) => j.project);
   const accounts = [
@@ -757,9 +782,9 @@ function Hiring({ d, benchmark }) {
       tr('Project'),
       tr('Approved seats'),
       tr('Filled seats'),
-      t('Đáp ứng', 'Fulfillment'),
+      t('Mức đáp ứng', 'Fulfillment'),
       t('Đến hạn ≤ 14 ngày', 'Due within 14 days'),
-      ...(money ? [t('Trần USD/tháng', 'Budget ceiling USD/mo')] : []),
+      ...(money ? [t('Ngân sách tối đa (USD/tháng)', 'Maximum budget (USD/month)')] : []),
     ],
     projects.map(([name, list]) => {
       const total = sum(list, (j) => j.qty),
@@ -809,7 +834,7 @@ function Hiring({ d, benchmark }) {
   const variation = (base) =>
     delta(now.values[metric], base.values[metric]) +
     (metric === 3 && base.values[metric] != null && now.values[metric] != null
-      ? t(' đpt', ' pp')
+      ? t(' điểm %', ' pts')
       : '');
   const filterProject = (name) =>
     set({ ...filters, project: filters.project === name ? '' : name });
@@ -881,8 +906,43 @@ function Hiring({ d, benchmark }) {
     <>
       <div className="sectionLead">
         <h2>{t('Nhu cầu hiện tại', 'Current staffing')}</h2>
-        <span>{new Date().toLocaleDateString(locale)}</span>
+        <span>{new Date().toLocaleDateString(locale === "vi-VN" ? "en-GB" : locale)}</span>
       </div>
+      <div className="biHead">
+        {[
+          [t('Còn thiếu', 'Still needed'), lacking + t(' người', ' people'), risk.length + t(' vị trí', ' positions')],
+          [t('Đến hạn trong 14 ngày', 'Due within 14 days'), soon.length + t(' vị trí', ' positions'), null],
+          [t('Khó kịp hạn', 'Unlikely on time'), risks.length + t(' vị trí', ' positions'), null],
+          ...(money
+            ? [
+                [
+                  t('Doanh thu có nguy cơ mất / tháng', 'Revenue at risk / month'),
+                  priced.length ? usd(sum(priced, (r) => r.need * r.j.monthly)) : risks.length ? '—' : usd(0),
+                  null,
+                ],
+              ]
+            : []),
+        ].map(([label, value, extra]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <b>{value}</b>
+            {extra && <small>{extra}</small>}
+          </div>
+        ))}
+      </div>
+      <p className="biSay">
+        {!risk.length
+          ? t('Mọi vị trí đã duyệt đều đủ người.', 'Every approved position is filled.')
+          : risks.length
+            ? t(
+                `${risks.length} trên ${risk.length} vị trí khó có người kịp hạn. Xem bảng bên dưới để ưu tiên.`,
+                `${risks.length} of ${risk.length} positions are unlikely to be filled on time. Use the table below to prioritise.`,
+              )
+            : t(
+                `Còn thiếu ${lacking} người, các vị trí vẫn kịp hạn theo số hồ sơ đang xử lý.`,
+                `${lacking} people still needed; positions are on track given the active applications.`,
+              )}
+      </p>
       <div className="biPair">
         {coverageChart}
         {slaChart}
@@ -897,7 +957,12 @@ function Hiring({ d, benchmark }) {
           </button>
         </Grid>
       )}
-      <Grid sheet={plan} tableClass="openRoles" select={(i) => openJobAt(risk[i].j)}>
+      <Grid
+        sheet={plan}
+        tableClass="openRoles"
+        hide={[5, 9, 10]}
+        select={(i) => openJobAt(risk[i].j)}
+      >
         <details className="metricHelp">
           <summary>{t('Cách tính xác suất', 'How probability is estimated')}</summary>
           <p>{t(
@@ -905,20 +970,6 @@ function Hiring({ d, benchmark }) {
             'Estimates use active applications and days remaining. Each stage needs 10 closed applications submitted at least 30 days ago, first from this role, then from the filtered group.',
           )}</p>
         </details>
-        {money && (
-          <div className="biRisk">
-            <p>
-              {t('Doanh thu có nguy cơ mất (USD/tháng)', 'At risk USD/mo')}{' '}
-              <b>
-                {priced.length
-                  ? sum(priced, (r) => r.need * r.j.monthly).toLocaleString()
-                  : risks.length
-                    ? '—'
-                    : 0}
-              </b>
-            </p>
-          </div>
-        )}
       </Grid>
       {d.hm && <Grid sheet={quality} select={(i) => d.open('candidate', interviews[i].id)} />}
       {!selectedIssue && issues.length > 0 && (
@@ -935,7 +986,6 @@ function Hiring({ d, benchmark }) {
           <Grid sheet={workload} select={(i) => set({ ...filters, owner: people[i].name })} />
         </details>
       )}
-      {exec && <Grid sheet={accounts} select={(i) => filterProject(projects[i][0])} />}
       {allStaff && (
         <>
           <Grid
@@ -997,20 +1047,6 @@ function Hiring({ d, benchmark }) {
         <Export sheets={sheets} />
       </div>
       <div className="biMeta">
-        <label>
-          <input
-            type="checkbox"
-            checked={demo}
-            onChange={(e) => {
-              set({});
-              simulate(e.target.checked);
-            }}
-          />
-          {t(
-            'Dùng dữ liệu mẫu để thử báo cáo và dự báo',
-            'Include sample data in reports and forecasts',
-          )}
-        </label>
       </div>
       {status}
       <div className="sectionLead monthScope">
@@ -1024,13 +1060,13 @@ function Hiring({ d, benchmark }) {
           >
             {Array.from({ length: 12 }, (_, i) => (
               <option key={i} value={-i}>
-                {month(-i)}
+                {monthLabel(month(-i))}
               </option>
             ))}
           </select>
         </label>
         <span>
-          {range.join(' – ')} {offset === 0 ? t('(so cùng số ngày)', '(matched days)') : ''}
+          {range.map(fullDate).join(' – ')} {offset === 0 ? t('(so cùng số ngày)', '(matched days)') : ''}
         </span>
       </div>
       <div className="biPair">
@@ -1054,7 +1090,7 @@ function Hiring({ d, benchmark }) {
           </div>
           <div className="trendCaption">
             <button className="link" onClick={() => focus(metric)}>
-              {key} <b>{display(now.values[metric], suffix)}</b>
+              {monthLabel(key)} <b>{display(now.values[metric], suffix)}</b>
               <ArrowUpRight size={14} />
             </button>
             <span>
@@ -1107,7 +1143,7 @@ function Hiring({ d, benchmark }) {
             <details className="metricHelp">
               <summary>{t('Cách tính chỉ số', 'Metric calculation')}</summary>
               <p>{metric === 3
-                ? t('Số thư mời được chấp nhận chia cho số thư có phản hồi đồng ý hoặc từ chối. Chỉ tính phản hồi cuối.',
+                ? t('Số offer được nhận chia cho số offer đã có phản hồi. Chỉ tính phản hồi cuối.',
                     'Accepted offers divided by accepted and declined offers, using each final response.')
                 : t('Số ngày trung bình từ lúc nộp hồ sơ đến khi được tuyển.',
                     'Average days from application to hire.')}</p>
@@ -1129,15 +1165,16 @@ function Hiring({ d, benchmark }) {
                 'Bình quân mỗi chuyên viên',
                 'Average per recruiter',
               )}{' '}
-              — {compare} {t('người nhận việc', 'starts')}
+              {compare} {t('người nhận việc', 'starts')}
             </p>
           )}
           {metric === 0 && offset === 0 && (
             <p>
               <b>
-                {t('Dự kiến cuối tháng', 'Month-end forecast')}{' '}
+                {t('Dự kiến đến cuối tháng: ', 'Forecast by month end: ')}
                 {future == null ? '—' : now.onboard.length + future}
                 {goal.length ? ' / ' + goal[0] : ''}
+                {t(' người nhận việc', ' starts')}
               </b>
             </p>
           )}
@@ -1179,7 +1216,7 @@ function Hiring({ d, benchmark }) {
           {slowest.wait > 0 && (
             <button className="biFinding" onClick={() => show([tr(slowest.k), slowest.list])}>
               {t('Chờ lâu nhất ở vòng ', 'Longest wait in ')}
-              {tr(slowest.k)} — {slowest.wait.toFixed(1)} {t('ngày trung bình', 'days on average')}{' '}
+              {tr(slowest.k)}, {slowest.wait.toLocaleString(locale, { maximumFractionDigits: 1 })} {t('ngày trung bình', 'days on average')}{' '}
               <ArrowUpRight size={14} />
             </button>
           )}

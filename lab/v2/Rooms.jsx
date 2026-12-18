@@ -3,7 +3,7 @@ import React from 'react';
 import { useLanguage } from './i18n.js';
 
 export const platforms = { meet: 'Google Meet', teams: 'Microsoft Teams' };
-const active = (m) => !m.status || m.status === 'scheduled';
+const active = (m) => !m.status || m.status === 'Scheduled';
 export function roomUrl(m, lang, roleId) {
   if (!active(m) || m.provider === 'onsite') return '';
   if (m.roomId)
@@ -103,7 +103,7 @@ export function Room({ m, roleId, detail = false }) {
   );
 }
 export function Lobby({ d }) {
-  const { tr, locale } = useLanguage();
+  const { tr, locale, dateTime } = useLanguage();
   const [joined, set] = React.useState(false);
   const token = d.route.room;
   const m = d.meetings.find((x) => x.provider !== 'onsite' && x.roomId === token);
@@ -116,7 +116,7 @@ export function Lobby({ d }) {
         <h1>{name || tr('Room unavailable')}</h1>
         {m && (
           <p>
-            {new Date(m.meeting).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}{' '}
+            {dateTime(m.meeting)}{' '}
             ({m.duration || 60} {tr('min')})
           </p>
         )}

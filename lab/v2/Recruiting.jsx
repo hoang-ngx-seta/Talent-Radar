@@ -1,3 +1,5 @@
+import { gateLabel } from './workflow.js';
+import { usd } from './money.js';
 import { deadlineFor, nextStep } from './hiringSteps.js';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
@@ -31,13 +33,13 @@ function Queue({ title, items, action }) {
         {action}
       </div>
       {!items.length && <p>{tr('Nothing pending')}</p>}
-      {items.slice(0, all ? items.length : 5).map(({ label, detail, run, time }, i) => (
+      {items.slice(0, all ? items.length : 5).map(({ label, run, time, note }, i) => (
         <button type="button" className="workItem" onClick={run} key={i}>
           {time && <time>{time}</time>}
           <span>
             <b>{label}</b>
-            <small>{detail}</small>
           </span>
+          {note && <span className="workNote">{note}</span>}
           <ChevronRight size={15} />
         </button>
       ))}
@@ -99,7 +101,7 @@ function Performance({ d, people, team, apps, jobs }) {
                     {d.allowed('interviews')
                       ? own
                           .flatMap((c) => [c, ...(c.previousMeetings || [])])
-                          .filter((m) => m.meeting?.startsWith(month) && m.status === 'completed')
+                          .filter((m) => m.meeting?.startsWith(month) && m.status === 'Completed')
                           .length
                       : '—'}
                   </td>
@@ -175,7 +177,7 @@ function Performance({ d, people, team, apps, jobs }) {
 
 export function Pipeline({ d, apps, mine }) {
   const { tr } = useLanguage();
-  const keys = ['New', 'Screening', 'Interview', 'Offer', 'Hired'];
+  const keys = ['Attached', 'Screening', 'Interview', 'Offer', 'Hired'];
   const counts = keys.map((k) => apps.filter((c) => c.stage === k).length);
   return (
     <div className="workPipeline">
@@ -193,7 +195,7 @@ export function Pipeline({ d, apps, mine }) {
   );
 }
 function Positions({ d, jobs, team, people, apps, risks, scope }) {
-  const { tr, fmt } = useLanguage();
+  const { tr, fmt, lang, day } = useLanguage();
   const [filter, set] = useState('');
   const [editing, edit] = useState(null);
   const visible = jobs.filter((j) => !filter || j.owner === filter);
@@ -225,12 +227,12 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
         total > 0 && (
           <div className="workProgress">
             <span>
-              {tr('Filled / approved')}{' '}
+              {tr('Progress')}{' '}
               <b>
                 {filled}/{total}
               </b>
             </span>
-            <progress value={filled} max={total} aria-label={tr('Filled / approved')} />
+            <progress value={filled} max={total} aria-label={tr('Progress')} />
             <span>
               {tr('Seats open')} <b>{total - filled}</b>
             </span>
@@ -252,11 +254,12 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                 {[
                   'Position',
                   'Required by',
-                  'Filled / approved',
+                  'Progress',
                   'Active CVs',
                   'Interview',
                   'Offer',
-                  team ? 'Recruiter' : 'Approved range / offer limit',
+                  // Salary bands exist only in finance roles' data; recruiters see no column.
+                  ...(team ? ['Recruiter'] : visible.some((j) => j.offerBands?.length) ? ['Approved range / offer limit'] : []),
                 ].map((k) => (
                   <th key={k}>{tr(k)}</th>
                 ))}
@@ -270,7 +273,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                   ...new Set(
                     (j.offerBands || [])
                       .filter((b) => !j.taken?.includes(b.seat) && b.high)
-                      .map((b) => b.low + '–' + b.high + ' USD'),
+                      .map((b) => usd(b.low) + ' – ' + usd(b.high)),
                   ),
                 ];
                 return (
@@ -284,21 +287,12 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                         {j.title}
                         <ArrowUpRight size={15} />
                       </button>
-                      <small>
-                        {j.client}
-                        {j.priority ? ' / ' + tr(j.priority) : ''}
-                        {team && j.owner && (
-                          <small>
-                            {tr(j.receivedAt ? 'Assignment received' : 'Awaiting pickup')}
-                          </small>
-                        )}
-                      </small>
                     </td>
                     <td>
-                      {fmt(j.due)}
+                      {day(j.due)}
                       {j.targetDate && j.targetDate !== j.due && (
                         <small>
-                          {tr('Recruitment deadline')} {fmt(j.targetDate)}
+                          {tr('Recruitment deadline')} {day(j.targetDate)}
                         </small>
                       )}
                       {count > 0 && (
@@ -315,7 +309,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                     {['Interview', 'Offer'].map((stage) => (
                       <td key={stage}>{list.filter((c) => c.stage === stage).length}</td>
                     ))}
-                    <td>
+                    {(team || visible.some((x) => x.offerBands?.length)) && <td>
                       {!team ? (
                         ranges.join(', ') || '—'
                       ) : editing !== j.id ? (
@@ -329,7 +323,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                         </button>
                       ) : (
                         <form
-                          className="row"
+                          className="row assignRow"
                           onSubmit={(e) => {
                             e.preventDefault();
                             const owner = new FormData(e.currentTarget).get('owner');
@@ -352,13 +346,15 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                               </option>
                             ))}
                           </select>
-                          <button type="submit">{tr('Save')}</button>
+                          <button type="submit" className="primary">
+                            {lang === 'vi' ? 'Lưu' : 'Save'}
+                          </button>
                           <button type="button" onClick={() => edit(null)}>
                             {tr('Cancel')}
                           </button>
                         </form>
                       )}
-                    </td>
+                    </td>}
                   </tr>
                 );
               })}
@@ -370,18 +366,18 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
   );
 }
 export function Recruiting({ d, team }) {
-  const { tr, fmt } = useLanguage();
+  const { tr } = useLanguage();
   const me = identity(d);
   const people = team ? roster(d.db) : [me];
   const scope = d.jobs.filter((j) => team || j.owner === me);
   const jobs = scope
     .filter(openJob)
     .sort((a, b) => (deadlineFor(a) || '9999').localeCompare(deadlineFor(b) || '9999'));
-  const apps = d.candidates.filter((c) => c.stage !== 'Pool' && scope.some((j) => j.id === c.job));
+  const apps = d.candidates.filter((c) => !c.pool && scope.some((j) => j.id === c.job));
   const active = apps.filter((c) => current(c) && jobs.some((j) => j.id === c.job));
   const meetings = d.allowed('interviews')
     ? d.meetings.filter(
-        (m) => apps.some((c) => c.id === (m.app || m.id)) && m.status !== 'cancelled',
+        (m) => apps.some((c) => c.id === (m.app || m.id)) && m.status !== 'Cancelled',
       )
     : [];
   const interview = (m) => () =>
@@ -395,7 +391,7 @@ export function Recruiting({ d, team }) {
     .map((a) => ({
       ...a,
       label: tr(a.label),
-      detail: [a.name, d.jobBy(a.job)?.client].join(' / '),
+      note: a.name,
       run: () => d.nav(a.page, a.opts),
     }));
   const today = meetings
@@ -403,27 +399,14 @@ export function Recruiting({ d, team }) {
     .sort((a, b) => a.meeting.localeCompare(b.meeting))
     .map((m) => ({
       label: m.name,
-      detail: [
-        d.jobBy(m.job)?.title,
-        tr(m.round),
-        m.panel?.map((p) => p.display_name).join(', '),
-        m.provider === 'teams' ? 'Teams' : m.provider === 'meet' ? 'Google Meet' : m.location,
-        tr(m.status || 'scheduled'),
-      ]
-        .filter(Boolean)
-        .join(' / '),
+      note: d.jobBy(m.job)?.title,
       time: m.meeting.slice(11, 16),
       run: interview(m),
     }));
   const review = team
     ? d.pending.map((j) => ({
         label: j.title,
-        detail: [
-          j.client,
-          j.reason ||
-            tr(j.history?.at(-1)?.role === 'CPO' ? 'Returned by CPO' : 'Review staffing request'),
-          fmt(j.due),
-        ].join(' / '),
+        note: tr(gateLabel(j)),
         run: job(j, 'approvals'),
       }))
     : [];
@@ -431,14 +414,14 @@ export function Recruiting({ d, team }) {
     .filter((j) => ['CPO', 'CEO'].includes(j.gate))
     .map((j) => ({
       label: j.title,
-      detail: [j.client, tr('Awaiting approval') + ' ' + tr(j.gate), fmt(j.due)].join(' / '),
+      note: tr(gateLabel(j)),
       run: job(j, 'demand'),
     }));
   const follow = jobs.flatMap((j) =>
     (j.followUp || []).map((c) => ({
       label: c.name,
+      note: tr('Contact shortlisted candidates'),
       deadline: deadlineFor(j),
-      detail: 'Talent Pool / ' + j.title,
       run: job(j),
     })),
   );
@@ -448,27 +431,24 @@ export function Recruiting({ d, team }) {
       .filter((j) => !j.receivedAt && j.owner === me && d.allowed('positions'))
       .map((j) => ({
         label: j.title,
+        note: tr('Start recruitment'),
         deadline: deadlineFor(j),
-        detail: [tr('Accept assignment'), j.client, fmt(deadlineFor(j))].join(' / '),
         run: job(j),
       })),
     ...active.map((c) => {
       const j = d.jobBy(c.job),
         step = nextStep(c, j);
-      const followDate = ['New', 'Screening'].includes(c.stage) && c.screen?.follow;
+      const followDate = ['Attached', 'Screening'].includes(c.stage) && c.screen?.follow;
       const deadline =
         followDate ||
-        (c.stage === 'Interview' && c.status !== 'completed' && c.meeting?.slice(0, 10)) ||
+        (c.stage === 'Interview' && c.status !== 'Completed' && c.meeting?.slice(0, 10)) ||
         (c.offer?.state === 'Accepted' ? c.offer.start : c.offer?.expires) ||
         deadlineFor(j);
-      const urgent = c.offer?.state === 'Sent' && c.offer.expires <= date(2);
       const meeting = meetings.find((m) => (m.app || m.id) === c.id && m.meeting === c.meeting);
       return {
         label: c.name,
+        note: step && tr(step),
         deadline,
-        detail: [tr(urgent ? 'Offer expires soon' : step), j.title, deadline && fmt(deadline)]
-          .filter(Boolean)
-          .join(' / '),
         run:
           meeting && ['Record interview outcome', 'Collect scorecards'].includes(step)
             ? interview(meeting)
@@ -482,7 +462,6 @@ export function Recruiting({ d, team }) {
       .map((c) => ({
         label: c.name,
         deadline: c.onboarding.start,
-        detail: tr('Awaiting onboarding') + ' / ' + fmt(c.onboarding.start),
         run: () => d.nav('onboarding', { modal: 'onboard', id: c.id }),
       })),
   ].sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
@@ -496,7 +475,7 @@ export function Recruiting({ d, team }) {
               ...review,
               ...jobs
                 .filter((j) => !j.owner)
-                .map((j) => ({ label: j.title, detail: tr('Assign recruiter'), run: job(j) })),
+                .map((j) => ({ label: j.title, run: job(j) })),
               ...(d.allowed('demand') ? waiting : []),
             ]}
           />
@@ -557,10 +536,6 @@ export function Recruiting({ d, team }) {
               )
               .map((j) => ({
                 label: j.title,
-                detail: [
-                  j.client,
-                  j.changeSource?.gate || j.amendment?.gate || tr('Switch to external sourcing'),
-                ].join(' / '),
                 run: job(j, 'demand'),
               }))}
           />

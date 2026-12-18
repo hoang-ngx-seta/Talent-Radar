@@ -52,7 +52,7 @@ export function metrics(apps, jobs) {
     const entered = apps.filter(
       (c) =>
         c.history?.some((x) => x.stage === stage) ||
-        (c.history?.length && c.history[0].stage === 'New'
+        (c.history?.length && c.history[0].stage === 'Attached'
           ? false
           : stages.indexOf(c.history?.[0]?.stage || c.rejectedAt || c.stage) >= i &&
             !!(c.rejectedAt || c.stage !== 'Rejected')),
@@ -73,7 +73,7 @@ export function metrics(apps, jobs) {
   const rounds = group(
     closed
       .flatMap((c) => [c, ...(c.previousMeetings || [])])
-      .filter((m) => m.status === 'completed'),
+      .filter((m) => m.status === 'Completed'),
     (m) => m.round || 'Interview',
   ).map(([name, list]) => ({
     name,

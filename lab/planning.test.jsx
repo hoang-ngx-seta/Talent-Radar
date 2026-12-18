@@ -66,7 +66,9 @@ it('distinguishes offer acceptance, reserved seats, actual onboarding, and dupli
     n = db.people.length;
   expect(() => advance(db, c.id, 'Hired')).toThrow();
   offerDecision(db, c.id, 'Draft', { start: date(), expires: date(), salary: 2500 }, 'Recruiter');
-  offerDecision(db, c.id, 'Approved', {}, 'CPO');
+  // 2500 USD is above the approved 2200 and leaves a 25% margin, so only CEO can approve.
+  expect(() => offerDecision(db, c.id, 'Approved', {}, 'CPO')).toThrow('CEO approval required');
+  offerDecision(db, c.id, 'Approved', {}, 'CEO');
   offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   expect(db.people).toHaveLength(n);
@@ -99,21 +101,19 @@ it('shows sample planning controls only to eligible roles', async () => {
   history.replaceState({}, '', '/allocation?lang=vi');
   render(React.createElement(App));
   await userEvent.click(screen.getByRole('button', { name: 'Tạo phân bổ' }));
-  expect(screen.getByLabelText('Công suất (%)')).toBeTruthy();
+  expect(screen.getByLabelText('Tỷ lệ phân bổ (%)')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Đóng' }));
   await userEvent.selectOptions(screen.getByLabelText('Vai trò thử nghiệm'), 'member');
-  await userEvent.click(screen.getByRole('button', { name: 'Phân bổ' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Lịch dự án của tôi' }));
   expect(screen.queryByText('Tạo phân bổ')).toBeNull();
 });
 it('records a sent offer and starts the onboarding queue without creating a worker early', async () => {
   history.replaceState({}, '', '/offers?modal=candidate&id=c2&lang=en');
   render(React.createElement(App));
-  await userEvent.type(screen.getByLabelText('Monthly salary (USD)'), '2100');
+  await userEvent.type(screen.getByLabelText('Proposed salary / month (USD)'), '2100');
   await userEvent.click(screen.getByRole('button', { name: 'Submit offer for approval' }));
-  for (const [role, action] of [
-    ['cpo', 'Approve offer'],
-    ['ta_manager', null],
-  ]) {
+  // 2100 USD is within the approved salary, so the offer needs no CPO approval.
+  for (const [role, action] of [['ta_manager', null]]) {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await userEvent.selectOptions(screen.getByLabelText('Test role'), role);
     await userEvent.click(screen.getByRole('button', { name: 'Offers' }));
@@ -127,6 +127,23 @@ it('records a sent offer and starts the onboarding queue without creating a work
   }
   expect(screen.getByLabelText('Documents verified')).toBeTruthy();
   expect(screen.getByText('Complete all tasks on or after the start date.')).toBeTruthy();
+});
+it('lets the author withdraw an offer that is still waiting for approval', async () => {
+  history.replaceState({}, '', '/offers?modal=candidate&id=c2&lang=en');
+  render(React.createElement(App));
+  await userEvent.type(screen.getByLabelText('Proposed salary / month (USD)'), '9000');
+  await userEvent.click(screen.getByRole('button', { name: 'Submit offer for approval' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Offers' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: new RegExp(seed().candidates[2].name) }),
+  );
+  expect(screen.queryByLabelText('Proposed salary / month (USD)')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Withdraw to edit' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Offers' }));
+  await userEvent.click(
+    screen.getByRole('button', { name: new RegExp(seed().candidates[2].name) }),
+  );
+  expect(screen.getByLabelText('Proposed salary / month (USD)')).toBeTruthy();
 });
 it('supports cancelling one appointment and keeps it out of upcoming events', async () => {
   history.replaceState({}, '', '/interviews?lang=en');
@@ -184,7 +201,7 @@ it('returns an unstarted seat on withdrawal and keeps the history', async () => 
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   const { withdrawHire } = await import('./v2/model.js');
   withdrawHire(db, c.id, 'Changed plans');
-  expect(c.stage).toBe('Rejected');
+  expect(c.stage).toBe('Withdrawn');
   expect(c.rejection).toBe('Changed plans');
   expect(gap(j)).toBe(before);
   expect(() => withdrawHire(db, c.id, 'Repeated')).toThrow();
@@ -193,7 +210,7 @@ it('allows early checklist progress but no premature staff record', async () => 
   const db = seed(),
     c = db.candidates[2];
   offerDecision(db, c.id, 'Draft', { salary: 2500, start: date(7), expires: date(7) }, 'Recruiter');
-  offerDecision(db, c.id, 'Approved', {}, 'CPO');
+  offerDecision(db, c.id, 'Approved', {}, 'CEO');
   offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));

@@ -1,6 +1,6 @@
 import React from 'react';
 import { expect, it, vi } from 'vitest';
-import { cleanup, render, within } from '@testing-library/react';
+import { cleanup, render, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './v2/main.jsx';
 import { seed, date, advance, withdrawHire, offerDecision, upgrade, release } from './v2/model.js';
@@ -33,7 +33,13 @@ function setup(qty = 2) {
   };
   db.jobs.push(j);
   transition(db, j.id, 'TA Manager', proposal);
-  transition(db, j.id, 'CPO', { funded: qty, cost: 2500, status: 'Budgeted' });
+  transition(db, j.id, 'CPO', {
+    funded: qty,
+    cost: 2500,
+    status: 'Budgeted',
+    escalate: true,
+    cpoNote: 'Pilot',
+  });
   transition(db, j.id, 'CEO', {});
   return { db, j };
 }
@@ -117,7 +123,7 @@ it('estimates employer cost, normalizes daily VND and distinguishes unknown prof
   expect(
     normalizedRate({ monthly: 5000000, fx: 25000, currency: 'VND', unit: 'Day', daysPerMonth: 20 }),
   ).toBe(4000);
-  expect(band({ monthly: 4000, qty: 1 }, 2500, { overhead: 20 })).toBe('Review needed');
+  expect(band({ monthly: 4000, qty: 1 }, 2500, { overhead: 20 })).toBe('Below target');
   expect(financials({ months: 3 }, scenario({ qty: 1, cost: 1200 })).result).toBeNull();
   expect(
     rank({ skills: ['Go'], levels: { Go: 2 } }, { skills: ['Go'], minimum: { Go: 3 } }).missing,
@@ -159,14 +165,14 @@ it('gives the assigned recruiter a working button in both languages', async () =
     expect(JSON.parse(localStorage.getItem(key)).candidates.at(-1)).toMatchObject({
       poolOrigin: 'c18',
       job: 'mixed',
-      stage: 'New',
+      stage: 'Attached',
     });
   }
 });
 import { proposeEdit, reviewEdit } from './v2/amendments.js';
 import { progress } from './v2/evaluation.js';
 import { matches } from './v2/workflow.js';
-it('holds internal capacity until return and escalates a monthly budget overrun', () => {
+it('holds internal capacity until return and ignores the removed spend cap', () => {
   const db = seed(),
     j = db.jobs[6],
     p = j.selected[0];
@@ -174,11 +180,8 @@ it('holds internal capacity until return and escalates a monthly budget overrun'
   transition(db, j.id, 'TA Manager', { ...proposal, selected: [p], talentIds: [] });
   expect(matches(db, { ...j, id: 'other' }).some((x) => x.id === p)).toBe(false);
   transition(db, j.id, 'CPO', { funded: 1, cost: 2000, status: 'Budgeted', envelope: 1750 });
-  expect(j.gate).toBe('CEO');
-  expect(j.exceptions).toContain('Monthly budget exceeded');
-  transition(db, j.id, 'CEO', { decision: 'return', reason: 'Revisit' });
-  transition(db, j.id, 'CPO', { decision: 'return', reason: 'Revisit' });
-  expect(matches(db, { ...j, id: 'other' }).some((x) => x.id === p)).toBe(true);
+  expect(j.gate).toBe('Approved');
+  expect(j.envelope).toBeNull();
 });
 it('retains the approved JD and rate until authorized and hides financial history from TA', () => {
   const { db, j } = setup();
@@ -238,11 +241,18 @@ it.each(['hiring_manager', 'ta_manager', 'recruiter', 'cpo', 'ceo', 'super_admin
         continue;
       }
       expect(dialog.textContent).not.toMatch(/NaN|undefined|Infinity/);
-      if (['ceo', 'cpo'].includes(role)) {
+      if(role==='cpo'){
+        fireEvent.click(within(dialog).getByRole('tab',{name:lang==='vi'?'Quyết định':'Decision'}));
+        expect(dialog.textContent).toContain(lang==='vi'?'Lương offer tối đa / tháng':'Maximum offer salary / month');
+      }else if(role==='ceo'){
         expect(dialog.textContent).toContain(
-          lang === 'vi' ? 'Tổng chi phí trong kỳ' : 'Cost over term',
+          lang === 'vi' ? 'Chi phí cả kỳ' : 'Cost over term',
         );
-      } else expect(dialog.textContent.replace(/[,.]/g, '')).not.toMatch(/9123|3432|2345|15555/);
+      } else
+        // The hiring manager reads the client rate back; cost and envelope stay hidden from all of them.
+        expect(dialog.textContent.replace(/[,.]/g, '')).not.toMatch(
+          role === 'hiring_manager' ? /3432|2345|15555/ : /9123|3432|2345|15555/,
+        );
     }
   },
 );
@@ -277,12 +287,12 @@ it('calculates internal costs and preserves only the approved budget when CEO cu
     status: 'Budgeted',
     funded: 3,
     monthly: 4000,
-    envelope: 7000,
     delayDays: 5,
+    escalate: true,
+    cpoNote: 'Pilot',
   });
   expect(scenario(j).total).toBe(6600);
   expect(financials(j, scenario(j))).toMatchObject({
-    balance: 400,
     savings: 900,
     alternative: 7500,
   });
@@ -291,7 +301,6 @@ it('calculates internal costs and preserves only the approved budget when CEO cu
   assertWrite(before, db, policyFor(before, 'ceo'));
   expect(scenario(j).total).toBe(1600);
   expect(j.budget).toBeNull();
-  expect(db.jobs.at(-1).envelope).toBeNull();
 });
 it('accepts optional price in VND per day, preserves overrides and uses the normalized price only in finance', async () => {
   const db = seed();
@@ -305,12 +314,12 @@ it('accepts optional price in VND per day, preserves overrides and uses the norm
     unit: 'Day',
   }))
     await userEvent.selectOptions(field(name), v);
-  await userEvent.clear(field('daysPerMonth'));
+  expect(field('daysPerMonth')).toBeNull();
   for (const [name, v] of Object.entries({
     title: 'UI lead',
     monthly: '5000000',
     fx: '25000',
-    daysPerMonth: '20',
+
     skills: 'Figma',
     level0: '3',
     years0: '2',
@@ -322,7 +331,7 @@ it('accepts optional price in VND per day, preserves overrides and uses the norm
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.at(-1)).toMatchObject({
     client: 'Test project',
-    monthly: 4000,
+    monthly: 4400,
     minimum: { Figma: 3 },
     years0: '2',
   });
@@ -357,17 +366,21 @@ it('walks one mixed request through five views and the recruiter inbox without m
   const review = (role) =>
     open(saved(), '/approvals?role=' + role + '&modal=job&id=' + id + '&lang=en');
   dialog = review('ta_manager');
-  await userEvent.selectOptions(field('owner'), 'Mai Tran');
+  await userEvent.click(document.querySelector('button[aria-label$="Mai Tran"]'));
   await enter({ low: '1700', high: '2100', reason: 'Timing' });
   await userEvent.click(field('reviewed'));
   await submit();
   expect(saved().jobs.at(-1).gate).toBe('CPO');
   dialog = review('cpo');
-  await enter({ cost: '2500', envelope: '6000', delayDays: '5' });
+  await userEvent.click(within(dialog).getByRole('tab',{name:'Decision'}));
+  await userEvent.click(field('escalate'));
+  // Per-person salaries are set inside the revenue, cost and profit table.
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Set per person' }));
+  await enter({ 'high-0':'2000','high-1':'2200', cpoNote:'Review allocation' });
   await submit();
   expect(saved().jobs.at(-1).gate).toBe('CEO');
   dialog = review('ceo');
-  expect(dialog.textContent).toContain('37.5%');
+  expect(dialog.textContent).toContain('37%');
   await submit();
   expect(saved().jobs.at(-1).sources).toEqual({ 1: 'c18', 2: 'open' });
   dialog = open(saved(), '/overview?role=sample-mai&modal=notifications&lang=en');

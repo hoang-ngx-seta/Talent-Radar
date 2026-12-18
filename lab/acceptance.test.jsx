@@ -33,6 +33,16 @@ function issue(db, id = 'c2', extra = {}) {
   offerDecision(db, id, 'Approved', {}, 'CPO');
   offerDecision(db, id, 'Sent', {}, 'Recruiter');
 }
+// Add-candidate flow: source and consent first, then the CV.
+async function startCandidate(source = 'New candidate') {
+  await userEvent.click(screen.getByLabelText(source));
+  if (source !== 'Internal')
+    await userEvent.click(
+      screen.getByLabelText('The candidate agreed to have their profile stored and processed'),
+    );
+  await userEvent.click(screen.getByRole('tab', { name: 'CV' }));
+}
+
 it('QA15/51: blocks direct send and self approval, keeps counters and requires new approval', () => {
   const db = seed();
   expect(() => offerDecision(db, 'c2', 'Sent', terms, 'Recruiter')).toThrow();
@@ -91,24 +101,30 @@ it('QA41: flags expiry on reload', () => {
 it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the linked external path', () => {
   const db = seed();
   const m = applyMove(db, 'j0', 'p0', 'Growth');
-  expect(() => reviewMove(db, m.id, 'CPO', 'approve')).toThrow();
+  expect(() => reviewMove(db, m.id, 'CPO', 'release')).toThrow();
   reviewMove(db, m.id, 'Hiring Manager', 'release');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
-  reviewMove(db, m.id, 'CPO', 'approve');
   expect(gap(db.jobs[0])).toBe(2);
   expect(db.people[0].assignments[0].job).toBe('j0');
   expect(db.candidates[0].stage).toBe('Rejected');
-  expect(db.candidates[6].stage).toBe('New');
+  expect(db.candidates[6].stage).toBe('Attached');
   expect(() => reviewMove(db, m.id, 'Member', 'withdraw')).toThrow();
+});
+it('QA20: migrates a legacy PMO review transfer to Approved', () => {
+  const db = seed(),
+    m = applyMove(db, 'j0', 'p0', 'Growth');
+  m.state = 'PMO review';
+  upgrade(db);
+  expect(m.state).toBe('Approved');
+  expect(db.moves.some((x) => x.state === 'PMO review')).toBe(false);
 });
 it('QA21: requires explicit override for simultaneous assignments', () => {
   const db = seed();
   book(db, 'p0', { project: 'Other', start: date(), pct: 50 });
   const m = applyMove(db, 'j0', 'p0', 'Growth');
   reviewMove(db, m.id, 'Hiring Manager', 'release');
-  reviewMove(db, m.id, 'Hiring Manager', 'receive');
-  expect(() => reviewMove(db, m.id, 'CPO', 'approve')).toThrow();
-  reviewMove(db, m.id, 'CPO', 'approve', 'Approved overtime', true);
+  expect(() => reviewMove(db, m.id, 'Hiring Manager', 'receive')).toThrow();
+  reviewMove(db, m.id, 'Hiring Manager', 'receive', 'Approved overtime', true);
   expect(m.override).toBe(true);
 });
 it('QA13/14/39/50: immutable panel reviews gate the offer', () => {
@@ -137,7 +153,7 @@ it('QA13/14/39/50: immutable panel reviews gate the offer', () => {
 it('QA33: cancellation halts active applications and upcoming meetings', () => {
   const db = seed();
   closeJob(db, 'j0', 'Cancelled', 'Lost project');
-  expect(db.candidates[0].status).toBe('cancelled');
+  expect(db.candidates[0].status).toBe('Cancelled');
   expect(() => advance(db, 'c6', 'Screening')).toThrow();
 });
 it('QA5/35: extracts reviewable labeled CV data', () => {
@@ -233,23 +249,6 @@ it('QA24: overdue demand has an actionable alert', () => {
   render(React.createElement(App));
   expect(screen.getByRole('button', { name: /Overdue.*Platform Engineer/ })).toBeTruthy();
 });
-it('QA31/32/49: previews shortages without writing and creates one linked request only on confirmation', async () => {
-  history.replaceState({}, '', '/demand?lang=en&role=hiring_manager');
-  render(React.createElement(App));
-  await userEvent.click(screen.getByText('Project shortfall'));
-  await userEvent.type(screen.getByLabelText('Demand reference'), 'PM-298');
-  await userEvent.type(screen.getByLabelText('Position title'), 'Engineer');
-  await userEvent.type(screen.getByLabelText('Required skills, separated by commas'), 'Java, SQL');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview requisition' }));
-  expect(localStorage.getItem('seta-workforce-sandbox-v2')).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Confirm and submit' }));
-  const rows = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs.filter(
-    (j) => j.reference === 'PM-298',
-  );
-  expect(rows).toHaveLength(1);
-  expect(rows[0].gate).toBe('TA Manager');
-  expect(rows[0].qty).toBe(1);
-});
 it('QA40: decline leaves other candidates and supports a revised offer', () => {
   const db = seed();
   issue(db);
@@ -269,7 +268,7 @@ it('QA42: withdrawing an internal bid prevents further approval', () => {
 it('QA6/7: rejecting an applicant closes active interview rooms and freezes the profile', () => {
   const db = seed();
   advance(db, 'c0', 'Rejected');
-  expect(db.candidates[0].status).toBe('cancelled');
+  expect(db.candidates[0].status).toBe('Cancelled');
   expect(() => advance(db, 'c0', 'Offer')).toThrow();
 });
 it('QA23: releasing a placement permits filling its seat again', () => {
@@ -281,6 +280,7 @@ it('QA23: releasing a placement permits filling its seat again', () => {
 it('QA5/35/36: review a local CV before saving and open it from the same candidate', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en');
   render(React.createElement(App));
+  await startCandidate();
   const f = new File(
     ['Name: Demo CV\nLevel: Senior\nEmail: demo@example.test\nSkills: Go, AWS'],
     'demo.txt',
@@ -291,15 +291,16 @@ it('QA5/35/36: review a local CV before saving and open it from the same candida
   await userEvent.upload(screen.getByLabelText('CV'), f);
   expect(await screen.findByDisplayValue('Demo CV')).toBeTruthy();
   expect(localStorage.getItem('seta-workforce-sandbox-v2')).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Source & consent' }));
-  await userEvent.selectOptions(screen.getByLabelText('Source'), 'LinkedIn');
-  await userEvent.click(screen.getByLabelText('I reviewed the extracted fields.'));
+  await userEvent.click(screen.getByRole('tab', { name: 'Attach JD' }));
+  await userEvent.click(screen.getByLabelText('Platform Engineer Aeris'));
   await userEvent.click(screen.getByRole('button', { name: 'Add to pipeline' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Information' }));
   expect(screen.getByRole('link', { name: 'CV (demo.txt)' })).toBeTruthy();
 });
 it('QA49: change a scorecard plan without altering already booked rounds', async () => {
   history.replaceState({}, '', '/positions?modal=job&id=j0&lang=en');
   render(React.createElement(App));
+  await userEvent.click(screen.getByRole('tab', { name: 'Manage' }));
   const input = screen.getByLabelText('Scoring criteria');
   await userEvent.clear(input);
   await userEvent.type(input, 'Go, Design');
@@ -313,7 +314,7 @@ it('QA27/48/54: retrospective and risk metrics use actual decisions', () => {
     j = db.jobs[0];
   closeJob(db, j.id, 'Cancelled', 'Budget');
   db.candidates[0].tags = ['Timing'];
-  db.candidates[0].status = 'completed';
+  db.candidates[0].status = 'Completed';
   db.candidates[0].result = 'pass';
   const r = metrics(db.candidates, db.jobs);
   expect(r.rounds).toContainEqual({ name: 'Technical', total: 1, pass: 1 });
@@ -322,11 +323,11 @@ it('QA27/48/54: retrospective and risk metrics use actual decisions', () => {
 it('QA9/37: creates a fresh application for a rejected candidate, preserving the old profile', async () => {
   history.replaceState({}, '', '/candidates?stage=Rejected&modal=candidate&id=c14&lang=en');
   render(React.createElement(App));
-  await userEvent.click(screen.getByText('Re-match to another role'));
+  await userEvent.click(screen.getByText('Find another role'));
   await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(db.candidates[14].stage).toBe('Rejected');
-  expect(db.candidates.at(-1)).toMatchObject({ stage: 'New', name: db.candidates[14].name });
+  expect(db.candidates.at(-1)).toMatchObject({ stage: 'Attached', name: db.candidates[14].name });
 });
 
 it('reads DOCX text locally without a connected service', async () => {
@@ -370,9 +371,9 @@ it('QA49: a fractional allocation leaves a partial vacancy until fully staffed',
 it('QA39: scoring one booked round enables the offer transition in the UI', async () => {
   history.replaceState({}, '', '/interviews?modal=interview&id=c0&appointment=c0&lang=en');
   render(React.createElement(App));
-  await userEvent.click(screen.getByText('Quang Le', { selector: 'summary' }));
+  // The interviewer's own scorecard is already open, with a labelled 1 to 5 scale.
   for (const key of ['AWS', 'Kubernetes', 'Go', 'Overall rating'])
-    await userEvent.type(screen.getByLabelText(key), '4');
+    await userEvent.selectOptions(screen.getByLabelText(key), '4');
   for (const field of screen.getAllByLabelText('Evidence'))
     await userEvent.type(field, 'Project review');
   await userEvent.selectOptions(screen.getByLabelText('Result'), 'pass');
@@ -385,26 +386,20 @@ it('QA39: scoring one booked round enables the offer transition in the UI', asyn
     'Offer',
   );
 });
-it('QA19/20: two endorsements and PMO approval update both views through role changes', async () => {
+it('QA19/20: release and receipt endorsements commit the transfer', async () => {
   const db = seed();
   applyMove(db, 'j0', 'p0', 'Growth');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
   history.replaceState({}, '', '/mobility?role=hiring_manager&lang=en');
   render(React.createElement(App));
   const click = (name) => userEvent.click(screen.getByRole('button', { name }));
-  await click('Endorse release');
-  await click('Endorse receipt');
-  await userEvent.selectOptions(screen.getByLabelText('Test role'), 'cpo');
-  await click('Internal mobility');
-  await click('Commit allocation');
+  await click('Approve release');
+  await click('Approve receipt');
   const state = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(state.moves[0].state).toBe('Approved');
   expect(state.jobs[0].filled).toBe(3);
-  expect(state.log.slice(0, 3).map((x) => x.role)).toEqual([
-    'CPO',
-    'Hiring Manager',
-    'Hiring Manager',
-  ]);
+  expect(state.log.slice(0, 2).map((x) => x.role)).toEqual(['Hiring Manager', 'Hiring Manager']);
+  expect(JSON.stringify(state)).not.toContain('PMO');
 });
 it('QA10/19: books an internal applicant, blocks self interview and hides panel scores from the applicant', async () => {
   const db = seed(),
@@ -429,7 +424,7 @@ it('QA10/19: books an internal applicant, blocks self interview and hides panel 
   expect(screen.getByLabelText('Room link')).toBeTruthy();
   expect(screen.queryByLabelText('Panel feedback')).toBeNull();
   reviewMove(data, m.id, 'Member', 'withdraw');
-  expect(data.moves[0].status).toBe('cancelled');
+  expect(data.moves[0].status).toBe('Cancelled');
 });
 it('Member proposals never change verified matching levels until a reviewer confirms', async () => {
   history.replaceState({}, '', '/skills?role=member&modal=worker&id=p0&lang=en');
@@ -465,7 +460,7 @@ it('QA49: removing either half of a shared seat reopens it and permits a replace
 });
 it('QA26: a booking which skips screening must not count as a screening', () => {
   const result = metrics(
-    [{ stage: 'Interview', history: [{ stage: 'New' }, { stage: 'Interview' }] }],
+    [{ stage: 'Interview', history: [{ stage: 'Attached' }, { stage: 'Interview' }] }],
     [],
   );
   expect(result.funnel.map((s) => s.entered)).toEqual([1, 0, 1, 0, 0]);
@@ -498,9 +493,9 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   history.replaceState({}, '', '/positions?role=recruiter&lang=en');
   render(React.createElement(App));
   const click = (name) => userEvent.click(screen.getByRole('button', { name }));
-  await click('New demand');
+  await click('New staffing request');
   await userEvent.selectOptions(screen.getByLabelText('Hiring type'), 'backfill');
-  await userEvent.selectOptions(screen.getByLabelText('Grade'), 'Senior');
+  await userEvent.selectOptions(screen.getByLabelText('Seniority'), 'Senior');
   for (const [k, v] of [
     ['Position title', 'UX researcher'],
     ['Required skills, separated by commas', 'Figma'],
@@ -538,19 +533,23 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   await click('Notifications');
   await click(/Review staffing request.*UX researcher/);
   await userEvent.click(screen.getByLabelText('I reviewed internal availability'));
-  await userEvent.selectOptions(screen.getByLabelText('Recruiter'), 'Linh Pham');
-  const reason = screen.getByLabelText('Proposal rationale');
+  await userEvent.click(screen.getByRole('button', { name: 'Choose Linh Pham' }));
+  const reason = screen.getByLabelText('Reason');
   if (reason) await userEvent.type(reason, 'Client requires bilingual support');
-  await userEvent.type(screen.getByLabelText('Minimum monthly salary (USD)'), '1800');
-  await userEvent.type(screen.getByLabelText('Maximum monthly salary (USD)'), '2200');
+  await userEvent.type(screen.getByLabelText('Proposed salary – min (USD)'), '1800');
+  await userEvent.type(screen.getByLabelText('Proposed salary – max (USD)'), '2200');
   await click('Send to CPO');
   await userEvent.selectOptions(screen.getByLabelText('Test role'), 'cpo');
   await click(/^Approvals \d/);
   await click(/UX researcher/);
-  expect(screen.getByLabelText('Funded seats').value).toBe('1');
-  await userEvent.selectOptions(screen.getByLabelText('Budget status'), 'Unbudgeted');
-  await userEvent.type(screen.getByLabelText('Monthly cost per person (USD)'), '2700');
-  await userEvent.type(screen.getByLabelText('CPO rationale'), 'Strategic project');
+  await userEvent.click(screen.getByRole('tab',{name:'Decision'}));
+  expect(screen.getByLabelText('Approved headcount').value).toBe('1');
+  await userEvent.selectOptions(screen.getByLabelText('Budget source'), 'Unbudgeted');
+  await userEvent.clear(screen.getByLabelText(/^Maximum offer salary/));
+  await userEvent.type(screen.getByLabelText(/^Maximum offer salary/), '2250');
+  expect(screen.getAllByText('$2,700')[0]).toBeTruthy();
+  await userEvent.type(screen.getByLabelText(/^Client rate/), '3000');
+  await userEvent.type(document.querySelector('[name=cpoNote]'), 'Strategic project');
   await click('Send to CEO');
   expect(read().gate).toBe('CEO');
 });
@@ -584,16 +583,20 @@ it('QA47: records title and grade on the effective date and retains movement his
   const m = applyMove(db, j.id, p.id, 'Growth');
   reviewMove(db, m.id, 'Hiring Manager', 'release');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
-  reviewMove(db, m.id, 'CPO', 'approve');
   expect(p.grade).toBe('L4');
   release(db, p.id, m.assignment);
   expect(p.movements[0]).toMatchObject({ fromGrade: 'L3', grade: 'L4', released: date() });
 });
 
-it('Dev CV: phone-only, linked location, source attribution and pending consent block scheduling', async () => {
+it('Dev CV: phone-only, linked location, source attribution and consent before the CV', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en&role=recruiter');
   render(React.createElement(App));
   const field = (k) => screen.getByLabelText(k);
+  expect(screen.getByRole('tab', { name: 'CV' }).disabled).toBe(true);
+  await userEvent.click(field('New candidate'));
+  expect(screen.getByRole('tab', { name: 'CV' }).disabled).toBe(true);
+  await userEvent.selectOptions(field('Source'), 'Facebook');
+  await startCandidate();
   await userEvent.upload(
     field('CV'),
     new File(
@@ -603,13 +606,13 @@ it('Dev CV: phone-only, linked location, source attribution and pending consent 
     ),
   );
   await screen.findByDisplayValue('Avery Demo');
+  expect(field('Email').className).toContain('aiUnsure');
   await userEvent.selectOptions(field('Province or city'), 'Đà Nẵng');
-  await userEvent.click(screen.getByRole('button', { name: 'Qualifications' }));
   await userEvent.type(field('Years of experience'), '6');
-  await userEvent.click(screen.getByRole('button', { name: 'Source & consent' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Additional details' }));
   await userEvent.type(field('Expected salary'), '3000 USD');
-  await userEvent.selectOptions(field('Source'), 'Facebook');
-  await userEvent.click(field('I reviewed the extracted fields.'));
+  await userEvent.click(screen.getByRole('tab', { name: 'Attach JD' }));
+  await userEvent.click(field('Platform Engineer Aeris'));
   await userEvent.click(screen.getByRole('button', { name: 'Add to pipeline' }));
   expect(screen.queryByRole('alert')).toBeNull();
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')),
@@ -619,13 +622,12 @@ it('Dev CV: phone-only, linked location, source attribution and pending consent 
     languages: 'English',
     owner: 'Linh Pham',
     source: 'Facebook',
-    consent: 'Pending',
+    origin: 'New candidate',
+    consent: 'Granted',
     expected: '3000 USD',
+    stage: 'Attached',
   });
-  expect(scoped(db, 'Hiring Manager').candidates.some((x) => x.id === c.id)).toBe(false);
-  expect(screen.queryByRole('button', { name: 'Schedule interview' })).toBeNull();
-  await userEvent.click(screen.getByRole('button', { name: 'Record sample consent' }));
-  expect(screen.getByRole('button', { name: 'Schedule interview' })).toBeTruthy();
+  expect(c.fit).toMatchObject({ job: 'j0', low: true });
 });
 it('Dev JD: import into a reviewable request, keep AM, priority, benefits and location', async () => {
   history.replaceState({}, '', '/demand?modal=create&lang=en');
@@ -658,6 +660,7 @@ it('Dev JD: import into a reviewable request, keep AM, priority, benefits and lo
 it('Dev plan: create Vietnamese before English, check dates and control internal visibility', async () => {
   history.replaceState({}, '', '/positions?modal=job&id=j0&lang=en');
   render(React.createElement(App));
+  await userEvent.click(screen.getByRole('tab', { name: 'Manage' }));
   await userEvent.click(screen.getByText('Recruitment plan'));
   for (const [k, v] of [
     ['Department', 'IT'],
@@ -670,7 +673,7 @@ it('Dev plan: create Vietnamese before English, check dates and control internal
   ])
     await userEvent.type(screen.getAllByLabelText(k)[0], v);
   await userEvent.selectOptions(screen.getByLabelText('Visibility'), 'INTERNAL');
-  await userEvent.selectOptions(screen.getByLabelText('Seniority'), 'Senior');
+  await userEvent.selectOptions(screen.getAllByLabelText('Seniority')[0], 'Senior');
   await userEvent.click(screen.getByRole('button', { name: 'Save plan' }));
   expect(
     JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs[0].plans.vi.visibility,
@@ -717,6 +720,7 @@ it('Dev setup: admin creates sample recruiter and source reused on the CV form',
   await userEvent.type(screen.getByLabelText('Full name'), 'Test HR');
   await userEvent.click(screen.getByLabelText('Recruiter'));
   await click('Save user');
+  await userEvent.click(screen.getByRole('tab', { name: 'Catalogues' }));
   await userEvent.click(screen.getByText('Add catalog value'));
   await userEvent.type(screen.getByLabelText('Value name'), 'Career Day');
   await click('Save value');
@@ -729,7 +733,6 @@ it('Dev setup: admin creates sample recruiter and source reused on the CV form',
   expect(
     Array.from(screen.getByLabelText('Sourced by').options).some((o) => o.value === 'Test HR'),
   ).toBe(true);
-  expect(screen.getByLabelText('Assigned recruiter').options).toHaveLength(1);
 });
 it('Dev interview: reserved rooms block unrelated interviews with a different panel', async () => {
   const db = seed(),
@@ -768,6 +771,7 @@ it('Dev CV: distinguish finder KPI from the handling recruiter', () => {
 it('Dev CV: replacing a file clears extracted contacts from the previous applicant', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en');
   render(React.createElement(App));
+  await startCandidate();
   const upload = (name, txt) =>
     userEvent.upload(screen.getByLabelText('CV'), new File([txt], name, { type: 'text/plain' }));
   await upload('a.txt', 'Name: First person\nEmail: first@example.test\nPhone: 0123456789');

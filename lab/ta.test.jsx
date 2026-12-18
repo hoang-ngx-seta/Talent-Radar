@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest';
 import { seed, date, upgrade } from './v2/model.js';
-import { timing, deadline, saveTA, transfers } from './v2/ta.js';
+import { timing, deadline, saveTA, transfers, staffing } from './v2/ta.js';
+import { roster } from './v2/recruiting.js';
 import { transition } from './v2/workflow.js';
 import { policyFor, assertWrite } from './v2/access.js';
 import { band } from './v2/decision.js';
@@ -56,7 +57,9 @@ it('counts working hours through lunch, weekend and reassignment', () => {
       { time: start + 50000, assignment: true },
     ],
   };
-  expect(timing(j, { taAccept: 2 }, start + 4 * 3600000)).toMatchObject({
+  // A returned request is not accepted again, so only the submit deadline applies.
+  expect(timing(j, { taAccept: 2 }, start + 4 * 3600000).late).toBe(false);
+  expect(timing(j, { taAccept: 2, taSubmit: 2 }, start + 4 * 3600000)).toMatchObject({
     returned: true,
     late: true,
   });
@@ -80,7 +83,7 @@ it('enforces source manager confirmation and preserves individual pay through ap
   expect(next.releases).toEqual([]);
   expect(policyFor(next, 'hiring_manager').data.jobs.at(-1).poolPay).toBeUndefined();
   expect(policyFor(next, 'cpo').data.jobs.at(-1).poolPay).toEqual({ c18: 2100 });
-  expect(next.candidates.find((c) => c.id === 'c18').stage).toBe('Pool');
+  expect(next.candidates.find((c) => c.id === 'c18').pool).toBe(true);
 });
 it('invalidates confirmation on changes and blocks refused releases', () => {
   const { db, j, v } = fixture();
@@ -121,9 +124,34 @@ it('rejects invalid individual pay and dates, allows unknown selling rates', () 
 });
 it.each([
   [2600, 'Meets target'],
-  [2601, 'Review needed'],
-  [3000, 'Review needed'],
-  [3001, 'Below target'],
+  [2800, 'Meets target'],
+  [2801, 'Below target'],
+  [3000, 'Below target'],
 ])('checks TA salary boundary %i', (high, expected) =>
   expect(band({ monthly: 4000, qty: 1 }, high, { overhead: 0 })).toBe(expected),
 );
+it('skips public holidays when counting working hours', () => {
+  // Thursday 08:00 in Vietnam, 8 working hours fill that day; 16 hours end Friday 17:00.
+  const start = Date.parse('2027-01-07T08:00:00+07:00');
+  expect(deadline(start, 16)).toBe(Date.parse('2027-01-08T17:00:00+07:00'));
+  expect(deadline(start, 16, ['2027-01-08'])).toBe(Date.parse('2027-01-11T17:00:00+07:00'));
+});
+it('TC5 counts on-time hires per person, so a three-person position filled twice in time reads 2 of 3', () => {
+  const db = seed();
+  const name = roster(db, { skills: ['Go'] })[0];
+  db.jobs.push({ id: 'big', title: 'Go', skills: ['Go'], owner: name, qty: 3, filled: 3, due: date(-10), gate: 'Approved' });
+  for (const [i, start] of [date(-20), date(-10), date(-2)].entries())
+    db.candidates.push({ id: 'h' + i, name: 'H' + i, job: 'big', stage: 'Hired', applied: date(-40), since: date(-30), onboarding: { start } });
+  const before = staffing(seed(), { skills: ['Go'] }).find((x) => x.name === name);
+  const row = staffing(db, { skills: ['Go'] }).find((x) => x.name === name);
+  expect(row.total - before.total).toBe(3);
+  expect(row.onTime - before.onTime).toBe(2);
+  expect(row.fit).toBeGreaterThanOrEqual(0);
+  expect(row.fit).toBeLessThanOrEqual(100);
+});
+it('TC6 the TA draft keeps the expected end date', () => {
+  const { db, j } = fixture();
+  saveTA(db, j.id, { selected: [], talentIds: [], owner: '', targetDate: date(10), targetEnd: date(200) }, 'ta_manager');
+  expect(j.taDraft.targetEnd).toBe(date(200));
+  expect(j.taDraft.targetDate).toBe(date(10));
+});

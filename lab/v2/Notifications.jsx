@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { stageKey } from './model.js';
 import {
   BellRing,
   CalendarClock,
@@ -69,7 +70,7 @@ function describe(n, d, l, t) {
   } else if (n.label === 'Stage overdue' && c?.since) {
     const elapsed = days(c.since);
     order = Date.parse(c.since);
-    caption = t(elapsed + ' ngày ở bước ' + l.tr(c.stage), elapsed + ' days in ' + l.tr(c.stage));
+    caption = t(elapsed + ' ngày ở bước ' + l.tr(stageKey(c)), elapsed + ' days in ' + l.tr(stageKey(c)));
   } else if (n.label === 'Screening follow-up due' && c?.screen?.follow) {
     order = Date.parse(c.screen.follow);
     caption = t('Hẹn liên hệ ', 'Follow up ') + l.fmt(c.screen.follow);
@@ -284,12 +285,11 @@ export function Notifications({ d, list, state, save, mark }) {
                       <span className="bellCopy">
                         <strong>{n.name || tr(n.label)}</strong>
                         {n.name && <span>{tr(n.label)}</span>}
-                        {(n.context || n.caption) && (
+                        {n.caption && (
                           <small>
-                            <span>{n.context}</span>
-                            {n.caption && <time>{n.caption}</time>}
+                            <time>{n.caption}</time>
                           </small>
-                        )}
+                          )}
                       </span>
                     </button>
                     <button

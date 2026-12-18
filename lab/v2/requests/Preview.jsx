@@ -1,5 +1,6 @@
 import { Editor } from './Editor.jsx';
 import { managers } from './IntakePanel.jsx';
+import { Logo } from '../Logo.jsx';
 
 import originalCSS from '../style.css?inline';
 import recruitingCSS from '../recruiting.css?inline';
@@ -25,7 +26,6 @@ const finance = {
   monthly: 4000,
   approvedLow: 1800,
   budget: 2350,
-  envelope: 8500,
   cpoNote: 'Ưu tiên điều chuyển 1 người, tuyển thêm 2 để kịp bàn giao.',
 };
 export function sample(role) {
@@ -42,6 +42,7 @@ export function sample(role) {
   ];
   Object.assign(j, {
     gate: gates[Math.min(2, roles.indexOf(role))],
+    ...(['hm', 'tam'].includes(role) ? { owner: null, low: null, high: null } : {}),
     project: j.client,
     city: 'Hà Nội',
     grade: 'Senior',
@@ -49,7 +50,7 @@ export function sample(role) {
     description: 'Phát triển API thanh toán, kiểm thử tích hợp và tối ưu hiệu năng dịch vụ.',
     kind: 'new',
   });
-  if (role === 'ceo') transition(db, j.id, 'CPO', finance);
+  if (role === 'ceo') transition(db, j.id, 'CPO', { ...finance, escalate: true });
   return db;
 }
 export function Old({ db, lang }) {
@@ -139,7 +140,7 @@ function inputs(j) {
     inputRate: j.inputRate ?? j.hmRate ?? '',
     currency: j.currency || 'USD',
     unit: j.unit || 'Month',
-    daysPerMonth: j.daysPerMonth || 22,
+    daysPerMonth: 22,
     am: j.am ?? managers[j.client] ?? '',
     priority: j.priority || 'Medium',
     hmTalent: j.hmTalent || [],
@@ -149,9 +150,9 @@ function inputs(j) {
     reason: j.benchReason || '',
     selected: j.selected || [],
     talentIds: j.talentIds || [],
-    owner: j.owner || 'Linh Pham',
-    low: j.low || 1800,
-    high: j.high || 2350,
+    owner: j.owner || '',
+    low: j.low ?? '',
+    high: j.high ?? '',
     ...(j.gate === 'CPO'
       ? {
           ...finance,
@@ -165,7 +166,6 @@ function inputs(j) {
           ...(j.funded
             ? {
                 status: j.status,
-                envelope: j.envelope,
                 internalCost: j.internalCost || j.cost || 2400,
               }
             : {}),
@@ -221,7 +221,7 @@ export function Preview() {
     <div className="app">
       <header>
         <strong>
-          <span className="humora-wordmark"><span>HUMORA</span></span>
+          <Logo />
           <span className="requestTitle">{t('Yêu cầu tuyển dụng', 'Staffing request')}</span>
         </strong>
         <nav>

@@ -1,9 +1,11 @@
+import { recordPay, rescoreJob } from './candidateFlow.js';
+import { price, limits } from './approvalFinance.js';
 import { transfers } from './ta.js';
 import { roster } from './recruiting.js';
 import { ranked, different, historyEntry } from './evaluation.js';
 import { initSeats } from './seats.js';
 import { proposal, reasons, scenario, validPool, band } from './decision.js';
-import { allocate, eligible } from './model.js';
+import { allocate, date, eligible } from './model.js';
 export const demandTypes = ['Confirmed', 'Pipeline', 'Strategic', 'Internal', 'Backfill'];
 export const finance = (role) => ['CPO', 'CEO'].includes(role);
 export const policy = (db) => ({
@@ -11,6 +13,9 @@ export const policy = (db) => ({
   unbudgeted: true,
   over: true,
   margin: null,
+  fx: null,
+  days: 22,
+  holidays: [],
   ...db.rules,
 });
 export const matches = (db, j) =>
@@ -38,6 +43,8 @@ export function transition(db, id, role, v) {
     update.reason = v.reason.trim();
     update.gate = v.decision === 'decline' ? 'Declined' : role === 'CEO' ? 'CPO' : 'TA Manager';
   } else if (role === 'TA Manager') {
+    // TAM answers the option an approver asked for by submitting again.
+    update.askedOption = null;
     const selected = [...new Set(v.selected || [])];
     if (
       !v.reviewed ||
@@ -61,22 +68,31 @@ export function transition(db, id, role, v) {
       Object.values(poolPay).some((n) => !Number.isFinite(n) || n <= 0 || n > +v.high || n < +v.low)
     )
       throw Error('Check the salary range.');
-    if (external && v.targetDate && v.targetDate > j.due) throw Error('Check the target date.');
+    if (
+      external &&
+      v.targetDate &&
+      (v.targetDate > j.due || (v.targetDate < date() && v.targetDate !== j.due))
+    )
+      throw Error('Check the target date.');
     update.poolPay = poolPay;
     update.targetDate = external ? v.targetDate || j.due : null;
+    update.targetEnd = v.targetEnd || j.endDate || null;
     update.scout = external ? v.scout?.trim() || '' : '';
     if (different(j, selected, talentIds) && !v.reason?.trim()) throw Error('Reason required');
     if (v.support) throw Error('Choose another recruiter.');
     if (talentIds.length + selected.length > j.qty) throw Error('Outside funded headcount.');
-    if (external && !roster(db, j).includes(v.owner)) throw Error('Choose a recruiter.');
+    if (!roster(db, j).includes(v.owner)) throw Error('Choose a recruiter.');
     if (external && band(j, v.high, db.rules) === 'Below target' && !v.reason?.trim())
       throw Error('Reason required');
-    if (external && !(+v.low > 0 && +v.high >= +v.low && Number.isFinite(+v.high)))
+    if (!(+v.low >= 1 && +v.high >= +v.low && Number.isFinite(+v.high)))
       throw Error('Check the salary range.');
     Object.assign(update, {
       gate: 'CPO',
+      costRows: undefined,
+      targetGM: undefined,
+      overhead: undefined,
       talentIds,
-      owner: external ? v.owner : null,
+      owner: v.owner,
 
       internalCost: null,
       envelope: null,
@@ -90,8 +106,8 @@ export function transition(db, id, role, v) {
       checked: pool.map((p) => p.id),
       selected,
       benchReason: v.reason?.trim(),
-      low: external ? +v.low : null,
-      high: external ? +v.high : null,
+      low: +v.low,
+      high: +v.high,
       reason: null,
       exceptions: [],
     });
@@ -108,8 +124,25 @@ export function transition(db, id, role, v) {
         +v.funded > j.qty
       )
         throw Error('Outside funded headcount.');
+      if (v.costRows) {
+        v = { ...v, ...price(db, j, v) };
+        if (
+          !v.costRows.every(
+            (row, i) =>
+              Number.isFinite(row.cost) &&
+              row.cost > 0 &&
+              (i < j.selected.length ||
+                (Number.isFinite(row.high) &&
+                  row.high >= Number(v.approvedLow) &&
+                  row.cost >= row.high)),
+          )
+        )
+          throw Error('Check the budget.');
+      }
       Object.assign(update, proposal(j, v), { reason: null, fallback: !!v.fallback });
       const f = scenario(update);
+      if (!(update.monthly > 0) || (f.outside && !(update.budget > 0)))
+        throw Error('Enter the client rate and salary before approving.');
       if (
         !['Budgeted', 'Unbudgeted'].includes(v.status) ||
         (f.outside &&
@@ -127,12 +160,14 @@ export function transition(db, id, role, v) {
       )
         throw Error('Check the budget.');
       if (
-        [update.internalCost, update.envelope, update.delayDays].some(
+        [update.internalCost, update.delayDays].some(
           (x) => x != null && (!Number.isFinite(x) || x < 0),
         )
       )
         throw Error('Check the budget.');
-      if ((f.margin === null || f.margin < 35 || v.escalate) && !update.cpoNote)
+      const term = limits(db, update, f);
+      const margin = (v.costRows ? term.margin : null) ?? f.margin;
+      if ((margin == null || margin + 1e-9 < term.targetGM || v.escalate) && !update.cpoNote)
         throw Error('Reason required');
       update.exceptions = exceptions(db, update);
     } else if (v.funded !== undefined) {
@@ -159,10 +194,13 @@ export function transition(db, id, role, v) {
     ['CPO', 'CEO'].includes(update.gate) && update.selected?.length
       ? Date.now() + 3600000 * (db.rules?.sla || 48)
       : null;
+  if (role === 'TA Manager' && update.gate === 'CPO')
+    recordPay(db, update, { ...update, gate: 'TA Manager' }, update.high, 'range', v.actor);
   update.history = [...(j.history || []), historyEntry(j, update, role, v.actor, update.reason)];
   if (update.gate === 'Approved') {
     update.approvedAt = Date.now();
     const remaining = update.qty - update.funded;
+    if (update.costRows) update.costRows = update.costRows.slice(0, update.funded);
     if (!scenario(update).outside) {
       update.cost = update.internalCost || update.cost;
       update.budget = null;
@@ -222,9 +260,14 @@ export function transition(db, id, role, v) {
         ...update,
         id: crypto.randomUUID(),
         parent: j.id,
+        // What was already approved, so the remainder explains itself.
+        partial: { approved: update.funded, asked: update.qty, at: Date.now() },
         approvedAt: null,
         holdUntil: null,
         sources: null,
+        costRows: undefined,
+        targetGM: undefined,
+        overhead: undefined,
         taken: [],
         closedSeats: [],
         sourceChanges: [],
@@ -257,5 +300,46 @@ export function transition(db, id, role, v) {
         ],
       });
   } else Object.assign(j, update);
+  // Approval can change the final JD; refresh the AI scores of attached CVs.
+  if (j.gate === 'Approved') rescoreJob(db, j.id);
   return j.gate;
 }
+
+// Names the result of a review step from where the request went.
+export function outcome(before, after) {
+  const order = ['Hiring Manager', 'TA Manager', 'CPO', 'CEO'];
+  if (!after) return 'Review saved';
+  if (after.gate === 'Approved')
+    return after.funded < after.qty || after.remainderOf ? 'Request partly approved' : 'Request approved';
+  if (after.gate === 'Declined') return 'Request declined';
+  const from = order.indexOf(before.gate),
+    to = order.indexOf(after.gate);
+  if (to < 0 || from < 0 || to === from) return 'Review saved';
+  return (to < from ? 'Returned to ' : 'Sent to ') + after.gate;
+}
+
+// One set of position statuses for every screen. A status says what is being waited for,
+// never just the name of a role.
+// Who sent the request back to TAM, if the last step was a return from an approver.
+export const returnedBy = (j) => {
+  const last = j.history?.findLast((e) => !e.assignment);
+  return j.gate === 'TA Manager' && ['CPO', 'CEO'].includes(last?.role) ? last.role : null;
+};
+// A returned request was already accepted once; TAM revises it without accepting again.
+export const accepted = (j) => !!j.taAccepted || !!returnedBy(j);
+export const gateLabel = (j) =>
+  ({
+    'Hiring Manager':
+      j.submittedBy && !j.hmConfirmed
+        ? 'Awaiting HM confirmation'
+        : j.history?.length
+          ? 'Returned to HM'
+          : 'Draft with HM',
+    'TA Manager': returnedBy(j)
+      ? 'Returned by ' + returnedBy(j)
+      : j.taAccepted
+        ? 'TAM preparing proposal'
+        : 'TA review',
+    CPO: 'Awaiting CPO approval',
+    CEO: 'Awaiting CEO approval',
+  })[j.gate] || j.gate;

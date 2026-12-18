@@ -1,10 +1,14 @@
-import { Alignment, usd } from './Approval.jsx';
+import { returnedBy } from '../workflow.js';
+import { FinanceReview } from './FinanceReview.jsx';
+import { price } from '../approvalFinance.js';
+import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
+import { flushSync } from 'react-dom';
 import { DraftButton } from '../TA.jsx';
 import React from 'react';
 import { ArrowRight, Check, ChevronRight, CornerUpLeft } from 'lucide-react';
 import { IntakePanel, submitHM } from './IntakePanel.jsx';
 import { Economics, Decision, Candidates } from './Tables.jsx';
-import { Dossier, Sourcing } from './ReviewPanel.jsx';
+import { Dossier, Sourcing, RecruiterProposal } from './ReviewPanel.jsx';
 import { delegates } from '../access.js';
 import { scenario, proposal, reasons, talent } from '../decision.js';
 import { matches, transition } from '../workflow.js';
@@ -12,19 +16,19 @@ import { date } from '../model.js';
 import { saveIntake } from './submission.js';
 const roles = ['hm', 'tam', 'cpo', 'ceo'];
 const labels = {
-  funded: 'Funded seats',
+  funded: 'Approved headcount',
   title: 'Position title',
   city: 'Work location',
   client: 'Project',
   skills: 'Required skills, separated by commas',
-  inputRate: 'Monthly selling rate (USD, optional)',
+  inputRate: 'Client rate (USD/month, optional)',
   hmReason: 'Proposal rationale',
   reason: 'Proposal rationale',
-  low: 'Minimum monthly salary (USD)',
-  high: 'Maximum monthly salary (USD)',
-  cost: 'Monthly cost per person (USD)',
-  status: 'Budget status',
-  cpoNote: 'CPO rationale',
+  low: 'Proposed salary – min (USD)',
+  high: 'Proposed salary – max (USD)',
+  cost: 'Monthly cost per head (USD)',
+  status: 'Budget source',
+  cpoNote: 'CPO reason',
 };
 export function Editor({
   app,
@@ -51,15 +55,31 @@ export function Editor({
     hm = i === 0,
     ta = i === 1,
     cpo = i === 2;
+  const finance = app && (cpo || i === 3);
+  const [page, changePage] = React.useState('finance');
+  const [pane, setPane] = React.useState('request');
+  const section = app?.financeSection || page;
+  const select = app?.selectFinance || changePage;
   const patch = (o) => {
     set((prev) => ({ ...prev, ...o }));
     warn('');
   };
   const onlyInternal = cpo && j.selected?.length > 0 && +v.funded === j.selected.length;
+  const priced = finance && cpo ? price(db, j, v) : {};
   const values = cpo
     ? {
         ...v,
         cost: onlyInternal ? v.internalCost || v.cost : v.cost,
+        ...priced,
+        // TAM's lower bound stands unless the CPO approves less than it.
+        ...(finance
+          ? {
+              approvedLow: Math.min(
+                Number(v.approvedLow || j.low) || 1,
+                ...(priced.costRows || []).map((row) => row.high).filter((n) => n > 0),
+              ),
+            }
+          : {}),
         fallback: v.funded > (j.selected?.length || 0) && !!j.talentIds?.length && !!v.fallback,
       }
     : v;
@@ -68,9 +88,14 @@ export function Editor({
     : i === 3
       ? { ...j, funded: Number(v.funded) }
       : j;
+  const pool = app ? app.talentMatches(j) : talent(db, j),
+    staff = matches(db, j);
   const f = scenario(draft),
     flags = cpo || i === 3 ? reasons(db, draft) : [],
     outside = f.outside;
+  // A missing cost has to be filled in first; it is not a reason to involve the CEO.
+  const needsCEO = flags.some((x) => x !== 'Incomplete term data');
+  const unpriced = cpo && (!(draft.monthly > 0) || (outside > 0 && !(draft.budget > 0)));
   const reviewers = hm
     ? []
     : delegates(db, j).filter(
@@ -127,7 +152,36 @@ export function Editor({
       </label>
     );
   };
+  // An approver who picks another staffing option does not approve: the request goes back.
+  const base = finance ? proposedKind(j, f.count) : null;
+  const other =
+    finance &&
+    v.option &&
+    v.option !== base &&
+    sourcingOptions({
+      db,
+      j,
+      count: f.count,
+      staff,
+      f,
+      overhead: Number(draft.overhead ?? db.rules?.overhead ?? 20),
+      salary: Number(draft.budget || j.high) || 0,
+      rate: Number(draft.monthly) || 0,
+    }).some((o) => o.kind === v.option && !o.blocked);
+  const sendBack = () => {
+    act('return');
+    write(
+      t(
+        `Chọn phương án ${optionName(v.option, t)}, ${f.count} người. Chọn lại người theo phương án này.`,
+        `Chosen option: ${optionName(v.option, t)}, ${f.count} people. Pick the people again for this option.`,
+      ),
+    );
+  };
+  const backLabel = cpo
+    ? t('Trả về TAM chọn lại người', 'Return to TAM to pick people')
+    : t('Trả về CPO', 'Return to CPO');
   const common = {
+    unpriced,
     db,
     j,
     v,
@@ -136,6 +190,7 @@ export function Editor({
     f,
     draft,
     flags,
+    needsCEO,
     ta,
     cpo,
     field,
@@ -152,20 +207,22 @@ export function Editor({
     ? t('Gửi TAM', 'Send to TAM')
     : ta
       ? t('Trình CPO', 'Submit to CPO')
-      : cpo && flags.length
+      : cpo && (finance ? needsCEO : flags.length)
         ? t('Trình CEO', 'Submit to CEO')
         : t('Phê duyệt', 'Approve');
-  const pool = app ? app.talentMatches(j) : talent(db, j),
-    staff = matches(db, j);
 
   function submit(e) {
     e.preventDefault();
+    if (finance && !action && section !== 'finance') {
+      flushSync(() => select('finance'));
+      e.currentTarget.reportValidity();
+      return;
+    }
     try {
       const fullApproval =
         app &&
         i === 3 &&
-        +v.funded === j.funded &&
-        !j.rejectedPlans?.[j.funded] &&
+        !j.rejectedPlans?.[+v.funded] &&
         e.nativeEvent.submitter?.name === 'approveFull';
       if (i === 3 && !action && !fullApproval) return;
       save((next, x) => {
@@ -180,7 +237,7 @@ export function Editor({
           );
         const actor = app?.access.user?.name || app?.role || j.delegate?.name || j.gate;
         if (!action && ta && !v.reviewed)
-          throw Error(t('Cần rà soát nguồn lực nội bộ.', 'Review internal availability first.'));
+          throw Error(t('Cần kiểm tra nhân sự nội bộ trước.', 'Review internal availability first.'));
         if (action === 'approvePlan' || action === 'rejectPlan') {
           const n = Number(v.funded),
             min = Math.max(1, j.selected.length);
@@ -234,13 +291,21 @@ export function Editor({
         } else if (hm) {
           if (app) saveIntake(next, x, v, t, app, creating);
           else submitHM(next, x, v, t);
-        } else
+        } else {
+          if (action === 'return' && other)
+            x.askedOption = { kind: v.option, count: f.count, by: cpo ? 'CPO' : 'CEO' };
+          else if (finance && !action) delete x.askedOption;
           transition(
             next,
             j.id,
             j.gate,
-            action ? { decision: action, reason: note, actor } : { ...values, actor },
+            action
+              ? { decision: action, reason: note, actor }
+              : i === 3
+                ? { funded: Number(v.funded), actor }
+                : { ...values, actor },
           );
+        }
         if ((cpo && !action) || x.gate === 'Approved') delete x.rejectedPlans;
         if (x.gate === 'Approved') {
           const remainder = next.jobs.find(
@@ -256,6 +321,64 @@ export function Editor({
   return (
     <form
       onInvalidCapture={(e) => {
+        if (finance && !action) {
+          // Say what is wrong in our own words, at the field, not in a browser bubble.
+          e.preventDefault();
+          const el = e.target;
+          el.setAttribute('aria-invalid', 'true');
+          el.addEventListener('input', () => el.removeAttribute('aria-invalid'), { once: true });
+          if (el === e.currentTarget.querySelector(':invalid')) {
+            const name = el.getAttribute('aria-label') || el.labels?.[0]?.textContent || '';
+            const s = el.validity;
+            warn(
+              s.valueMissing
+                ? t(`Chưa nhập ${name}.`, `${name} is missing.`)
+                : s.rangeOverflow
+                  ? t(`${name} không được lớn hơn ${el.max}.`, `${name} cannot be more than ${el.max}.`)
+                  : s.rangeUnderflow
+                    ? t(`${name} không được nhỏ hơn ${el.min}.`, `${name} cannot be less than ${el.min}.`)
+                    : t(`Kiểm tra lại ${name}.`, `Check ${name}.`),
+            );
+            el.focus();
+            el.scrollIntoView?.({ block: 'center' });
+          }
+        }
+        if (ta && !action) {
+          const first = e.currentTarget.querySelector(
+            'input:invalid,select:invalid,textarea:invalid',
+          );
+          if (first === e.target) {
+            const issue = {
+              owner: 'Choose a recruiter.',
+              low: 'Check the salary range.',
+              high: 'Check the salary range.',
+              targetDate: 'Check the target date.',
+              reason: 'Reason required',
+            }[first.name];
+            warn(
+              first.name === 'reviewed'
+                ? t('Cần kiểm tra nhân sự nội bộ trước.', 'Review internal availability first.')
+                : l.tr(issue || first.validationMessage),
+            );
+            // Open the tab that holds the field, then put the cursor in it.
+            const home = first.closest('.reviewProposal, .reviewReason')
+              ? 'proposal'
+              : first.closest('.sourcing')
+                ? 'people'
+                : null;
+            if (home && app) flushSync(() => setPane(home));
+            first.setAttribute('aria-invalid', 'true');
+            first.addEventListener(
+              first.tagName === 'SELECT' ? 'change' : 'input',
+              () => first.removeAttribute('aria-invalid'),
+              { once: true },
+            );
+            first.focus?.();
+            first.scrollIntoView?.({ block: 'center' });
+          }
+          // Our own message replaces the browser bubble.
+          e.preventDefault();
+        }
         let el = e.target.closest('details');
         while (el) {
           el.open = true;
@@ -265,263 +388,197 @@ export function Editor({
       onSubmit={submit}
       noValidate={!!action}
     >
-      {app && !hm && (
-        <div className="reviewShortcuts">
-          {[
-            ['.reviewTitle', t('Yêu cầu', 'Request')],
-            ...(ta
-              ? [
-                  ['.sourcing .widePanel', t('Nhân sự', 'People')],
-                  ['.reviewProposal', t('Đề xuất', 'Proposal')],
-                ]
-              : cpo
-                ? [
-                    ['.alignment', t('Đối chiếu', 'Comparison')],
-                    ['.reviewBudget', t('Đến ngân sách', 'Go to budget')],
-                    ['.economics', t('Tài chính', 'Financials')],
-                  ]
-                : [
-                    ['.reviewPlans', t('Phương án duyệt', 'Approval options')],
-                    ['.economics', t('Tài chính', 'Financials')],
-                  ]),
-          ].map(([selector, label]) => (
-            <button
-              type="button"
-              key={selector}
-              onClick={(e) => {
-                const form = e.currentTarget.form;
-                const panel = form.querySelector(selector);
-                if (!panel) return;
-                if (selector === '.reviewBudget') {
-                  const name = !f.total
-                    ? onlyInternal
-                      ? 'internalCost'
-                      : 'cost'
-                    : !f.revenue && app.access.field('rate') === 2
-                      ? 'monthly'
-                      : 'funded';
-                  form.elements.namedItem(name)?.focus({ preventScroll: true });
-                } else {
-                  const heading = panel.querySelector('h1,h2') || panel;
-                  heading.tabIndex = -1;
-                  heading.focus({ preventScroll: true });
-                }
-                panel.scrollIntoView?.({ block: 'start' });
-              }}
-            >
-              {label}
-            </button>
-          ))}
-          {app.discardEdit && (
-            <button type="button" className="discardReview" onClick={app.discardEdit}>
-              {t('Bỏ thay đổi', 'Discard edits')}
-            </button>
-          )}
-        </div>
-      )}
-      <article>
-        {app && !hm ? (
-          <div className="reviewTitle">
-            <h1>{j.title}</h1>
-            <p>
+      {finance ? (
+        <FinanceReview common={{ ...common, staff, pool }} section={section} select={select} />
+      ) : (
+        <>
+          {app && ta && (
+            <div className="reviewShortcuts jobTabs" role="tablist">
               {[
-                j.client,
-                j.qty + ' ' + t('người', j.qty === 1 ? 'hire' : 'hires'),
-                j.grade,
-                l.fullDate(j.due),
-              ]
-                .filter(Boolean)
-                .join(' / ')}
-            </p>
-            {!ta && (
-              <div className="reviewNumbers">
-                {f.total != null && (
-                  <span>
-                    {t('Chi phí tháng', 'Monthly cost')} <b>{usd(f.total)}</b>
-                  </span>
-                )}
-                {f.margin != null ? (
-                  <>
-                    <span>
-                      {t('Lãi gộp tháng', 'Monthly gross profit')} <b>{usd(f.profit)}</b>
-                    </span>
-                    <span>
-                      {t('Biên tháng', 'Monthly margin')}{' '}
-                      <b>{f.margin.toLocaleString(l.locale, { maximumFractionDigits: 1 })}%</b>
-                    </span>
-                  </>
-                ) : (
-                  <span>
-                    {!f.total
-                      ? t('Chưa có chi phí nhân sự', 'Staffing cost missing')
-                      : t(
-                          'Chưa có giá bán để tính biên lợi nhuận',
-                          'Rate needed to calculate margin',
-                        )}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <>
-            {' '}
-            <div className="steps">
-              {roles.map((r, n) => (
-                <React.Fragment key={r}>
-                  <span className={i === n ? 'current' : ''}>
-                    {n < i && <Check size={13} />}
-                    {app
-                      ? [
-                          t('Quản lý bộ phận', 'Hiring Manager'),
-                          t('Quản lý tuyển dụng', 'TA Manager'),
-                          'CPO',
-                          'CEO',
-                        ][n]
-                      : r.toUpperCase()}
-                  </span>
-                  {n < 3 && <ChevronRight size={14} />}
-                </React.Fragment>
+                ['request', t('Yêu cầu', 'Request')],
+                ['people', t('Nhân sự', 'People')],
+                ['proposal', t('Đề xuất', 'Proposal')],
+              ].map(([id, label]) => (
+                <button
+                  type="button"
+                  key={id}
+                  role="tab"
+                  aria-selected={pane === id}
+                  tabIndex={pane === id ? 0 : -1}
+                  onClick={() => setPane(id)}
+                >
+                  {label}
+                </button>
               ))}
+              {app.discardEdit && (
+                <button type="button" className="discardReview" onClick={app.discardEdit}>
+                  {t('Bỏ thay đổi', 'Discard edits')}
+                </button>
+              )}
             </div>
-            <h1>
-              {
-                [
-                  app && !creating
-                    ? t('Cập nhật yêu cầu', 'Revise request')
-                    : t('Tạo yêu cầu tuyển dụng', 'Create staffing request'),
-                  t('Đề xuất nguồn lực', 'Propose staffing'),
-                  t('Thẩm định ngân sách', 'Review budget'),
-                  t('Duyệt đề xuất', 'Executive review'),
-                ][i]
-              }
-            </h1>
-            {!hm && (
-              <p className="subtitle">
-                {j.client}　/　{j.qty} × {j.grade} {j.title}　/　{l.fullDate(j.due)}
+          )}
+          <article data-pane={app && ta ? pane : undefined}>
+            {app && !hm ? (
+              <div className="reviewTitle">
+                <h1>{j.title}</h1>
+              </div>
+            ) : (
+              <>
+                {' '}
+                <div className="steps">
+                  {roles.map((r, n) => (
+                    <React.Fragment key={r}>
+                      <span className={i === n ? 'current' : ''}>
+                        {n < i && <Check size={13} />}
+                        {app
+                          ? [
+                              t('Quản lý bộ phận', 'Hiring Manager'),
+                              t('Quản lý tuyển dụng', 'TA Manager'),
+                              'CPO',
+                              'CEO',
+                            ][n]
+                          : r.toUpperCase()}
+                      </span>
+                      {n < 3 && <ChevronRight size={14} />}
+                    </React.Fragment>
+                  ))}
+                </div>
+                <h1>
+                  {
+                    [
+                      app && !creating
+                        ? t('Cập nhật yêu cầu', 'Revise request')
+                        : t('Tạo yêu cầu tuyển dụng', 'Create staffing request'),
+                      t('Đề xuất nhân sự', 'Propose staffing'),
+                      t('Thẩm định ngân sách', 'Review budget'),
+                      t('Duyệt đề xuất', 'CEO review'),
+                    ][i]
+                  }
+                </h1>
+              </>
+            )}
+            {j.reason && (
+              <dl className="jobFacts returnNote">
+                <div>
+                  <dt>
+                    {returnedBy(j)
+                      ? t(`Lý do ${returnedBy(j)} trả về`, `Why ${returnedBy(j)} returned it`)
+                      : j.gate === 'Hiring Manager' && j.history?.length
+                        ? t('Lý do TAM trả về', 'Why TAM returned it')
+                        : t('Lý do', 'Reason')}
+                  </dt>
+                  <dd>{j.reason}</dd>
+                </div>
+              </dl>
+            )}
+            {j.delegate && (
+              <p className="summary">
+                {t('Người duyệt', 'Reviewer')} {j.delegate.name}
               </p>
             )}
-          </>
-        )}
-        {j.reason && <blockquote>{j.reason}</blockquote>}
-        {j.delegate && (
-          <p className="summary">
-            {t('Người duyệt', 'Reviewer')} {j.delegate.name}
-          </p>
-        )}
-        {!hm && <Dossier {...common} staff={staff} pool={pool} />}
-        <div className={ta ? 'grid sourcing' : 'grid'}>
-          {hm ? (
-            <IntakePanel {...common} />
-          ) : ta ? (
-            <Sourcing {...common} staff={staff} pool={pool} />
-          ) : (
-            <>
-              {app && <Alignment {...common} staff={staff} pool={pool} />}
-              {cpo &&
-                (app ? (
-                  <details className="widePanel">
-                    <summary>
-                      {t('Đối chiếu hồ sơ nhân sự', 'Review matching profiles')} (
-                      {staff.length + pool.length})
-                    </summary>
-                    <Candidates {...common} staff={staff} pool={pool} mode="cpo" />
-                  </details>
-                ) : (
-                  <section className="widePanel">
-                    <Candidates {...common} staff={staff} pool={pool} mode="cpo" />
-                  </section>
-                ))}
-              {i === 3 && (
-                <section className="widePanel reviewPlans">
-                  <h2>{t('So sánh phương án', 'Compare decisions')}</h2>
-                  <Decision {...common} />
-                </section>
-              )}
-              <div className={cpo ? 'financeSlot' : 'widePanel'}>
-                <Economics {...common} />
-              </div>
-              {cpo && (
-                <section className="reviewBudget">
-                  <h2>{t('Ngân sách', 'Budget')}</h2>
-                  <small>
-                    {t(
-                      'USD mỗi tháng. Chi phí mỗi người đã bao gồm phụ phí.',
-                      'Monthly USD. Unit costs include overhead.',
-                    )}
-                  </small>
-                  <div className="pair">
-                    {field('funded', t('Số người duyệt', 'Approved seats'), 'number', {
-                      min: Math.max(1, f.internal),
-                      max: cpo ? j.qty : j.funded,
-                    })}
-                    {cpo && (
-                      <>
-                        {field('envelope', t('Ngân sách tháng', 'Monthly budget cap'), 'number', {
-                          required: false,
-                          min: 1,
+            {!app && !hm && <h2>{j.title}</h2>}
+            {ta && <RecruiterProposal {...common} />}
+            {!hm && <Dossier {...common} staff={staff} pool={pool} />}
+            <div className={ta ? 'grid sourcing' : 'grid'}>
+              {hm ? (
+                <IntakePanel {...common} />
+              ) : ta ? (
+                <Sourcing {...common} staff={staff} pool={pool} />
+              ) : (
+                <>
+                  {cpo && (
+                    <section className="widePanel">
+                      <Candidates {...common} staff={staff} pool={pool} mode="cpo" />
+                    </section>
+                  )}
+                  {i === 3 && (
+                    <section className="widePanel reviewPlans">
+                      <h2>{t('So sánh phương án', 'Compare decisions')}</h2>
+                      <Decision {...common} />
+                    </section>
+                  )}
+                  <div className={cpo ? 'financeSlot' : 'widePanel'}>
+                    <Economics {...common} />
+                  </div>
+                  {cpo && (
+                    <section className="reviewBudget">
+                      <h2>{t('Ngân sách', 'Budget')}</h2>
+                      <div className="pair">
+                        {field('funded', t('Số người được duyệt', 'Approved headcount'), 'number', {
+                          min: Math.max(1, f.internal),
+                          max: cpo ? j.qty : j.funded,
                         })}
-                        {outside > 0 && (
+                        {cpo && (
                           <>
-                            {field('approvedLow', t('Lương từ', 'Min salary'), 'number', {
-                              min: 1,
-                            })}
-                            {field('budget', t('Trần lương', 'Max salary'), 'number', {
-                              min: v.approvedLow,
-                            })}
+                            {outside > 0 && (
+                              <>
+                                {field('approvedLow', t('Lương offer được duyệt – từ', 'Approved salary – min'), 'number', {
+                                  min: 1,
+                                })}
+                                {field('budget', t('Lương offer được duyệt – đến', 'Approved salary – max'), 'number', {
+                                  min: v.approvedLow,
+                                })}
+                              </>
+                            )}
+                            {field(
+                              onlyInternal ? 'internalCost' : 'cost',
+                              t('Chi phí mỗi người / tháng', 'Monthly cost per head'),
+                              'number',
+                              { min: 1 },
+                            )}
+                            {!!f.internal &&
+                              !!outside &&
+                              field(
+                                'internalCost',
+                                t('Chi phí mỗi người nội bộ / tháng', 'Monthly cost per internal head'),
+                                'number',
+                                { min: 1, required: false },
+                              )}
+                            {field(
+                              'delayDays',
+                              t('Số ngày làm việc trễ', 'Delay in working days'),
+                              'number',
+                              { min: 0, max: 365, required: false },
+                            )}
+                            {field(
+                              'monthly',
+                              t('Giá bán cho khách', 'Client rate'),
+                              'number',
+                              {
+                                required: false,
+                                step: 'any',
+                                disabled: app && app.access.field('rate') !== 2,
+                                min: 0.01,
+                              },
+                            )}
+                            {field('status', t('Nguồn ngân sách', 'Budget source'), ['Budgeted', 'Unbudgeted'])}
                           </>
                         )}
-                        {field(
-                          onlyInternal ? 'internalCost' : 'cost',
-                          outside
-                            ? t('Chi phí mỗi người mới', 'Cost per hire')
-                            : t('Chi phí / người', 'Cost per person'),
-                          'number',
-                          { min: 1 },
+                      </div>
+                      {cpo && unpriced && (
+                        <div className="finWarning" role="alert">
+                          {l.tr('Enter the client rate and salary before approving.')}
+                        </div>
+                      )}
+                      {cpo && !unpriced && check('escalate', t('Trình CEO duyệt', 'Send to the CEO'))}
+                      {cpo &&
+                        f.pool > 0 &&
+                        check(
+                          'fallback',
+                          l.tr('Allow external sourcing if Talent Pool falls through'),
                         )}
-                        {!!f.internal &&
-                          !!outside &&
-                          field(
-                            'internalCost',
-                            t('Chi phí / nội bộ', 'Cost per transfer'),
-                            'number',
-                            { min: 1, required: false },
-                          )}
-                        {field(
-                          'delayDays',
-                          t('Số ngày làm việc trễ', 'Delay in working days'),
-                          'number',
-                          { min: 0, max: 365, required: false },
-                        )}
-                        {field(
-                          'monthly',
-                          t('Giá bán mỗi người', 'Client rate per person'),
-                          'number',
-                          {
-                            required: false,
-                            step: 'any',
-                            disabled: app && app.access.field('rate') !== 2,
-                            min: 0.01,
-                          },
-                        )}
-                        {field('status', t('Kế hoạch', 'Plan'), ['Budgeted', 'Unbudgeted'])}
-                      </>
-                    )}
-                  </div>
-                  {cpo && check('escalate', t('Chủ động trình CEO', 'Request CEO review'))}
-                  {cpo &&
-                    f.pool > 0 &&
-                    check('fallback', l.tr('Allow external sourcing if Talent Pool falls through'))}
-                  {cpo &&
-                    field('cpoNote', t('Ý kiến CPO', 'CPO note'), 'area', {
-                      required: v.escalate || f.margin == null || f.margin < 35,
-                    })}
-                </section>
+                      {cpo &&
+                        field('cpoNote', t('Lý do của CPO', 'CPO reason'), 'area', {
+                          required: v.escalate || f.margin == null || f.margin < 30,
+                        })}
+                    </section>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </div>
-      </article>
+            </div>
+          </article>
+        </>
+      )}
       <footer>
         {error && <div role="alert">{error}</div>}
         {action ? (
@@ -541,7 +598,7 @@ export function Editor({
                   returnHM: t('Trả về HM', 'Return to HM'),
                   return: t('Trả về', 'Return to') + ' ' + (cpo ? 'TAM' : 'CPO'),
                   decline: t('Từ chối', 'Decline'),
-                  assign: t('Chuyển duyệt', 'Assign review'),
+                  assign: t('Giao người khác duyệt', 'Assign review'),
                 }[action]
               }
             </strong>
@@ -601,46 +658,114 @@ export function Editor({
           </>
         ) : (
           <>
-            {!hm && i !== 3 && (
+            {!hm && (finance || i !== 3) && (
               <button type="button" className="reject" onClick={() => act('decline')}>
                 {t('Từ chối', 'Decline')}
               </button>
             )}
-            {reviewers.length > 0 && (
-              <button type="button" onClick={() => act('assign')}>
-                {t('Chuyển duyệt', 'Assign review')}
+            {finance ? (
+              <>
+                {reviewers.length > 0 && (
+                  <button type="button" onClick={() => act('assign')}>
+                    {t('Giao người khác duyệt', 'Assign review')}
+                  </button>
+                )}
+                {cpo && j.requesterId ? (
+                  <select
+                    aria-label={t('Trả về', 'Return to')}
+                    value=""
+                    onChange={(e) => act(e.target.value)}
+                  >
+                    <option value="" disabled>
+                      {t('Trả về', 'Return to')}
+                    </option>
+                    <option value="returnHM">HM</option>
+                    <option value="return">TAM</option>
+                  </select>
+                ) : (
+                  <button type="button" onClick={() => act('return')}>
+                    {t('Trả về', 'Return to')} {cpo ? 'TAM' : 'CPO'}
+                  </button>
+                )}
+                {!cpo && other && section === 'finance' && (
+                  <button type="button" className="primary" onClick={sendBack}>
+                    {backLabel}
+                    <ArrowRight size={16} />
+                  </button>
+                )}
+                {!cpo && !(other && section === 'finance') && (
+                  <button
+                    type="submit"
+                    name="approveFull"
+                    className="primary"
+                    aria-label={
+                      l.lang === 'en' && section === 'finance' && +v.funded === j.qty
+                        ? 'Approve position'
+                        : undefined
+                    }
+                  >
+                    {section !== 'finance'
+                      ? t('Xem quyết định', 'Go to decision')
+                      : t(
+                          `Duyệt ${v.funded} người`,
+                          `Approve ${v.funded} ${+v.funded === 1 ? 'person' : 'people'}`,
+                        )}
+                    <ArrowRight size={16} />
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {' '}
+                {reviewers.length > 0 && (
+                  <button type="button" onClick={() => act('assign')}>
+                    {t('Giao người khác duyệt', 'Assign review')}
+                  </button>
+                )}
+                {ta && app && <DraftButton {...common} />}
+                {(cpo || ta) && j.requesterId && (
+                  <button type="button" onClick={() => act('returnHM')}>
+                    {t('Trả về HM', 'Return to HM')}
+                  </button>
+                )}
+                {(cpo || i === 3) && (
+                  <button type="button" onClick={() => act('return')}>
+                    <CornerUpLeft size={15} />
+                    {t('Trả về', 'Return to')} {cpo ? 'TAM' : 'CPO'}
+                  </button>
+                )}
+              </>
+            )}
+            {cpo && other && section === 'finance' && (
+              <button type="button" className="primary" onClick={sendBack}>
+                {backLabel}
+                <ArrowRight size={16} />
               </button>
             )}
-            {ta && app && <DraftButton {...common} />}
-            {(cpo || ta) && j.requesterId && (
-              <button type="button" onClick={() => act('returnHM')}>
-                {t('Trả về HM', 'Return to HM')}
-              </button>
-            )}
-            {(cpo || i === 3) && (
-              <button type="button" onClick={() => act('return')}>
-                <CornerUpLeft size={15} />
-                {t('Trả về', 'Return to')} {cpo ? 'TAM' : 'CPO'}
-              </button>
-            )}
-            {i !== 3 && (
+            {i !== 3 && !(cpo && other && section === 'finance') && (
               <button
                 type="submit"
-                disabled={busy || !!v.pending}
+                disabled={busy || !!v.pending || (unpriced && (!finance || section === 'finance'))}
                 className="primary"
                 aria-label={
                   app && l.lang === 'en'
-                    ? hm
-                      ? 'Send to TA Manager'
-                      : ta
-                        ? 'Send to CPO'
-                        : flags.length
-                          ? 'Send to CEO'
-                          : 'Approve position'
+                    ? finance && section !== 'finance'
+                      ? 'Go to decision'
+                      : hm
+                        ? 'Send to TA Manager'
+                        : ta
+                          ? 'Send to CPO'
+                          : (finance ? needsCEO : flags.length)
+                            ? 'Send to CEO'
+                            : 'Approve position'
                     : undefined
                 }
               >
-                {app && hm ? l.tr('Send to TA Manager') : primary}
+                {finance && section !== 'finance'
+                  ? t('Xem quyết định', 'Go to decision')
+                  : app && hm
+                    ? l.tr('Send to TA Manager')
+                    : primary}
                 <ArrowRight size={16} />
               </button>
             )}

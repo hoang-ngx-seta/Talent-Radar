@@ -1,3 +1,5 @@
+import { usd } from './money.js';
+import { MD_PER_MM, workdays } from './requests/matching.js';
 import { CheckWindow } from './Resources.jsx';
 import { plus } from './capacity.js';
 import React from 'react';
@@ -14,8 +16,10 @@ import {
   release,
   withdrawHire,
 } from './model.js';
-import { mutate, request } from './operations.js';
-import { finance } from './workflow.js';
+import { mutate, createAllocations, monthRanges, updateAllocation } from './operations.js';
+import { finance, gateLabel } from './workflow.js';
+import { PayLevel } from './CandidateReview.jsx';
+import { offerNeedsCEO, rateChangePending } from './candidateFlow.js';
 
 export function Action({
   label,
@@ -27,16 +31,50 @@ export function Action({
   className,
   footer,
 }) {
-  const { tr } = useLanguage();
+  const { tr, lang } = useLanguage();
   const [busy, set] = React.useState(false),
     [error, fail] = React.useState('');
   return (
     <form
       className={className}
       ref={formRef}
+      noValidate
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy || disabled) return;
+        // Our own check, so the message is in the app's language and names the field.
+        const bad = e.currentTarget.querySelector('input:invalid, select:invalid, textarea:invalid');
+        if (bad) {
+          const name = (bad.getAttribute('aria-label') || bad.labels?.[0]?.firstChild?.textContent || '')
+            .replace(/\s*\*?\s*$/, '');
+          const s = bad.validity,
+            vi = lang === 'vi';
+          bad.setAttribute('aria-invalid', 'true');
+          bad.addEventListener('input', () => bad.removeAttribute('aria-invalid'), { once: true });
+          let el = bad.closest('details');
+          while (el) {
+            el.open = true;
+            el = el.parentElement.closest('details');
+          }
+          bad.focus();
+          return fail(
+            s.valueMissing
+              ? vi
+                ? `Chưa nhập ${name}.`
+                : `${name} is missing.`
+              : s.rangeOverflow
+                ? vi
+                  ? `${name} không được lớn hơn ${bad.max}.`
+                  : `${name} cannot be more than ${bad.max}.`
+                : s.rangeUnderflow
+                  ? vi
+                    ? `${name} không được nhỏ hơn ${bad.min}.`
+                    : `${name} cannot be less than ${bad.min}.`
+                  : vi
+                    ? `Kiểm tra lại ${name}.`
+                    : `Check ${name}.`,
+          );
+        }
         const values = new FormData(e.currentTarget);
         set(true);
         fail('');
@@ -67,52 +105,79 @@ export function Field({ label, name, type = 'text', ...props }) {
   const { tr } = useLanguage();
   return (
     <label>
-      {tr(label)}
+      <span>
+        {tr(label)}
+        {props.required !== false && !props.disabled && !props.readOnly && (
+          <span className="req" aria-hidden="true" />
+        )}
+      </span>
       <input type={type} name={name} required {...props} />
     </label>
   );
 }
 export function Capacity({ d }) {
-  const { tr, fmt } = useLanguage();
+  const { tr, fmt, lang, locale } = useLanguage();
+  const effort = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const initial = d.job || (!d.live && d.jobs.find((j) => j.id === d.route.allocationJob));
-  const begin = initial?.due > date() ? initial.due : date();
+  const month = d.route.raMonth;
+  const first = /^\d{4}-(0[1-9]|1[012])$/.test(month) ? month + '-01' : '';
+  const begin = [date(), first, initial?.due || ''].sort().at(-1);
+  const last =
+    first &&
+    new Date(Date.parse(first + 'T00:00Z') + 32 * 86400000).toISOString().slice(0, 7) + '-01';
   const [pid, pick] = React.useState(d.worker?.id || d.people[0]?.id);
   const [jid, choose] = React.useState(initial?.id || '');
   const p = d.people.find((x) => x.id === pid),
     j = d.jobs.find((x) => x.id === jid);
   const [start, setStart] = React.useState(begin),
-    [end, setEnd] = React.useState(initial?.endDate || plus(begin, 90)),
+    [end, setEnd] = React.useState(initial?.endDate || (last && plus(last, -1)) || plus(begin, 90)),
     [pct, setPct] = React.useState(
       +d.route.effort || Math.min(100, initial ? Math.round(gap(initial) * 100) : 100),
     );
+  const [rates, setRates] = React.useState({});
+  const [sending, lock] = React.useState(false);
+  const periods = d.live ? monthRanges(start, end) : [];
+  const monthly = periods.length > 1;
+  const separateRates = monthly && d.server.atomicAllocations === true;
   if (!p) return <p>{tr('No results for these filters.')}</p>;
   return (
     <Action
       label="Save allocation"
       run={async (v) => {
-        if (start > end || start < date()) throw Error('Check dates, effort and project.');
+        if (!workdays(start, end) || start < date()) throw Error('Check dates, effort and project.');
         if (d.live) {
-          const params = { worker_id: pid, date_from: start, date_to: end, planned_pct: pct };
-          const check = await request(
-            `/pm/v1/allocations/effort-check?${new URLSearchParams(params)}`,
-          );
-          if (check.exceeds !== false) throw Error('Capacity exceeds 100%.');
-          await mutate('/pm/v1/allocations', {
-            ...params,
-            project_id: v.project,
-            role: v.role,
-            bucket: v.bucket,
-            status: 'committed',
-          });
+          const rows = periods.map(row => ({
+            ...row, planned_pct: separateRates ? (rates[row.date_from.slice(0,7)] ?? pct) : pct,
+          }));
+          lock(true);
+          try {
+            await createAllocations(pid, {project_id: v.project, role: v.role, bucket:v.bucket},
+              rows, d.server.atomicAllocations);
+          } finally {
+            lock(false);
+          }
           d.saved('allocation');
         } else
           d.write(
             ['Allocation saved', p.name],
-            (n) => book(n, pid, { project: v.project, job: jid, pct, start, end }),
+            (n) =>
+              book(n, pid, {
+                project: v.project,
+                job: jid,
+                pct,
+                start,
+                end,
+                role: v.role,
+                work: v.work,
+                skills: v.usedSkills?.trim()
+                  ? v.usedSkills.split(',').map((s) => s.trim())
+                  : undefined,
+              }),
             () => d.nav('allocation'),
           );
       }}
     >
+      <fieldset style={{display:'contents'}} inert={sending}>
       <label>
         {tr('Employee')}
         <select value={pid} onChange={(e) => pick(e.target.value)}>
@@ -168,14 +233,17 @@ export function Capacity({ d }) {
                 .filter((x) => x.gate === 'Approved' && gap(x))
                 .map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.title} ({x.client}), {matchedSkills(p, x).length}/{x.skills.length}
+                    {x.title} ({x.client}), {lang === 'vi' ? 'khớp ' : 'matches '}
+                    {matchedSkills(p, x).length}/{x.skills.length} {lang === 'vi' ? 'kỹ năng' : 'skills'}
                   </option>
                 ))}
             </select>
           </label>
           {j ? (
             <small>
-              {tr('Due date')} {fmt(j.due)} ({gap(j)} FTE)
+              {lang === 'vi'
+                ? `Cần trước ${fmt(j.due)}, còn thiếu ${gap(j)} người`
+                : `Needed by ${fmt(j.due)}, ${gap(j)} still open`}
             </small>
           ) : (
             <Field name="project" label="Project" />
@@ -201,8 +269,9 @@ export function Capacity({ d }) {
           onChange={(e) => setEnd(e.target.value)}
         />
       </div>
+      {!separateRates && (
       <Field
-        label="Effort (%)"
+        label={monthly ? (lang === 'vi' ? 'Tỷ lệ phân bổ cả kỳ (%)' : 'Effort for all months (%)') : 'Effort (%)'}
         name="pct"
         type="number"
         value={pct || ''}
@@ -210,6 +279,47 @@ export function Capacity({ d }) {
         max={100}
         onChange={(e) => setPct(Number(e.target.value))}
       />
+      )}
+      </fieldset>
+      {monthly && (
+        <div className="jobSheet">
+          <table>
+            <thead><tr><th>{lang==='vi'?'Tháng':'Month'}</th><th>{lang==='vi'?'Tỷ lệ phân bổ (%)':'Allocation (%)'}</th><th>{lang==='vi'?'Ngày công':'Days'}</th><th>{lang==='vi'?'Tháng công':'Person-months'}</th></tr></thead>
+            <tbody>{periods.map(({date_from:from, date_to:to}) => {
+              const key = from.slice(0,7);
+              const value = separateRates ? rates[key] ?? pct : pct;
+              const md = value * workdays(from,to) / 100;
+              return <tr key={key}>
+                <th scope="row">{key}</th>
+                <td>{!separateRates ? value + '%' :
+                  <input aria-label={'RA ' + key} type="number" min="1" max="100" required
+                    readOnly={sending} value={value || ''}
+                    onChange={e=>setRates({...rates,[key]:Number(e.target.value)})} />}</td>
+                <td>{effort.format(md)}</td><td>{effort.format(md / MD_PER_MM)}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      )}
+      {!d.live && (
+        <>
+          <Field
+            label="Position"
+            name="role"
+            defaultValue={j?.title || p.title}
+            key={jid + pid}
+            required={false}
+          />
+          <Field
+            label="Skills"
+            name="usedSkills"
+            key={pid + jid + 'skills'}
+            defaultValue={j?.skills.join(', ') || ''}
+            required={false}
+          />
+          <Field label="Responsibilities" name="work" required={false} />
+        </>
+      )}
       {!d.live && <CheckWindow {...{ d, p, j, start, end }} effort={pct} change={setPct} />}
     </Action>
   );
@@ -267,22 +377,7 @@ export function Assignments({ d, p }) {
               <Action
                 label="Save allocation"
                 run={async (v) => {
-                  const params = { date_from: v.start, date_to: v.end, planned_pct: +v.effort };
-                  if (v.start > v.end) throw Error('Check dates, effort and project.');
-                  const check = await request(
-                    '/pm/v1/allocations/effort-check?' +
-                      new URLSearchParams({
-                        ...params,
-                        worker_id: p.id,
-                        exclude_allocation_id: a.id,
-                      }),
-                  );
-                  if (check.exceeds !== false) throw Error('Capacity exceeds 100%.');
-                  await mutate(
-                    `/pm/v1/allocations/${a.id}`,
-                    { ...params, expected_version: a.version },
-                    'PATCH',
-                  );
+                  await updateAllocation(p.id, a, v.start, v.end, +v.effort);
                   d.saved('allocation');
                 }}
               >
@@ -335,8 +430,8 @@ export function Assignments({ d, p }) {
           </p>
           {job && (
             <p>
-              {job.title} / {t('Còn thiếu sau khi trả người', 'Remaining demand after release')}{' '}
-              {Number((gap(job) + selected.pct / 100).toFixed(2))} FTE
+              {job.title} / {t('Còn thiếu sau khi kết thúc phân bổ', 'Remaining demand after release')}{' '}
+              {Number((gap(job) + selected.pct / 100).toFixed(2))} {tr('people')}
             </p>
           )}
           <label>
@@ -371,7 +466,7 @@ export function Assignments({ d, p }) {
       {!d.live && !!p.allocationHistory?.length && (
         <details className="raRelease">
           <summary>
-            {t('Lịch sử trả người', 'Release history')} ({p.allocationHistory.length})
+            {t('Lịch sử kết thúc phân bổ', 'Release history')} ({p.allocationHistory.length})
           </summary>
           {p.allocationHistory.map((a) => (
             <p key={a.id}>
@@ -384,7 +479,7 @@ export function Assignments({ d, p }) {
   );
 }
 export function Forecast({ d }) {
-  const { tr, locale, lang } = useLanguage();
+  const { tr, locale, lang, fullDate } = useLanguage();
   const [days, set] = React.useState(42);
   const [chance, prob] = React.useState(50),
     [monthly, rate] = React.useState('');
@@ -399,9 +494,8 @@ export function Forecast({ d }) {
   const approved = result.rows.filter((j) => j.gate === 'Approved').reduce((n, j) => n + gap(j), 0);
   const pending = result.rows.filter((j) => j.gate !== 'Approved').reduce((n, j) => n + gap(j), 0);
   const weighted = number(result.expected - approved);
-  const until = new Date(`${date(days)}T12:00`).toLocaleDateString(locale);
-  const money = (v) =>
-    v.toLocaleString(locale, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const until = fullDate(date(days));
+  const money = usd;
   return (
     <section className="panel tablepanel">
       <div className="title">
@@ -440,7 +534,7 @@ export function Forecast({ d }) {
       )}
       <div className="reportIntro">
         <strong>
-          {tr('Expected effort')} {number(result.expected)} FTE{' '}
+          {tr('Expected effort')} {number(result.expected)} {tr('people')}{' '}
           {commercial && (
             <span className="metaValue">
               {tr('Monthly revenue')}{' '}
@@ -462,17 +556,25 @@ export function Forecast({ d }) {
           </div>
           <div>
             <dt>{lang === 'vi' ? 'Theo xác suất' : 'Weighted pending'}</dt>
-            <dd>{weighted} FTE</dd>
+            <dd>
+              {weighted} {tr('people')}
+            </dd>
           </div>
         </dl>
         <details className="metricHelp">
           <summary>{tr('Forecast calculation')}</summary>
-          <p>{lang === 'vi'
-            ? '1 FTE tương đương một người làm toàn thời gian. Nhu cầu dự kiến bằng số chỗ đã duyệt còn trống cộng số chỗ chờ duyệt nhân với xác suất được duyệt.'
-            : 'One FTE is one full-time employee. Expected demand adds approved vacancies to pending seats weighted by approval probability.'}</p>
-          {commercial && <p>{lang === 'vi'
-            ? 'Doanh thu tính theo đơn giá tháng của từng vị trí.'
-            : 'Revenue uses the monthly rate for each position.'}</p>}
+          <p>
+            {lang === 'vi'
+              ? 'Một người là một người làm toàn thời gian. Nhu cầu dự kiến bằng số vị trí đã duyệt còn trống cộng số vị trí chờ duyệt nhân với khả năng được duyệt.'
+              : 'One person is one full-time employee. Expected demand adds approved vacancies to pending seats weighted by approval probability.'}
+          </p>
+          {commercial && (
+            <p>
+              {lang === 'vi'
+                ? 'Doanh thu tính theo giá bán tháng của từng vị trí.'
+                : 'Revenue uses the monthly rate for each position.'}
+            </p>
+          )}
         </details>
       </div>
       <div className="scroll">
@@ -501,15 +603,14 @@ export function Forecast({ d }) {
                 <td>
                   <button type="button" className="rowbutton" onClick={() => d.open('job', j.id)}>
                     {j.title}
-                    <small>{j.client}</small>
                   </button>
                 </td>
                 <td>
                   {gap(j)}
-                  <small>{tr(j.gate)}</small>
+                  <small>{tr(gateLabel(j))}</small>
                 </td>
                 <td>{j.gate === 'Approved' ? 100 : j.chance}%</td>
-                <td>{number(j.expected)} FTE</td>
+                <td>{number(j.expected)}</td>
                 {commercial && (
                   <>
                     <td>{j.monthly > 0 ? money(Number(j.monthly)) : '—'}</td>
@@ -643,8 +744,11 @@ export function Levels({ d, p }) {
   );
 }
 export function Offer({ d, c }) {
-  const { tr, fmt } = useLanguage(),
+  const { tr, fmt, lang } = useLanguage(),
+    t = (vi, en) => (lang === 'vi' ? vi : en),
     o = c.offer,
+    [typed, setTyped] = React.useState(o?.salary ?? ''),
+    typedLevel = d.payLevelOf?.(c.job, typed),
     canApprove =
       d.access.can('approveOffer') && d.allowed('approvals') && o?.authorId !== d.access.identity;
   const decide = (state, v = {}) =>
@@ -670,34 +774,37 @@ export function Offer({ d, c }) {
     );
   return (
     <section className="flow">
-      <h2>
-        {tr('Offer')} {o && `(v${o.version || 1})`}
-      </h2>
       {d
         .position(c)
         .offerBands?.filter((b) => !b.seat || b.seat === c.seat)
         .map((b) => (
-          <small key={b.seat || 'base'}>
-            {b.seat ? '#' + b.seat : ''} {tr('Approved range / offer limit')} {b.low} – {b.high} USD
-          </small>
+          <p key={b.seat || 'base'} className="notice">
+            {t('Lương offer được duyệt', 'Approved salary')}: {usd(b.low)} – {usd(b.high)}
+          </p>
         ))}
       {o && (
         <>
-          <strong>
-            {tr(o.state)} <span className="metaValue">{o.salary} USD</span>
-          </strong>
-          <p>
-            {tr('Start date')} {fmt(o.start)}
-            <br />
-            {tr('Valid until')} {fmt(o.expires)}
-          </p>
-          <p>{[o.contract, o.location, o.schedule, o.benefits].filter(Boolean).join(', ')}</p>
-          {o.reason && <p>{o.reason}</p>}
-          {o.approver && (
-            <small>
-              {tr('Approved by')} {tr(o.approver)}
-            </small>
-          )}
+          <dl className="jobFacts factGrid candidateFacts">
+            {[
+              [t('Trạng thái', 'Status'), tr(o.state)],
+              [t('Lương offer đề xuất / tháng', 'Proposed salary / month'), usd(o.salary)],
+              [tr('Valid until'), fmt(o.expires)],
+              [tr('Start date'), fmt(o.start)],
+              [tr('Contract type'), o.contract],
+              [tr('Work location'), o.location],
+              [tr('Work schedule'), o.schedule],
+              [tr('Benefits'), o.benefits],
+              [tr('Reason'), o.reason],
+              [tr('Approved by'), o.approver && tr(o.approver)],
+            ]
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+          </dl>
         </>
       )}
       {d.manage &&
@@ -708,27 +815,34 @@ export function Offer({ d, c }) {
             label="Submit offer for approval"
             run={(v) => decide('Draft', v)}
           >
-            <Field
-              name="salary"
-              label="Monthly salary (USD)"
-              type="number"
-              min="1"
-              defaultValue={o?.salary}
-            />
-            <Field
-              name="expires"
-              label="Valid until"
-              type="date"
-              min={date()}
-              defaultValue={date(3)}
-            />
-            <Field
-              name="start"
-              label="Start date"
-              type="date"
-              min={date()}
-              defaultValue={date(7)}
-            />
+            <div className="payInput">
+              <Field
+                name="salary"
+                label="Proposed salary / month (USD)"
+                type="number"
+                min="1"
+                defaultValue={o?.salary}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+              <span role="status">{typedLevel && <PayLevel level={typedLevel} />}</span>
+            </div>
+            <div className="workpair">
+              <Field
+                name="expires"
+                label="Valid until"
+                type="date"
+                min={date()}
+                defaultValue={date(3)}
+              />
+              <Field
+                name="start"
+                label="Start date"
+                type="date"
+                min={date()}
+                defaultValue={date(7)}
+              />
+            </div>
+            <div className="workpair">
             {Object.entries({
               contract: 'Contract type',
               location: 'Work location',
@@ -748,19 +862,40 @@ export function Offer({ d, c }) {
                 }
               />
             ))}
-            <label className="row">
+            </div>
+            <label className="tick">
               <input type="checkbox" name="checks" defaultChecked={o?.checks} />
               {tr('Require reference check')}
             </label>
           </Action>
         )}
-      {o?.state === 'Draft' && o.overLimit && (
+      {o && c.payCheck?.offer && (
+        <p className="payLevelRow">
+          <span>{t('Mức lương offer', 'Offer pay level')}</span>
+          <PayLevel level={c.payCheck.offer.level} />
+        </p>
+      )}
+      {o?.state === 'Draft' && (o.overLimit || o.route) && (
         <p className="notice">
-          {tr('Above salary cap')} / {tr('CEO approval required')}
+          {o.margin == null
+            ? o.route === 'cpo'
+              ? t('Cần CPO duyệt.', 'CPO approval required.')
+              : tr('CEO approval required')
+            : o.route === 'cpo'
+            ? t(
+                `Vượt lương offer được duyệt, biên ${o.margin}% vẫn đạt 30%: CPO duyệt.`,
+                `Above the approved salary, margin ${o.margin}% is at least 30%: CPO approves.`,
+              )
+            : o.route === 'ceo'
+              ? t(
+                  `Biên ${o.margin}% thấp hơn 30%, cần CEO duyệt.`,
+                  `Margin ${o.margin}% is below 30%, CEO approval required.`,
+                )
+              : tr('CEO approval required')}
         </p>
       )}
       {o?.state === 'Draft' &&
-        (canApprove && (!o.overLimit || d.access.has('ceo')) ? (
+        (canApprove && (!offerNeedsCEO(o) || d.access.has('ceo')) ? (
           <>
             <button type="button" className="primary" onClick={() => decide('Approved')}>
               {tr('Approve offer')}
@@ -770,14 +905,27 @@ export function Offer({ d, c }) {
             </Action>
           </>
         ) : (
-          <p>{tr('Awaiting CPO or CEO approval')}</p>
+          <div className="row">
+            <p>{tr('Awaiting CPO or CEO approval')}</p>
+            {d.manage && d.access.field('offer') === 2 && (
+              <button type="button" onClick={() => decide('Withdrawn')}>
+                {tr('Withdraw to edit')}
+              </button>
+            )}
+          </div>
         ))}
       {d.manage && o?.state === 'Approved' && (
         <>
           <small>{tr('Sample record only. No email is sent.')}</small>
-          <button type="button" onClick={() => decide('Sent')}>
-            {tr('Record sent offer')}
-          </button>
+          {rateChangePending(d.position(c)) ? (
+            <p className="notice" role="status">
+              {tr('A client rate change is awaiting approval.')}
+            </p>
+          ) : (
+            <button type="button" onClick={() => decide('Sent')}>
+              {tr('Record sent offer')}
+            </button>
+          )}
         </>
       )}
       {d.manage && o?.state === 'Sent' && (
@@ -819,9 +967,9 @@ export function Offer({ d, c }) {
         <Action
           label="Close application"
           run={(v) =>
-            d.write('Rejected', (db) => {
+            d.write('OfferDeclined', (db) => {
               const item = db.candidates.find((x) => x.id === c.id);
-              item.stage = 'Rejected';
+              item.stage = 'OfferDeclined';
               item.since = date();
               item.rejectedAt = 'Offer';
               item.rejection = v.reason;
@@ -835,7 +983,8 @@ export function Offer({ d, c }) {
       {[...(c.versions || []), o].filter(Boolean).map((v, i) => (
         <details key={v.version || i}>
           <summary>
-            v{v.version || 1} ({tr(v.state)}) <span className="metaValue">{v.salary} USD</span>
+            {lang === 'vi' ? 'Lần ' : 'Version '}
+            {v.version || 1}, {tr(v.state)} <span className="metaValue">{usd(v.salary)}</span>
           </summary>
           <p>
             {v.reason && (

@@ -413,3 +413,843 @@ dialog:has(.candidateHead) {
   background: #e7f5f0;
   color: #14624e;
 }
+
+.nowrap {
+  white-space: nowrap;
+}
+.jobTabs {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.jobTabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 0;
+  white-space: nowrap;
+  flex: none;
+}
+.jobTabs [aria-selected='true'] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+/* Candidate flow: add form, AI CV review, handover */
+.sourcePick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sourcePick label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.sourcePick label.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.consentBox {
+  padding: 10px 12px;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+}
+.applicantBuilder .requestTabs button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.applicantBuilder .jdBody section[data-part='3'] {
+  grid-template-columns: 1fr;
+}
+input.aiUnsure,
+select.aiUnsure,
+.app .applicantBuilder :is(input, select, textarea).aiUnsure {
+  background: var(--warning-soft);
+  border-color: #e7c27a;
+}
+.notice.aiLegend,
+.notice.warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-radius: 8px;
+}
+.notice {
+  border-radius: 8px;
+}
+.dupe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--error-soft);
+  color: var(--error);
+}
+table.jdPick,
+table.fitTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+:is(table.jdPick, table.fitTable) :is(th, td) {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+:is(table.jdPick, table.fitTable) th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+table.jdPick tr.suggested {
+  background: var(--accent-soft);
+}
+table.jdPick td .tag {
+  margin-left: 6px;
+}
+.fitScore {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--success);
+}
+.fitScore.low {
+  color: var(--warning);
+}
+.fitScore.big {
+  font-size: 22px;
+}
+.fitReview {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-block: 12px;
+}
+.fitReview header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.fitReview h3 {
+  margin: 0 auto 0 0;
+  font-size: 15px;
+}
+.fitReview q {
+  color: var(--secondary);
+}
+.fitMark.match {
+  color: var(--success);
+}
+.fitMark.partial {
+  color: var(--warning);
+}
+.fitMark.missing {
+  color: var(--error);
+}
+.fitNotes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.fitNotes h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.fitNotes ul {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+}
+dl.factGrid.candidateFacts,
+.afterHire dl.factGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+}
+.afterHire {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px;
+}
+.afterHire h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.candidateTabs {
+  min-width: 0;
+}
+@media (max-width: 620px) {
+  .sourcePick,
+  .fitNotes,
+  dl.factGrid.candidateFacts,
+  .afterHire dl.factGrid {
+    grid-template-columns: 1fr;
+  }
+  table.jdPick th:nth-child(3),
+  table.jdPick td:nth-child(3) {
+    display: none;
+  }
+}
+.jobPipeline {
+  display: grid;
+  gap: 10px;
+}
+.jobPipeline .tools {
+  display: flex;
+  justify-content: flex-end;
+}
+.sourcePick input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+  padding: 0;
+}
+.sourcePick label {
+  justify-content: flex-start;
+  text-align: left;
+}
+.fitReview header {
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  position: static;
+  background: none;
+}
+.fitReview h3 {
+  padding: 0;
+}
+
+/* Label-over-value grid (50/50, one column on phones). */
+dl.labelGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 10px 0 0;
+}
+dl.labelGrid dt {
+  font-size: 12px;
+  color: var(--muted, #6b7280);
+}
+dl.labelGrid dd {
+  margin: 2px 0 0;
+}
+@media (max-width: 620px) {
+  dl.labelGrid {
+    grid-template-columns: 1fr;
+  }
+}
+/* Pay level: label, one status pill, figures only for finance roles. */
+.payInput {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.payInput > [role='status'] {
+  min-width: 96px;
+  padding-bottom: 9px;
+}
+.payInput > [role='status']:empty {
+  display: none;
+}
+.payLevelRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.payLevelRow > span:first-child {
+  color: var(--muted, #6b7280);
+}
+.payFigures {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tag.payLevel {
+  white-space: nowrap;
+}
+
+/* Allocation: one row per person, one cell per month */
+.resourceView .allocationGrid .monthTotal :is(td, td:first-child) {
+  background: white;
+  font-weight: 400;
+}
+.resourceView .allocationGrid .monthTotal .rowbutton {
+  font-weight: 600;
+}
+.resourceView .allocationGrid .monthTotal td:nth-child(2) {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.resourceView .allocationGrid .monthTotal button.raWeek {
+  align-content: center;
+  justify-items: start;
+  text-align: left;
+  width: 100%;
+  min-height: 52px;
+  min-width: 118px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  white-space: normal;
+}
+.resourceView .allocationGrid .raWeek b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.resourceView .allocationGrid .raWeek[data-tone='busy'] {
+  background: #f3f5f8;
+  color: var(--secondary);
+}
+.resourceView .allocationGrid .raWeek[data-tone='free'] {
+  background: #cdeedf;
+  color: #14553f;
+}
+.resourceView .raLegend i[data-tone='busy'] {
+  background: #dfe4ec;
+}
+.resourceView .raLegend i[data-tone='free'] {
+  background: #8fd6b6;
+}
+.resourceView .allocationGrid .monthFree th {
+  background: white;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.raLegend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  background: white;
+  font-size: 13px;
+  font-weight: 400;
+}
+.raLegend button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.resourceSummary .raLegend {
+  gap: 8px;
+}
+.resourceView .allocationGrid .monthTotal .rowbutton {
+  padding-left: 0;
+  margin-left: 0;
+}
+.resourceView .allocationGrid .monthFree th:first-child {
+  white-space: normal;
+}
+
+/* In-app confirmation, replacing the browser's own box. */
+.askBack {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  place-items: center;
+  padding: 16px;
+  background: rgb(15 23 42 / 0.38);
+}
+.askBack[open] {
+  display: grid;
+}
+.askBack::backdrop {
+  background: transparent;
+}
+.askBox {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 420px);
+  padding: 22px;
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  box-shadow: 0 18px 50px rgb(15 23 42 / 0.24);
+}
+.askBox p {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.askBox > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.toast.bad {
+  background: #ac373e;
+}
+/* Marks a required field; drawn in CSS so the label's own text stays clean. */
+.req::after {
+  content: ' *';
+  color: #ac373e;
+}
+form [aria-invalid='true'] {
+  border-color: #ac373e;
+  box-shadow: 0 0 0 3px rgb(172 55 62 / 0.14);
+}
+
+/* Search: the "nothing found" line shows only when the list under it is empty. */
+.searchNone {
+  margin: 0;
+  color: var(--muted);
+}
+.searchBox ~ .pick ~ .searchNone,
+.searchNone:has(~ .pick) {
+  display: none;
+}
+dl.factGrid.candidateFacts {
+  padding-bottom: 16px;
+}
+.askBox input {
+  width: 100%;
+  height: 40px;
+}
+.askBox input {
+  width: 100%;
+  height: 40px;
+}
+/* A checkbox with its label right beside it. */
+label.tick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+label.tick input {
+  width: auto;
+  flex: none;
+}
+/* Two fields side by side in a drawer form, stacked on a phone. */
+.flow form > .workpair {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 640px) {
+  .flow form > .workpair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+/* Position actions sit in one row under the collapsible forms. */
+.jobActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.jobActions:empty {
+  display: none;
+}
+/* The reason a request came back, labelled, above the form it applies to. */
+dl.returnNote {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line, #e3e6ee);
+  border-radius: 8px;
+}
+dl.returnNote dt {
+  font-size: 13px;
+  color: var(--muted, #5b6478);
+  margin-bottom: 4px;
+}
+dl.returnNote dd {
+  margin: 0;
+}
+/* A menu label stays on one line; the count badge keeps its own width. */
+nav button .navText {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+nav button b {
+  flex: none;
+}
+nav button:has(b) {
+  gap: 10px;
+  padding-right: 10px;
+}
+.applicantBuilder .jdFoot .stepNeed {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* Why a button is locked, on the same row. */
+.lockNote {
+  flex: 1 1 220px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* Breathing room between the collapsible actions in a drawer. */
+dialog .panelBody > details + .row,
+dialog .panelBody > .row + details,
+dialog details + .row,
+dialog .row + details {
+  margin-top: 12px;
+}
+/* Two fields side by side in the scheduling drawer. */
+dialog form > .workpair,
+dialog fieldset > .workpair {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 640px) {
+  dialog form > .workpair,
+  dialog fieldset > .workpair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+/* A secondary form inside a drawer keeps a quiet button. */
+details.sideForm button.primary {
+  background: none;
+  color: var(--secondary);
+  border: 1px solid var(--control, #cfd5e2);
+  width: auto;
+}
+/* Internal transfer requests as cards. */
+.moveCard {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 20px;
+  display: grid;
+  gap: 12px;
+}
+.moveCard + .moveCard {
+  margin-top: 16px;
+}
+.moveCard .moveHead {
+  justify-content: space-between;
+}
+.moveCard .row:empty {
+  display: none;
+}
+.moveCard .decBar {
+  position: static;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+h2.panelHead {
+  padding: 20px 24px 12px;
+}
+.app .tag.wait {
+  margin-left: 10px;
+  background: #fff4d6;
+  color: #7a5200;
+  vertical-align: middle;
+}
+.tools.ownSkills {
+  justify-content: space-between;
+}
+.tools.ownSkills .tag.wait {
+  margin-left: 0;
+}
+table.ownSkillTable th:first-child,
+table.ownSkillTable td:first-child {
+  width: 34%;
+}
+table.catalogTable td.rowActions {
+  text-align: right;
+  white-space: nowrap;
+}
+table.catalogTable td.rowActions button {
+  margin-left: 8px;
+}
+table.catalogTable {
+  margin: 12px 0 16px;
+}
+table.catalogTable td.rowActions button {
+  display: inline-flex;
+  width: auto;
+}
+/* Catalogue settings: label above its field, no stray asterisk at the far edge. */
+.intakeWrap > label,
+.intakeWrap > details label {
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+}
+.intakeWrap > label::after,
+.intakeWrap > details label::after {
+  content: none !important;
+}
+/* System values block in the approval rules: same width as the fieldset above it. */
+.approvalRules fieldset.systemValues {
+  width: min(100%, 664px);
+}
+.approvalRules fieldset.systemValues > label {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.approvalRules fieldset.systemValues textarea {
+  width: 100%;
+  min-height: 76px;
+}
+
+/* Person drawer: facts as a 50/50 label-over-value grid, then plain tables. */
+.personDetail {
+  display: grid;
+  gap: 24px;
+}
+.personDetail section {
+  display: grid;
+  gap: 10px;
+}
+.personDetail h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.personDetail h3 b {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--brand, #2437d6);
+}
+.personDetail p {
+  margin: 0;
+  color: #52617a;
+}
+.personFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+}
+.personFacts > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.personFacts dt {
+  font-size: 12px;
+  color: #52617a;
+}
+.personFacts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.jdPopup .personDetail table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.jdPopup .personDetail :is(th, td) {
+  width: auto;
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  border-bottom: 1px solid #edf0f4;
+}
+.jdPopup .personDetail tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.jdPopup .personDetail thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: #52617a;
+  background: #f7f8fa;
+}
+.jdPopup .personDetail tbody th {
+  font-weight: 600;
+  background: none;
+}
+.jdPopup .personDetail tbody td {
+  color: var(--ink);
+}
+.jdPopup .personChecks {
+  table-layout: fixed;
+}
+.jdPopup .personChecks thead [data-kind='met'] {
+  color: #14624e;
+}
+.jdPopup .personChecks thead [data-kind='gap'] {
+  color: #a03429;
+}
+.jdPopup .personChecks thead [data-kind='verify'] {
+  color: #81520c;
+}
+.personChecks ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Matching people: source filter, reasons shown in the row, blocked rows muted. */
+.sourceFilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.requestDialog .requestWorkspace .sourceFilter button,
+.sourceFilter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line, #dfe3ea);
+  border-radius: 999px;
+  background: #fff;
+  color: #44536b;
+  font-size: 13px;
+  font-weight: 500;
+}
+.requestDialog .requestWorkspace .sourceFilter button[aria-pressed='true'],
+.sourceFilter button[aria-pressed='true'] {
+  border-color: var(--brand, #2437d6);
+  background: #eef0ff;
+  color: var(--brand, #2437d6);
+  font-weight: 600;
+}
+.sourceFilter button b {
+  font-weight: 600;
+  opacity: 0.75;
+}
+.sheet.talent :is(th, td):nth-child(3) {
+  width: auto;
+  white-space: nowrap;
+}
+.sheet.talent :is(th, td):nth-child(4) {
+  width: 34%;
+  min-width: 220px;
+}
+.sheet.talent td:nth-child(6) {
+  min-width: 150px;
+  color: #44536b;
+}
+.sheet.talent tr[data-blocked='true'] :is(th span, td > b) {
+  color: #6a778c;
+}
+.sheet.talent .taBlocked {
+  display: block;
+  margin-top: 4px;
+  padding-left: 26px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #a03429;
+}
+.sheet.talent table {
+  width: 100%;
+}
+.sheet.talent tbody :is(th, td) {
+  vertical-align: top;
+  background: none;
+}
+.sheet.talent :is(th, td):first-child {
+  min-width: 150px;
+}
+.sheet.talent :is(th, td):nth-child(2) {
+  min-width: 0;
+  white-space: nowrap;
+}
+.sheet.talent :is(th, td):nth-child(4) {
+  width: 30%;
+  min-width: 200px;
+}
+.sheet.talent td:nth-child(6) {
+  min-width: 120px;
+}
+.sheet.talent td:last-child {
+  min-width: 0;
+  white-space: nowrap;
+}
+.sheet.talent tbody th {
+  white-space: normal;
+}
+.sheet.talent :is(th, td) {
+  padding: 12px 10px;
+}
+.sheet.talent :is(th, td):nth-child(4) {
+  width: 28%;
+  min-width: 180px;
+}
+.sheet.talent td:nth-child(6) {
+  min-width: 100px;
+}
+
+/* Recruiter choice: an always-open table with one Choose button per row. */
+.requestWorkspace div.taTeam {
+  display: grid;
+  gap: 10px;
+  position: relative;
+}
+.requestWorkspace div.taTeam h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.requestWorkspace div.taTeam table {
+  width: 100%;
+  min-width: 720px;
+}
+.requestWorkspace div.taTeam :is(th, td) {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.requestWorkspace div.taTeam td:nth-child(7) {
+  white-space: normal;
+  min-width: 160px;
+  color: #44536b;
+}
+.requestWorkspace div.taTeam tbody th {
+  font-weight: 600;
+  background: none;
+}
+.requestWorkspace div.taTeam tr[data-active='true'] :is(th, td) {
+  background: #f3f5ff;
+}
+.requestWorkspace div.taTeam td:last-child {
+  width: 1%;
+  text-align: right;
+}
+.requestDialog .requestWorkspace div.taTeam td button {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}

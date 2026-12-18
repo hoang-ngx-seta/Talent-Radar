@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, cleanup, fireEvent, screen } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { App } from './v2/main.jsx';
 import { fitProfile, term } from './v2/requests/matching.js';
@@ -29,6 +29,8 @@ it('TC5 gates counts and results per JD across restore, copy, editing and storag
     expect(form.querySelector('.jdFilter')).toBeNull();
   };
   set('title', 'Design');
+  set('city', 'Hà Nội');
+  set('client', 'Aeris');
   set('skills', 'Figma');
   tab(2);
   hidden();
@@ -63,6 +65,7 @@ it('TC5 gates counts and results per JD across restore, copy, editing and storag
   fireEvent.click(screen.getByText(/^2\. Cloud/));
   hidden();
   tab(1);
+  set('client', 'Aeris');
   fireEvent.click(screen.getByText('Continue'));
   expect(form.querySelector('.jdPeople').textContent).toContain('Tuan Vu');
   expect(form.querySelector('.jdPeople').textContent).not.toContain('Sam Pham');
@@ -78,8 +81,9 @@ it('TC6 keeps projects, dates and selections separate without changing panels', 
   const job = (i) => fireEvent.click(form.querySelectorAll('.jdSwitch button')[i]);
   const selected = () => form.querySelector('[aria-label="Sam Pham"]');
   set('title', 'Design');
+  set('city', 'Hà Nội');
   set('client', 'Aeris');
-  set('projectStart', '2031-01-01');
+  set('due', '2031-01-01');
   set('skills', 'Figma');
   fireEvent.click(screen.getByText('Save draft'));
   tab(2);
@@ -87,17 +91,18 @@ it('TC6 keeps projects, dates and selections separate without changing panels', 
   tab(0);
   fireEvent.click(screen.getByText('Add position'));
   set('title', 'UX');
+  set('city', 'Hà Nội');
   set('skills', 'Figma');
   tab(1);
   set('client', 'AVIA');
-  set('projectStart', '2032-01-01');
+  set('due', '2032-01-01');
   job(0);
   expect(form.querySelector('#part-1').hidden).toBe(false);
   expect(field('client').value).toBe('Aeris');
-  expect(field('projectStart').value).toBe('2031-01-01');
+  expect(field('due').value).toBe('2031-01-01');
   job(1);
   expect(field('client').value).toBe('AVIA');
-  expect(field('projectStart').value).toBe('2032-01-01');
+  expect(field('due').value).toBe('2032-01-01');
   fireEvent.click(screen.getByText('Continue'));
   expect(selected().disabled).toBe(true);
   expect(selected().checked).toBe(false);
@@ -122,8 +127,8 @@ it('restores a grouped draft and submits only when both positions are valid', ()
   set('city', 'Hà Nội');
   set('client', 'Aeris');
   set('skills', 'Go');
-  set('projectStart', '2032-01-01');
-  set('projectEnd', '2032-03-31');
+  set('due', '2032-01-01');
+  set('endDate', '2032-03-31');
   set('billingStart', '2032-02-01');
   set('monthly', '4000');
   fireEvent.click(screen.getByText('Add position'));
@@ -140,8 +145,8 @@ it('restores a grouped draft and submits only when both positions are valid', ()
   const [a, b] = db().jobs.slice(-2);
   expect(a).toMatchObject({
     title: 'Platform Lead',
-    months: 2,
-    allocationMonths: 3,
+    months: term('2032-02-01', '2032-03-31'),
+    allocationMonths: term('2032-01-01', '2032-03-31'),
     monthly: 4000,
     skills: ['Go'],
     gate: 'TA Manager',
@@ -151,7 +156,7 @@ it('restores a grouped draft and submits only when both positions are valid', ()
     skills: ['Figma'],
     qty: 2,
     client: 'Aeris',
-    projectEnd: '2032-03-31',
+    endDate: '2032-03-31',
     gate: 'TA Manager',
   });
   expect(a.requestGroup).toBeTruthy();
@@ -179,7 +184,7 @@ it('previews the JD in a dialog and keeps private fields out of the matching dra
   expect(drawer.querySelector('table')).toBeTruthy();
 });
 it('prorates the full allocation independently from billing', () => {
-  expect(term('2032-02-01', '2032-02-15')).toBeCloseTo(15 / 29);
+  expect(term('2032-02-01', '2032-02-15')).toBeCloseTo(10 / 22);
   expect(
     financials({ months: 2, allocationMonths: 3 }, { total: 2500, profit: 1500 }),
   ).toMatchObject({ total: 7500, result: 500 });
@@ -224,11 +229,12 @@ it('navigates the three panels and opens the project tab on invalid billing date
   fireEvent.click(screen.getByText('Continue'));
   expect(tab()).toBe('part-tab-1');
   set('client', 'Aeris');
-  set('projectStart', '2032-01-01');
-  set('projectEnd', '2032-03-31');
+  set('due', '2032-01-01');
+  set('endDate', '2032-03-31');
   set('billingEnd', '2032-05-01');
   fireEvent.click(screen.getByText('Continue'));
-  expect(tab()).toBe('part-tab-2');
+  expect(tab()).toBe('part-tab-1');
+  expect(form.querySelector('[role=alert]')).toBeTruthy();
   fireEvent.submit(form);
   expect(tab()).toBe('part-tab-1');
   expect(field('title').value).toBe('Cloud lead');
@@ -267,7 +273,16 @@ it('moves to the next approval and leaves other requests intact after return', (
       .map((x) => x.gate),
   ).toEqual(['Hiring Manager', 'TA Manager']);
 });
-it('keeps separate unsaved edits across filters and removes the decision form for empty results', () => {
+const answer = async (yes) => {
+  const box = await waitFor(() => {
+    const el = document.querySelector('.askBox');
+    if (!el) throw Error('no question');
+    return el;
+  });
+  fireEvent.click(box.querySelectorAll('button')[yes ? 1 : 0]);
+  await waitFor(() => expect(document.querySelector('.askBox')).toBeNull());
+};
+it('keeps separate unsaved edits across filters and removes the decision form for empty results', async () => {
   const form = start();
   for (const title of ['Điều phối dự án', 'Cloud operations']) {
     if (title === 'Cloud operations') fireEvent.click(screen.getByText('Add position'));
@@ -294,14 +309,114 @@ it('keeps separate unsaved edits across filters and removes the decision form fo
   expect(document.querySelector('.reviewSplit form')).toBeNull();
   search('dieu phoi');
   expect(low().value).toBe('1800');
-  vi.stubGlobal('confirm', () => true);
-  try {
-    fireEvent.click(screen.getByText('Discard edits'));
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  fireEvent.click(screen.getByText('Discard edits'));
+  await answer(true);
   expect(low().value).not.toBe('1800');
   search('cloud operations');
   expect(low().value).toBe('2400');
   expect(db()).toEqual(original);
+});
+it('defaults both billing dates to allocation and keeps a manually shortened billing window', () => {
+  const form = start();
+  set('title', 'Cloud');
+  set('skills', 'AWS');
+  set('city', 'Hà Nội');
+  fireEvent.click(form.querySelector('#part-tab-1'));
+  set('client', 'AVIA');
+  set('due', '2032-01-01');
+  set('endDate', '2032-02-27');
+  expect(field('billingStart').value).toBe('2032-01-01');
+  expect(field('billingEnd').value).toBe('2032-02-27');
+  set('billingStart', '2032-01-06');
+  set('due', '2032-01-05');
+  set('endDate', '2032-02-26');
+  expect(field('billingStart').value).toBe('2032-01-06');
+  expect(field('billingEnd').value).toBe('2032-02-26');
+});
+it('blocks Continue when the current panel is empty but still allows a draft', () => {
+  const form = start();
+  fireEvent.click(screen.getByText('Continue'));
+  expect(form.querySelector('[aria-selected=true]').id).toBe('part-tab-0');
+  expect(form.querySelector('[role=alert]')).toBeTruthy();
+  fireEvent.click(screen.getByText('Save draft'));
+  expect(form.querySelector('.jdSaveState')).toBeTruthy();
+});
+it('keeps recruiter and offer mandatory even when the HM filled every seat internally', () => {
+  const form = start();
+  set('title', 'Platform Lead');
+  set('client', 'Aeris');
+  set('city', 'Hà Nội');
+  set('skills', 'AWS');
+  fireEvent.click(screen.getByText('Save draft'));
+  fireEvent.click(form.querySelector('input[aria-label="Quang Le"]'));
+  fireEvent.submit(form);
+  const read = () => db().jobs.at(-1);
+  expect(read().hmInternal).toEqual(['p0']);
+  cleanup();
+  history.replaceState({}, '', '/approvals?role=ta_manager&modal=job&lang=en&id=' + read().id);
+  render(<App />);
+  const review = document.querySelector('.reviewSplit form');
+  const input = (k) => review.elements.namedItem(k);
+  const update = (k, value) => fireEvent.change(input(k), { target: { value } });
+  const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send to CPO' }));
+  const reasons = review.querySelector('.jdReasons');
+  // Reasons now read as one sentence per verdict.
+  expect(reasons.textContent.split(/[,.]/).filter((x) => x.trim()).length).toBeGreaterThanOrEqual(2);
+  expect(reasons.textContent).not.toContain(' / ');
+  for (const name of ['owner', 'low', 'high']) {
+    expect(input(name).required).toBe(true);
+    expect(input(name).value).toBe('');
+  }
+  fireEvent.click(input('reviewed'));
+  send();
+  expect(read().gate).toBe('TA Manager');
+  update('owner', 'Mai Tran');
+  send();
+  expect(read().gate).toBe('TA Manager');
+  update('low', '2500');
+  update('high', '2300');
+  send();
+  expect(read().gate).toBe('TA Manager');
+  update('high', '2700');
+  fireEvent.click(input('reviewed'));
+  send();
+  expect(read().gate).toBe('TA Manager');
+  fireEvent.click(input('reviewed'));
+  send();
+  expect(read()).toMatchObject({
+    gate: 'CPO',
+    selected: ['p0'],
+    owner: 'Mai Tran',
+    low: 2500,
+    high: 2700,
+  });
+  cleanup();
+  history.replaceState({}, '', '/approvals?role=cpo&modal=job&lang=en&id=' + read().id);
+  render(<App />);
+  // What TAM put forward is read on the people tab.
+  fireEvent.click(document.querySelectorAll('.finTabs button')[1]);
+  expect(document.querySelector('.finBody').textContent).toContain('Mai Tran');
+  expect(document.querySelector('.finBody').textContent).toContain('$2,500 – $2,700');
+});
+
+it('validates skipped panels on click, End and arrow keys', () => {
+  const form = start();
+  const tabs = form.querySelectorAll('[role=tab]');
+  fireEvent.click(tabs[2]);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  fireEvent.keyDown(tabs[0], {key:'ArrowRight'});
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  set('title','Engineer');
+  set('city','Hà Nội');
+  set('skills','AWS');
+  fireEvent.keyDown(tabs[0], {key:'End'});
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+  set('client','Aeris');
+  set('due','2032-01-03');
+  set('endDate','2032-01-04');
+  fireEvent.click(tabs[2]);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+  set('endDate','2032-01-09');
+  fireEvent.keyDown(tabs[1], {key:'End'});
+  expect(tabs[2].getAttribute('aria-selected')).toBe('true');
 });

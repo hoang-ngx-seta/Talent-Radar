@@ -297,3 +297,42 @@ dialog.biDialog {
   font-size: 13px;
   line-height: 1.55;
 }
+
+/* The report opens with its few key numbers and one sentence saying what they mean. */
+.biHead {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.biHead > div {
+  display: grid;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.biHead span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.biHead b {
+  font-size: 24px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.biHead small {
+  color: var(--muted);
+}
+.biSay {
+  margin: 0;
+  font-weight: 500;
+}
+/* Report tables grow with their rows; no inner scroll frame on the page. */
+.bi .panel > .biScroll {
+  max-height: none;
+}
+/* Words read from the left; only numbers align right. */
+.bi table.openRoles :is(th, td):nth-child(7) {
+  text-align: left;
+}

@@ -75,3 +75,12 @@ export function forecastCapacity(p, start, count, holds = []) {
     peak: Math.max(...days.map((x) => x.load)),
   };
 }
+
+// Free days that fall on a weekend only matter from the next working day.
+export const workday = (day, holidays = []) => {
+  const d = new Date(day + 'T12:00');
+  const key = () =>
+    [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  while ([0, 6].includes(d.getDay()) || holidays.includes(key())) d.setDate(d.getDate() + 1);
+  return key();
+};

@@ -108,7 +108,7 @@ export function forecast(j, rows, deadline = j.due, today = date()) {
       !['Declined', 'Expired', 'Failed'].includes(c.offer?.state),
   );
   const past = rows.filter(
-    (c) => ['Hired', 'Rejected'].includes(c.stage) && c.applied && days(c.applied, today) >= 30,
+    (c) => ['Hired', 'Rejected', 'Withdrawn', 'OfferDeclined'].includes(c.stage) && c.applied && days(c.applied, today) >= 30,
   );
   const remaining = deadline ? days(today, deadline) : null;
   let dist = [1],
@@ -169,7 +169,7 @@ export function teamMean(db, range, demo) {
   const owners = [...new Set(jobs.map((j) => j.owner))];
   if (owners.length < 3) return null;
   const records = [
-    ...db.candidates.filter((c) => jobs.some((j) => j.id === c.job) && c.stage !== 'Pool'),
+    ...db.candidates.filter((c) => jobs.some((j) => j.id === c.job) && !c.pool),
     ...(demo ? archive(jobs) : []),
   ];
   return +(events(records, range).onboard.length / owners.length).toFixed(1);

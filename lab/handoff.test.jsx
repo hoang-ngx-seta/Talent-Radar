@@ -55,7 +55,7 @@ it('routes interview decisions to missing panel scores, next round and offer pre
   const c = {
     stage: 'Interview',
     meeting: date(-2),
-    status: 'completed',
+    status: 'Completed',
     result: 'pass',
     round: 'Technical',
     panel: [{ user_id: 'p0' }],
@@ -95,7 +95,7 @@ it('keeps verification with TA and stops showing pending checks after hire', () 
 import { nextRound } from './v2/hiringSteps.js';
 it('selects the first unpassed required interview round', () => {
   const j = { rounds: ['Technical', 'Client'] },
-    c = { round: 'Technical', status: 'completed', result: 'pass' };
+    c = { round: 'Technical', status: 'Completed', result: 'pass' };
   expect(nextRound(c, j)).toBe('Client');
   expect(nextRound({ ...c, result: 'fail' }, j)).toBe('Technical');
 });
@@ -105,7 +105,7 @@ it('blocks new CVs on a reserved Talent Pool seat or a position still awaiting a
   const recruiter = policyFor(db, 'recruiter');
   for (const job of ['j0', 'j6']) {
     const n = structuredClone(db);
-    n.candidates.push({ id: 'wrongSeat', stage: 'New', job, seat: 1 });
+    n.candidates.push({ id: 'wrongSeat', stage: 'Attached', job, seat: 1 });
     expect(() => assertWrite(db, n, recruiter)).toThrow();
   }
 });

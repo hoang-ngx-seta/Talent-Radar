@@ -171,7 +171,7 @@ function Grid({ list, days, select, book, focus, showDay, now, scrollTo }) {
                         </strong>
                         <span>{label}</span>
                         <span>
-                          {m.status && m.status !== 'scheduled'
+                          {m.status && m.status !== 'Scheduled'
                             ? tr(m.status)
                             : m.title || m.jobTitle}
                         </span>

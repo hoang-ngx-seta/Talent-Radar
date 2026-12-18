@@ -1,0 +1,491 @@
+.jobSummary {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.jobSummary .stageLine {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+}
+.jobSummary .stageLine b {
+  color: var(--accent, #2542c6);
+}
+.jobSummary h3 {
+  font-size: 16px;
+  margin: 8px 0 0;
+}
+.jobSheet {
+  overflow: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.jobSheet table,
+.jobSheet table.jobFacts {
+  display: table;
+  margin: 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+.jobSheet table :is(th, td) {
+  position: static;
+  padding: 10px 12px;
+  vertical-align: top;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line, #e5e9ef);
+}
+.jobSheet table thead th {
+  background: #f5f7fa;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jobSheet table tbody th {
+  width: 30%;
+  font-weight: 500;
+  color: #546176;
+  background: #f8fafc;
+}
+.jobSheet td {
+  white-space: pre-line;
+}
+.jobSummary summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.jobSummary .jobSheet details {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.jobSummary .jobSheet summary {
+  color: var(--accent, #2542c6);
+}
+.jobSummary .jobSheet td:last-child {
+  color: inherit;
+}
+.fitBreak {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.fitBreak b {
+  color: #1c45bb;
+  font-variant-numeric: tabular-nums;
+}
+.fitBreak strong {
+  font-size: 12px;
+  margin-right: 4px;
+}
+.scoreWrap {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+button.scoreHint,
+.jdBuilder button.scoreHint {
+  height: 20px;
+  min-height: 20px;
+  min-width: 20px;
+  width: 20px;
+  border: 1px solid #bdc7d5;
+  background: white;
+  color: #415376;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 12px;
+}
+.scoreFormula {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(300px, 85vw);
+  white-space: normal;
+  text-align: left;
+  background: #192537;
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 400;
+}
+.resourceView .raDays.monthEditor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  white-space: normal;
+}
+.resourceView .monthEditor strong {
+  margin: 0;
+}
+.resourceView .monthEditor form {
+  flex-basis: 100%;
+}
+.jobSheet table tbody td {
+  white-space: pre-line;
+}
+.jobSheet td small {
+  display: block;
+}
+.resourceView .benchSkills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.benchSkills span {
+  padding: 3px 7px;
+  background: #f2f5fa;
+  border-radius: 5px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.resourceView .monthTotal td {
+  background: #f5f7fb;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.resourceView .monthTotal td[data-over='true'] {
+  color: #a12525;
+  background: #fff2ef;
+}
+.resourceView .monthEdit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.monthEdit input[type='number'] {
+  width: 85px;
+}
+.resourceView .monthTotal button {
+  background: transparent;
+  border: 0;
+  padding: 4px;
+  font-weight: 600;
+  color: inherit;
+}
+.resourceView .monthTotal button:hover {
+  text-decoration: underline;
+}
+.resourceView .monthTotal td:first-child {
+  background: #f5f7fb;
+}
+.resourceView .monthProject td {
+  font-size: 13px;
+}
+.resourceView .monthProject button {
+  color: #2348b8;
+}
+.resourceView .raMatch {
+  white-space: normal;
+}
+@media (max-width: 620px) {
+  .jobSheet table :is(th, td) {
+    padding: 9px 6px;
+  }
+  .jobSheet table.jobFacts tbody th {
+    width: 38%;
+  }
+  .resourceView table.allocationGrid tr > :first-child {
+    min-width: 130px;
+    max-width: 135px;
+  }
+}
+.resourceView .allocationGrid .monthTotal button.raWeek {
+  display: grid;
+  grid-template-columns: 1fr;
+  height: auto;
+  padding: 8px 5px;
+  gap: 2px;
+  justify-items: center;
+  min-width: 88px;
+  font-variant-numeric: tabular-nums;
+}
+.resourceView .monthTotal .raWeek b {
+  font-size: 14px;
+}
+.resourceView .monthTotal .raWeek span {
+  font-size: 12px;
+  font-weight: 400;
+}
+.resourceView .monthEdit [role='alert'] {
+  color: #a12525;
+  white-space: normal;
+}
+.resourceView .monthEdit span:first-child {
+  min-width: 120px;
+  font-weight: 600;
+}
+.resourceView .allocationGrid .monthProject td:nth-child(n + 3) button {
+  display: inline-block;
+  text-align: center;
+  width: 100%;
+}
+
+.fitBreak ul {
+  padding-inline-start: 1.15rem;
+  margin: 2px 0 4px;
+  list-style: disc;
+}
+.fitBreak li { overflow-wrap: anywhere; }
+.jobSheet .jobFacts th { overflow-wrap: normal; }
+.jobSummary dl.factGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 12px 0 0;
+}
+.jobSummary dl.factGrid > div:first-child {
+  grid-column: auto;
+}
+.jobSummary dl.factGrid > .wide {
+  grid-column: 1 / -1;
+}
+.jobSummary dl.factGrid dd {
+  white-space: pre-line;
+}
+@media (max-width: 620px) {
+  .jobSummary dl.factGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.scorePop {
+  position: relative;
+  display: inline-block;
+}
+.scorePop > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.scorePop > summary::-webkit-details-marker {
+  display: none;
+}
+.scorePop > summary > span {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--line, #d5dbe3);
+  border-radius: 50%;
+  font-size: 11px;
+  color: var(--muted, #667085);
+}
+.scorePop[open] > :not(summary) {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 10px 12px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #e5e9ef);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(16 24 40 / 0.12);
+}
+.lateFlag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--danger, #b42318);
+  background: color-mix(in srgb, var(--danger, #b42318) 10%, transparent);
+}
+.finRate {
+  display: grid;
+  gap: 4px;
+}
+.finRate > small {
+  color: var(--muted, #667085);
+}
+
+/* Request sheet: one row per item, label on the left. */
+table.jobTable {
+  table-layout: fixed;
+}
+table.jobTable th[scope='row'] {
+  width: 19%;
+  padding-right: 12px;
+  color: var(--small-text);
+  font-weight: 400;
+  vertical-align: top;
+}
+table.jobTable td:not([colspan='3']) {
+  width: 31%;
+}
+table.jobTable td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+table.jobTable td ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  white-space: normal;
+}
+table.jobTable tr.decGroup th {
+  padding-top: 22px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+/* Approval history */
+table.logTable :is(th, td) {
+  vertical-align: top;
+}
+table.logTable td:first-child {
+  white-space: nowrap;
+  color: var(--small-text);
+}
+table.logTable td:nth-child(2),
+table.logTable td:nth-child(3) {
+  white-space: nowrap;
+}
+table.logTable td:last-child {
+  overflow-wrap: anywhere;
+}
+table.logTable .logRole {
+  margin-left: 6px;
+  color: var(--small-text);
+}
+table.logTable ul.logChanges {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+table.logTable .logChanges li {
+  display: flex;
+  white-space: nowrap;
+  gap: 2px 6px;
+  align-items: baseline;
+}
+table.logTable .logChanges span::after {
+  content: ':';
+}
+table.logTable .logChanges span,
+table.logTable .logChanges :is(s, i) {
+  color: var(--small-text);
+  font-style: normal;
+}
+table.logTable .logChanges b {
+  white-space: normal;
+  font-weight: 600;
+}
+table.logTable tr.logNext td {
+  color: var(--small-text);
+  font-style: normal;
+}
+@media (max-width: 720px) {
+  table.jobTable :is(tbody, tr) {
+    display: grid;
+  }
+  table.jobTable tr {
+    padding-block: 10px;
+    gap: 2px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.jobTable :is(th, td),
+  table.jobTable th[scope='row'],
+  table.jobTable td:not([colspan='3']) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  table.jobTable tr:not(.decGroup) td:nth-child(2):not(:last-child) {
+    margin-bottom: 10px;
+  }
+  table.jobTable tr.decGroup {
+    padding-bottom: 4px;
+    border-bottom: 0;
+  }
+  table.logTable td:nth-child(2),
+  table.logTable td:nth-child(3) {
+    white-space: normal;
+  }
+  table.logTable td {
+    text-align: right;
+  }
+  table.logTable .logChanges li {
+    flex-wrap: wrap;
+    white-space: normal;
+    justify-content: flex-end;
+  }
+}
+/* Short cells of the proposed-people table stay on one line. */
+.jobSheet.profileScores td:nth-child(2),
+.jobSheet.profileScores td:nth-child(4),
+.jobSheet.profileScores td:nth-child(5),
+.jobSheet.profileScores th {
+  white-space: nowrap;
+}
+
+/* History: narrow fixed columns on the left so the list of changes gets the room. */
+table.logTable {
+  table-layout: fixed;
+}
+table.logTable thead th:nth-child(1) {
+  width: 104px;
+}
+table.logTable thead th:nth-child(2) {
+  width: 96px;
+}
+table.logTable thead th:nth-child(3) {
+  width: 132px;
+}
+table.logTable thead th:nth-child(5) {
+  width: 22%;
+}
+table.logTable td:nth-child(2),
+table.logTable td:nth-child(3) {
+  white-space: normal;
+}
+table.logTable ul.logChanges {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 10px;
+}
+table.logTable .logChanges li {
+  display: contents;
+}
+table.logTable .logChanges li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  table.logTable thead th {
+    width: auto;
+  }
+  table.logTable td:nth-child(4):has(ul) {
+    display: block;
+    text-align: left;
+  }
+  table.logTable td:nth-child(4):has(ul)::before {
+    display: block;
+    margin-bottom: 6px;
+  }
+  table.logTable ul.logChanges {
+    text-align: left;
+  }
+}

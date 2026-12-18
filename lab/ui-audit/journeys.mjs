@@ -80,7 +80,7 @@ export async function journeys({page,base,dir,role,lang,width,list,errors,clearD
   });
   if(process.env.AUDIT_MONTHLY){
     await run('overview',async()=>{
-      assert.equal(await page.getByRole('button',{name:lang==='vi'?'Tạo yêu cầu tuyển dụng':'New demand',exact:true}).count(),0);
+      assert.equal(await page.getByRole('button',{name:lang==='vi'?'Tạo yêu cầu tuyển dụng':'New staffing request',exact:true}).count(),0);
     });
     await run('allocation',async(click,capture)=>{
       const cells=page.locator('.monthTotal').first().locator('.raWeek');

@@ -38,7 +38,7 @@ it('moves a position and its active candidates from Linh to the manager and keep
   expect(rec.textContent).not.toContain('Platform Engineer');
   expect(rec.textContent).not.toContain('Alex Le');
   expect(rec.querySelector('.pagehead').textContent).toContain('Add candidate');
-  expect(rec.querySelector('.hiringGrid').textContent).toContain('USD');
+  expect(rec.querySelector('.hiringGrid').textContent).not.toContain('USD');
   expect(rec.textContent).not.toContain('Gross margin');
 });
 it('retains individual monthly targets, denies recruiter changes and shows actuals from recorded dates', async () => {
@@ -62,7 +62,7 @@ it('retains individual monthly targets, denies recruiter changes and shows actua
     offer: { sent: date(), state: 'Accepted', responded: date() },
     onboarding: { status: 'Completed', completed: date() },
   };
-  expect(monthStats([c, { stage: 'Pool', applied: date() }], date().slice(0, 7))).toMatchObject({
+  expect(monthStats([c, { pool: true, applied: date() }], date().slice(0, 7))).toMatchObject({
     onboarded: 1,
     offers: 1,
     acceptance: 100,
@@ -106,7 +106,7 @@ it('persists alert settings and uses the same thresholds for the bell and the de
   db.jobs[0].approvedAt = Date.now() - 3600000 * 3;
   db.candidates = db.candidates.filter((c) => c.job !== 'j0');
   localStorage.setItem(key, JSON.stringify(db));
-  history.replaceState({}, '', '/settings?role=super_admin&lang=en');
+  history.replaceState({}, '', '/settings?role=super_admin&lang=en&tab=rules');
   render(<App />);
   const f = screen.getByLabelText('Hours to first CV');
   await userEvent.clear(f);

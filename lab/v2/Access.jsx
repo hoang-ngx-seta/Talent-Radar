@@ -1,4 +1,5 @@
-import { Check, ChevronRight, Plus, ShieldCheck } from 'lucide-react';
+import { usd } from './money.js';
+import { Check, ChevronRight, Plus, } from 'lucide-react';
 import React, { useState } from 'react';
 import {
   areas,
@@ -218,7 +219,7 @@ function Matrix({ list, save, financial }) {
       </div>
       {sensitive && (
         <label>
-          {tr('Explain why administrative access needs sensitive data.')}
+          {tr('Enter the reason for granting this access.')}
           <input value={reason} onChange={(e) => explain(e.target.value)} />
         </label>
       )}
@@ -286,7 +287,7 @@ function Organization({ db, save }) {
   );
 }
 function History({ db }) {
-  const { tr, locale } = useLanguage();
+  const { tr, dateTime } = useLanguage();
   const describe = (r) =>
     [
       r.name,
@@ -315,6 +316,26 @@ function History({ db }) {
             : Object.entries(x)
                 .map(([k, v]) => [k, v.unit, v.department].join(', '))
                 .join('\n');
+  // For role and matrix edits, list only the settings that changed: "Current salary: Hidden → View".
+  const rows = (h) => {
+    const pairs = (Array.isArray(h.after) ? h.after : [h.after])
+      .filter((r) => r?.permissions)
+      .map((r) => [(Array.isArray(h.before) ? h.before : [h.before]).find((b) => b?.id === r.id), r]);
+    if (!pairs.length || pairs.some(([b]) => !b)) return null;
+    return pairs.flatMap(([b, a]) => [
+      ...Object.keys(fields)
+        .filter((k) => (b.fields?.[k] || 0) !== (a.fields?.[k] || 0))
+        .map((k) => [tr(a.name), tr(fields[k]), tr(levels[b.fields?.[k] || 0]), tr(levels[a.fields?.[k] || 0])]),
+      ...[...new Set([...b.permissions, ...a.permissions])]
+        .filter((k) => b.permissions.includes(k) !== a.permissions.includes(k))
+        .map((k) => [
+          tr(a.name),
+          tr(areas[k] || verbs[k]),
+          tr(b.permissions.includes(k) ? 'Allowed' : 'Not allowed'),
+          tr(a.permissions.includes(k) ? 'Allowed' : 'Not allowed'),
+        ]),
+    ]);
+  };
   if (!db.accessHistory?.length) return <p>{tr('No changes yet.')}</p>;
   return db.accessHistory.map((h) => (
     <details key={h.id}>
@@ -323,19 +344,40 @@ function History({ db }) {
         <small>
           {h.actor}{' '}
           <time>
-            {new Date(h.at).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}
+            {dateTime(h.at)}
           </time>
         </small>
       </summary>
       {h.reason && <p>{h.reason}</p>}
-      <div className="workpair">
-        {['before', 'after'].map((k) => (
-          <div key={k}>
-            <strong>{tr(k === 'before' ? 'Before' : 'After')}</strong>
-            <p className="accessDiff">{detail(h[k])}</p>
-          </div>
-        ))}
-      </div>
+      {rows(h) ? (
+        <table className="decTable logTable">
+          <thead>
+            <tr>
+              {['Role', 'Setting', 'Before', 'After'].map((x) => (
+                <th key={x}>{tr(x)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows(h).map((r, i) => (
+              <tr key={i}>
+                {r.map((x, n) => (
+                  <td key={n}>{x}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="workpair">
+          {['before', 'after'].map((k) => (
+            <div key={k}>
+              <strong>{tr(k === 'before' ? 'Before' : 'After')}</strong>
+              <p className="accessDiff">{detail(h[k])}</p>
+            </div>
+          ))}
+        </div>
+      )}
     </details>
   ));
 }
@@ -365,10 +407,6 @@ export function Access({ d }) {
   const isUser = section === 'Users';
   return (
     <section className="accessPanel">
-      <h2>
-        <ShieldCheck />
-        {tr('Users and access')}
-      </h2>
       <div className="tabs">
         {sections.map((s) => (
           <button
@@ -535,9 +573,18 @@ export function PrivateFields({ d, candidate, person }) {
   return (
     <>
       {person && a.field('salary') > 0 && (
-        <p>
-          {tr('Current salary')} {record.currentSalary ? `${record.currentSalary} USD` : '—'}
-        </p>
+        <dl className="jobFacts factGrid candidateFacts">
+          <div>
+            <dt>{tr('Current salary')}</dt>
+            <dd>{record.currentSalary ? usd(record.currentSalary) : tr('Not entered')}</dd>
+          </div>
+          {record.monthlyCost > 0 && (
+            <div>
+              <dt>{tr('Monthly cost')}</dt>
+              <dd>{usd(record.monthlyCost)}</dd>
+            </div>
+          )}
+        </dl>
       )}
       {editable && (
         <details>

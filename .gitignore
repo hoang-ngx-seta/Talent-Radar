@@ -5,3 +5,23 @@ coverage/
 .env*
 *.log
 .DS_Store
+# BEGIN AELC MANAGED
+/.aelc/*
+!/.aelc/project.yaml
+!/.aelc/project-id
+!/.aelc/knowledge/
+!/.aelc/codex/
+/.codegraph/
+/.claude/skills/aelc/
+/.claude/skills/ticket-triage/
+/.claude/skills/aelc-init/
+/.claude/skills/aelc-knowledge/
+/.claude/skills/aelc-practice/
+/.claude/skills/aelc-practice-vietnamese/
+/.agents/skills/aelc/
+/.agents/skills/ticket-triage/
+/.agents/skills/aelc-init/
+/.agents/skills/aelc-knowledge/
+/.agents/skills/aelc-practice/
+/.agents/skills/aelc-practice-vietnamese/
+# END AELC MANAGED

@@ -41,15 +41,17 @@ export function roster(db, j) {
   };
   return [
     ...new Set([
-      'Linh Pham',
-      ...(directory.some((u) => u.name === 'Mai Tran') ? [] : ['Mai Tran']),
-      'TA Manager',
-      ...directory.filter(allowed).map((u) => u.name),
+      ...['Linh Pham', 'Mai Tran', 'TA Manager'].filter(
+        (name) => !directory.some((u) => u.name === name),
+      ),
+      ...directory.filter(allowed).filter((u) =>
+        !directory.some((other) => other.name === u.name && other.disabled),
+      ).map((u) => u.name),
     ]),
   ];
 }
 export const openJob = (j) => j.gate === 'Approved' && gap(j) > 0;
-export const current = (c) => ['New', 'Screening', 'Interview', 'Offer'].includes(c.stage);
+export const current = (c) => ['Attached', 'Screening', 'Interview', 'Offer'].includes(c.stage);
 export function assign(db, j, owner, actor = 'TA Manager') {
   if (j.gate !== 'Approved' || !roster(db, j).includes(owner)) throw Error('Choose a recruiter.');
   const from = j.owner;
@@ -78,7 +80,7 @@ export function monthStats(apps, month) {
   const {
     values: [onboarded, applications, offers, acceptance, time],
   } = events(
-    apps.filter((c) => c.stage !== 'Pool'),
+    apps.filter((c) => !c.pool),
     [month + '-01', end < date() ? end : date()],
   );
   return { onboarded, applications, offers, acceptance, time };
@@ -89,7 +91,7 @@ export function alerts(d) {
     out = [];
   if (!d.allowed('candidates')) return out;
   for (const j of d.jobs.filter(openJob)) {
-    const list = d.candidates.filter((c) => c.job === j.id && c.stage !== 'Pool');
+    const list = d.candidates.filter((c) => c.job === j.id && !c.pool);
     const job = (label) =>
       out.push({
         label,
@@ -111,7 +113,7 @@ export function alerts(d) {
     )
       job('No finalist near deadline');
     for (const c of list.filter(current)) {
-      if (c.screen?.follow && c.screen.follow <= date() && ['New', 'Screening'].includes(c.stage))
+      if (c.screen?.follow && c.screen.follow <= date() && ['Attached', 'Screening'].includes(c.stage))
         out.push({
           label: 'Screening follow-up due',
           name: c.name,
@@ -132,10 +134,10 @@ export function alerts(d) {
         for (const m of [c, ...(c.previousMeetings || [])]) {
           if (
             !m.meeting ||
-            m.status === 'cancelled' ||
+            m.status === 'Cancelled' ||
             m.feedback ||
             (m.panel?.length && m.panel.every((p) => m.cards?.[p.user_id])) ||
-            (m.status === 'completed' && !m.panel?.length)
+            (m.status === 'Completed' && !m.panel?.length)
           )
             continue;
           if (now - Date.parse(m.meeting) - (m.duration || 60) * 60000 >= rules.feedback * 3600000)

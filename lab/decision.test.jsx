@@ -10,22 +10,26 @@ import { App } from './v2/main.jsx';
 const data = { qty: 1, selected: ['p7'], monthly: 4000, status: 'Budgeted' };
 it.each([
   [2600, 'Meets target', false],
-  [2601, 'Review needed', false],
-  [3000, 'Review needed', false],
-  [3001, 'Below target', true],
+  [2800, 'Meets target', false],
+  [2801, 'Below target', true],
+  [3000, 'Below target', true],
 ])('checks cost %s', (cost, verdict, ceo) => {
   const j = { ...data, cost };
   expect(scenario(j).verdict).toBe(verdict);
   expect(reasons({}, j).length > 0).toBe(ceo);
-  expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toContain('External hire');
+  expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toEqual(ceo ? ['Below margin target'] : []);
+  expect(reasons({}, { ...j, selected: [], monthly: null })).toContain('Incomplete term data');
 });
-it('requires a rationale at 25%, supports internal approval and prevents double assignment', () => {
+it('sends margins below 30% to CEO with a rationale, lets CPO approve at 30% or more', () => {
   const db = seed(),
     j = db.jobs[6],
     v = { cost: 3000, status: 'Budgeted', funded: 1 };
   expect(() => transition(db, j.id, 'CPO', v)).toThrow('Reason required');
+  const low = structuredClone(db);
+  transition(low, j.id, 'CPO', { ...v, cpoNote: 'Strategic account' });
+  expect(low.jobs[6].gate).toBe('CEO');
   const next = structuredClone(db);
-  transition(next, j.id, 'CPO', { ...v, cpoNote: 'Approved investment' });
+  transition(next, j.id, 'CPO', { ...v, cost: 2700 });
   assertWrite(db, next, policyFor(db, 'cpo'));
   expect(next.jobs[6]).toMatchObject({ filled: 1, gate: 'Approved', qty: 1 });
   expect(next.jobs.at(-1)).toMatchObject({ qty: 2, selected: [], gate: 'CPO' });
@@ -50,22 +54,27 @@ it('both approvers see the same request with its cost, risk, rationale and staff
   };
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
   let panel = open('cpo');
+  await userEvent.click(panel.querySelectorAll('.finTabs button')[1]);
   expect(panel.textContent).toContain('Liam Pham');
-  await userEvent.type(panel.querySelector('[name=cost]'), '2700');
+  await userEvent.click(panel.querySelectorAll('.finTabs button')[0]);
+  await userEvent.clear(panel.querySelector('[name=cost-0]'));
+  await userEvent.type(panel.querySelector('[name=cost-0]'), '2460');
+  await userEvent.click(panel.querySelector('[name=escalate]'));
   await userEvent.type(panel.querySelector('[name=cpoNote]'), 'Confirm AVIA pipeline');
   await userEvent.click(panel.querySelector('form button[type=submit]'));
   panel = open('ceo');
   for (const text of [
     'Liam Pham',
     'Confirm AVIA pipeline',
-    '32,5%',
-    'Tuyển người ngoài công ty',
-    'Lợi nhuận gộp tháng',
-    'Linh Pham',
+    'CPO chủ động trình CEO',
+    'Lãi gộp',
+    '38,5%',
   ])
     expect(panel.textContent).toContain(text);
+  await userEvent.click(panel.querySelectorAll('.finTabs button')[1]);
+  expect(panel.textContent).toContain('Linh Pham');
   const ta = open('ta_manager');
-  expect(ta.textContent).not.toContain('32,5%');
+  expect(ta.textContent).not.toContain('38,5%');
   expect(ta.textContent).not.toContain('Confirm AVIA pipeline');
 });
 it('handles N/A, contact-redacted talent matching and HM revision without losing the original ID', async () => {
@@ -152,15 +161,15 @@ it.each([true, false])('checks Talent Pool fallback authority and reapproval (%s
   };
   step('ta_manager', (n) => transition(n, j.id, 'TA Manager', { ...proposal, talentIds: ['c18'] }));
   step('cpo', (n) =>
-    transition(n, j.id, 'CPO', { status: 'Budgeted', funded: 1, cost: 2500, fallback }),
+    transition(n, j.id, 'CPO', { status: 'Budgeted', funded: 1, cost: 2500, fallback, escalate: true, cpoNote: 'Pilot' }),
   );
   step('ceo', (n) => transition(n, j.id, 'CEO', {}));
   expect(sourceCapacity(db.jobs[1])).toBe(false);
   step('ta_manager', (n) => changeSource(n, j.id, 'TA Manager', { ...proposal, from: 'c18' }));
   if (!fallback) {
     expect(db.jobs[1].changeSource.gate).toBe('CPO');
-    step('cpo', (n) => changeSource(n, j.id, 'CPO', { cost: 2500, note: 'Still funded' }));
-    step('ceo', (n) => changeSource(n, j.id, 'CEO', {}));
+    // 2,520 a month on a 4,000 rate keeps 37%, so the CPO decides alone.
+    step('cpo', (n) => changeSource(n, j.id, 'CPO', {}));
   }
   expect(sourceCapacity(db.jobs[1])).toBe(true);
   expect(db.jobs[1].qty).toBe(1);

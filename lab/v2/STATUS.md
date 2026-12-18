@@ -17,7 +17,7 @@ Các kiểm thử trong [access.test.jsx](../access.test.jsx) dùng bộ nhớ r
 ## Luồng mới trên dữ liệu mẫu
 
 - Chuông trên thanh công cụ thay cho trang thông báo. Trạng thái đã đọc và tùy chọn nhắc lịch lưu theo vai trò trong trình duyệt. Theo dõi lịch sử phê duyệt trong chi tiết yêu cầu.
-- Mọi suất tuyển ngoài kể cả Talent Pool đều qua CEO. Ngoài ngân sách, vượt ngân sách tháng, biên dưới 25% hoặc CPO chủ động trình cũng cần CEO duyệt. Offer vượt giới hạn đã duyệt của suất cần CEO duyệt riêng. Có thể bổ sung loại nhu cầu và ngưỡng biên lợi nhuận. Chỉ tính biên khi có cả giá bán và chi phí. Trạng thái chưa ký không chặn Offer.
+- Biên từ 30% và trong ngân sách thì CPO tự duyệt. Biên dưới 30%, ngoài ngân sách hoặc CPO chủ động trình thì cần CEO duyệt. Chưa có thời hạn hợp đồng thì xét theo biên mỗi tháng. Offer vượt lương đã duyệt và yêu cầu đổi nguồn cũng theo mức 30% này. Đổi giá bán sau khi duyệt luôn qua CPO rồi CEO, trong lúc chờ không gửi được offer của vị trí đó. Có thể bổ sung loại nhu cầu và ngưỡng biên lợi nhuận. Chỉ tính biên khi có cả giá bán và chi phí. Trạng thái chưa ký không chặn Offer.
 - Phê duyệt cuối cùng sẽ phân bổ toàn thời gian người đã chọn từ ngày yêu cầu. Chỉ phần còn thiếu mở tuyển. Các yêu cầu cũ giữ luồng cũ. Phân quyền ở bản mẫu chỉ áp dụng trên giao diện. Không dùng dữ liệu nhạy cảm thực tế.
 
 ## Kết quả đã kiểm tra
@@ -71,7 +71,7 @@ Dùng cùng một trình duyệt, cùng địa chỉ localhost và cùng hồ s�
 3. Mở http://localhost:5176/reports?lang=vi. Đổi khoảng dự báo và bật hoặc tắt nguồn nội bộ. Kiểm tra số vị trí còn thiếu và doanh thu kỳ vọng.
 4. Mở http://localhost:5176/interviews?lang=vi&view=calendar. Chọn hội đồng và nền tảng họp, lưu lịch mẫu. Kiểm tra cùng buổi trên danh sách. Đổi sang Thành viên để xem phạm vi được phân công.
 5. Mở http://localhost:5176/offers?lang=vi&modal=candidate&id=c2 trên bộ mẫu ban đầu. Nhập lương, đặt cả hạn trả lời và ngày nhận việc là hôm nay nếu muốn thử toàn bộ ngay. Lưu nháp bằng TA Manager. Đổi sang CPO, mở thông báo và duyệt thư. Về TA Manager, mở lại ứng viên, ghi nhận gửi và đồng ý. Nếu chọn kiểm tra trước tuyển, ghi nhận đạt hoặc miễn để tiếp nhận. Ở Tiếp nhận nhân viên thử lưu tiến độ, hoàn thành hoặc rút. Vào Phân bổ đối chiếu nhân viên sau khi hoàn thành.
-6. Mở http://localhost:5176/mobility?role=member&lang=vi. Nộp đơn Platform Engineer. Chuyển sang TA Manager để đặt lịch. Về Member kiểm tra link trong Phỏng vấn. Đổi sang Hiring Manager tại Điều chuyển nội bộ, xác nhận lần lượt ở bên chuyển và bên nhận. CPO duyệt ở bước PMO. Đối chiếu số chỗ trống, phân bổ và hồ sơ cũ.
+6. Mở http://localhost:5176/mobility?role=member&lang=vi. Nộp đơn Platform Engineer. Chuyển sang TA Manager để đặt lịch. Về Member kiểm tra link trong Phỏng vấn. Đổi sang Hiring Manager tại Điều chuyển nội bộ, xác nhận lần lượt ở bên chuyển và bên nhận. Đối chiếu số chỗ trống, phân bổ và hồ sơ cũ.
 7. Mở http://localhost:5176/skills?role=member&lang=vi&modal=worker&id=p0. Đề xuất kỹ năng mới kèm minh chứng. CPO mở Thông báo để xác minh. Kiểm tra lại mức kỹ năng trên hồ sơ.
 8. Mở http://localhost:5176/interviews?modal=interview&id=c0&appointment=c0&lang=vi&role=ta_manager trên bộ mẫu mới. Chấm từng tiêu chí và chọn đạt, đề xuất tuyển, hoàn thành vòng rồi mở hồ sơ để chuyển sang thư mời.
 9. http://localhost:5176/interviews?mode=live&lang=vi chỉ đọc. http://localhost:5176/interviews?mode=booking&lang=vi chỉ mở chức năng đặt lịch nếu có quyền. http://localhost:5176/demand?mode=operations&lang=vi mở chế độ chỉnh sửa thật. Mọi thao tác lưu trong chế độ chỉnh sửa gọi API thật.

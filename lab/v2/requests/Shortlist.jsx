@@ -1,9 +1,10 @@
+import { ScoreHint } from '../ScoreHint.jsx';
 import React, { useState } from 'react';
 import { fitProfile, grades } from './matching.js';
 import { MatchReasons } from './Tables.jsx';
 import { matches } from '../workflow.js';
 import { criteria } from './IntakePanel.jsx';
-import { Popup } from './FilePreview.jsx';
+import { PersonDetail } from './PersonDetail.jsx';
 import { date } from '../model.js';
 
 export function profiles(d, v) {
@@ -60,7 +61,7 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
   const source = (r) => (r.internal ? t('Nội bộ', 'Internal') : 'Talent Pool');
   const level = (p) => p.grade || p.seniority || '—';
   const requirements = criteria(v);
-  function reasons({ fit, ready, free, p, internal, key }) {
+  function verdict({ fit, ready, free, p, internal, key }) {
     const met = [],
       gaps = [],
       unknown = [];
@@ -75,7 +76,7 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
       }
       const rank = p.levels?.[name],
         min = requirements.minimum[skill];
-      if (rank == null) unknown.push(t('Cấp độ ', 'Level for ') + skill);
+      if (rank == null) unknown.push(t('Mức ', 'Level for ') + skill);
       else if (rank < min) gaps.push(skill + ' ' + rank + '/' + min);
       const years = requirements['years' + i],
         actual = p.experience?.[name];
@@ -99,8 +100,9 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
     if (!ready && !fit.missing.length && internal)
       gaps.push(t('Chưa thể phân bổ trực tiếp', 'Not eligible for direct assignment'));
     if (used.has(key)) gaps.push(t('Đã chọn cho vị trí khác', 'Selected for another position'));
-    return <MatchReasons {...{ t, met, gaps, unknown }} />;
+    return { met, gaps, unknown };
   }
+  const reasons = (r) => <MatchReasons t={t} {...verdict(r)} />;
   return (
     <>
       <div className="jdFilter">
@@ -109,16 +111,8 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
             {name} <b>{list.length}</b>
           </button>
         ))}
-        <details>
-          <summary>{t('Cách tính điểm', 'Scoring')}</summary>
-          <p>
-            {t(
-              'Kỹ năng 40%, kinh nghiệm 20%, cấp bậc 15%, ngày bắt đầu 15%, kỹ năng ưu tiên 10%. Bỏ tiêu chí không yêu cầu và quy đổi phần còn lại về 100. Dữ liệu chưa xác minh không được cộng điểm.',
-              'Skills 40%, experience 20%, seniority 15%, availability 15%, preferred skills 10%. Unrequested criteria are excluded and remaining weights normalized. Unknowns earn no points.',
-            )}
-          </p>
-        </details>
       </div>
+
       <div className="jdScroll">
         <table className="jdPeople" aria-label={t('Nhân sự phù hợp', 'Matching people')}>
           <thead>
@@ -132,7 +126,10 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
                 t('Điểm', 'Score'),
                 t('Đối chiếu yêu cầu', 'Requirement check'),
               ].map((h) => (
-                <th key={h}>{h}</th>
+                <th key={h}>
+                  {h}
+                  {h === t('Điểm', 'Score') && <ScoreHint t={t} />}
+                </th>
               ))}
             </tr>
           </thead>
@@ -205,62 +202,18 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
         </p>
       )}
       {current && (
-        <Popup title={current.p.name} close={() => inspect('')} drawer>
-          <h3>
-            {source(current)} / {level(current.p)}
-          </h3>
-          <p>
-            {current.p.title}{' '}
-            {current.p.years && current.p.years + t(' năm kinh nghiệm', ' years of experience')}
-          </p>
-          <p>
-            {t('Có thể bắt đầu', 'Available from')}{' '}
-            {current.free ? l.fullDate(current.free) : missing}
-          </p>
-          <h3>
-            {t('Mức phù hợp', 'Match')} {current.fit.score}%
-          </h3>
-          {reasons(current)}
-          <table>
-            <thead>
-              <tr>
-                <th>{l.tr('Skills')}</th>
-                <th>{t('Cấp độ', 'Level')}</th>
-                <th>{t('Số năm', 'Years')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {current.p.skills.map((s) => (
-                <tr key={s}>
-                  <th>{s}</th>
-                  <td>{current.p.levels?.[s] || '—'}</td>
-                  <td>{current.p.experience?.[s] ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {current.internal ? (
-            <>
-              <h3>{t('Lịch sử phân bổ', 'Assignments')}</h3>
-              {current.p.assignments?.length ? (
-                current.p.assignments.map((a, i) => (
-                  <p key={i}>
-                    {a.project} / {a.pct}% / {a.start} → {a.end === '9999-12-31' ? '—' : a.end}
-                  </p>
-                ))
-              ) : (
-                <p>{t('Chưa có lịch phân bổ.', 'No recorded assignments.')}</p>
-              )}
-            </>
-          ) : (
-            <p>
-              {t(
-                'Bản tóm tắt CV ẩn thông tin liên hệ. Chuyên viên tuyển dụng sẽ trao đổi trực tiếp với ứng viên.',
-                'The CV summary hides contact details. The recruiter will contact the candidate directly.',
-              )}
-            </p>
-          )}
-        </Popup>
+        <PersonDetail
+          t={t}
+          l={l}
+          p={current.p}
+          internal={current.internal}
+          origin={source(current)}
+          free={current.free}
+          score={current.fit.score}
+          verdict={verdict(current)}
+          need={requirements}
+          close={() => inspect('')}
+        />
       )}
     </>
   );

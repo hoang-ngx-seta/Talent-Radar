@@ -31,23 +31,23 @@ for (const role of [
       expect(v).toBeTruthy();
       expect(v.textContent).not.toMatch(/undefined|NaN|[·•]/);
       if (!['cpo', 'ceo'].includes(role))
-        expect(v.textContent).not.toMatch(/At risk USD|Gross margin/);
+        expect(v.textContent).not.toMatch(/Revenue at risk|Gross margin/);
       if (['recruiter', 'sample-mai'].includes(role))
         expect(v.textContent).not.toContain(role === 'recruiter' ? 'Mai Tran' : 'Linh Pham');
       if (['ceo', 'cpo'].includes(role) && lang === 'en')
-        expect(v.textContent).toContain('At risk USD');
+        expect(v.textContent).toContain('Revenue at risk');
     }
   });
 }
-it('changes cohort, drills into archive, switches off simulation and opens the real record', () => {
+it('changes cohort, drills into archive and opens the real record', () => {
   const v = visit('ta_manager');
   fireEvent.click(v.querySelector('.trendLine button'));
   expect(v.querySelector('.monthScope select').value).toBe('-11');
   fireEvent.click(v.querySelector('.biStage:not(.biWide)'));
   expect(v.querySelector('dialog').textContent).toContain('BI-');
   fireEvent.click(v.querySelector('dialog .biTools button:last-child'));
-  fireEvent.click(v.querySelector('input[type=checkbox]'));
-  expect(v.querySelector('.biStage:not(.biWide) b').textContent).toBe('0');
+  // Reports read one data source; there is no switch between sample and real history.
+  expect(v.querySelector('.biMeta input[type=checkbox]')).toBeNull();
   fireEvent.change(v.querySelector('.monthScope select'), { target: { value: '0' } });
   fireEvent.change(v.querySelector('[data-filter=project]'), { target: { value: 'Aeris' } });
   expect(v.querySelector('.openRoles').textContent).not.toContain('Product Designer');

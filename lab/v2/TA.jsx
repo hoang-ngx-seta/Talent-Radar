@@ -1,8 +1,8 @@
+import { accepted, gateLabel } from './workflow.js';
 import React, { useState } from 'react';
 import { timing, saveTA, transfers, staffing } from './ta.js';
 import { useLanguage } from './i18n.js';
-import { matches } from './workflow.js';
-import { date } from './model.js';
+import { closed, date, dueLabel } from './model.js';
 import './ta.css';
 
 const useText = () => {
@@ -10,14 +10,14 @@ const useText = () => {
   return { ...l, t: (vi, en) => (l.lang === 'vi' ? vi : en) };
 };
 export function TAQueue({ d }) {
-  const { t, tr, fmt, locale } = useText();
+  const { t, tr } = useText();
   const [tab, set] = useState('all'),
     [filters, filter] = useState({});
   const tabs = {
-    new: t('Chờ xử lý', 'New requests'),
+    new: t('Chờ TAM tiếp nhận', 'New requests'),
     draft: t('Đang xử lý', 'In progress'),
     pending: t('Chờ phê duyệt', 'Awaiting approval'),
-    back: t('Bị trả về', 'Returned'),
+    back: t('CPO, CEO trả về', 'Returned'),
     open: t('Đang tuyển', 'Recruiting'),
     done: t('Hoàn thành', 'Completed'),
     all: t('Tất cả', 'All'),
@@ -27,10 +27,10 @@ export function TAQueue({ d }) {
       const time = timing(j, d.db.rules);
       const state =
         j.gate === 'TA Manager'
-          ? j.taAccepted
-            ? 'draft'
-            : time.returned
-              ? 'back'
+          ? time.returned
+            ? 'back'
+            : j.taAccepted
+              ? 'draft'
               : 'new'
           : ['CEO', 'CPO'].includes(j.gate)
             ? 'pending'
@@ -48,30 +48,48 @@ export function TAQueue({ d }) {
       };
     })
     .sort((a, b) => (a.time.due || Infinity) - (b.time.due || Infinity));
+  const [span, setSpan] = useState('');
+  const dueOk = (j) =>
+    !span ||
+    (!!j.due &&
+      (span === 'overdue'
+        ? j.due < date()
+        : span === 'custom'
+          ? !filters.due || j.due <= filters.due
+          : j.due <= date(+span)));
   const shown = rows.filter(
     (j) =>
       (tab === 'all' || j.state === tab) &&
+      dueOk(j) &&
       d.search(j.title, j.client, j.id, j.skills, j.hm, j.requestGroup) &&
       Object.entries(filters).every(
-        ([k, x]) =>
-          !x ||
-          (k === 'skills' ? j.skills.includes(x) : k === 'due' ? j.due && j.due <= x : j[k] === x),
+        ([k, x]) => !x || k === 'due' || (k === 'skills' ? j.skills.includes(x) : j[k] === x),
       ),
   );
+  const count = (k) => (k === 'all' ? rows.length : rows.filter((j) => j.state === k).length);
+  const label = (j) =>
+    j.time.late && j.state !== 'open' && j.state !== 'done'
+      ? tr('Overdue')
+      : j.state === 'pending'
+        ? tr(gateLabel(j))
+        : tabs[j.state] || tr(gateLabel(j));
   return (
     <section className="panel tablepanel taQueue">
-      <div className="tabs">
-        {Object.entries(tabs).map(([k, label]) => (
-          <button key={k} aria-pressed={tab === k} onClick={() => set(k)}>
-            {label} ({k === 'all' ? rows.length : rows.filter((j) => j.state === k).length})
-          </button>
-        ))}
-      </div>
       <div className="tools">
         {d.query('Find a position or account')}
+        <select
+          aria-label={tr('Status')}
+          value={tab}
+          onChange={(e) => set(e.target.value)}
+        >
+          {Object.entries(tabs).map(([k, text]) => (
+            <option key={k} value={k} disabled={k !== 'all' && !count(k)}>
+              {(k === 'all' ? tr('Status') + ': ' : '') + text} ({count(k)})
+            </option>
+          ))}
+        </select>
         {Object.entries({
           client: t('Dự án', 'Project'),
-          hm: 'HM',
           skills: tr('All skills'),
           rec: tr('Recruiter'),
         }).map(([k, label]) => (
@@ -87,18 +105,33 @@ export function TAQueue({ d }) {
             ))}
           </select>
         ))}
-        <label>
-          {t('Cần trước hoặc vào', 'Due by')}{' '}
+        <select
+          aria-label={tr('Due date')}
+          value={span}
+          onChange={(e) => {
+            setSpan(e.target.value);
+            if (e.target.value !== 'custom') filter({ ...filters, due: '' });
+          }}
+        >
+          <option value="">{t('Thời hạn: Tất cả', 'Due: All')}</option>
+          <option value="overdue">{tr('Overdue')}</option>
+          <option value="7">{t('Trong 7 ngày', 'Within 7 days')}</option>
+          <option value="30">{t('Trong 30 ngày', 'Within 30 days')}</option>
+          <option value="custom">{t('Chọn ngày…', 'Pick a date…')}</option>
+        </select>
+        {span === 'custom' && (
           <input
             type="date"
+            aria-label={t('Cần trước hoặc vào', 'Due by')}
             value={filters.due || ''}
             onChange={(e) => filter({ ...filters, due: e.target.value })}
           />
-        </label>
+        )}
         <button
           onClick={() => {
             filter({});
             set('all');
+            setSpan('');
             d.filt('q', null);
           }}
         >
@@ -112,14 +145,11 @@ export function TAQueue({ d }) {
               {[
                 t('Vị trí', 'Position'),
                 t('Dự án', 'Project'),
-                'HM',
-                t('Số lượng', 'Seats'),
-                t('Ngày cần', 'Due date'),
-                t('Nội bộ', 'Internal'),
-                'Talent Pool',
+                t('Hạn', 'Due'),
+                t('Tiến độ', 'Progress'),
+                t('Ứng viên', 'Applicants'),
                 tr('Recruiter'),
                 tr('Status'),
-                t('Hạn xử lý', 'Review due'),
               ].map((x) => (
                 <th key={x}>{x}</th>
               ))}
@@ -130,37 +160,34 @@ export function TAQueue({ d }) {
               <tr key={j.id} onClick={() => d.open('job', j.id)}>
                 <td>
                   <button className="link">{j.title}</button>
-                  <small>#{j.id.slice(0, 8)}</small>
                 </td>
                 <td>{j.client}</td>
-                <td>{j.hm || '—'}</td>
-                <td>{j.qty}</td>
-                <td>{j.due ? new Date(j.due + 'T00:00:00').toLocaleDateString(locale) : '—'}</td>
-                <td>{matches(d.db, j).length}</td>
-                <td>{d.talentMatches(j).length}</td>
+                <td className="nowrap">{dueLabel(j.due)}</td>
+                <td>
+                  <div className="line">
+                    <span className="meter">
+                      {j.filled > 0 && (
+                        <i
+                          className="tone0"
+                          style={{ width: `${Math.min(100, (j.filled * 100) / (j.qty || 1))}%` }}
+                        />
+                      )}
+                    </span>
+                    <span>
+                      {j.filled}/{j.qty}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  {
+                    (d.candidates || []).filter(
+                      (c) => c.job === j.id && !closed(c),
+                    ).length
+                  }
+                </td>
                 <td>{j.rec || '—'}</td>
                 <td>
-                  {tabs[j.state] || tr(j.gate)}
-                  {j.state === 'pending' ? ' / ' + j.gate : ''}
-                </td>
-                <td className={j.time.late ? 'taLate' : ''}>
-                  {j.time.due ? (
-                    <>
-                      {j.time.late
-                        ? tr('Overdue')
-                        : j.taAccepted
-                          ? t('Trình CPO', 'Submit')
-                          : t('Tiếp nhận', 'Accept')}
-                      <small>
-                        {new Date(j.time.due).toLocaleString(locale, {
-                          dateStyle: 'short',
-                          timeStyle: 'short',
-                        })}
-                      </small>
-                    </>
-                  ) : (
-                    '—'
-                  )}
+                  <span className={'tag' + (j.time.late ? ' taLate' : '')}>{label(j)}</span>
                 </td>
               </tr>
             ))}
@@ -172,7 +199,7 @@ export function TAQueue({ d }) {
   );
 }
 export function TATasks({ d }) {
-  const { t, tr, locale } = useText();
+  const { t, tr, dateTime } = useText();
   const rows = d.pending
     .filter((j) => j.gate === 'TA Manager')
     .map((j) => ({ ...j, ...{ clock: timing(j, d.db.rules) } }))
@@ -182,21 +209,39 @@ export function TATasks({ d }) {
   return (
     <section className="panel taTasks">
       <h2>{t('Hạn xử lý yêu cầu tuyển dụng', 'Request deadlines')}</h2>
-      {rows.map((j) => (
-        <button key={j.id} onClick={() => d.open('job', j.id)}>
-          <b>
-            {j.title} / {j.client}
-          </b>
-          <span className={j.clock.late ? 'taLate' : ''}>
-            {j.clock.late ? tr('Overdue') + ' / ' : ''}
-            {j.taAccepted ? t('Trình CPO', 'Submit to CPO') : t('Tiếp nhận', 'Accept')}　
-            {new Date(j.clock.due).toLocaleString(locale, {
-              dateStyle: 'short',
-              timeStyle: 'short',
-            })}
-          </span>
-        </button>
-      ))}
+      <div className="scroll">
+        <table className="dataTable">
+          <thead>
+            <tr>
+              {[
+                t('Vị trí', 'Position'),
+                t('Dự án', 'Project'),
+                t('Việc cần làm', 'To do'),
+                t('Hạn', 'Due'),
+              ].map((x) => (
+                <th key={x}>{x}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((j) => (
+              <tr key={j.id}>
+                <td>
+                  <button type="button" className="link" onClick={() => d.open('job', j.id)}>
+                    {j.title}
+                  </button>
+                </td>
+                <td>{j.client}</td>
+                <td>{accepted(j) ? t('Trình CPO', 'Submit to CPO') : t('Tiếp nhận', 'Accept')}</td>
+                <td className={j.clock.late ? 'taLate' : ''}>
+                  {dateTime(j.clock.due)}
+                  {j.clock.late ? ', ' + tr('Overdue').toLowerCase() : ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -242,7 +287,7 @@ export function DraftButton({ app, j, v, t }) {
     >
       {pending
         ? t('Lưu và xin xác nhận', 'Save and request confirmation')
-        : j.taAccepted
+        : accepted(j)
           ? t('Lưu nháp', 'Save draft')
           : t('Tiếp nhận và lưu nháp', 'Accept and save draft')}
     </button>
@@ -250,51 +295,81 @@ export function DraftButton({ app, j, v, t }) {
 }
 export function Team({ db, j, t, patch, v }) {
   const team = staffing(db, j);
+  const name = t('Chuyên viên tuyển dụng', 'Recruiter');
   return (
-    <details className="taTeam">
-      <summary>
-        {t('Gợi ý phân công', 'Suggested recruiter')} / {team[0]?.name}
-      </summary>
+    <div className="taTeam">
+      <h3>{name}</h3>
+      {/* Keeps the choice a required form value now that it is picked from the table. */}
+      <input
+        className="jdHidden"
+        name="owner"
+        aria-label={name}
+        tabIndex={-1}
+        required
+        value={v.owner || ''}
+        onChange={(e) => patch({ owner: e.target.value })}
+      />
       <div className="taScroll">
-        <table>
+        <table aria-label={name}>
           <thead>
             <tr>
               {[
                 'Recruiter',
                 t('Đang mở', 'Open'),
                 t('Trễ', 'Late'),
-                t('TB ngày', 'Avg days'),
+                t('Đúng hạn', 'On time'),
+                t('TB ngày', 'Average days'),
+                t('Tổng', 'Total'),
                 t('Kỹ năng đã tuyển', 'Past searches'),
-              ].map((x) => (
-                <th key={x}>{x}</th>
+                t('Điểm phù hợp', 'Fit score'),
+                '',
+              ].map((x, i) => (
+                <th scope="col" key={i}>
+                  {x}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {team.map((p) => (
-              <tr key={p.name}>
-                <td>
-                  <button type="button" className="link" onClick={() => patch({ owner: p.name })}>
-                    {p.name}
-                  </button>
-                </td>
-                <td>{p.open}</td>
-                <td>{p.late}</td>
-                <td>{p.avg ?? '—'}</td>
-                <td>{p.skills.join(', ') || '—'}</td>
-              </tr>
-            ))}
+            {team.map((p) => {
+              const active = v.owner === p.name;
+              return (
+                <tr key={p.name} data-active={active}>
+                  <th scope="row">{p.name}</th>
+                  <td>{p.open}</td>
+                  <td>{p.late}</td>
+                  <td>{p.total ? p.onTime + '/' + p.total : '—'}</td>
+                  <td>{p.avg ?? '—'}</td>
+                  <td>{p.total}</td>
+                  <td>{p.skills.join(', ') || '—'}</td>
+                  <td>
+                    <b>{p.fit}</b>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className={active ? 'primary' : ''}
+                      aria-pressed={active}
+                      aria-label={(active ? t('Đã chọn', 'Selected') : t('Chọn', 'Choose')) + ' ' + p.name}
+                      onClick={() => patch({ owner: active ? '' : p.name })}
+                    >
+                      {active ? t('Đã chọn', 'Selected') : t('Chọn', 'Choose')}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-    </details>
+    </div>
   );
 }
 export function Research({ db, t, v, patch }) {
   const [q, search] = useState('');
   const results = db.candidates.filter(
     (c) =>
-      c.stage === 'Pool' &&
+      c.pool &&
       c.consent === 'Granted' &&
       (!c.retainUntil || c.retainUntil >= date()) &&
       [c.name, ...(c.skills || [])].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
@@ -313,7 +388,7 @@ export function Research({ db, t, v, patch }) {
         />
       </label>
       {results.slice(0, 10).map((c) => {
-        const line = c.name + ' / ' + (c.skills || []).join(', ');
+        const line = c.name + ', ' + (c.skills || []).join(', ');
         return (
           <div key={c.id}>
             <span>{line}</span>
@@ -345,30 +420,11 @@ export function Benchmark({ db, j, t }) {
         ),
     )
     .map((c) => Number(c.offer.salary));
-  const levels = {
-    Intern: '200–400',
-    Fresher: '400–700',
-    Junior: '700–1,100',
-    Middle: '1,100–1,800',
-    Senior: '1,800–2,800',
-    Lead: '2,400–3,500',
-    Expert: '3,000–4,500',
-  };
-  if (!levels[j.grade])
-    return (
-      <small>{t('Chưa có cấp bậc để đối chiếu lương.', 'No grade for salary comparison.')}</small>
-    );
+  if (history.length < 3) return null;
   return (
     <small>
-      {history.length >= 3
-        ? t('Lịch sử tuyển dụng mẫu', 'Sample hiring history') +
-          ' (' +
-          history.length +
-          ') / ' +
-          j.city
-        : t('Lương tham khảo giả lập theo cấp bậc', 'Simulated salary benchmark by grade')}{' '}
-      / {j.grade} /{' '}
-      {history.length >= 3 ? Math.min(...history) + '–' + Math.max(...history) : levels[j.grade]}{' '}
+      {t('Lịch sử tuyển dụng mẫu', 'Sample hiring history')} ({history.length}) / {j.city} /{' '}
+      {j.grade} / {Math.min(...history)}–{Math.max(...history)}{' '}
       USD/{t('tháng', 'month')}
     </small>
   );

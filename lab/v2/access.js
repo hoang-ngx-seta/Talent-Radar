@@ -3,6 +3,7 @@ import { defaultTargets } from './recruiting.js';
 import { jobFields } from './amendments.js';
 import { scenario, talent } from './decision.js';
 import { freeSources, terms } from './seats.js';
+import { rateChangePending } from './candidateFlow.js';
 import { gap, roles, scoped } from './model.js';
 export const ids = [
   'ceo',
@@ -44,13 +45,13 @@ export const verbs = {
   exception: 'Review exception',
 };
 export const fields = {
-  rate: 'Selling rate',
-  budget: 'Budget',
+  rate: 'Client rate',
+  budget: 'Maximum offer salary',
   margin: 'Gross margin',
   salary: 'Current salary',
   expected: 'Expected salary',
   contact: 'Contact details',
-  offer: 'Offer salary',
+  offer: 'Proposed salary',
 };
 export const scopes = {
   default: 'Role defaults',
@@ -100,8 +101,10 @@ const standard = (id, i) => {
     builtin: true,
     permissions: [...pages, ...Object.keys(actions).filter((k) => actions[k])],
     fields: {
-      rate: hr ? 2 : ceo ? 1 : 0,
-      budget: hr ? 2 : ceo || ta || rec ? 1 : 0,
+      // The hiring manager enters the client rate, so they can always read it back.
+      rate: hr ? 2 : ceo || hm ? 1 : 0,
+      // TAM and Recruiter work with candidate pay only; they see a pay level, not the ceiling.
+      budget: hr ? 2 : ceo ? 1 : 0,
       margin: hr || ceo ? 1 : 0,
       salary: hr ? 2 : ceo ? 1 : 0,
       expected: ta || rec ? 2 : hr || ceo ? 1 : 0,
@@ -129,9 +132,12 @@ const clean = (s) =>
   String(s || '')
     .trim()
     .toLowerCase();
+// A reason is recorded when the administrator role gains any money field, and when an
+// existing role is given sight of the gross margin.
 export const needsReason = (prev, current) =>
-  current?.id === 'super_admin' &&
-  Object.keys(fields).some((k) => (current.fields?.[k] || 0) > (prev?.fields?.[k] || 0));
+  (!!prev && (current?.fields?.margin || 0) > (prev.fields?.margin || 0)) ||
+  (current?.id === 'super_admin' &&
+    Object.keys(fields).some((k) => (current.fields?.[k] || 0) > (prev?.fields?.[k] || 0)));
 export function changeAccess(db, actor, op) {
   const list = roleList(db),
     directory = users(db);
@@ -171,7 +177,7 @@ export function changeAccess(db, actor, op) {
       ) &&
       !op.reason?.trim()
     )
-      throw Error('Explain why administrative access needs sensitive data.');
+      throw Error('Enter the reason for granting this access.');
     return {
       id: r.id,
       name: r.name.trim(),
@@ -215,6 +221,14 @@ export function changeAccess(db, actor, op) {
       throw Error('Choose an employee profile.');
     if (op.roles.includes('super_admin') && !['default', 'all'].includes(op.scope))
       throw Error('Administration requires company scope.');
+    // Never leave the directory without someone who can manage access.
+    const admins = directory.filter((u) => u.roles.includes('super_admin') && !u.disabled);
+    if (
+      admins.length === 1 &&
+      admins[0].id === id &&
+      (op.disabled || !op.roles.includes('super_admin'))
+    )
+      throw Error('Keep at least one active administrator.');
     after = {
       id,
       name,
@@ -425,24 +439,47 @@ export function policyFor(db, identity) {
             freeSources(j, c.id).length &&
             !db.candidates.some(
               (x) =>
-                x.job === j.id && x.poolOrigin === c.id && !['Rejected', 'Pool'].includes(x.stage),
+                x.job === j.id && x.poolOrigin === c.id && !x.pool && !['Rejected', 'Withdrawn', 'OfferDeclined'].includes(x.stage),
             ),
         )
         .map(({ id, name, skills }) => ({ id, name, skills }));
     }
     if (!field('margin') || !field('rate') || !field('budget') || !field('offer')) {
       for (const e of j.history || []) delete e.changes;
-      strip(j, ['internalCost', 'envelope']);
+      strip(j, ['internalCost', 'envelope','costRows','overhead','targetGM']);
+      for(const h of j.history||[]) if(h.financeNote)delete h.financeNote;
     }
     if (!field('margin') || !field('rate')) {
-      if (j.amendment) j.amendment = { gate: j.amendment.gate };
+      if (j.amendment) j.amendment = { gate: j.amendment.gate, rate: rateChangePending(j) };
       delete j.sourceChanges;
       if (j.changeSource) j.changeSource = { gate: j.changeSource.gate };
     }
     if (!field('rate')) {
-      strip(j, ['monthly', 'cpoNote']);
-      if (!has('hiring_manager') || j.requesterId !== identity)
-        strip(j, ['hmRate', 'inputRate', 'fx']);
+      // HM enters the client rate and keeps seeing it; margin and cost stay hidden.
+      strip(j, has('hiring_manager') ? [] : ['monthly']);
+      if (!has('hiring_manager')) strip(j, ['hmRate', 'inputRate', 'fx']);
+    }
+    // The approver's note discusses margin, so it follows the margin permission.
+    if (!field('rate') || !field('margin')) strip(j, ['cpoNote']);
+    if (!field('budget')) {
+      strip(j, [
+        'budget',
+        'approvedLow',
+        'offerBands',
+        'envelope',
+        'costRows',
+        'overhead',
+        'targetGM',
+        'cost',
+        'internalCost',
+        'salaryCeiling',
+        'rateChange',
+        'exceptions',
+      ]);
+      for (const e of j.history || []) {
+        delete e.changes;
+        delete e.financeNote;
+      }
     }
     if (!field('margin')) delete j.exceptions;
     if (!field('budget') || !field('margin')) delete j.cpoNote;
@@ -480,7 +517,7 @@ export function policyFor(db, identity) {
         canReadCandidate(c) &&
         (can('candidates') ||
           (can('interviews') && c.meeting) ||
-          (can('talent') && c.stage === 'Pool') ||
+          (can('talent') && c.pool) ||
           (can('offers') && ['Offer', 'Hired'].includes(c.stage)) ||
           (can('onboarding') && c.stage === 'Hired')) &&
         (c.consent !== 'Pending' || can('manage')) &&
@@ -520,6 +557,9 @@ export function policyFor(db, identity) {
     if (!field('offer'))
       for (const offer of [c.offer, ...(c.versions || [])])
         if (offer) strip(offer, ['salary', 'letter', 'counter']);
+    if (!field('margin') || !field('budget'))
+      for (const offer of [c.offer, ...(c.versions || [])])
+        if (offer) strip(offer, ['margin', 'cap', 'limit']);
   }
   const staffOnly =
     member ||
@@ -552,7 +592,7 @@ export function policyFor(db, identity) {
     ),
   );
   for (const p of people) {
-    if (!field('salary')) strip(p, ['salary', 'currentSalary']);
+    if (!field('salary')) strip(p, ['salary', 'currentSalary','monthlyCost']);
     if (!field('contact')) strip(p, ['email', 'phone', 'work_email']);
     if (!['all', 'default'].includes(scope)) {
       p.allocationHistory = p.allocationHistory?.filter((a) =>
@@ -713,7 +753,7 @@ export function assertWrite(db, next, a) {
           }
           continue;
         }
-        if (diff('taDraft', 'taAccepted', 'poolPay', 'scout', 'targetDate'))
+        if (diff('taDraft', 'taAccepted', 'poolPay', 'scout', 'targetDate', 'targetEnd'))
           check(
             a.can('ta') &&
               a.can('approvals') &&
@@ -730,11 +770,17 @@ export function assertWrite(db, next, a) {
                 old.cardVersion +
                 (Object.keys(old.amendment.changes).some((k) => k !== 'monthly') ? 1 : 0),
             };
+            // A new selling rate recomputes the salary ceiling; only lowering is derived.
+            const rate = Object.hasOwn(old.amendment.changes, 'monthly');
+            const derived = rate ? ['salaryCeiling', 'rateChange', 'budget', 'approvedLow'] : [];
             const equal = (target) =>
               [...new Set([...Object.keys(target), ...Object.keys(row)])].every(
-                (k) => ['history', 'amendment'].includes(k) || !changed(target[k], row[k]),
+                (k) =>
+                  ['history', 'amendment', ...derived].includes(k) || !changed(target[k], row[k]),
               );
             check(equal(approved) || equal(old));
+            if (rate && changed(old.budget, row.budget))
+              check(Number(row.budget) <= Number(old.budget) && Number(row.budget) === row.salaryCeiling);
             continue;
           }
           if (old.amendment || row.amendment?.gate === 'CEO')
@@ -765,6 +811,7 @@ export function assertWrite(db, next, a) {
               ((old.monthly ?? null) === (old.hmRate ?? null) && row.monthly === row.hmRate)) &&
               !diff(
                 'budget',
+                'costRows', 'overhead', 'targetGM',
                 'cost',
                 'selected',
                 'high',
@@ -778,9 +825,11 @@ export function assertWrite(db, next, a) {
           );
           continue;
         }
+        const decidesSource =
+          (old.changeSource?.gate === 'CEO' && a.can('exception')) ||
+          (old.changeSource?.gate === 'CPO' && a.can('budget'));
         const sourceTransfer =
-          old.changeSource?.gate === 'CEO' &&
-          a.can('exception') &&
+          decidesSource &&
           row.owner === old.changeSource.owner &&
           !row.changeSource &&
           !diff(
@@ -843,6 +892,9 @@ export function assertWrite(db, next, a) {
           row.cost === (old.internalCost || old.cost) &&
           row.budget === null &&
           row.approvedLow === null;
+        if(diff('costRows','targetGM','overhead')) check(writable('budget') ||
+         (a.can('ta')&&!row.costRows&&row.targetGM==null&&row.overhead==null)||
+         (old.gate==='CEO'&&row.gate==='Approved'&&a.can('exception')&&row.targetGM===old.targetGM&&row.overhead===old.overhead&&JSON.stringify(row.costRows)===JSON.stringify(old.costRows?.slice(0,row.qty))));
         if (diff('approvedLow')) check(internalOnly || writable('budget') || a.can('ta'));
         if (diff('internalCost', 'envelope', 'cpoNote', 'escalate'))
           check(writable('budget') || a.can('ta'));
@@ -864,8 +916,7 @@ export function assertWrite(db, next, a) {
         if (diff('owner'))
           check(
             a.can('ta') ||
-              (old.changeSource?.gate === 'CEO' &&
-                a.can('exception') &&
+              (decidesSource &&
                 row.owner === old.changeSource.owner),
           );
         if (diff('talentIds') && old.workflow)
@@ -909,7 +960,7 @@ export function assertWrite(db, next, a) {
       } else if (kind === 'candidates') {
         if (!old) {
           const destination = next.jobs.find((j) => j.id === row.job);
-          if (row.stage === 'New') {
+          if (row.stage === 'Attached') {
             check(destination?.gate === 'Approved' && gap(destination) >= 1);
             if (destination.sources) {
               const source = destination.talentIds?.includes(row.poolOrigin)
@@ -922,7 +973,7 @@ export function assertWrite(db, next, a) {
           check(
             a.can('manage') &&
               a.can('candidates') &&
-              a.data.jobs.some((j) => j.id === row.job) &&
+              ((!row.job && row.pool) || a.data.jobs.some((j) => j.id === row.job)) &&
               writable('contact'),
           );
           continue;
@@ -930,12 +981,12 @@ export function assertWrite(db, next, a) {
         if (diff('owner'))
           check(
             row.owner === next.jobs.find((j) => j.id === row.job)?.owner &&
-              (a.can('ta') || a.can('exception')),
+              (a.can('ta') || a.can('budget') || a.can('exception')),
           );
         if (diff('name', 'rating', 'consent', 'source', 'applied', 'skills'))
           check(a.can('manage') && a.can('candidates'));
         if (diff('screen'))
-          check(a.can('manage') && a.can('candidates') && ['New', 'Screening'].includes(old.stage));
+          check(a.can('manage') && a.can('candidates') && ['Attached', 'Screening'].includes(old.stage));
         if (diff('onboarding') && old.stage === 'Hired')
           check(a.can('onboard') && a.can('onboarding'));
         if (diff('notes')) check(a.can('manage') || a.has('hiring_manager'));
@@ -950,11 +1001,23 @@ export function assertWrite(db, next, a) {
               a.can('budget') ||
               a.can('exception') ||
               a.can('plan') ||
-              a.can('schedule'),
+              a.can('schedule') ||
+              (a.can('endorse') && row.stage === 'Rejected' && row.rejection === 'Seat filled'),
           );
         if (diff('offer') && row.offer?.salary !== old.offer?.salary)
           check(writable('offer') && a.can('offers'));
-        if (diff('offer') && ['Approved', 'Returned'].includes(row.offer?.state))
+        // An offer within the approved salary is approved on creation; no approver is involved.
+        const auto =
+          row.offer?.route === 'recruiter' && row.offer.version !== old.offer?.version;
+        // The author may take back their own undecided offer; nobody else's, and never a decided one.
+        const recalled =
+          row.offer?.state === 'Returned' &&
+          old.offer?.state === 'Draft' &&
+          old.offer.authorId === a.identity &&
+          row.offer.salary === old.offer.salary &&
+          row.offer.reason === 'Withdrawn by the author';
+        if (recalled) check(writable('offer') && a.can('offers'));
+        if (diff('offer') && ['Approved', 'Returned'].includes(row.offer?.state) && !auto && !recalled)
           check(
             a.can('approveOffer') &&
               a.can('approvals') &&
@@ -971,7 +1034,7 @@ export function assertWrite(db, next, a) {
               (a.openings || a.data.jobs).some((j) => j.id === row.job),
           );
         if (old && diff('state') && !['Cancelled', 'Withdrawn'].includes(row.state))
-          check(a.can(old.state === 'PMO review' ? 'transfer' : 'endorse'));
+          check(a.can('endorse'));
       } else if (kind === 'people') {
         if (!old) check(a.can('onboarding') && a.can('onboard'));
         if (diff('currentSalary')) check(writable('salary'));
@@ -982,6 +1045,7 @@ export function assertWrite(db, next, a) {
               a.can('budget') ||
               a.can('exception') ||
               a.can('transfer') ||
+              a.can('endorse') ||
               a.can('onboarding'),
           );
       }

@@ -1,7 +1,7 @@
 import React from 'react';
-import { cleanup, render, fireEvent, within } from '@testing-library/react';
+import { cleanup, render, fireEvent, within, waitFor } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
-import { seed } from './v2/model.js';
+import { seed, date, upgrade } from './v2/model.js';
 import { App } from './v2/main.jsx';
 const key = 'seta-workforce-sandbox-v2';
 function open(role, id) {
@@ -19,19 +19,34 @@ it('uses the same shortlist in the actual create and approval dialogs', () => {
   for (const [role, id] of [['hiring_manager'], ['cpo', 'j6']]) {
     const panel = open(role, id);
     if (!id) {
+      for (const [key, value] of Object.entries({title:'Developer', city:'Hà Nội', client:'Aeris'}))
+        fireEvent.change(document.querySelector('dialog [name='+key+']'), {target:{value}});
       fireEvent.change(document.querySelector('dialog [name=skills]'), { target: { value: 'Go' } });
       fireEvent.click(panel.getByRole('button', { name: 'Lưu nháp' }));
       fireEvent.click(panel.getByRole('tab', { name: /Nhân sự phù hợp/ }));
     }
+    if(id){fireEvent.click(panel.getByRole('tab',{name:'Nhân sự'}));}
     expect(panel.getByRole('table', { name: 'Nhân sự phù hợp' })).toBeTruthy();
     expect(panel.queryByText('Ngân sách · USD/tháng')).toBeNull();
   }
 });
-it('TC7 separates gaps from unknowns and clears only the confirmed draft group', () => {
+const answer = async (yes) => {
+  const box = await waitFor(() => {
+    const el = document.querySelector('.askBox');
+    if (!el) throw Error('no question');
+    return el;
+  });
+  // TC1: the question is a modal dialog, so it sits above the builder popup.
+  expect(box.closest('dialog.askBack').open).toBe(true);
+  fireEvent.click(box.querySelectorAll('button')[yes ? 1 : 0]);
+  await waitFor(() => expect(document.querySelector('.askBox')).toBeNull());
+};
+it('TC7 separates gaps from unknowns and clears only the confirmed draft group', async () => {
   localStorage.clear();
   const data = seed();
   data.people[1].levels = { AWS: 4, Terraform: 3 };
   data.people[1].experience = {};
+  data.people[1].assignments = [{ project: 'Atlas', pct: 50, start: '2026-01-01', end: '2026-06-30' }];
   localStorage.setItem(key, JSON.stringify(data));
   const other = 'seta-hiring-draft-v3/recruiter/new';
   localStorage.setItem(other, 'other draft');
@@ -50,16 +65,35 @@ it('TC7 separates gaps from unknowns and clears only the confirmed draft group',
   expect(row.querySelector('[data-kind=met]').textContent).toContain('AWS');
   expect(row.querySelector('[data-kind=gap]').textContent).toContain('Thiếu Go');
   expect(row.querySelector('[data-kind=verify]').textContent).toContain('Kinh nghiệm AWS');
+  // TC3: the person drawer shows the score, the reasons and the history as tables.
+  fireEvent.click(row.querySelector('.jdName'));
+  const drawer = document.querySelector('dialog.jdDrawer');
+  const heads = (name) =>
+    [...drawer.querySelectorAll(`table[aria-label="${name}"] thead th`)].map((x) => x.textContent);
+  expect(drawer.querySelector('.personDetail h3').textContent).toMatch(/Điểm phù hợp \d+%/);
+  expect(heads('Đối chiếu yêu cầu')).toEqual(['Phù hợp', 'Chưa phù hợp', 'Cần xác minh']);
+  expect(drawer.querySelector('.personChecks').textContent).toContain('Thiếu Go');
+  expect(heads('Kỹ năng')).toEqual(['Kỹ năng', 'Mức', 'Số năm', 'Yêu cầu']);
+  expect(drawer.querySelector('table[aria-label="Kỹ năng"] tbody').textContent).toContain('Bắt buộc');
+  expect(heads('Lịch sử phân bổ')).toEqual(['Dự án', '%', 'Từ', 'Đến']);
+  expect(drawer.querySelector('table[aria-label="Lịch sử phân bổ"] tbody').textContent).toBe(
+    'Atlas50%01/01/202630/06/2026',
+  );
+  expect(drawer.querySelector('.personFacts').textContent).toContain('Nội bộ');
+  fireEvent.click(drawer.querySelector('.jdHead button'));
   fireEvent.click(form.querySelector('#part-tab-0'));
   button('Thêm vị trí');
   set('title', 'Second');
-  expect(form.querySelector('.jdFoot b').textContent).toBe('2 vị trí / 2 người');
+  // TC2: the footer no longer counts positions and people.
+  expect(form.querySelector('.jdFoot b')).toBeNull();
+  expect(form.querySelector('.jdFoot').textContent).not.toContain('vị trí /');
   expect(form.querySelector('.jdFoot').textContent).not.toContain('Chờ đề xuất');
-  vi.stubGlobal('confirm', vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
   try {
     button('Xóa tất cả thông tin');
+    await answer(false);
     expect(form.elements.title.value).toBe('Second');
     button('Xóa tất cả thông tin');
+    await answer(true);
     expect(form.querySelector('.jdSwitch')).toBeNull();
     expect(form.elements.title.value).toBe('');
     expect(form.querySelector('.jdPeople')).toBeNull();
@@ -72,18 +106,19 @@ it('TC7 separates gaps from unknowns and clears only the confirmed draft group',
     vi.unstubAllGlobals();
   }
 });
-it('persists a declined CEO alternative and approves the remaining seat on reload', () => {
+it('lets the CEO approve fewer people, or decline the whole request, and keeps the remaining seat on reload', () => {
   localStorage.clear();
   let panel = open('ceo', 'j7');
-  fireEvent.click(panel.getByRole('button', { name: 'Từ chối 2 vị trí' }));
+  fireEvent.click(panel.getByRole('button', { name: 'Từ chối' }));
   fireEvent.change(panel.getByPlaceholderText('Nhập lý do'), {
     target: { value: 'Chỉ cần một người' },
   });
   fireEvent.click(panel.getByRole('button', { name: 'Xác nhận' }));
+  expect(JSON.parse(localStorage.getItem(key)).jobs.find((x) => x.id === 'j7').gate).toBe('Declined');
+  localStorage.clear();
   panel = open('ceo', 'j7');
-  expect(panel.getByText('Chỉ cần một người')).toBeTruthy();
-  fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 vị trí' }));
-  fireEvent.click(panel.getByRole('button', { name: 'Xác nhận' }));
+  fireEvent.change(panel.getByLabelText('Số người được duyệt'), { target: { value: '1' } });
+  fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 người' }));
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.find((x) => x.id === 'j7')).toMatchObject({ gate: 'Approved', qty: 1 });
   expect(saved.jobs.find((x) => x.parent === 'j7')).toMatchObject({ gate: 'CPO', qty: 1 });
@@ -107,4 +142,90 @@ it('stores the original JD and the extracted fields across a real HM to TAM relo
   expect(ta.getByRole('link', { name: 'cloud.txt' })).toBeTruthy();
   expect(ta.getByRole('table', { name: 'Nhân sự phù hợp' })).toBeTruthy();
   expect(ta.getByText('Rà soát kiến trúc')).toBeTruthy();
+});
+it('TC4 TAM people tab filters three sources and lists partial matches with the reason', () => {
+  localStorage.clear();
+  const data = seed();
+  const j = {
+    id: 'ta4',
+    title: 'Cloud',
+    client: 'Aeris',
+    skills: ['AWS', 'Go'],
+    workflow: true,
+    gate: 'TA Manager',
+    qty: 2,
+    filled: 0,
+    requesterId: 'hiring_manager',
+    monthly: 4000,
+    due: date(20),
+    history: [{ role: 'Hiring Manager', time: Date.now() }],
+  };
+  data.jobs.push(j);
+  upgrade(data);
+  localStorage.setItem(key, JSON.stringify(data));
+  const panel = open('ta_manager', j.id);
+  fireEvent.click(panel.getByRole('tab', { name: 'Nhân sự' }));
+  const filter = document.querySelector('dialog .sourceFilter');
+  expect([...filter.querySelectorAll('button')].map((x) => x.textContent.replace(/\s*\d+$/, ''))).toEqual([
+    'Tất cả',
+    'Nội bộ',
+    'Talent Pool',
+    'Đã liên hệ',
+  ]);
+  const table = panel.getByRole('table', { name: 'Nhân sự phù hợp' });
+  expect([...table.rows[0].cells].map((x) => x.textContent)).toEqual([
+    'Tên',
+    'Nguồn',
+    'Điểm',
+    'Vì sao phù hợp',
+    'Sẵn sàng từ',
+    'Lịch sử',
+    'Đã chọn',
+  ]);
+  // Tuan Vu knows AWS but not Go: listed with the gap, not selectable.
+  const row = table.querySelector('[aria-label="Tuan Vu"]').closest('tr');
+  expect(row.querySelector('[aria-label="Tuan Vu"]').disabled).toBe(true);
+  expect(row.querySelector('.taBlocked').textContent).toBe('Thiếu kỹ năng bắt buộc');
+  expect(row.querySelector('[data-kind=gap]').textContent).toContain('Thiếu Go');
+  expect(row.querySelector('[data-kind=met]').textContent).toContain('AWS');
+  // The source filter narrows the list and its count matches the rows.
+  const staff = filter.querySelectorAll('button')[1];
+  fireEvent.click(staff);
+  expect(table.querySelectorAll('tbody tr').length).toBe(+staff.querySelector('b').textContent);
+  expect([...table.querySelectorAll('tbody tr')].every((r) => r.cells[1].textContent === 'Nội bộ')).toBe(true);
+  fireEvent.click(filter.querySelectorAll('button')[3]);
+  if (!+filter.querySelectorAll('button')[3].querySelector('b').textContent)
+    expect(table.querySelector('tbody').textContent).toBe('Chưa có ứng viên đã liên hệ khớp kỹ năng yêu cầu.');
+});
+it('TC8 request list card shows the title, one status tag, project with headcount and a short date', () => {
+  localStorage.clear();
+  const data = seed();
+  data.jobs.push({
+    id: 'ta8',
+    title: 'Cloud',
+    client: 'Aeris',
+    skills: ['AWS'],
+    workflow: true,
+    gate: 'TA Manager',
+    qty: 2,
+    filled: 0,
+    requesterId: 'hiring_manager',
+    monthly: 4000,
+    due: '2027-01-07',
+    history: [{ role: 'Hiring Manager', time: Date.now() }],
+  });
+  upgrade(data);
+  localStorage.setItem(key, JSON.stringify(data));
+  cleanup();
+  history.replaceState({}, '', '/approvals?lang=vi&role=ta_manager');
+  render(<App />);
+  const card = [...document.querySelectorAll('.reviewRows button')].find((x) =>
+    x.textContent.includes('Cloud'),
+  );
+  expect(card.querySelector('.railJob').textContent).toBe('Cloud');
+  expect(card.querySelectorAll('.railState').length).toBe(1);
+  expect(card.querySelector('.railState').textContent).toBe('Chờ TAM tiếp nhận');
+  expect(card.querySelector('.railMeta span').textContent).toBe('Aeris, 2 người');
+  expect(card.querySelector('time').textContent).toBe('07/01/27');
+  expect(card.querySelector('.pendingEdit')).toBeNull();
 });

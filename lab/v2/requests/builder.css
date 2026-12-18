@@ -286,7 +286,7 @@
 }
 .jdDates {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
   border-block: 1px solid var(--line);
   padding: 16px 0;
@@ -626,4 +626,33 @@ dialog.requestDialog:has(.jdBuilder) {
 }
 .jdReasons [data-kind="verify"] dt {
   color: #81520c;
+}
+.jdReasons dd ul {
+  display: grid;
+  gap: 3px;
+  margin: 3px 0 0;
+  padding-inline-start: 18px;
+  list-style: disc outside;
+}
+.jdReasons dd ul li {
+  display: list-item;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+.jdBuilder [aria-invalid='true'] {
+  border-color: var(--danger, #c8322b);
+  outline: 2px solid color-mix(in srgb, var(--danger, #c8322b) 25%, transparent);
+}
+.jdComputed {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.jdComputed output {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
 }

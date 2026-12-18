@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quy trình tuyển dụng · HUMORA</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f7f9;
+      color: #172b39;
+      font:
+        14px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Arial,
+        sans-serif;
+      --teal: #006f60;
+      --line: #dce3ea;
+    }
+    button,
+    textarea,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 550;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) {
+      background: #eaf4f3;
+      color: var(--teal);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid #44ae9d;
+    }
+    button svg {
+      width: 17px;
+      height: 17px;
+    }
+    header,
+    section,
+    footer,
+    .line,
+    nav,
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      background: white;
+      border-bottom: 1px solid var(--line);
+      padding: 14px 4%;
+      gap: 18px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      font-size: 17px;
+    }
+    .muted,
+    small {
+      color: #637385;
+    }
+    .brandtext {
+      border-left: 1px solid var(--line);
+      padding-left: 18px;
+    }
+    .grow {
+      flex: 1;
+    }
+    .primary {
+      background: var(--teal);
+      color: white;
+      border-color: transparent;
+    }
+    .primary:hover:not(:disabled) {
+      background: #00564c;
+      color: white;
+    }
+    main {
+      width: 92%;
+      max-width: 1600px;
+      margin: 28px auto;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(23px, 2.25vw, 36px);
+      letter-spacing: -0.9px;
+      line-height: 1.25;
+    }
+    h2 {
+      font-size: 19px;
+      letter-spacing: -0.35px;
+    }
+    .tag {
+      background: #fff3dc;
+      color: #855405;
+      font-weight: 600;
+      border-radius: 6px;
+      font-size: 12px;
+      padding: 4px 9px;
+      white-space: nowrap;
+    }
+    .count {
+      background: #e6f4ef;
+      color: var(--teal);
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    nav {
+      overflow: auto;
+      margin: 22px 0 16px;
+      gap: 4px;
+      border-bottom: 1px solid #d5dee5;
+    }
+    nav button {
+      background: none;
+      border-radius: 0;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      padding: 11px 14px;
+      color: #566776;
+    }
+    nav button[aria-current="true"] {
+      color: var(--teal);
+      border-color: currentColor;
+    }
+    nav b {
+      font:
+        600 12px ui-monospace,
+        monospace;
+      color: #82909e;
+    }
+    nav button[aria-current="true"] b {
+      color: inherit;
+    }
+    article {
+      border-radius: 14px;
+      background: white;
+      border: 1px solid #d7e0e8;
+      overflow: hidden;
+      box-shadow: 0 3px 8px #142e4205;
+    }
+    section {
+      padding: 15px 20px;
+      justify-content: space-between;
+    }
+    section .muted {
+      font-size: 13px;
+      margin-top: 3px;
+    }
+    .tools {
+      gap: 3px;
+    }
+    .tools button {
+      padding: 7px;
+      min-width: 32px;
+    }
+    .tools span {
+      font-variant-numeric: tabular-nums;
+      width: 48px;
+      text-align: center;
+      font-size: 13px;
+    }
+    .tools button:last-child {
+      margin-left: 7px;
+    }
+    .canvas {
+      overflow: auto;
+      border-block: 1px solid var(--line);
+      max-height: 74vh;
+      background: #f9fbfc;
+      overscroll-behavior: contain;
+    }
+    .canvas > svg {
+      display: block;
+      user-select: none;
+      margin: auto;
+    }
+    .task {
+      cursor: pointer;
+    }
+    .task:hover rect:first-child,
+    .task:focus rect:first-child {
+      stroke-width: 2.6;
+      fill: #deefed;
+    }
+    .task:focus {
+      outline: none;
+    }
+    footer {
+      padding: 15px 20px;
+      gap: 19px;
+      flex-wrap: wrap;
+      color: #526575;
+      font-size: 13px;
+    }
+    footer span {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    footer i {
+      display: inline-grid;
+      place-items: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.6px solid #00826b;
+      background: #e5faf2;
+      font-style: normal;
+    }
+    i.end {
+      border: 3px solid #263c4e;
+      background: white;
+    }
+    i.box {
+      width: 23px;
+      height: 16px;
+      border: 1.5px solid #4064a2;
+      border-radius: 4px;
+      background: #edf3ff;
+      color: #325589;
+      font-size: 14px;
+    }
+    i.diamond {
+      width: 14px;
+      height: 14px;
+      border-radius: 1px;
+      background: #fff3da;
+      border: 1.5px solid #b47513;
+      transform: rotate(45deg);
+      margin-inline: 3px;
+    }
+    i.diamond b {
+      transform: rotate(-45deg);
+      color: #986212;
+      line-height: 10px;
+    }
+    .below {
+      margin-top: 18px;
+      justify-content: space-between;
+    }
+    .below button {
+      color: var(--teal);
+    }
+    .below p {
+      max-width: 850px;
+      font-size: 13px;
+    }
+    dialog {
+      width: min(500px, 95vw);
+      border: 0;
+      padding: 25px;
+      border-radius: 15px;
+      color: inherit;
+      max-height: 90dvh;
+    }
+    dialog::backdrop {
+      background: #10263959;
+    }
+    dialog .line {
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    dialog p {
+      line-height: 1.7;
+      white-space: pre-line;
+      margin: 12px 0;
+    }
+    dialog h3 {
+      margin-top: 16px;
+      font-size: 15px;
+    }
+    dialog .primary {
+      margin-top: 10px;
+    }
+    dialog label {
+      display: block;
+      margin: 14px 0;
+      font-weight: 600;
+    }
+    textarea,
+    select {
+      display: block;
+      padding: 10px;
+      border: 1px solid #ccd7df;
+      background: white;
+      border-radius: 7px;
+      width: 100%;
+      margin-top: 7px;
+      font-weight: 400;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 108px;
+    }
+    article:fullscreen {
+      overflow: auto;
+      border-radius: 0;
+    }
+    article:fullscreen .canvas {
+      max-height: calc(100vh - 150px);
+    }
+    @media (max-width: 850px) {
+      .brandtext,
+      header .primary span {
+        display: none;
+      }
+      header {
+        gap: 8px;
+      }
+      .logo {
+        font-size: 14px;
+      }
+      .line {
+        flex-wrap: wrap;
+      }
+      section {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 14px;
+      }
+      main {
+        margin: 18px auto;
+      }
+      .below {
+        align-items: flex-start;
+      }
+      footer {
+        gap: 12px;
+        padding: 12px;
+      }
+      .tools button {
+        padding: 9px;
+      }
+      nav {
+        margin: 12px 0;
+      }
+      header button {
+        padding: 8px;
+      }
+      .tag {
+        font-size: 11px;
+      }
+    }
+    article.expanded {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      overflow: auto;
+    }
+    @media print {
+      @page {
+        size: landscape;
+        margin: 7mm;
+      }
+      nav,
+      header,
+      .tools,
+      button,
+      .below,
+      dialog {
+        display: none !important;
+      }
+      main {
+        width: 100%;
+        margin: 0;
+      }
+      article {
+        margin-top: 10px;
+        break-inside: avoid;
+      }
+      .canvas {
+        max-height: none;
+        overflow: visible;
+      }
+      .canvas > svg {
+        width: 100% !important;
+      }
+      body {
+        background: white;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+  <header>
+    <div class="logo">
+      <svg width="29" height="29" viewBox="0 0 30 30" aria-hidden="true">
+        <rect width="30" height="30" rx="8" fill="#006f60" />
+        <path
+          stroke="white"
+          stroke-width="4"
+          fill="none"
+          d="M8 6v18M22 6v18M8 18L22 12"
+        /></svg
+      >HUMORA
+    </div>
+    <span class="muted brandtext">Thiết kế quy trình</span>
+    <div class="grow"></div>
+    <button id="review">Cần chốt <span id="count" class="count"></span></button
+    ><button
+      id="download"
+      class="primary"
+      title="Xuất biên bản"
+      aria-label="Xuất biên bản"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="2"
+      >
+        <path d="M12 3v12m-6-6 6 6 6-6M4 15v6h16v-6" /></svg
+      ><span>Xuất biên bản</span>
+    </button>
+  </header>
+  <main>
+    <div class="line">
+      <h1>Quy trình tuyển dụng</h1>
+      <span class="tag">Bản đề xuất</span>
+    </div>
+    <nav aria-label="Giai đoạn"></nav>
+    <article>
+      <section>
+        <div>
+          <h2 id="title"></h2>
+          <p class="muted" id="scope"></p>
+        </div>
+        <div class="tools">
+          <button id="less" aria-label="Thu nhỏ">−</button
+          ><span id="percent"></span
+          ><button id="more" aria-label="Phóng to">+</button
+          ><button id="fit" title="Vừa khung" aria-label="Vừa khung">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M7 12h10" />
+            </svg>
+          </button>
+          <button id="full" title="Toàn màn hình" aria-label="Toàn màn hình">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path
+                d="M4 9V4h5m6 0h5v5M4 15v5h5m11-5v5h-5M4 4l6 6m4 4 6 6M4 20l6-6m4-4 6-6"
+              />
+            </svg>
+          </button>
+        </div>
+      </section>
+      <div class="canvas" tabindex="0" aria-label="Sơ đồ quy trình"></div>
+      <footer>
+        <span><i></i>Bắt đầu</span><span><i class="box"></i>Tác vụ</span
+        ><span><i class="box">+</i>Quy trình con</span
+        ><span
+          ><i class="diamond"><b>×</b></i
+          >Chọn một nhánh</span
+        ><span><i class="end"></i>Kết thúc</span>
+        <div class="grow"></div>
+        <span>BPMN 2.0 · Swimlane</span>
+      </footer>
+    </article>
+    <div class="line below">
+      <p class="muted" id="note"></p>
+      <button id="next"></button>
+    </div>
+  </main>
+  <dialog>
+    <div class="line">
+      <h2 id="caption"></h2>
+      <button id="close" aria-label="Đóng">✕</button>
+    </div>
+    <div id="content"></div>
+  </dialog>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      canvas = $(".canvas"),
+      modal = $("dialog");
+    const roles = {
+      HM: ["Hiring Manager", "HM"],
+      TA: ["TA Manager", "TA"],
+      REC: ["Recruiter", "RC"],
+      HR: ["Nhân sự", "HR"],
+      SYS: ["Hệ thống", "HT"],
+      CPO: ["CPO", "CP"],
+      CEO: ["CEO", "CE"],
+      INT: ["Phỏng vấn viên", "PV"],
+      AP: ["Người duyệt", "PD"],
+      PM: ["Quản lý dự án", "PM"],
+    };
+    const palette = [
+      ["#dcefeb", "#006e60"],
+      ["#e6eaff", "#4b55a4"],
+      ["#dfeefb", "#255e96"],
+      ["#f0e5fa", "#78509a"],
+      ["#e7ebee", "#445563"],
+    ];
+    const pages = [];
+    function page(name, title, scope, lanes, notes, nodes, edges) {
+      pages.push({
+        name,
+        title,
+        scope,
+        lanes: lanes.split(" "),
+        notes,
+        nodes,
+        edges,
+      });
+    }
+    // Coordinates are column centres and lane indices. Each edge joins two explicit ports.
+    page(
+      "Tổng quan",
+      "Từ yêu cầu đến nhận việc",
+      "Duyệt từng JD, sau đó theo dõi từng suất theo nguồn tuyển.",
+      "HM TA REC HR",
+      "Chọn ô có dấu + để xem quy trình con. Một JD có thể đồng thời dùng nguồn nội bộ, Talent Pool và tuyển ngoài cho các suất khác nhau.",
+      [
+        ["s", 202, 0, "Nhu cầu", "s"],
+        ["a", 334, 0, "Tạo yêu cầu|nhân sự", 1],
+        ["b", 491, 1, "Thẩm định|và phê duyệt", 2],
+        ["g", 651, 1, "Được duyệt?", "g"],
+        ["x", 651, 0, "Từ chối", "e"],
+        ["h", 830, 1, "Nguồn từng suất?", "g"],
+        ["i", 1030, 1, "Điều chuyển|nội bộ", 3],
+        ["c", 830, 2, "Tìm và lọc|ứng viên", 3],
+        ["d", 1010, 2, "Phỏng vấn|và đánh giá", 4],
+        ["f", 1190, 2, "Thư mời|nhận việc", 5],
+        ["j", 1190, 3, "Tiếp nhận|và bàn giao", 6],
+        ["k", 951, 3, "Đối soát|và đóng JD", 6],
+        ["z", 775, 3, "Hoàn tất", "e"],
+      ],
+      [
+        "sr al",
+        "ar bt 491:64",
+        "br gl",
+        "gt xb /Không/688/136",
+        "gr hl /Có/739/176",
+        "hr il /Nội bộ/904/176",
+        "hb ct /Pool hoặc tuyển ngoài/916/258",
+        "cr dl",
+        "dr fl",
+        "fb jt",
+        "jl kr",
+        "kl zr",
+        "ir jr 1310:192 1310:448",
+      ],
+    );
+    page(
+      "Yêu cầu",
+      "01 · Lập yêu cầu nhân sự",
+      "Một nhóm có thể chứa nhiều JD. Dữ liệu dự án, nguồn và trạng thái phê duyệt được lưu riêng cho từng JD.",
+      "REC HM SYS TA",
+      "Phân bổ mặc định theo dự án đã chọn. Billing lấy ngày bắt đầu và kết thúc từ Allocation. Quy đổi 1 MM = 22 MD, chỉ tính ngày làm việc.",
+      [
+        ["s", 206, 1, "Bắt đầu", "s"],
+        ["g", 320, 1, "Ai tạo?", "g"],
+        [
+          "r",
+          460,
+          0,
+          "Soạn thay HM",
+          "Nhập thông tin dự kiến, chỉ định HM và gửi xác nhận. Recruiter không tự phê duyệt yêu cầu.",
+        ],
+        [
+          "a",
+          460,
+          1,
+          "Nhập hoặc|xác nhận JD",
+          "Khai báo số lượng, tuyển mới hoặc thay thế, hạn cần người, địa điểm, kỹ năng và cấp độ. HM xác nhận nếu Recruiter nhập thay.",
+        ],
+        [
+          "b",
+          650,
+          1,
+          "Chọn dự án|và Allocation",
+          "Chọn dự án cho từng JD. Khai báo tỷ lệ theo tháng, billing, đơn giá, loại tiền và mã hợp đồng nếu có.",
+        ],
+        [
+          "c",
+          843,
+          1,
+          "Lưu nháp hoặc|Tiếp tục",
+          "Lưu nháp giữ lại thông tin để sửa sau. Tiếp tục chuyển sang bước tiếp theo. Xóa toàn bộ cần xác nhận và chỉ áp dụng cho nhóm đang soạn.",
+        ],
+        [
+          "d",
+          843,
+          2,
+          "Kiểm tra|dữ liệu",
+          "Kiểm tra tiêu chí để tìm ứng viên. Khi tiêu chí thay đổi, ẩn kết quả cũ cho đến lần lưu hoặc tiếp tục tiếp theo.",
+        ],
+        ["h", 1030, 2, "Đủ tiêu chí?", "g"],
+        [
+          "e",
+          1195,
+          2,
+          "Tìm người|phù hợp",
+          "Xếp hạng theo từng JD. Hiện điểm, kỹ năng đạt, chưa đạt và cần xác minh. Giữ nguyên tab khi đổi JD.",
+        ],
+        [
+          "f",
+          1195,
+          1,
+          "Chọn nguồn|và gửi duyệt",
+          "Đề xuất nội bộ, Talent Pool và số cần tuyển ngoài. Không vượt số lượng yêu cầu. Kiểm tra trùng lịch, lý do và các trường bắt buộc khi gửi.",
+        ],
+        ["z", 1195, 3, "Chờ TAM", "e"],
+      ],
+      [
+        "sr gl",
+        "gt rl 320:64 /Rec/350/52",
+        "gr al /HM/360/177",
+        "rb at",
+        "ar bl",
+        "br cl",
+        "cb dt",
+        "dr hl",
+        "hb ab 1030:386 460:386 /Thiếu · chỉnh sửa JD/730/374",
+        "hr el /Có/1082/305",
+        "et fb",
+        "fr zr 1310:192 1310:448",
+      ],
+    );
+    page(
+      "Phê duyệt",
+      "02 · Thẩm định và phê duyệt",
+      "TAM so sánh các nguồn. CPO kiểm tra ngân sách. Chỉ trình CEO khi có điều kiện vượt thẩm quyền.",
+      "HM TA CPO CEO",
+      "Trả lại để sửa giữ nguyên lịch sử. Từ chối kết thúc phiên bản đang xét. Khi duyệt một phần, chỉ mở số đã duyệt và tách phần còn lại để CPO xử lý.",
+      [
+        ["s", 206, 1, "JD đã gửi", "s"],
+        [
+          "a",
+          352,
+          1,
+          "Rà soát nguồn|và mức lương",
+          "So sánh HM và TAM theo nội bộ, Talent Pool và tuyển ngoài. Chỉ mở hồ sơ, CV và điểm khi có người được đề xuất. Chọn recruiter, vòng phỏng vấn và ghi lý do đổi nguồn.",
+        ],
+        ["b", 520, 1, "Cần sửa?", "g"],
+        [
+          "c",
+          520,
+          0,
+          "Sửa và gửi lại",
+          "HM đọc lý do, sửa đúng JD và gửi phiên bản mới. Ghi ngày, người thực hiện và các thay đổi.",
+        ],
+        [
+          "d",
+          520,
+          2,
+          "Đánh giá|ngân sách",
+          "Đối chiếu doanh thu, chi phí, lợi nhuận theo tháng và toàn kỳ. Xác định số được duyệt, trần lương và ngân sách.",
+        ],
+        ["v", 696, 2, "Kết quả CPO?", "g"],
+        ["e", 875, 2, "Cần CEO?", "g"],
+        [
+          "f",
+          875,
+          3,
+          "Xét phương án",
+          "So sánh các phương án theo số lượng, chi phí, biên lợi nhuận và lý do trình. Có thể duyệt một phần.",
+        ],
+        ["g", 1055, 3, "Quyết định?", "g"],
+        [
+          "h",
+          1055,
+          2,
+          "Ghi số lượng|được duyệt",
+          "Khóa số lượng, ngân sách và nguồn. Lưu lịch sử từng bước, ngày, người quyết định và phiên bản. Tách phần chưa duyệt.",
+        ],
+        ["z", 1247, 2, "Mở vị trí", "e"],
+        ["x", 1247, 3, "Từ chối", "e"],
+        ["u", 696, 3, "Từ chối", "e"],
+      ],
+      [
+        "sr al",
+        "ar bl",
+        "bt cb /Có/543/129",
+        "cl at 352:64",
+        "bb dt /Không/555/260",
+        "dr vl",
+        "vt ab 696:247 352:247 /Trả TAM/623/234",
+        "vr el /Duyệt/775/305",
+        "vb ut",
+        "eb ft /Có/898/397",
+        "er hl /Không/935/305",
+        "fr gl",
+        "gt hb /Duyệt/1088/397",
+        "gr xl /Từ chối/1145/434",
+        "hr zl",
+        "gb db 1055:502 520:502 /Trả CPO/581/484",
+      ],
+    );
+    page(
+      "Nguồn tuyển",
+      "03 · Bố trí nhân sự theo từng suất",
+      "TAM giao người phụ trách và chọn nguồn trong phương án đã duyệt. Chạy độc lập cho từng suất còn thiếu.",
+      "TA HM REC SYS",
+      "Khi nguồn đã duyệt không còn khả thi, TAM trình đổi nguồn theo thẩm quyền. Không tự động chuyển một suất nội bộ sang tuyển ngoài.",
+      [
+        ["s", 205, 0, "Đã duyệt", "s"],
+        [
+          "a",
+          340,
+          0,
+          "Giao người|phụ trách",
+          "Xác nhận người phụ trách và số suất theo từng nguồn. Chỉ mở tuyển ngoài trong phạm vi được duyệt.",
+        ],
+        ["g", 510, 0, "Nguồn?", "g"],
+        [
+          "b",
+          715,
+          0,
+          "Xác nhận|điều chuyển",
+          "Đối chiếu lịch dự án, ngày rảnh và tỷ lệ phân bổ với các bên. Nếu không còn khả dụng, trình đổi nguồn.",
+        ],
+        ["h", 900, 0, "Khả dụng?", "g"],
+        [
+          "c",
+          1110,
+          0,
+          "Chốt lịch|phân bổ",
+          "Ghi nhận dự án, vai trò, ngày bắt đầu, kết thúc và tỷ lệ theo tháng. Kiểm tra tổng phân bổ trước khi xác nhận.",
+        ],
+        ["z", 1280, 0, "Bàn giao", "e"],
+        [
+          "d",
+          510,
+          1,
+          "Xem hồ sơ|Talent Pool",
+          "HM đối chiếu yêu cầu JD. Recruiter xác minh quyền sử dụng hồ sơ, liên hệ lại và xác nhận mong muốn ứng tuyển.",
+        ],
+        [
+          "e",
+          320,
+          2,
+          "Tìm và nhận CV",
+          "Tiếp nhận từ ứng tuyển trực tiếp, giới thiệu hoặc kênh tuyển dụng. Có thể nhập tay hoặc trích xuất từ CV. Kiểm tra lại dữ liệu và nguồn.",
+        ],
+        [
+          "f",
+          510,
+          2,
+          "Xác nhận|ứng tuyển",
+          "Kiểm tra mong muốn, thông tin liên hệ và quyền sử dụng dữ liệu. Nếu ứng viên Pool không tham gia, quay lại TAM để rà nguồn.",
+        ],
+        [
+          "i",
+          510,
+          3,
+          "Dò hồ sơ trùng",
+          "Tái sử dụng hồ sơ phù hợp khi đã tồn tại. Không tạo hai ứng tuyển đang mở cho cùng ứng viên và JD.",
+        ],
+        [
+          "j",
+          725,
+          3,
+          "Gắn hồ sơ|với JD",
+          "Mỗi ứng tuyển có lịch sử độc lập. Lưu nguồn, người phụ trách, CV, kỹ năng và điểm so với JD.",
+        ],
+        [
+          "k",
+          725,
+          2,
+          "Sàng lọc CV",
+          "Xác minh kinh nghiệm, năng lực, mức lương kỳ vọng và ngày có thể bắt đầu. Ghi kết quả theo từng hồ sơ ứng tuyển.",
+        ],
+        ["l", 920, 2, "Đạt?", "g"],
+        [
+          "m",
+          1110,
+          2,
+          "Mời phỏng vấn",
+          "Chọn vòng tiếp theo và chuyển hồ sơ cho người phỏng vấn.",
+        ],
+        ["n", 1280, 2, "Phỏng vấn", "e"],
+        [
+          "o",
+          920,
+          3,
+          "Dừng hồ sơ|và ghi lý do",
+          "Chỉ đóng ứng tuyển này. Tìm người khác cho suất còn thiếu hoặc đề nghị TAM đổi nguồn nếu cần.",
+        ],
+        ["p", 1110, 3, "Tìm tiếp", "e"],
+        [
+          "q",
+          900,
+          1,
+          "Đề nghị TAM|đổi nguồn",
+          "Gửi lý do và số lượng cần thay đổi cho TAM. Nếu vượt quyền, quay lại bước phê duyệt.",
+        ],
+        ["r", 1110, 1, "Xét lại nguồn", "e"],
+      ],
+      [
+        "sr al",
+        "ar gl",
+        "gr bl /Nội bộ/577/49",
+        "br hl",
+        "hr cl /Có/970/49",
+        "cr zl",
+        "hb qt /Không/936/132",
+        "qr rl",
+        "gb dt /Talent Pool/557/137",
+        "gb et 510:116 430:116 430:245 320:245 /Tuyển ngoài/362/230",
+        "db ft",
+        "er fl",
+        "fb it",
+        "ir jl",
+        "jt kb",
+        "kr ll",
+        "lr ml /Có/981/306",
+        "mr nl",
+        "lb ot /Không/957/391",
+        "or pl",
+      ],
+    );
+    page(
+      "Phỏng vấn",
+      "04 · Phỏng vấn và ra quyết định",
+      "Mỗi vòng có lịch, người tham gia và phiếu đánh giá riêng. Kết quả được lưu theo hồ sơ ứng tuyển.",
+      "REC INT HM",
+      "Ứng viên rút hoặc bị loại chỉ kết thúc ứng tuyển cho JD hiện tại. Suất chưa có người quay lại khâu tìm nguồn.",
+      [
+        ["s", 204, 0, "Qua lọc CV", "s"],
+        [
+          "a",
+          343,
+          0,
+          "Xếp lịch|phỏng vấn",
+          "Chọn người phỏng vấn, hình thức, thời gian và kiểm tra trùng lịch. Gửi thông tin và ghi nhận xác nhận của ứng viên.",
+        ],
+        ["g", 540, 0, "Tham dự?", "g"],
+        [
+          "b",
+          540,
+          1,
+          "Phỏng vấn và|nộp đánh giá",
+          "Ghi nhận điểm theo từng tiêu chí, bằng chứng, nhận xét và đề xuất kết quả. Người phỏng vấn chỉ xem hồ sơ được phân công.",
+        ],
+        ["h", 730, 1, "Đủ phiếu?", "g"],
+        [
+          "c",
+          730,
+          0,
+          "Nhắc nộp phiếu",
+          "Nhắc những người chưa nộp. Giữ trạng thái chờ đánh giá cho đến khi đủ phiếu theo quy định.",
+        ],
+        [
+          "d",
+          730,
+          2,
+          "Tổng hợp|kết quả",
+          "Đối chiếu các phiếu và quyết định đi tiếp, bổ sung vòng hoặc dừng.",
+        ],
+        ["i", 930, 2, "Kết luận?", "g"],
+        [
+          "e",
+          1115,
+          2,
+          "Chốt ứng viên",
+          "Xác nhận vị trí còn suất, khung lương và kết quả phỏng vấn trước khi đề nghị offer.",
+        ],
+        ["z", 1280, 2, "Lập offer", "e"],
+        [
+          "f",
+          930,
+          0,
+          "Đóng ứng tuyển",
+          "Ghi rõ ứng viên rút, vắng mặt không xếp lại lịch hoặc không đạt. Thông báo kết quả và tiếp tục tìm người.",
+        ],
+        ["x", 1115, 0, "Tìm tiếp", "e"],
+      ],
+      [
+        "sr al",
+        "ar gl",
+        "gt at 540:16 343:16 /Đổi lịch/444/18",
+        "gr fl 608:64 608:16 830:16 830:64 /Rút hoặc dừng/723/16",
+        "gb bt /Có/561/130",
+        "br hl",
+        "ht cb /Thiếu/765/130",
+        "cl bru 632:64 632:176",
+        "hb dt /Đủ/753/260",
+        "dr il",
+        "ir el /Đạt/990/305",
+        "er zl",
+        "it fb /Loại/960/191",
+        "ib ab 930:370 343:370 /Vòng tiếp theo/480/362",
+        "fr xl",
+      ],
+    );
+    page(
+      "Offer",
+      "05 · Đề xuất và thương lượng offer",
+      "Theo dõi từng phiên bản thư mời. Chỉ gửi bản đã được duyệt và còn hiệu lực.",
+      "REC AP SYS",
+      "Đồng ý nhận việc giữ suất cho ứng viên. Chỉ ghi nhận đã bắt đầu làm việc khi người phụ trách xác nhận ngày đi làm thực tế.",
+      [
+        ["s", 204, 0, "Đạt phỏng vấn", "s"],
+        [
+          "a",
+          360,
+          0,
+          "Soạn offer",
+          "Xác nhận JD, mức lương, phúc lợi, ngày bắt đầu và hạn phản hồi. Gắn đúng ứng tuyển và kiểm tra suất còn trống.",
+        ],
+        [
+          "b",
+          360,
+          1,
+          "Duyệt điều kiện",
+          "Kiểm tra ngân sách, khoảng lương và cấp phê duyệt. Thay đổi ngoài giới hạn phải được duyệt trước khi gửi.",
+        ],
+        ["g", 543, 1, "Kết quả?", "g"],
+        [
+          "c",
+          715,
+          1,
+          "Ghi phiên bản|được duyệt",
+          "Khóa nội dung đã duyệt, lưu ngày và người phê duyệt.",
+        ],
+        [
+          "d",
+          715,
+          0,
+          "Gửi và theo dõi|thư mời",
+          "Ghi nhận thời gian gửi, phiên bản, ngày hết hạn và phản hồi của ứng viên. Nhắc trước hạn nếu chưa phản hồi.",
+        ],
+        ["h", 913, 0, "Phản hồi?", "g"],
+        [
+          "e",
+          1110,
+          0,
+          "Xác nhận ngày|nhận việc",
+          "Ghi nhận chấp thuận và lịch dự kiến. Chuyển cho HR chuẩn bị tiếp nhận.",
+        ],
+        ["z", 1280, 0, "Chờ đi làm", "e"],
+        [
+          "f",
+          913,
+          2,
+          "Đóng offer|và trả suất",
+          "Ghi lý do từ chối, hết hạn hoặc hủy. Chỉ giải phóng suất đang gắn với offer này.",
+        ],
+        ["x", 1110, 2, "Tìm tiếp", "e"],
+      ],
+      [
+        "sr al",
+        "ab bt",
+        "br gl",
+        "gt ar 543:64 /Sửa/497/50",
+        "gr cl /Duyệt/598/178",
+        "ct db",
+        "dr hl",
+        "ht at 913:14 360:14 /Thương lượng lại/640/15",
+        "hr el /Đồng ý/980/50",
+        "er zl",
+        "hb ft /Từ chối hoặc hết hạn/995/200",
+        "gb fl 543:320 /Không duyệt/696/305",
+        "fr xl",
+      ],
+    );
+    page(
+      "Nhận việc",
+      "06 · Nhận việc, bàn giao và đóng JD",
+      "Nhân sự nội bộ đi thẳng đến bước bàn giao. Ứng viên bên ngoài cần xác nhận đi làm trước khi phân bổ.",
+      "HR PM SYS TA",
+      "Ví dụ một JD duyệt 5 người, đã nhận 2 điều chuyển và 2 nhân viên mới. Một offer đã ký nhưng chưa đi làm vẫn được theo dõi riêng cho đến ngày nhận việc.",
+      [
+        ["s", 204, 0, "Đã nhận offer", "s"],
+        [
+          "a",
+          353,
+          0,
+          "Chuẩn bị|tiếp nhận",
+          "Chốt ngày bắt đầu, giấy tờ, tài khoản, thiết bị và đầu mối dự án. Cập nhật ngày nếu ứng viên xin lùi lịch.",
+        ],
+        ["b", 540, 0, "Đã đi làm?", "g"],
+        [
+          "c",
+          730,
+          0,
+          "Xác nhận|nhân viên mới",
+          "Ghi ngày thực tế và liên kết hồ sơ nhân sự với ứng tuyển. Tránh tạo nhân viên trùng.",
+        ],
+        [
+          "d",
+          730,
+          1,
+          "Bàn giao vào|dự án",
+          "Xác nhận vai trò, quản lý, lịch phân bổ và thời gian billing. Nhân sự điều chuyển dùng hồ sơ nhân viên hiện có.",
+        ],
+        ["t", 540, 1, "Điều chuyển", "s"],
+        [
+          "e",
+          730,
+          2,
+          "Đối soát suất|đã nhận",
+          "Đếm từng suất một lần. Tách đã đi làm, đang giữ chỗ và còn cần tìm. Cập nhật theo đúng JD và dự án.",
+        ],
+        ["g", 950, 2, "Đủ số duyệt?", "g"],
+        [
+          "f",
+          950,
+          3,
+          "Theo dõi|phần thiếu",
+          "Tiếp tục theo dõi người đã có lịch. Tìm bổ sung cho các suất thực sự trống.",
+        ],
+        ["x", 1140, 3, "JD còn mở", "e"],
+        [
+          "h",
+          1140,
+          2,
+          "Đóng JD",
+          "Dừng nhận hồ sơ mới, xử lý các ứng tuyển chưa kết thúc, thông báo cho HM và cập nhật báo cáo.",
+        ],
+        ["z", 1290, 2, "Hoàn tất", "e"],
+        [
+          "j",
+          353,
+          3,
+          "Trả suất và|tìm thay thế",
+          "Xác nhận ứng viên không đến hoặc rút trước khi đi làm. Lưu lý do, mở lại phần thiếu và báo Recruiter.",
+        ],
+        ["k", 540, 3, "Tìm tiếp", "e"],
+      ],
+      [
+        "sr al",
+        "ar bl",
+        "bt at 540:14 353:14 /Lùi lịch/447/15",
+        "br cl /Có/605/49",
+        "bb jt 540:121 353:121 /Không đến/433/115",
+        "cb dt",
+        "tr dl",
+        "db et",
+        "er gl",
+        "gb ft /Chưa/985/389",
+        "fr xl",
+        "gr hl /Đủ/1016/305",
+        "hr zl",
+        "jr kl",
+      ],
+    );
+    const questions = [
+      [
+        "Điều kiện trình CEO",
+        "Luồng hiện tại xét tuyển ngoài, vượt ngân sách, chưa có ngân sách, loại nhu cầu được cấu hình, biên lợi nhuận dưới ngưỡng hoặc CPO chủ động trình. Giữ tất cả các điều kiện này?",
+      ],
+      [
+        "Duyệt một phần",
+        "Đề xuất tách phần chưa duyệt thành yêu cầu liên kết để CPO xử lý. Phần được duyệt có thể triển khai ngay.",
+      ],
+      [
+        "Đổi nguồn",
+        "Nếu người nội bộ hoặc Talent Pool rút, TAM được tự chuyển sang tuyển ngoài trong trường hợp nào?",
+      ],
+      [
+        "Điều kiện qua vòng",
+        "Đề xuất yêu cầu đủ phiếu của người phỏng vấn được phân công trước khi HM kết luận. Ai có quyền ngoại lệ?",
+      ],
+      [
+        "Thẩm quyền duyệt offer",
+        "Cần xác định ai duyệt offer trong khung, vượt khung và phiên bản thương lượng lại.",
+      ],
+      [
+        "Đóng JD",
+        "Đề xuất chỉ đóng khi đã bàn giao đủ số được duyệt hoặc có quyết định dừng tuyển. Người đồng ý offer nhưng chưa đi làm được theo dõi riêng.",
+      ],
+    ];
+    let state = {};
+    try {
+      state = JSON.parse(localStorage.getItem("humora-bpmn-v1")) || {};
+    } catch {}
+    let current = 0,
+      zoom = 1,
+      auto = true;
+    const W = 1350,
+      Y = (i) => 64 + i * 128,
+      dim = (t) => (t === "g" ? 23 : ["s", "e"].includes(t) ? 15 : 70);
+    function node([id, x, row, label, t]) {
+      const y = Y(row),
+        lines = label.split("|"),
+        sub = typeof t === "number";
+      if (["s", "e", "g"].includes(t)) {
+        let shape =
+          t === "g"
+            ? '<path d="M0 -23L23 0 0 23 -23 0Z" fill="#fff3d9" stroke="#bd801a" stroke-width="1.7"/><path d="M-6 -6L6 6M6 -6L-6 6" stroke="#976012" stroke-width="2.7"/>'
+            : '<circle r="14" stroke="' +
+              (t === "s" ? "#00876a" : "#2e4354") +
+              '" fill="' +
+              (t === "s" ? "#d8f6eb" : "white") +
+              '" stroke-width="' +
+              (t === "s" ? 2 : 4) +
+              '"/>';
+        return (
+          '<g transform="translate(' +
+          x +
+          " " +
+          y +
+          ')">' +
+          shape +
+          '<text y="' +
+          (t === "g" ? 41 : 37) +
+          '" class="lbl" font-weight="600">' +
+          label +
+          "</text></g>"
+        );
+      }
+      const color = sub ? "#176658" : "#315988";
+      return (
+        '<g class="task" transform="translate(' +
+        x +
+        " " +
+        y +
+        ')" tabindex="0" role="button" aria-label="' +
+        lines.join(" ") +
+        '" data-task="' +
+        id +
+        '"><rect x="-70" y="-33" width="140" height="66" rx="10" fill="' +
+        (sub ? "#e8f7f2" : "#eef4ff") +
+        '" stroke="' +
+        (sub ? "#27947e" : "#7294c7") +
+        '" stroke-width="1.6"/><text font-size="14.5" font-weight="600" fill="' +
+        color +
+        '">' +
+        lines
+          .map(
+            (v, i) =>
+              '<tspan x="0" y="' +
+              (5 + (i - (lines.length - 1) / 2) * 18 - (sub ? 5 : 0)) +
+              '">' +
+              v +
+              "</tspan>",
+          )
+          .join("") +
+        "</text>" +
+        (sub
+          ? '<rect x="-7" y="17" width="14" height="14" rx="2" fill="white" stroke="' +
+            color +
+            '"/><path d="M-4 24h8M0 20v8" stroke="' +
+            color +
+            '" stroke-width="1.6"/>'
+          : "") +
+        "</g>"
+      );
+    }
+    function figure(p) {
+      const height = p.lanes.length * 128;
+      function port(key) {
+        const [id, x, r, l, t] = p.nodes.find((n) => n[0] === key[0]),
+          w = dim(t),
+          h = w === 70 ? 33 : w;
+        return [
+          x + ({ l: -w, r: w }[key[1]] || 0),
+          Y(r) + ({ t: -h, b: h }[key[1]] || 0) + (key[2] === "u" ? -16 : 0),
+        ];
+      }
+      let labels = "";
+      const paths = p.edges
+        .map((item) => {
+          const [route, label, x, y] = item.split("/"),
+            [from, to, ...turns] = route.trim().split(" ");
+          const pts = [
+            port(from),
+            ...turns.map((v) => v.split(":").map(Number)),
+            port(to),
+          ];
+          if (label)
+            labels +=
+              '<text class="lbl" x="' +
+              x +
+              '" y="' +
+              (+y + 4) +
+              '" fill="#52677a">' +
+              label +
+              "</text>";
+          return (
+            '<path d="M' +
+            pts.join(" L") +
+            '" marker-end="url(#arrow)" stroke="#617789" stroke-width="1.7" stroke-linejoin="round" fill="none"/>'
+          );
+        })
+        .join("");
+      return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
+        W +
+        " " +
+        height +
+        '" text-anchor="middle" fill="#243d51" font-size="13.5" aria-label="' +
+        p.title +
+        '"><style>.lbl{paint-order:stroke;stroke:white;stroke-width:6px;stroke-linejoin:round;font-size:13px}</style><defs><marker id="arrow" viewBox="0 0 10 10" orient="auto" markerWidth="6" markerHeight="6" refX="9" refY="5"><path d="M0 0L10 5 0 10Z" fill="#617789"/></marker></defs>' +
+        p.lanes
+          .map((key, i) => {
+            const [name, abbr] = roles[key],
+              [bg, fg] = palette[Object.keys(roles).indexOf(key) % 5];
+            return (
+              '<g transform="translate(0 ' +
+              128 * i +
+              ')"><rect width="1350" height="128" fill="' +
+              (i % 2 ? "#f9fbfd" : "#fff") +
+              '"/><rect width="154" height="128" fill="#f4f7fa"/><path d="M154 0v128M0 0h1350" stroke="#d8e2ea"/><circle cx="77" cy="48" r="19" fill="' +
+              bg +
+              '"/><text x="77" y="53" fill="' +
+              fg +
+              '" font-weight="700">' +
+              abbr +
+              '</text><text x="77" y="91" font-weight="600" font-size="14.5">' +
+              name +
+              "</text></g>"
+            );
+          })
+          .join("") +
+        paths +
+        p.nodes.map(node).join("") +
+        labels +
+        "</svg>"
+      );
+    }
+    function scale(value) {
+      zoom = Math.min(2, Math.max(0.2, value));
+      canvas.firstChild.style.width = Math.round(W * zoom) + "px";
+      $("#percent").textContent = Math.round(100 * zoom) + "%";
+      $("#less").disabled = zoom <= 0.2;
+      $("#more").disabled = zoom >= 2;
+    }
+    function resize() {
+      if (auto) scale(Math.max(canvas.clientWidth, 1090) / W);
+    }
+    function render(i) {
+      current = i;
+      const p = pages[i];
+      $("#title").textContent = p.title;
+      $("#scope").textContent = p.scope;
+      $("#note").textContent = p.notes;
+      document
+        .querySelectorAll("nav button")
+        .forEach((b, k) => b.setAttribute("aria-current", k === i));
+      $("nav button[aria-current=true]").scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+      canvas.innerHTML = figure(p);
+      auto = true;
+      resize();
+      canvas.scrollTo(0, 0);
+      $("#next").textContent =
+        i === 6 ? "Xem các điểm cần chốt →" : pages[i + 1].name + " →";
+      canvas.querySelectorAll("[data-task]").forEach((g) => {
+        const [id, x, r, l, t] = p.nodes.find((n) => n[0] === g.dataset.task);
+        g.onclick = () => {
+          if (typeof t === "number") go(t);
+          else {
+            $("#caption").textContent = l.replace("|", " ");
+            $("#content").innerHTML =
+              '<span class="count">' +
+              roles[p.lanes[r]][0] +
+              "</span><p>" +
+              t +
+              "</p>";
+            openModal();
+          }
+        };
+        g.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            g.onclick();
+          }
+        };
+      });
+    }
+    function openModal() {
+      (document.fullscreenElement || document.body).append(modal);
+      modal.showModal();
+    }
+    function go(i) {
+      location.hash = "flow-" + i;
+      if (i === current) render(i);
+    }
+    function start() {
+      render(Number(location.hash.match(/^#flow-([0-6])$/)?.[1] || 0));
+    }
+    $("nav").innerHTML = pages
+      .map(
+        (p, i) =>
+          "<button>" +
+          (i
+            ? "<b>0" + i + "</b>"
+            : '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="1" width="8" height="5" rx="1"/><path d="M10 6v4H4v4m6-4h6v4"/><rect x="1" y="14" width="6" height="5" rx="1"/><rect x="13" y="14" width="6" height="5" rx="1"/></svg>') +
+          p.name +
+          "</button>",
+      )
+      .join("");
+    [...$("nav").children].forEach((b, i) => (b.onclick = () => go(i)));
+    $("#more").onclick = () => {
+      auto = false;
+      scale(zoom + 0.15);
+    };
+    $("#less").onclick = () => {
+      auto = false;
+      scale(zoom - 0.15);
+    };
+    $("#fit").onclick = () => {
+      auto = false;
+      scale(canvas.clientWidth / W);
+    };
+    $("#full").onclick = () =>
+      document.fullscreenElement
+        ? document.exitFullscreen()
+        : $("article").requestFullscreen?.() ||
+          $("article").classList.toggle("expanded");
+    $("#close").onclick = () => modal.close();
+    modal.onclick = (e) => {
+      if (e.target === modal && e.clientX < modal.getBoundingClientRect().left)
+        modal.close();
+    };
+    $("#next").onclick = () => (current === 6 ? review() : go(current + 1));
+    function count() {
+      $("#count").textContent = questions.filter(
+        (_, i) => state[i]?.status !== "Đã chốt",
+      ).length;
+    }
+    function review() {
+      $("#caption").textContent = "Quyết định nghiệp vụ";
+      $("#content").innerHTML =
+        '<small id="saved">Ghi chú được lưu trong trình duyệt này.</small>' +
+        questions
+          .map(
+            ([q, d], i) =>
+              "<h3>0" +
+              (i + 1) +
+              " · " +
+              q +
+              "</h3><p>" +
+              d +
+              '</p><select aria-label="Trạng thái ' +
+              q +
+              '"><option>Chưa chốt</option><option>Cần sửa</option><option>Đã chốt</option></select><textarea placeholder="Ghi quyết định hoặc phương án thay thế…" aria-label="' +
+              q +
+              '"></textarea>',
+          )
+          .join("") +
+        '<button class="primary" id="export">Xuất biên bản</button>';
+      modal.querySelectorAll("select").forEach((s, i) => {
+        const a = s.nextElementSibling;
+        s.value = state[i]?.status || "Chưa chốt";
+        a.value = state[i]?.text || "";
+        a.oninput = s.onchange = () => {
+          state[i] = { status: s.value, text: a.value };
+          count();
+          try {
+            localStorage.setItem("humora-bpmn-v1", JSON.stringify(state));
+          } catch {
+            $("#saved").textContent =
+              "Không thể lưu cục bộ. Hãy xuất biên bản trước khi đóng.";
+          }
+        };
+      });
+      $("#export").onclick = download;
+      openModal();
+    }
+    function download() {
+      const md = [
+        "# Quy trình tuyển dụng",
+        ...questions.map(
+          ([q, d], i) =>
+            "## " +
+            q +
+            " — " +
+            (state[i]?.status || "Chưa chốt") +
+            "\n\n" +
+            d +
+            "\n\n" +
+            (state[i]?.text || ""),
+        ),
+        ...pages.map(
+          (p) =>
+            "## " +
+            p.title +
+            "\n\n" +
+            p.scope +
+            "\n\n" +
+            p.notes +
+            "\n\n" +
+            p.nodes
+              .filter((n) => dim(n[4]) === 70)
+              .map(
+                (n) =>
+                  "- " +
+                  roles[p.lanes[n[2]]][0] +
+                  " · " +
+                  n[3].replace("|", " ") +
+                  " — " +
+                  (typeof n[4] === "number" ? pages[n[4]].title : n[4]),
+              )
+              .join("\n"),
+        ),
+      ].join("\n\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([md], { type: "text/markdown;charset=utf-8" }),
+      );
+      a.download = "recruitment-review.md";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    $("#download").onclick = download;
+    $("#review").onclick = review;
+    window.onhashchange = start;
+    new ResizeObserver(resize).observe(canvas);
+    start();
+    count();
+  </script>
+</html>

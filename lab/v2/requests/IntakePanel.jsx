@@ -201,7 +201,7 @@ export function UploadJD({ v, patch, t, l, busy, wait }) {
                     {
                       title: 'Position title',
                       skills: 'Skills',
-                      grade: 'Grade',
+                      grade: 'Seniority',
                       client: 'Project',
                       contract: 'Contract type',
                     }[k],
@@ -268,7 +268,7 @@ export function IntakePanel(props) {
             min: 1,
             readOnly: v.kind === 'backfill',
           })}
-          {field('due', t('Ngày cần người', 'Start date'), 'date', { min: props.today })}
+          {field('due', t('Cần trước ngày', 'Start date'), 'date', { min: props.today })}
           {field(
             'city',
             t('Địa điểm', 'Location'),
@@ -293,7 +293,7 @@ export function IntakePanel(props) {
             }),
         })}
         {v.kind === 'backfill' && field('vacancy', t('Mã vị trí trống', 'Vacant position ID'))}
-        {field('purpose', t('Vì sao cần tuyển?', 'Justification'), 'area', {
+        {field('purpose', t('Vì sao cần tuyển?', 'Why we are hiring'), 'area', {
           required: v.client === 'N/A',
         })}
       </section>
@@ -306,12 +306,12 @@ export function IntakePanel(props) {
         {field('bonus', t('Kỹ năng ưu tiên', 'Preferred skills'), 'text', optional)}
         <details>
           <summary>
-            {t('Cấp độ và kinh nghiệm', 'Levels and experience')} / {data.skills.length}
+            {t('Mức kỹ năng và kinh nghiệm', 'Levels and experience')} / {data.skills.length}
           </summary>
           {data.skills.map((s, index) => (
             <div className="pair" key={s}>
               {[
-                ['levels', t('cấp', 'level'), 1, 5],
+                ['levels', t('mức', 'level'), 1, 5],
                 ['experience', t('năm', 'years'), 0, 60],
               ].map(([k, label, min, max]) => (
                 <label key={k}>
@@ -344,7 +344,7 @@ export function IntakePanel(props) {
       {!props.app || props.app.hm || props.app.access.field('rate') === 2 ? (
         <details>
           <summary>
-            {t('Hợp đồng và đơn giá', 'Contract and pricing')} / {v.am} / {v.inputRate || '—'}{' '}
+            {t('Hợp đồng và giá bán', 'Contract and pricing')} / {v.am} / {v.inputRate || '—'}{' '}
             {v.currency}/{l.tr(v.unit)}
           </summary>
           <div className="pair">
@@ -359,7 +359,7 @@ export function IntakePanel(props) {
               min: 1,
               ...optional,
             })}
-            {field('inputRate', t('Đơn giá', 'Rate'), 'number', {
+            {field('inputRate', t('Giá bán cho khách', 'Rate'), 'number', {
               step: 'any',
               min: 0.01,
               ...optional,
@@ -368,11 +368,7 @@ export function IntakePanel(props) {
             {field('unit', t('Đơn vị', 'Unit'), ['Month', 'Day'])}
             {v.currency === 'VND' &&
               field('fx', 'VND / USD', 'number', { min: 1, required: !!v.inputRate })}
-            {v.unit === 'Day' &&
-              field('daysPerMonth', t('Ngày tính phí / tháng', 'Days per month'), 'number', {
-                min: 1,
-                max: 31,
-              })}
+
           </div>
           {field('backup', t('Phương án dự phòng', 'Fallback plan'), 'area', optional)}
         </details>
@@ -408,7 +404,7 @@ export function IntakePanel(props) {
           </b>
           {open > 0 && check('external', t('Đề nghị tuyển ngoài', 'Request external recruitment'))}
         </div>
-        {field('hmReason', t('Lý do đề xuất nguồn', 'Sourcing rationale'), 'area', {
+        {field('hmReason', t('Lý do đề xuất nguồn', 'Reason for this sourcing'), 'area', {
           required: !!v.external && open > 0 && staff.length > internal.length,
         })}
       </section>

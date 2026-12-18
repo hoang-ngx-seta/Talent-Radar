@@ -1,0 +1,687 @@
+main:has(> .financeMode) {
+  padding-top: 14px;
+  gap: 12px;
+}
+main:has(> .financeMode) > .pagehead {
+  display: none;
+}
+main > .financeMode {
+  margin: 0;
+}
+main > .financeMode + .reviewSplit {
+  height: calc(100dvh - 148px);
+  grid-template-columns: clamp(218px, 23%, 300px) minmax(0, 1fr);
+}
+.requestWorkspace .finHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 22px 6px;
+  gap: 12px;
+}
+.requestWorkspace .finHeader h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+  margin: 0 0 5px;
+}
+.requestWorkspace .finHeader span {
+  font-size: 13px;
+  color: #58677d;
+}
+.requestDialog .requestWorkspace .finTabs {
+  padding-inline: 22px;
+  overflow: auto;
+  flex: none;
+  gap: 20px;
+}
+.requestDialog .requestWorkspace .finTabs button {
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  white-space: nowrap;
+  padding: 13px 0;
+}
+.requestDialog .requestWorkspace .finTabs [aria-selected='true'] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.requestDialog .requestWorkspace article.finBody {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 18px 22px 24px;
+  min-width: 0;
+  max-width: 100%;
+  background: white;
+}
+.finBody > * {
+  flex: none;
+  min-width: 0;
+}
+.requestWorkspace .finBody h2,
+.requestWorkspace .finBody h3 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.finBody .finMetrics,
+.finBody .finFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 14px;
+}
+.finMetrics > div {
+  display: grid;
+  gap: 4px;
+}
+.finMetrics span {
+  color: #596579;
+  font-size: 12px;
+}
+.finMetrics b {
+  font-size: 20px;
+  font-weight: 600;
+}
+.finMetrics .finLoss {
+  color: #ad462e;
+}
+.requestWorkspace .finBody .jobSheet {
+  overflow: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.requestWorkspace .finBody .jobSheet table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: auto;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.requestWorkspace .finBody .jobSheet :is(th, td) {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e6eaf1;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.requestWorkspace .finBody .jobSheet th {
+  font-weight: 550;
+  color: #46546c;
+  background: #f6f8fb;
+  white-space: nowrap;
+}
+.requestWorkspace .finBody > .jobSheet tr > :not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.requestWorkspace .finBody .jobSheet input {
+  width: 110px;
+  min-width: 95px;
+  text-align: right;
+}
+.requestWorkspace .finBody .jobSheet .jobFacts th {
+  width: 32%;
+}
+.requestWorkspace .finBody .jobSummary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.finBody .approvalLog {
+  min-width: 0;
+}
+.finBody .approvalLog > summary {
+  margin-bottom: 12px;
+}
+.finBody .approvalLog td:last-child {
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.finBody .approvalLog details summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.finBody .finWarning {
+  background: #fff6e6;
+  padding: 10px 14px;
+  color: #7e4b15;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.finBody .finWarning b {
+  margin-right: 8px;
+}
+.finBody .finHint {
+  cursor: help;
+  text-decoration: underline dotted #8693ab;
+  text-underline-offset: 4px;
+}
+.finActions {
+  display: grid;
+  gap: 14px;
+}
+.requestDialog .requestWorkspace .finBody .reviewPlans {
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.requestDialog .requestWorkspace form:has(.finTabs) > footer select {
+  width: auto;
+  max-width: 180px;
+}
+@container (max-width:560px) {
+  .requestDialog .requestWorkspace .finTabs {
+    padding-inline: 12px;
+    gap: 14px;
+  }
+  .requestDialog .requestWorkspace article.finBody,
+  .requestWorkspace .finHeader {
+    padding: 14px;
+  }
+  .requestWorkspace .finBody .jobSheet .jobFacts th {
+    white-space: normal;
+    min-width: 105px;
+  }
+  .finBody .finMetrics,
+  .finBody .finFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 800px) {
+  main > .financeMode + .reviewSplit {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100dvh - 185px);
+  }
+}
+.reviewRows .railJob {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.reviewRows .railJob .pendingEdit {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.requestDialog .requestWorkspace article.finBody {
+  scroll-padding-block: 16px;
+  padding: 20px var(--panel-inset, 24px) 28px;
+}
+.requestDialog .requestWorkspace .finTabs,
+.requestDialog .requestWorkspace .finHeader {
+  padding-inline: var(--panel-inset, 24px);
+}
+.requestDialog .requestWorkspace .finBody section.approvalLog {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+.requestWorkspace .finBody .jobSheet thead th {
+  height: 40px;
+  padding-block: 8px;
+}
+.requestWorkspace .finBody .jobSheet tbody :is(th, td) {
+  height: 44px;
+}
+.requestWorkspace .finBody .jobSheet .seatCosts td:nth-child(2),
+.requestWorkspace .finBody .jobSheet .seatCosts th:nth-child(2) {
+  text-align: left;
+}
+.requestWorkspace .finBody .profileScores table tr > :not(:first-child, :last-child) {
+  text-align: center;
+}
+.requestWorkspace .finBody .profileScores table tr > :first-child {
+  width: 30%;
+}
+.requestWorkspace .finBody .profileScores table tr > :last-child {
+  width: 32%;
+}
+.requestWorkspace .finBody .jobSheet tbody th {
+  white-space: normal;
+}
+.requestWorkspace .finBody .jobSheet td {
+  overflow-wrap: anywhere;
+}
+.requestWorkspace .finBody .jobSheet .seatCosts input {
+  min-height: 36px;
+  padding-block: 6px;
+}
+.requestWorkspace .finBody .finFields {
+  gap: 12px;
+  align-items: end;
+}
+.requestWorkspace .finBody .finFields label {
+  font-size: 13px;
+}
+@container (max-width:680px) {
+  .requestDialog .requestWorkspace article.finBody {
+    padding: 16px;
+  }
+  .requestDialog .requestWorkspace :is(.finTabs, .finHeader) {
+    padding-inline: 16px;
+  }
+  .requestWorkspace .finBody .jobSheet :is(th, td) {
+    padding-inline: 8px;
+  }
+  .requestWorkspace
+    .finBody
+    .jobSheet
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table) {
+    display: block;
+    min-width: 0;
+  }
+  .requestWorkspace
+    .finBody
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table)
+    > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .requestWorkspace
+    .finBody
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table)
+    > tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .requestWorkspace
+    .finBody
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table)
+    > tbody
+    > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .requestWorkspace
+    .finBody
+    .jobSheet
+    :is(.seatCosts, .approvalLog > .jobSheet > table, .profileScores > table)
+    > tbody
+    > tr
+    > :is(td, th) {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    border: 0;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    gap: 6px;
+    padding: 0;
+    text-align: left;
+    background: transparent;
+  }
+  .requestWorkspace .finBody .jobSheet td[data-label]::before {
+    content: attr(data-label);
+    color: var(--small-text);
+    font-weight: 500;
+  }
+  .requestWorkspace .finBody .approvalLog td details {
+    flex-basis: 100%;
+    overflow: auto;
+  }
+  .requestWorkspace .finBody .jobSheet.profileScores > table > tbody > tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .requestWorkspace .finBody .profileScores > table > tbody > tr > :is(:first-child, :last-child) {
+    grid-column: 1/-1;
+  }
+  .requestWorkspace .finBody .profileScores td details {
+    width: 100%;
+  }
+}
+
+/* Revenue, cost and profit: unit amount, headcount and their product on one line. */
+.decPane > h3 {
+  margin: 26px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+table.ledger {
+  table-layout: fixed;
+}
+table.ledger thead th:nth-child(1) {
+  width: 21%;
+}
+table.ledger thead th:nth-child(2) {
+  width: 16%;
+}
+table.ledger thead th:nth-child(3) {
+  width: 13%;
+}
+table.ledger thead th:nth-child(4) {
+  width: 9%;
+}
+table.ledger thead th:nth-child(5) {
+  width: 13%;
+}
+table.ledger :is(th, td) {
+  vertical-align: middle;
+}
+table.ledger :is(thead th:nth-child(n + 3):nth-child(-n + 5), td.num) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+table.ledger tbody th small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--small-text);
+}
+table.ledger :is(input, select) {
+  width: 100%;
+  height: 38px;
+  min-height: 0;
+}
+table.ledger td[colspan='2'] input {
+  width: calc(55% - 6px);
+}
+table.ledger td.decResult {
+  font-weight: 600;
+}
+table.ledger td.decNote {
+  padding-left: 18px;
+}
+table.ledger td.decNote > * + * {
+  margin-left: 0;
+}
+table.ledger td.decNote {
+  display: table-cell;
+}
+table.ledger td.decNote .decHint,
+table.ledger td.decNote > button.link {
+  display: flex;
+  margin: 2px 0;
+}
+table.ledger td.decNote > button.link {
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  background: none;
+  color: var(--humora-link, #2437d6);
+  font-size: 13px;
+  font-weight: 500;
+}
+table.ledger tbody + tbody tr:first-child :is(th, td) {
+  border-top: 2px solid var(--line);
+}
+table.ledger tr.ledgerSum th {
+  font-weight: 600;
+  color: var(--ink);
+}
+table.ledger [aria-invalid='true'] {
+  border-color: var(--danger, #b3261e);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger, #b3261e) 16%, transparent);
+}
+@media (max-width: 720px) {
+  table.ledger thead th {
+    width: auto;
+  }
+  table.ledger :is(input, select),
+  table.ledger td[colspan='2'] input {
+    width: 170px;
+  }
+  table.ledger td:empty,
+  table.ledger td.decNote:empty {
+    display: none;
+  }
+  table.ledger td.decNote {
+    display: block;
+    padding-left: 0;
+  }
+  table.ledger td.decNote .decHint,
+  table.ledger td.decNote > button.link {
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+}
+table.decSheet[aria-label] tbody th:first-child {
+  width: 22%;
+}
+@media (max-width: 720px) {
+  table.ledger tbody + tbody tr:first-child :is(th, td) {
+    border-top: 0;
+  }
+  table.ledger tbody + tbody tr:first-child {
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* People tab for approvers: TAM's proposal, then everyone who fits. */
+.finBody .tamProposal {
+  margin-bottom: 20px;
+}
+table.decPairs {
+  table-layout: auto;
+}
+table.decPairs th {
+  width: 1%;
+  padding-right: 20px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  vertical-align: top;
+}
+table.decPairs td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.proposedTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e6f4ee;
+  color: #14624e;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  table.decPairs,
+  table.decPairs tbody,
+  table.decPairs tr,
+  table.decPairs th,
+  table.decPairs td {
+    display: block;
+    width: auto;
+  }
+  table.decPairs th {
+    white-space: normal;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+/* Read-only people table: no tick box, so nothing in the name cell is indented. */
+.requestDialog .requestWorkspace .candidateList[data-read] .taDetails {
+  display: block;
+  margin-top: 2px;
+  padding-left: 0;
+}
+.candidateList[data-read] .sheet.talent .taBlocked {
+  padding-left: 0;
+}
+.candidateList[data-read] .sheet.talent tbody th > span {
+  font-weight: 600;
+}
+.candidateList[data-read] .sheet.talent tbody th .proposedTag {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 2px;
+  padding: 1px 8px;
+}
+
+/* Decision tab: headcount typed in the People column, budget source beside the note. */
+table.ledger td.num :is(input, select) {
+  width: 84px;
+  margin-left: auto;
+  text-align: right;
+}
+table.ledger td.num select {
+  width: 104px;
+  padding-inline: 12px 28px;
+  text-align: left;
+}
+.finActions .finSource {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+}
+.finActions .finSource label {
+  flex: 0 1 260px;
+}
+.finBody .decPane > table.decPairs {
+  margin-bottom: 18px;
+}
+@media (max-width: 720px) {
+  table.ledger td :is(input, select),
+  table.ledger td.num :is(input, select) {
+    width: 168px;
+    max-width: 100%;
+  }
+}
+
+/* Option comparison: one row per way to staff the request. */
+table.optionTable {
+  margin-bottom: 22px;
+}
+table.optionTable th.num,
+table.optionTable td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+table.optionTable tbody th {
+  font-weight: 500;
+  text-align: left;
+}
+table.optionTable tbody th label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.requestDialog .requestWorkspace table.optionTable tbody th input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
+table.optionTable tbody th small {
+  display: block;
+  margin: 2px 0 0 24px;
+  color: #6a778c;
+  font-size: 12px;
+  font-weight: 400;
+}
+table.optionTable .proposedTag {
+  vertical-align: 1px;
+}
+table.optionTable .proposedTag.asked {
+  background: #fdf3df;
+  color: #8a5a12;
+}
+table.optionTable tr[data-chosen] :is(th, td) {
+  background: #f2f5ff;
+}
+table.optionTable tr[data-blocked] :is(th label, td) {
+  color: #8a94a6;
+  cursor: default;
+}
+.finBody .optionAway {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e3d3ad;
+  border-radius: 10px;
+  background: #fdf8ec;
+  color: #5c4310;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.taVerdict.askedOption {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fdf3df;
+  color: #6b470c;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  table.optionTable thead {
+    display: none;
+  }
+  table.optionTable,
+  table.optionTable tbody,
+  table.optionTable tr,
+  table.optionTable th,
+  table.optionTable td {
+    display: block;
+  }
+  table.optionTable tr {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line, #e2e6ee);
+  }
+  table.optionTable :is(th, td) {
+    padding: 3px 10px;
+    border: 0;
+  }
+  table.optionTable td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+  table.optionTable td[data-label]::before {
+    content: attr(data-label);
+    color: #6a778c;
+    text-align: left;
+  }
+  table.optionTable td.decNote:empty {
+    display: none;
+  }
+}
+table.optionTable tbody th,
+table.optionTable td[data-label]:first-of-type {
+  white-space: nowrap;
+}
+table.optionTable tbody th .proposedTag {
+  display: block;
+  width: fit-content;
+  margin: 3px 0 0 24px;
+}
+@media (max-width: 720px) {
+  table.optionTable tr[data-chosen] {
+    border-radius: 10px;
+    background: #f2f5ff;
+  }
+  table.optionTable tr[data-chosen] :is(th, td) {
+    background: none;
+  }
+  table.optionTable tr[data-blocked] td[data-label] {
+    display: none;
+  }
+  table.optionTable td.decNote {
+    padding-left: 34px;
+  }
+}

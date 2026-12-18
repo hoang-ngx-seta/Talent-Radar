@@ -1,3 +1,4 @@
+import { ask } from './Confirm.jsx';
 import { normalizedRate, historyEntry } from './evaluation.js';
 import { freeSources } from './seats.js';
 import { flushSync } from 'react-dom';
@@ -9,6 +10,7 @@ import { parseResume, resumeText } from './insights.js';
 import { date, gap, samePerson, split } from './model.js';
 import { Action, Field } from './Planning.jsx';
 import { matches } from './workflow.js';
+import { candidateSources, duplicateOf, recordPay, rescoreJob, roundNames, scoreFit } from './candidateFlow.js';
 
 const cities = {
   North:
@@ -129,34 +131,58 @@ function Contacts({ db }) {
     </>
   );
 }
+const aiFields = ['name', 'email', 'phone', 'birthday', 'seniority', 'years', 'skills', 'languages'];
+// Add a candidate: source and consent first, then the CV the AI reads, then what the CV
+// cannot say, then optional JDs scored by the AI. No JD keeps the person in Talent Pool.
 export function Applicant({ d, targets }) {
   const { tr, lang } = useLanguage(),
+    t = (vi, en) => (lang === 'vi' ? vi : en),
     [part, selectPart] = useState(0),
     [file, pick] = useState(null),
     [busy, wait] = useState(false),
     [error, fail] = useState(''),
-    [job, choose] = useState(targets.find((j) => j.id === d.route.id) || targets[0]),
+    [source, setSource] = useState(''),
     [consent, grant] = useState(false),
-    [duplicate, warn] = useState(false);
+    [unsure, flag] = useState([]),
+    [duplicate, warn] = useState(null),
+    [draft, setDraft] = useState({}),
+    [jobs, setJobs] = useState(() => (targets.some((j) => j.id === d.route.id) ? [d.route.id] : []));
   const form = React.useRef();
-  const [revision, bump] = useState(0);
+  const internal = source === 'Internal',
+    open = internal || consent;
+  const tabs = [
+    t('Nguồn & đồng ý', 'Source & consent'),
+    t('CV', 'CV'),
+    t('Thông tin bổ sung', 'Additional details'),
+    t('Gắn JD', 'Attach JD'),
+  ];
+  const snapshot = () => {
+    const v = Object.fromEntries(new FormData(form.current));
+    return { ...v, skills: split(v.skills || ''), cvText: file?.text };
+  };
+  // Only approved positions can take an application.
+  const scored = targets
+    .filter((j) => j.gate === 'Approved')
+    .map((j) => ({ j, fit: scoreFit({ ...draft }, j) }))
+    .sort((a, b) => b.fit.score - a.fit.score);
+  // Kept while ticking, so rows do not move under the pointer.
+  const suggested = scored
+    .filter((x) => x.fit.score > 0)
+    .slice(0, 3)
+    .map((x) => x.j.id);
   async function read(f) {
-    if (file) {
-      bump((n) => n + 1);
-      for (const el of form.current.elements) {
-        if (!el.name || ['job', 'owner'].includes(el.name)) continue;
-        if (el.name === 'position') {
-          el.value = job.title;
-          continue;
+    if (file)
+      for (const key of aiFields) {
+        const el = form.current.elements.namedItem(key);
+        if (el) {
+          el.value = '';
+          delete el.dataset.imported;
         }
-        if (el.type === 'checkbox') el.checked = false;
-        else el.value = el.name === 'cost' ? '0' : '';
       }
-      grant(false);
-      warn(false);
-    }
     pick(null);
     fail('');
+    flag([]);
+    warn(null);
     if (!f) return;
     if (f.size > 1048576) return fail('Maximum file size is 1 MB.');
     if (!/\.(pdf|docx?|txt|png|jpe?g)$/i.test(f.name)) return fail('Unsupported file type.');
@@ -167,29 +193,36 @@ export function Applicant({ d, targets }) {
       try {
         raw = await resumeText(f);
       } catch {}
+      const missing = [];
       if (!raw.trim()) fail('Attachment retained. Enter the fields manually.');
       else {
         const fields = parseResume(raw);
-        for (const [key, value] of Object.entries(fields)) {
-          const el = form.current.elements.namedItem(key);
-          if (el && value && (!el.value || el.value === el.dataset.imported)) {
-            const text = key === 'birthday' ? normalizeDate(value) : value;
-            el.value = text;
+        for (const key of aiFields) {
+          const el = form.current.elements.namedItem(key),
+            value = fields[key];
+          if (!el) continue;
+          if (value && (!el.value || el.value === el.dataset.imported)) {
+            el.value = key === 'birthday' ? normalizeDate(value) : value;
             el.dataset.imported = el.value;
           }
+          if (!el.value) missing.push(key);
         }
       }
-      pick({ name: f.name, data });
-      checkContact();
+      flag(missing);
+      pick({ name: f.name, data, text: raw });
+      check();
     } catch {
       fail('Could not read the file.');
     } finally {
       wait(false);
     }
   }
-  if (!job) return <p>{tr('No open positions.')}</p>;
-  const checkContact = () => warn(exists(Object.fromEntries(new FormData(form.current))));
-  const exists = (v) => d.db.candidates.some((c) => c.job === v.job && samePerson(c, v));
+  const check = () => {
+    const v = snapshot();
+    warn(duplicateOf(d.db, v) || null);
+    setDraft(v);
+  };
+  const ai = (name) => (unsure.includes(name) ? 'aiUnsure' : undefined);
   return (
     <div
       className="intakeWrap applicantBuilder"
@@ -208,23 +241,38 @@ export function Applicant({ d, targets }) {
         footer={(message, locked) => (
           <footer className="jdFoot">
             {message && <span role="alert">{message}</span>}
+            {/* While the next step is locked, say what is still missing. */}
+            {!message && part === 0 && (!source || !open) && (
+              <span className="stepNeed">
+                {!source
+                  ? tr('Choose where the candidate comes from.')
+                  : tr('Tick the consent box to continue.')}
+              </span>
+            )}
+            {!message && part === 3 && duplicate && (
+              <span className="stepNeed">{tr('This candidate is already in the list.')}</span>
+            )}
             {part > 0 && (
               <button type="button" onClick={() => selectPart(part - 1)}>
                 {tr('Previous')}
               </button>
             )}
-            {part < 2 ? (
+            {part < 3 ? (
               <button
                 type="button"
                 className="primary"
                 key="next"
-                onClick={() => selectPart(part + 1)}
+                disabled={part === 0 && (!source || !open)}
+                onClick={() => {
+                  check();
+                  selectPart(part + 1);
+                }}
               >
                 {tr('Next')}
               </button>
             ) : (
-              <button type="submit" className="primary" key="save" disabled={locked}>
-                {tr('Add to pipeline')}
+              <button type="submit" className="primary" key="save" disabled={locked || !!duplicate}>
+                {tr(jobs.length ? 'Add to pipeline' : 'Save to Talent Pool')}
               </button>
             )}
           </footer>
@@ -233,249 +281,267 @@ export function Applicant({ d, targets }) {
         disabled={busy}
         label="Add to pipeline"
         run={(v, fd) => {
-          const profileError = (message) => {
-            selectPart(0);
+          const back = (i, message) => {
+            selectPart(i);
             throw Error(message);
           };
-          if (!file) profileError('Attach a CV before saving.');
-          if (!v.name.trim() || !v.position.trim()) profileError('Enter a name and position.');
-          if (!v.email && !v.phone.trim()) profileError('Enter email or phone.');
+          if (!source) back(0, 'Choose a source.');
+          if (!open) back(0, 'Consent required before uploading a CV.');
+          if (!file) back(1, 'Attach a CV before saving.');
+          if (!v.name.trim()) back(1, 'Enter a name and position.');
+          if (!v.email && !v.phone.trim()) back(1, 'Enter email or phone.');
           if (
             v.phone &&
             (!/^\+?[\d .()-]+$/.test(v.phone) || !/^\d{7,15}$/.test(v.phone.replace(/\D/g, '')))
-          ) {
-            profileError('Invalid phone number.');
-          }
-          if (v.receipt && !v.email) profileError('Email required for acknowledgement.');
-          if (exists(v)) profileError('Application already exists.');
-          const id = crypto.randomUUID(),
-            events = ['Application received'];
-          if (v.receipt) events.unshift('Sample acknowledgement prepared');
-          const contacts = fd
-            .getAll('method')
-            .map((method, i) => ({ method, value: fd.getAll('detail')[i] }));
+          )
+            back(1, 'Invalid phone number.');
+          if (duplicateOf(d.db, v)) back(1, 'Application already exists.');
+          const person = crypto.randomUUID(),
+            contacts = fd.getAll('method').map((method, i) => ({ method, value: fd.getAll('detail')[i] }));
           delete v.method;
           delete v.detail;
+          const base = {
+            ...v,
+            person,
+            contacts,
+            region: regions[v.city],
+            cv: { name: file.name, data: file.data },
+            cvText: file.text,
+            name: v.name.trim(),
+            skills: split(v.skills),
+            origin: source,
+            source: v.channel || source,
+            rating: null,
+            applied: date(),
+            since: date(),
+            notes: [],
+            consent: 'Granted',
+            consentLog: {
+              source: internal ? 'Internal staff' : 'Recorded by recruiter',
+              at: new Date().toISOString(),
+              policy: 'Demo v1',
+            },
+          };
+          const ids = [];
           d.write(
-            'Application received',
-            (db) =>
-              db.candidates.push({
-                ...v,
-                owner: job.owner,
-                seat: +v.seat || undefined,
-                id,
-                contacts,
-                region: regions[v.city],
-                cv: file,
-                name: v.name.trim(),
-                skills: split(v.skills),
-                rating: null,
-                stage: 'New',
-                applied: date(),
-                since: date(),
-                events,
-                notes: [],
-                consent: consent ? 'Granted' : 'Pending',
-                consentLog: consent
-                  ? { source: 'Self submission', at: new Date().toISOString(), policy: 'Demo v1' }
-                  : null,
-              }),
-            () => d.nav('candidates', { modal: 'candidate', id }),
+            jobs.length
+              ? 'Application received'
+              : source === 'Contacted'
+                ? 'Kept as contacted'
+                : 'Kept in Talent Pool',
+            (db) => {
+              if (!jobs.length) {
+                const id = crypto.randomUUID();
+                ids.push(id);
+                db.candidates.push({
+                  ...base,
+                  id,
+                  pool: true,
+                  events: [source === 'Contacted' ? 'Kept as contacted' : 'Kept in Talent Pool'],
+                });
+                return;
+              }
+              for (const jid of jobs) {
+                const j = db.jobs.find((x) => x.id === jid),
+                  id = crypto.randomUUID();
+                ids.push(id);
+                db.candidates.push({
+                  ...base,
+                  id,
+                  job: jid,
+                  position: j.title,
+                  owner: j.owner,
+                  seat: j.sources ? freeSources(j, 'open')[0] : undefined,
+                  stage: 'Attached',
+                  fit: scoreFit(base, j),
+                  events: ['Application received'],
+                });
+                recordPay(db, db.candidates.at(-1), j, String(base.expected || '').replace(/[^\d.]/g, ''), 'screening', d.access.user?.name || d.role);
+              }
+            },
+            () =>
+              jobs.length
+                ? d.nav('candidates', { modal: 'candidate', id: ids[0] })
+                : d.nav('talent', {
+                    group: source === 'Contacted' ? 'contacted' : null,
+                    modal: 'candidate',
+                    id: ids[0],
+                  }),
           );
         }}
       >
-        <div className="requestTabs">
-          {(lang === 'vi'
-            ? ['Hồ sơ', 'Năng lực', 'Nguồn & lưu hồ sơ']
-            : ['Profile', 'Qualifications', 'Source & consent']
-          ).map((label, i) => (
-            <button type="button" key={i} aria-pressed={part === i} onClick={() => selectPart(i)}>
+        <div className="requestTabs" role="tablist">
+          {tabs.map((label, i) => (
+            <button
+              type="button"
+              key={i}
+              role="tab"
+              aria-selected={part === i}
+              aria-pressed={part === i}
+              disabled={i > 0 && (!source || !open)}
+              onClick={() => {
+                check();
+                selectPart(i);
+              }}
+            >
               {label}
             </button>
           ))}
         </div>
         <div className="jdBody">
-          <section data-part="0" hidden={part !== 0}>
+          <section data-part="0" hidden={part !== 0} className="addSource">
+            <Group title={t('Nguồn ứng viên', 'Candidate source')}>
+              <div className="sourcePick" role="radiogroup" aria-label={t('Nguồn ứng viên', 'Candidate source')}>
+                {candidateSources.map((k) => (
+                  <label key={k} className={source === k ? 'on' : ''}>
+                    <input
+                      type="radio"
+                      name="sourceKind"
+                      value={k}
+                      checked={source === k}
+                      onChange={() => setSource(k)}
+                    />
+                    {tr(k)}
+                  </label>
+                ))}
+              </div>
+              <Choice label="Source" name="channel" items={choices(d.db, 'Source')} optional />
+            </Group>
+            <Group title={t('Đồng ý xử lý dữ liệu', 'Data consent')}>
+              {internal ? (
+                <p className="notice">{t('Nhân sự nội bộ, không cần xin đồng ý.', 'Internal staff, no consent needed.')}</p>
+              ) : (
+                <label className="row consentBox">
+                  <input type="checkbox" checked={consent} onChange={(e) => grant(e.target.checked)} />
+                  {t(
+                    'Ứng viên đã đồng ý cho lưu và xử lý hồ sơ',
+                    'The candidate agreed to have their profile stored and processed',
+                  )}
+                </label>
+              )}
+              {!internal && (
+                <Field
+                  name="retainUntil"
+                  type="date"
+                  min={date()}
+                  label="Retention deadline"
+                  required={false}
+                  defaultValue={date(183)}
+                />
+              )}
+            </Group>
+          </section>
+          <section data-part="1" hidden={part !== 1}>
             <Group title="Candidate CV">
               <a href={demoCV} download="demo-cv.txt">
                 {tr('Download sample CV')}
               </a>
-              <small>
-                {lang === 'vi' ? 'Chỉ dùng CV mẫu / Tối đa 1 MB' : 'Sample CV only / 1 MB max'}
-              </small>
               <input
-                required
                 aria-label="CV"
                 type="file"
                 accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg"
-                disabled={busy}
+                disabled={busy || !open}
                 onChange={(e) => read(e.target.files[0])}
               />
-              {busy && <small>{tr('Loading…')}</small>}
+              {busy && <p className="notice">{t('AI đang đọc CV…', 'AI is reading the CV…')}</p>}
               {error && <p role="alert">{tr(error)}</p>}
-              <label>
-                {tr('Position')}
-                <select
-                  name="job"
-                  value={job.id}
-                  onChange={(e) => {
-                    choose(targets.find((j) => j.id === e.target.value));
-                    warn(false);
-                  }}
-                >
-                  {targets.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.title} ({j.client})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {job.sources && (
-                <label>
-                  {tr('Opening')}
-                  <select required name="seat">
-                    {freeSources(job, 'open').map((k) => (
-                      <option key={k} value={k}>
-                        #{k} {job.offerBands?.find((b) => b.seat === k)?.high} USD
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              {unsure.length > 0 && (
+                <p className="notice aiLegend">
+                  {t('Ô màu vàng: AI chưa đọc được, cần nhập hoặc kiểm tra lại.', 'Yellow fields: the AI could not read them, check or fill in.')}
+                </p>
               )}
               <div className="workpair">
-                <Field
-                  name="position"
-                  key={job.id}
-                  label="Applied position"
-                  defaultValue={job.title}
-                />
-                <Field name="name" label="Candidate name" />
+                <Field name="name" label="Candidate name" className={ai('name')} onBlur={check} />
+                <Field name="position" label="Applied position" required={false} />
               </div>
-            </Group>
-            <Group title="Contact information">
-              <small>{tr('Enter email or phone.')}</small>
               <div className="workpair">
-                <Field
-                  label="Email"
-                  name="email"
-                  type="email"
-                  required={false}
-                  onBlur={checkContact}
-                />
-                <Field
-                  label="Phone"
-                  name="phone"
-                  type="tel"
-                  required={false}
-                  onBlur={checkContact}
-                />
+                <Field label="Email" name="email" type="email" required={false} onBlur={check} className={ai('email')} />
+                <Field label="Phone" name="phone" type="tel" required={false} onBlur={check} className={ai('phone')} />
               </div>
-              {duplicate && <p role="alert">{tr('Application already exists.')}</p>}
-              <City key={revision} />
+              {duplicate && (
+                <div role="alert" className="dupe">
+                  {t('Đã có hồ sơ trùng email hoặc số điện thoại.', 'A profile with this email or phone already exists.')}{' '}
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => d.nav('candidates', { modal: 'candidate', id: duplicate.id })}
+                  >
+                    {t('Mở hồ sơ cũ', 'Open existing profile')}
+                  </button>
+                </div>
+              )}
               <div className="workpair">
-                <Field
-                  label="Date of birth"
-                  name="birthday"
-                  type="date"
-                  max={date()}
-                  required={false}
-                />
-                <Field label="Gender" name="gender" required={false} />
+                <Choice name="seniority" label="Seniority" items={choices(d.db, 'Seniority')} optional className={ai('seniority')} onChange={check} />
+                <Field name="years" label="Years of experience" type="number" min={0} step="any" required={false} className={ai('years')} onBlur={check} />
               </div>
-              <Contacts key={`contacts-${revision}`} db={d.db} />
-            </Group>
-          </section>
-          <section data-part="1" hidden={part !== 1}>
-            <Group title="Qualifications">
+              <Field name="skills" label="Skills, separated by commas" required={false} className={ai('skills')} onBlur={check} />
               <div className="workpair">
-                <Choice
-                  name="seniority"
-                  label="Seniority"
-                  items={choices(d.db, 'Seniority')}
-                  defaultValue=""
-                />
-                <Field
-                  name="years"
-                  label="Years of experience"
-                  type="number"
-                  min={0}
-                  step="any"
-                  required={false}
-                />
+                <Field name="languages" label="Languages" required={false} className={ai('languages')} onBlur={check} />
+                <Field label="Date of birth" name="birthday" type="date" max={date()} required={false} className={ai('birthday')} />
               </div>
-              <Field name="skills" label="Skills, separated by commas" required={false} />
-              <Field name="languages" label="Languages" required={false} />
+              <City />
+              <Contacts db={d.db} />
             </Group>
           </section>
           <section data-part="2" hidden={part !== 2}>
-            <Group title="Sourcing and ownership">
+            <Group title={t('Thông tin CV không có', 'Details the CV does not cover')}>
               <div className="workpair">
-                <Choice label="Sourced by" name="finder" items={team(d.db)} optional />
-                <Choice
-                  label="Assigned recruiter"
-                  name="owner"
-                  items={[job.owner]}
-                  defaultValue={job.owner}
-                  key={job.id}
-                />
+                <Field label="Expected salary" name="expected" required={false} onBlur={check} />
+                <Field label="Available from" name="available" type="date" required={false} onBlur={check} />
               </div>
               <div className="workpair">
-                <Choice
-                  label="Source"
-                  name="source"
-                  items={choices(d.db, 'Source')}
-                  defaultValue=""
-                />
                 <Field label="Referred by" name="referrer" required={false} />
+                <Choice label="Sourced by" name="finder" items={team(d.db)} optional />
               </div>
-              <div className="workpair">
-                <Field
-                  label="Source spend (USD)"
-                  name="cost"
-                  type="number"
-                  min="0"
-                  defaultValue="0"
-                />
-                {d.access.field('expected') === 2 && (
-                  <Field label="Expected salary" name="expected" required={false} />
-                )}
-              </div>
-              <Field label="Available from" name="available" type="date" required={false} />
               <Texts data={{}} labels={{ extraNote: 'Additional notes' }} />
-              <label className="row">
-                <input type="checkbox" name="receipt" />
-                {tr('Prepare CV receipt email (sample only)')}
-              </label>
             </Group>
-            <Group title="Data consent">
-              <label className="row">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => grant(e.target.checked)}
-                />
-                {tr('Submitted directly by the candidate')}
-              </label>
-              <small>
-                {tr(
-                  consent
-                    ? 'Consent recorded on save.'
-                    : 'Pending consent. Interview scheduling is blocked.',
-                )}
-              </small>
-              <Field
-                name="retainUntil"
-                type="date"
-                min={date()}
-                label="Retention deadline"
-                required={false}
-              />
-              {file && (
-                <label key={file.name} className="row">
-                  <input required type="checkbox" />
-                  {tr('I reviewed the extracted fields.')}
-                </label>
+          </section>
+          <section data-part="3" hidden={part !== 3}>
+            <Group title={t('Gắn JD (không bắt buộc)', 'Attach JD (optional)')}>
+              {!jobs.length && (
+                <p className="notice">
+                  {t('Chưa chọn JD. Chọn một vị trí AI gợi ý, hoặc lưu vào Talent Pool.', 'No JD chosen. Pick one the AI suggests, or save to Talent Pool.')}
+                </p>
               )}
+              <table className="jdPick">
+                <thead>
+                  <tr>
+                    <th aria-label={t('Chọn', 'Pick')} />
+                    <th>{t('Vị trí', 'Position')}</th>
+                    <th>{t('Dự án', 'Project')}</th>
+                    <th>{t('Điểm AI', 'AI score')}</th>
+                    <th>{t('Ghi chú', 'Note')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scored.map(({ j, fit }) => (
+                    <tr key={j.id} className={suggested.includes(j.id) ? 'suggested' : undefined}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={j.title + ' ' + j.client}
+                          checked={jobs.includes(j.id)}
+                          onChange={(e) =>
+                            setJobs(e.target.checked ? [...jobs, j.id] : jobs.filter((x) => x !== j.id))
+                          }
+                        />
+                      </td>
+                      <td>{j.title}</td>
+                      <td>{j.client}</td>
+                      <td className="nowrap">
+                        <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
+                      </td>
+                      <td className="nowrap">
+                        {suggested.includes(j.id) ? (
+                          <span className="tag approved">{t('Gợi ý', 'Suggested')}</span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </Group>
           </section>
         </div>
@@ -520,34 +586,48 @@ export function readJD(text) {
   return fields;
 }
 export function Picks({ list, ids, set, max }) {
-  const { tr, fmt } = useLanguage();
-  return list.length ? (
-    list.map((x) => (
-      <label key={x.id} className="row">
-        <input
-          type="checkbox"
-          checked={ids.includes(x.id)}
-          disabled={!ids.includes(x.id) && ids.length >= max}
-          onChange={(e) => set(e.target.checked ? [...ids, x.id] : ids.filter((id) => id !== x.id))}
-        />
-        <span>
-          {x.name}
-          <small>{x.skills.join(', ')}</small>
-          {x.fit && (
-            <small>
-              {x.fit.verify.length
-                ? tr('Unverified skills')
-                : tr('Verified fit') + ' ' + x.fit.score + '%'}{' '}
-              {x.fit.bonus.length > 0 && ' / + ' + x.fit.bonus.join(', ')}{' '}
-              {x.fit.verify.length > 0 && tr('Verify level') + ' ' + x.fit.verify.join(', ')}
-            </small>
-          )}
-        </span>
-        <small>{x.free ? fmt(x.free) : tr('Confirm availability')}</small>
-      </label>
-    ))
-  ) : (
-    <small>{tr('No matches')}</small>
+  const { tr, fmt, lang } = useLanguage(),
+    t = (vi, en) => (lang === 'vi' ? vi : en);
+  if (!list.length) return <p className="notice">{tr('No matches')}</p>;
+  return (
+    <table className="fitTable pickTable">
+      <thead>
+        <tr>
+          <th aria-label={t('Chọn', 'Pick')} />
+          <th>{t('Tên', 'Name')}</th>
+          <th>{t('Kỹ năng', 'Skills')}</th>
+          <th>{t('Điểm', 'Score')}</th>
+          <th>{t('Sẵn sàng từ', 'Available from')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {list.map((x) => (
+          <tr key={x.id}>
+            <td>
+              <input
+                type="checkbox"
+                aria-label={x.name}
+                checked={ids.includes(x.id)}
+                disabled={!ids.includes(x.id) && ids.length >= max}
+                onChange={(e) =>
+                  set(e.target.checked ? [...ids, x.id] : ids.filter((id) => id !== x.id))
+                }
+              />
+            </td>
+            <td>{x.name}</td>
+            <td>{x.skills.join(', ')}</td>
+            <td className="nowrap">
+              {x.fit
+                ? x.fit.verify.length
+                  ? tr('Verify level') + ' ' + x.fit.verify.join(', ')
+                  : x.fit.score + '%'
+                : '—'}
+            </td>
+            <td className="nowrap">{x.free ? fmt(x.free) : tr('Confirm availability')}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 export function RequestForm({ d, original }) {
@@ -687,6 +767,7 @@ export function RequestForm({ d, original }) {
                 am: managers[client] || v.am,
                 region: regions[v.city],
                 qty: +v.qty,
+                rounds: roundNames(v.roundCount),
                 chance: v.demandType === 'Confirmed' ? 100 : 75,
                 monthly,
                 minimum: minimums(skills, new Map(Object.entries(v))),
@@ -726,6 +807,7 @@ export function RequestForm({ d, original }) {
                   historyEntry(row, { ...row, ...revision }, d.role, d.access.user?.name),
                 ];
                 Object.assign(row, revision);
+                rescoreJob(n, row.id);
               } else n.jobs.push(payload);
             },
             () => d.nav('demand', { modal: 'job', id: original?.id || id }),
@@ -852,6 +934,16 @@ export function RequestForm({ d, original }) {
               min={date()}
             />
           </div>
+          <label>
+            {tr('Interview rounds')}
+            <select name="roundCount" defaultValue={original?.rounds?.length || 1}>
+              {[1, 2, 3].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
         </Group>
         <Group title="Project details">
           <div className="workpair">
@@ -912,8 +1004,8 @@ export function RequestForm({ d, original }) {
               <Field
                 label={
                   unit === 'Month' && currency === 'USD'
-                    ? 'Monthly selling rate (USD, optional)'
-                    : 'Selling rate'
+                    ? 'Client rate (USD/month, optional)'
+                    : 'Client rate'
                 }
                 type="number"
                 name="monthly"
@@ -945,19 +1037,10 @@ export function RequestForm({ d, original }) {
                   min={1}
                   label="VND per USD"
                   required={false}
-                  defaultValue={original?.fx}
+                  defaultValue={original?.fx ?? d.db.rules?.fx ?? ''}
                 />
               )}
-              {unit === 'Day' && (
-                <Field
-                  name="daysPerMonth"
-                  type="number"
-                  min={1}
-                  max={31}
-                  label="Billable days per month"
-                  defaultValue={original?.daysPerMonth || 22}
-                />
-              )}
+              {unit === 'Day' && <input type="hidden" name="daysPerMonth" value={original?.daysPerMonth || d.db.rules?.days || 22} />}
               <small>
                 {tr(
                   'Optional. HM can see their original rate. CPO and CEO can review the final rate.',
@@ -1079,14 +1162,6 @@ export function RecruitmentPlan({ d, j }) {
         value={lang}
         onChange={(e) => set(e.target.value)}
       />
-      <small>
-        {j.client}
-        <br />
-        {tr('Seats needed')} {j.qty}{' '}
-        <span className="metaValue">
-          {tr('Required by')} {fmt(j.due)}
-        </span>
-      </small>
       <Action
         key={lang}
         label="Save plan"
@@ -1245,17 +1320,71 @@ export function IntakeSettings({ d }) {
   const [category, setCategory] = useState('Source');
 
   if (d.live || !d.admin) return null;
+  const own = d.db.catalog?.[category] || [];
+  const change = (msg, run) => d.write(msg, run, () => {});
   return (
     <div className="flow intakeWrap">
+      <Choice
+        label="Catalog"
+        items={Object.keys(catalogs)}
+        value={category}
+        onChange={(e) => setCategory(e.target.value)}
+      />
+      <table className="dataTable catalogTable">
+        <thead>
+          <tr>
+            <th>{tr('Value name')}</th>
+            <th>{tr('Kind')}</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {(catalogs[category] || []).map((x) => (
+            <tr key={x}>
+              <td>{tr(x)}</td>
+              <td>{tr('Built in')}</td>
+              <td />
+            </tr>
+          ))}
+          {own.map((x, i) => (
+            <tr key={x}>
+              <td>{x}</td>
+              <td>{tr('Added')}</td>
+              <td className="rowActions">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = await ask(tr('New name for this value'), tr('Save'), true);
+                    if (!next) return;
+                    // A name already in the list is refused by the write itself, with its message.
+                    change('Save value', (db) => {
+                      if (choices(db, category).some((v) => v.toLowerCase() === next.toLowerCase()))
+                        throw Error('Choose a new value.');
+                      db.catalog[category][i] = next;
+                    });
+                  }}
+                >
+                  {tr('Edit')}
+                </button>
+                <button
+                  type="button"
+                  className="reject"
+                  onClick={async () => {
+                    if (!(await ask(tr('Delete this value?') + ' ' + x, tr('Delete')))) return;
+                    change('Value deleted', (db) => {
+                      db.catalog[category] = db.catalog[category].filter((v) => v !== x);
+                    });
+                  }}
+                >
+                  {tr('Delete')}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <details>
         <summary>{tr('Add catalog value')}</summary>
-        <Choice
-          label="Catalog"
-          items={Object.keys(catalogs)}
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        />
-        <p>{choices(d.db, category).map(tr).join(', ')}</p>
         <Action
           label="Save value"
           key={category + choices(d.db, category).length}

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 12 156 156" width="156" height="156">
+<style>
+:root{--tr-ink:#171717;--tr-teal:#087f78;--tr-aqua:#49a9a3}
+.outline{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1}
+.node,.node-small,.core{transform-box:fill-box;transform-origin:center}
+.node{fill:var(--tr-teal)}.node-small{fill:var(--tr-aqua)}.core{fill:var(--tr-ink)}
+.pulse{fill:none;stroke:var(--tr-teal);stroke-width:1.3;transform-origin:90px 90px}
+.mark{transform-origin:90px 90px}
+@media(prefers-color-scheme:dark){:root{--tr-ink:#f5f5f5;--tr-teal:#7ddac8;--tr-aqua:#b0e9dd}}
+.outer{stroke:var(--tr-teal);stroke-width:11}
+.inner{stroke:var(--tr-aqua);stroke-width:5}
+.track{stroke:var(--tr-ink);stroke-width:2;opacity:.3}
+.pulse{opacity:0}
+</style>
+<circle class="pulse" cx="90" cy="90" r="59"/>
+<g class="mark">
+<g>
+<path class="outline track" pathLength="1" d="M90 17 A73 73 0 0 1 161 74"/>
+<path class="outline outer" pathLength="1" d="M90 30 C121 30 148 53 148 83 C148 104 132 119 112 119 C102 119 94 115 88 108"/>
+<path class="outline inner" pathLength="1" d="M90 45 C114 45 133 62 133 84 C133 98 123 106 112 105"/>
+<circle class="node" cx="90" cy="30" r="8"/>
+<circle class="node-small" cx="90" cy="45" r="3.8"/>
+<circle class="node-small" cx="161" cy="74" r="2.2"/>
+</g>
+<g transform="rotate(120 90 90)">
+<path class="outline track" pathLength="1" d="M90 17 A73 73 0 0 1 161 74"/>
+<path class="outline outer" pathLength="1" d="M90 30 C121 30 148 53 148 83 C148 104 132 119 112 119 C102 119 94 115 88 108"/>
+<path class="outline inner" pathLength="1" d="M90 45 C114 45 133 62 133 84 C133 98 123 106 112 105"/>
+<circle class="node" cx="90" cy="30" r="8"/>
+<circle class="node-small" cx="90" cy="45" r="3.8"/>
+<circle class="node-small" cx="161" cy="74" r="2.2"/>
+</g>
+<g transform="rotate(240 90 90)">
+<path class="outline track" pathLength="1" d="M90 17 A73 73 0 0 1 161 74"/>
+<path class="outline outer" pathLength="1" d="M90 30 C121 30 148 53 148 83 C148 104 132 119 112 119 C102 119 94 115 88 108"/>
+<path class="outline inner" pathLength="1" d="M90 45 C114 45 133 62 133 84 C133 98 123 106 112 105"/>
+<circle class="node" cx="90" cy="30" r="8"/>
+<circle class="node-small" cx="90" cy="45" r="3.8"/>
+<circle class="node-small" cx="161" cy="74" r="2.2"/>
+</g>
+<circle class="core" cx="90" cy="90" r="5.4"/>
+</g>
+</svg>

@@ -1,22 +1,23 @@
 import { date, gap, readyForOffer } from './model.js';
+import { offerNeedsCEO, recordPay } from './candidateFlow.js';
 export const deadlineFor = (j) => j.targetDate || j.due;
 export function nextRound(c, j) {
   return (j.rounds || ['Technical']).find(
     (round) =>
       ![...(c.previousMeetings || []), c].some(
-        (m) => m.round === round && m.status === 'completed' && m.result === 'pass',
+        (m) => m.round === round && m.status === 'Completed' && m.result === 'pass',
       ),
   );
 }
 export function nextStep(c, j) {
   const o = c.offer;
-  if (c.stage === 'Rejected') return 'View history';
-  if (c.stage === 'Pool') return 'Review fit';
+  if (['Rejected', 'Withdrawn', 'OfferDeclined'].includes(c.stage)) return 'View history';
+  if (c.stage === 'Paused') return 'Paused for another offer';
+  if (c.pool) return 'Review fit';
   if (c.stage === 'Hired')
     return c.onboarding?.status === 'Completed' ? 'View hire' : 'Review onboarding';
   if (!j || j.gate !== 'Approved' || gap(j) < 1) return 'Recruitment on hold';
-  if (c.consent === 'Pending') return 'Review consent';
-  if (c.stage === 'New') return 'Review CV';
+  if (c.stage === 'Attached') return 'Review CV';
   if (c.stage === 'Screening') {
     if (c.screen?.decision === 'Proceed') return 'Arrange interview';
     if (c.screen?.follow && c.screen.follow <= date()) return 'Screening follow-up due';
@@ -24,8 +25,8 @@ export function nextStep(c, j) {
   }
   if (c.stage === 'Interview') {
     if (readyForOffer(c, j)) return 'Prepare offer';
-    if (!c.meeting || ['cancelled', 'no_show'].includes(c.status)) return 'Check schedule';
-    if (c.status === 'completed') {
+    if (!c.meeting || ['Cancelled', 'NoShow'].includes(c.status)) return 'Check schedule';
+    if (c.status === 'Completed') {
       if (!c.panel?.length || c.panel.some((p) => !c.cards?.[p.user_id]))
         return 'Collect scorecards';
       if (c.result === 'pass' && nextRound(c, j)) return 'Arrange next round';
@@ -40,7 +41,11 @@ export function nextStep(c, j) {
       return 'Offer expired';
     return (
       {
-        Draft: o?.overLimit ? 'Awaiting CEO approval' : 'Awaiting CPO or CEO approval',
+        Draft: offerNeedsCEO(o)
+          ? 'Awaiting CEO approval'
+          : o?.route === 'cpo'
+            ? 'Awaiting CPO approval'
+            : 'Awaiting CPO or CEO approval',
         Returned: 'Revise offer',
         Expired: 'Offer expired',
         Approved: 'Send approved offer',
@@ -63,7 +68,7 @@ export function acknowledge(db, id, owner) {
 export function saveScreen(db, id, v, actor) {
   const c = db.candidates.find((x) => x.id === id);
   const j = db.jobs.find((x) => x.id === c?.job);
-  if (!j || j.gate !== 'Approved' || gap(j) < 1 || !['New', 'Screening'].includes(c.stage))
+  if (!j || j.gate !== 'Approved' || gap(j) < 1 || !['Attached', 'Screening'].includes(c.stage))
     throw Error('This application is no longer open.');
   if (!v.summary?.trim() || !['Proceed', 'Verify', 'Hold'].includes(v.decision))
     throw Error('Reason required');
@@ -77,5 +82,7 @@ export function saveScreen(db, id, v, actor) {
     actor,
     at: date(),
   };
+  if (v.expected !== undefined) c.expected = String(v.expected).trim();
+  recordPay(db, c, j, String(c.expected || '').replace(/[^\d.]/g, ''), 'screening', actor);
   c.events.unshift('Screening saved');
 }

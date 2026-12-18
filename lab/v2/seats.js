@@ -39,10 +39,13 @@ export function applicationSeats(j, c = {}) {
 }
 export function terms(j, seat) {
   const change = j.sourceChanges?.find((v) => v.seat === seat);
+  const high = change?.high ?? j.costRows?.[seat-1]?.high ?? j.budget;
+  // A lower client rate also lowers the limit of every seat approved before it.
+  const capped = j.rateChange && j.salaryCeiling > 0 && !(change?.approvedAt > j.rateChange.at);
   return {
-    cost: change?.cost ?? ((j.sources?.[seat] === 'internal' && j.internalCost) || j.cost),
+    cost: change?.cost ?? j.costRows?.[seat-1]?.cost ?? ((j.sources?.[seat] === 'internal' && j.internalCost) || j.cost),
     low: change?.low ?? j.approvedLow,
-    high: change?.high ?? j.budget,
+    high: capped && high ? Math.min(high, j.salaryCeiling) : high,
   };
 }
 export function checkSeat(j, c) {

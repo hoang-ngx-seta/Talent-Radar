@@ -25,7 +25,7 @@
 | QA-17 | Một phần | Giữ chỉ tiêu và tạo việc tiếp nhận sau khi đạt điều kiện. Hồ sơ nhân viên mẫu được tạo khi hoàn tất tiếp nhận. |
 | QA-18 | Một phần | Chặn xử lý lặp trong bản mẫu. Chưa kiểm thử phát lại sự kiện giữa các dịch vụ. |
 | QA-19 | Mẫu | Thành viên nộp đơn, quản lý thấy yêu cầu trong thông báo. |
-| QA-20 | Mẫu | Bên chuyển rồi bên nhận xác nhận công suất, sau đó CPO đóng vai PMO. |
+| QA-20 | Mẫu | Bên chuyển rồi bên nhận xác nhận công suất; xác nhận của bên nhận chốt điều chuyển. |
 | QA-21 | Mẫu | Quá tải phải xác nhận ngoại lệ kèm lý do. |
 | QA-22 | Một phần | Duyệt ghi phân bổ cục bộ. Chưa tự chuyển giao dịch sang PM thật. |
 | QA-23 | Mẫu | Khi lấp chỗ, chỉ hủy các hồ sơ cạnh tranh cùng chỉ tiêu. |
