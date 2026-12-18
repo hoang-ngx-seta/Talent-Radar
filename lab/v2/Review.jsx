@@ -247,7 +247,7 @@ export function Review({ d, j }) {
       {j.submittedBy && (
         <p>
           {tr('Prepared by')} <b>{j.submittedName}</b>{' '}
-          {j.gate === 'Hiring Manager' && !j.hmConfirmed && tr('Awaiting HM confirmation')}
+          {j.gate === 'Hiring Manager' && !j.hmConfirmed && !j.reason && tr('Awaiting HM confirmation')}
         </p>
       )}
       {j.delegate && (

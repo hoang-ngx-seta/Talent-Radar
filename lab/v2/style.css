@@ -2637,3 +2637,88 @@ dialog.wide {
 .chart + .chartKey {margin-top:42px}
 .chartKey + .caption {margin-top:12px}
 @media(max-width:620px){.chart + .chartKey{margin-top:54px}}
+
+/* language-stable top bar */
+@media (min-width: 931px) {
+  /* Labels differ in length between languages; these widths hold the longer one
+     so the language toggle, bell and search never move when the language changes. */
+  header .cmd {
+    width: 152px;
+    flex: none;
+    justify-content: flex-start;
+    white-space: nowrap;
+  }
+  header .cmd kbd {
+    margin-left: auto;
+  }
+  header select.mode {
+    width: 168px;
+    max-width: 168px;
+    flex: none;
+    text-overflow: ellipsis;
+  }
+  header select.roles {
+    width: 192px;
+    max-width: 192px;
+    flex: none;
+    text-overflow: ellipsis;
+  }
+}
+@media (min-width: 621px) and (max-width: 930px) {
+  header select.mode,
+  header select.roles {
+    width: 132px;
+    max-width: 132px;
+    flex: none;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 620px) {
+  /* The role select sizes a content-sized column; a fixed width keeps
+     that column, and the toggle beside it, where they are. */
+  header select.roles {
+    width: 150px;
+    max-width: 150px;
+  }
+}
+/* Bold on the active language and taller Vietnamese glyphs must not resize anything. */
+header .languages button {
+  min-width: 40px;
+}
+header select.mode,
+header select.roles {
+  height: 34px;
+}
+
+/* sign out, at the right of the account block */
+.profile > div {
+  min-width: 0;
+  flex: 1;
+}
+/* One line each: a long role name is cut, never pushed onto a second line. */
+.profile strong,
+.profile small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile .signOut {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--small-text);
+}
+.profile .signOut svg {
+  width: 17px;
+  height: 17px;
+}
+.profile .signOut:hover {
+  background: var(--soft);
+  color: var(--secondary);
+}

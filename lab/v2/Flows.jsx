@@ -891,7 +891,7 @@ export function attention(d) {
       );
     if (j.gate === 'Hiring Manager' && j.requesterId === d.access.identity)
       add(
-        j.submittedBy && !j.hmConfirmed ? 'Confirm hiring request' : 'Revise request',
+        j.submittedBy && !j.hmConfirmed && !j.reason ? 'Confirm hiring request' : 'Revise request',
         j.title,
         'demand',
         { modal: 'job', id: j.id },

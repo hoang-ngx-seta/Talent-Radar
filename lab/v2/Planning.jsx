@@ -1024,7 +1024,9 @@ export function Onboarding({ d }) {
           <thead>
             <tr>
               {['Candidate', 'Position', 'Start date', 'Status', 'Action'].map((s) => (
-                <th key={s}>{tr(s)}</th>
+                <th key={s} data-col={s}>
+                  {tr(s)}
+                </th>
               ))}
             </tr>
           </thead>

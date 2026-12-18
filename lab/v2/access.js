@@ -304,6 +304,9 @@ export function policyFor(db, identity) {
     'mobility',
     'allocation',
   ];
+  // A recruiter keeps seeing a request they sent in until it is approved.
+  const submittedOpen = (j) =>
+    j.submittedBy === identity && ['Hiring Manager', 'TA Manager', 'CPO', 'CEO'].includes(j.gate);
   const roleCovers = (r, j) => {
     if (r.id === 'hiring_manager')
       return (
@@ -312,7 +315,7 @@ export function policyFor(db, identity) {
     if (r.id === 'recruiter')
       return (
         j.owner === (user?.name || 'Linh Pham') ||
-        (j.gate === 'Hiring Manager' && j.submittedBy === identity)
+        submittedOpen(j)
       );
     if (r.id === 'member')
       return (
@@ -324,7 +327,7 @@ export function policyFor(db, identity) {
   const includesJob = (j) => {
     if (!assigned.length) return false;
     if (assigned.length === 1 && has('recruiter')) {
-      if (j.gate === 'Hiring Manager' && j.submittedBy === identity) return true;
+      if (submittedOpen(j)) return true;
       if (j.owner !== (user?.name || 'Linh Pham')) return false;
     }
     if (scope === 'all') return true;
@@ -737,17 +740,10 @@ export function assertWrite(db, next, a) {
                 requestedBy: 'Hiring Manager',
                 submittedBy: a.identity,
                 submittedName: a.user?.name || 'Linh Pham',
-                gate: 'Hiring Manager',
                 owner: null,
-                history: [
-                  {
-                    time: Date.now(),
-                    role: a.role,
-                    actor: a.user?.name || 'Linh Pham',
-                    gate: 'Hiring Manager',
-                  },
-                ],
               });
+              // Sent on the Hiring Manager's behalf, it goes straight to the TA Manager.
+              check(row.gate === 'TA Manager');
             } else row.requesterId = a.identity;
             check(a.includesJob(row));
           }

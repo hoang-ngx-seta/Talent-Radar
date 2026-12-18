@@ -723,7 +723,7 @@ export function RequestForm({ d, original }) {
   return (
     <div className="intakeWrap">
       <Action
-        label={proxy ? 'Request HM confirmation' : 'Send to TA Manager'}
+        label="Send to TA Manager"
         formRef={ref}
         disabled={busy}
         run={(v) => {
@@ -814,13 +814,10 @@ export function RequestForm({ d, original }) {
           );
         }}
       >
-        {proxy && (
-          <p>{tr('The hiring manager must confirm this request before recruitment reviews it.')}</p>
-        )}
         <Group title="Hiring request">
           {proxy && (
             <label>
-              {tr('Confirming hiring manager')}
+              {tr('Requesting hiring manager')}
               <select name="hmId" required>
                 {managersForRequest.map((u) => (
                   <option key={u.id} value={u.id}>

@@ -1,0 +1,201 @@
+.signin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 72px 16px 40px;
+  color: #eef1f8;
+  background:
+    radial-gradient(1100px 640px at 12% -8%, #1a2542 0%, transparent 62%),
+    radial-gradient(900px 600px at 100% 100%, #17121f 0%, transparent 60%), #0b0f1a;
+  font:
+    16px / 1.45 Geist,
+    system-ui,
+    sans-serif;
+}
+.signinCard {
+  width: min(100%, 460px);
+  padding: 52px 44px 48px;
+  border: 1px solid #283148;
+  border-radius: 22px;
+  background: #151c2c;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.38);
+  text-align: center;
+}
+.signinBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+.signinBrand b {
+  color: #62d4ca;
+  font-weight: inherit;
+}
+.signinMark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #fff;
+}
+.signinMark img {
+  display: block;
+}
+.signinEyebrow {
+  margin: 34px 0 0;
+  color: #8fa3ff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.signinCard h1 {
+  margin: 14px 0 0;
+  color: #eef1f8;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+.signinHint {
+  margin: 14px 0 0;
+  color: #a6b0c5;
+  font-size: 16px;
+}
+.signinButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  width: 100%;
+  height: 56px;
+  margin-top: 34px;
+  padding: 0 16px;
+  border: 1px solid #3b4768;
+  border-radius: 12px;
+  background: #222b43;
+  color: #f3f5fb;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.signinButton:hover:not(:disabled) {
+  border-color: #6072a3;
+  background: #2a3553;
+}
+.signinButton:active:not(:disabled) {
+  background: #1e263b;
+}
+.signinButton:focus-visible,
+.signinLanguages button:focus-visible {
+  outline: 2px solid #8fa3ff;
+  outline-offset: 2px;
+}
+.signinButton:disabled {
+  cursor: progress;
+  opacity: 1;
+  border-color: #3b4768;
+  background: #222b43;
+  color: #c4cbdb;
+}
+.signinMicrosoft {
+  display: grid;
+  grid-template-columns: 9px 9px;
+  gap: 2px;
+  flex: none;
+}
+.signinMicrosoft i {
+  width: 9px;
+  height: 9px;
+}
+.signinMicrosoft i:nth-child(1) {
+  background: #f25022;
+}
+.signinMicrosoft i:nth-child(2) {
+  background: #7fba00;
+}
+.signinMicrosoft i:nth-child(3) {
+  background: #00a4ef;
+}
+.signinMicrosoft i:nth-child(4) {
+  background: #ffb900;
+}
+.signinSpinner {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #4a5779;
+  border-top-color: #dfe5f5;
+  border-radius: 50%;
+  animation: signinSpin 0.8s linear infinite;
+}
+@keyframes signinSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.signinFoot {
+  margin: 26px 0 0;
+  color: #8b95ab;
+  font-size: 14px;
+}
+.signinLanguages {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  display: flex;
+  gap: 1px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  background: #1a2235;
+}
+.signinLanguages button {
+  min-width: 40px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9aa5bc;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.signinLanguages button[aria-pressed='true'] {
+  background: #2c3754;
+  color: #fff;
+  font-weight: 600;
+}
+@media (max-width: 520px) {
+  .signinCard {
+    padding: 40px 22px 34px;
+    border-radius: 18px;
+  }
+  .signinCard h1 {
+    font-size: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signinSpinner {
+    animation-duration: 2.4s;
+  }
+  .signinButton {
+    transition: none;
+  }
+}
