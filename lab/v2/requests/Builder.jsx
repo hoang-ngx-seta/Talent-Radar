@@ -920,7 +920,7 @@ export function Builder({ d, original }) {
               {d.rec &&
                 field(
                   'hmId',
-                  tr('Confirming hiring manager'),
+                  tr('Requesting hiring manager'),
                   managersList.map((u) => [u.id, tr(u.name)]),
                   { required: true },
                 )}
@@ -1108,7 +1108,7 @@ export function Builder({ d, original }) {
           </button>
         ) : (
           <button key="send" type="submit" className="primary" disabled={!ready}>
-            {tr(d.rec ? 'Request HM confirmation' : 'Send to TA Manager')}
+            {tr('Send to TA Manager')}
             <ArrowRight size={16} />
           </button>
         )}
