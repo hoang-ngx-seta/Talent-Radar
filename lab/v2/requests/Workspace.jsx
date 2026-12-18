@@ -1,12 +1,18 @@
+import { ask } from '../Confirm.jsx';
 import React, { useState } from 'react';
 import { useLanguage } from '../i18n.js';
 import { Editor } from './Editor.jsx';
 import { initialValues } from './submission.js';
 import { dueLabel } from '../model.js';
+import { gateLabel, outcome, returnedBy } from '../workflow.js';
 import styles from './preview.css?inline';
 import './workspace.css';
 
 import { Builder } from './Builder.jsx';
+import { Amendment } from '../Amendment.jsx';
+import { SourceReview } from '../SourceReview.jsx';
+import { OfferReview } from './OfferReview.jsx';
+import { requestType } from './Approval.jsx';
 export function Workspace({ d, original }) {
   if (!original || original.gate === 'Hiring Manager') return <Builder d={d} original={original} />;
   return d.page === 'approvals' ? (
@@ -28,14 +34,17 @@ function Approval({ d, original: j, onComplete, draft, remember }) {
     const old = previous.current;
     if (old.v === v && old.action === action && old.note === note && old.reviewer === reviewer)
       return;
-    previous.current = { v, action, note, reviewer };
+    // Opening a reason box is not an edit; only typed values count as unsaved.
+    const edited =
+      previous.current.edited || old.v !== v || old.note !== note || old.reviewer !== reviewer;
+    previous.current = { v, action, note, reviewer, edited };
     remember?.(previous.current);
   }, [v, action, note, reviewer, remember]);
 
   function save(apply) {
     let nextCount;
     d.write(
-      ['Review saved', j.title],
+      (next) => [outcome(j, next.jobs.find((job) => job.id === j.id)), j.title],
       (next) => {
         const x = next.jobs.find((job) => job.id === j.id);
         if (!x) throw Error('Record changed or unavailable. Refresh and review.');
@@ -100,9 +109,9 @@ export function ReviewInbox({ d, initial, children }) {
   const { lang, fmt, tr } = useLanguage();
   const t = (vi, en) => (lang === 'vi' ? vi : en);
   const finance=['CPO','CEO'].includes(d.role);
-  const [financeSection,selectFinance]=useState(d.role==='CEO'?'plans':'summary');
+  const [financeSection,selectFinance]=useState('finance');
   const [query, search] = useState(''),
-    [selected, pick] = useState(initial?.id),
+    [selected, pick] = useState(initial?.id || d.route.item),
     [table, toggle] = useState(false),
     [reset, resetForm] = useState(0);
   // Keep edits within this mounted reviewer session, never in browser storage.
@@ -116,10 +125,38 @@ export function ReviewInbox({ d, initial, children }) {
       return next;
     });
   }
-  const rows = d.pending
-    .filter((j) => reviewable(d, j))
-    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  // Everything waiting for a CPO or CEO decision sits in one list. The dialog shows requests only.
+  const extras =
+    finance && !initial
+      ? [
+          ...d.pending.filter((j) => j.amendment || j.changeSource),
+          ...d.offersPending.map((c) => {
+            const j = d.db.jobs.find((x) => x.id === c.job) || {};
+            return { ...j, id: c.id, title: c.name, skills: j.skills || [], offer: c.offer, candidate: c };
+          }),
+        ]
+      : [];
+  // When the item reached this approver: the last step for a request, the submission for an offer.
+  const since = (j) =>
+    j.candidate
+      ? Date.parse(j.offer?.submittedAt || j.candidate.since || '') || null
+      : j.amendment?.time || Date.parse(j.history?.at(-1)?.time || '') || null;
+  const rows = [...d.pending.filter((j) => reviewable(d, j)), ...extras].sort(
+    (a, b) =>
+      (since(a) || Infinity) - (since(b) || Infinity) ||
+      (a.due || '9999').localeCompare(b.due || '9999'),
+  );
+  const waited = (j) => {
+    const days = since(j) ? Math.floor((Date.now() - since(j)) / 864e5) : 0;
+    return days > 0 ? t(`chờ ${days} ngày`, `waiting ${days}d`) : null;
+  };
 
+  // A notification names the item to open; follow it once, then let the reviewer move on.
+  React.useEffect(() => {
+    if (!d.route.item) return;
+    pick(d.route.item);
+    d.go({ item: null }, true);
+  }, [d.route.item]);
   const match = searchKey(query);
   const filtered = rows.filter((j) =>
     searchKey([j.title, j.client, j.requesterName, j.id, ...j.skills].join(' ')).includes(match),
@@ -149,7 +186,7 @@ export function ReviewInbox({ d, initial, children }) {
       {!initial && (
         <div className={finance?"reviewMode financeMode":"reviewMode"}>
           <button type="button" aria-pressed={!table} onClick={() => toggle(false)}>
-            {finance?t('Chờ duyệt','Pending'):t('Hộp thư', 'Inbox')} ({rows.length})
+            {finance ? t('Chờ duyệt', 'Pending') : t('Cần xử lý', 'To do')} ({rows.length})
           </button>
           <button type="button" aria-pressed={table} onClick={() => toggle(true)}>
             {t('Danh sách', 'List')}
@@ -176,25 +213,58 @@ export function ReviewInbox({ d, initial, children }) {
                   aria-current={active?.id === j.id ? 'true' : undefined}
                   onClick={() => choose(j)}
                 >
-                  <strong className="railJob">{j.title}
-                    {drafts.has(version(j)) && (
+                  <strong className="railJob">{j.title}</strong>
+                  <span className="railMeta">
+                    <span>
+                      {[
+                        j.candidate
+                          ? j.position || d.db.jobs.find((x) => x.id === j.candidate.job)?.title
+                          : j.client,
+                        !j.candidate && +j.qty > 0 && t(`${j.qty} người`, `${j.qty} needed`),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </span>
+                    <time className="nowrap">
+                      {j.candidate && j.offer?.expires
+                        ? t('hạn ', 'expires ') + dueLabel(j.offer.expires)
+                        : dueLabel(j.due)}
+                    </time>
+                  </span>
+                  <span className="railNote">
+                    <span className="railState">
+                      {finance
+                        ? requestType(j, t)
+                        : returnedBy(j)
+                          ? tr(gateLabel(j))
+                          : j.taAccepted && j.gate === 'TA Manager'
+                            ? t('Đang xử lý', 'In progress')
+                            : j.gate === 'TA Manager'
+                              ? t('Chờ TAM tiếp nhận', 'To accept')
+                              : tr(gateLabel(j))}
+                    </span>
+                    {waited(j) && <small>{waited(j)}</small>}
+                    {drafts.get(version(j))?.edited && (
                       <small className="pendingEdit">{t('Chưa lưu', 'Unsaved')}</small>
                     )}
-                  </strong>
-                  <span>
-                    {j.client} <time className="nowrap">{dueLabel(j.due)}</time>
                   </span>
-                  <small>
-                    {j.taAccepted && j.gate === 'TA Manager'
-                      ? t('Đang xử lý', 'In progress')
-                      : tr(j.gate)}
-                  </small>
                 </button>
               ))}
               {!filtered.length && <p>{tr('No results for these filters.')}</p>}
             </div>
           </div>
-          {active ? (
+          {active?.candidate ? (
+            <OfferReview key={active.id} d={d} c={active.candidate} />
+          ) : active && extras.includes(active) ? (
+            <div className="decPane" key={active.id}>
+              <h2>{active.title + ': ' + requestType(active, t).toLowerCase()}</h2>
+              {active.amendment ? (
+                <Amendment d={d} j={active} inline />
+              ) : (
+                <SourceReview d={d} j={active} recruiters={[]} inline />
+              )}
+            </div>
+          ) : active ? (
             <Approval
               key={version(active) + '/' + reset}
               d={{
@@ -202,15 +272,15 @@ export function ReviewInbox({ d, initial, children }) {
                 job: active,
                 ...(finance?{financeSection,selectFinance}:{}),
                 onDraftSaved: () => remember(active, null),
-                discardEdit: drafts.has(version(active))
-                  ? () => {
+                discardEdit: drafts.get(version(active))?.edited
+                  ? async () => {
                       if (
-                        !window.confirm(
+                        !(await ask(
                           t(
                             'Bỏ thay đổi chưa lưu của yêu cầu này?',
                             'Discard unsaved changes to this request?',
                           ),
-                        )
+                        ))
                       )
                         return;
                       remember(active, null);

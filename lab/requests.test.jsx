@@ -197,3 +197,35 @@ it('TC4 TAM people tab filters three sources and lists partial matches with the 
   if (!+filter.querySelectorAll('button')[3].querySelector('b').textContent)
     expect(table.querySelector('tbody').textContent).toBe('Chưa có ứng viên đã liên hệ khớp kỹ năng yêu cầu.');
 });
+it('TC8 request list card shows the title, one status tag, project with headcount and a short date', () => {
+  localStorage.clear();
+  const data = seed();
+  data.jobs.push({
+    id: 'ta8',
+    title: 'Cloud',
+    client: 'Aeris',
+    skills: ['AWS'],
+    workflow: true,
+    gate: 'TA Manager',
+    qty: 2,
+    filled: 0,
+    requesterId: 'hiring_manager',
+    monthly: 4000,
+    due: '2027-01-07',
+    history: [{ role: 'Hiring Manager', time: Date.now() }],
+  });
+  upgrade(data);
+  localStorage.setItem(key, JSON.stringify(data));
+  cleanup();
+  history.replaceState({}, '', '/approvals?lang=vi&role=ta_manager');
+  render(<App />);
+  const card = [...document.querySelectorAll('.reviewRows button')].find((x) =>
+    x.textContent.includes('Cloud'),
+  );
+  expect(card.querySelector('.railJob').textContent).toBe('Cloud');
+  expect(card.querySelectorAll('.railState').length).toBe(1);
+  expect(card.querySelector('.railState').textContent).toBe('Chờ TAM tiếp nhận');
+  expect(card.querySelector('.railMeta span').textContent).toBe('Aeris, 2 người');
+  expect(card.querySelector('time').textContent).toBe('07/01/27');
+  expect(card.querySelector('.pendingEdit')).toBeNull();
+});

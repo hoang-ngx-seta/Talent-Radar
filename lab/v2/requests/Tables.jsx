@@ -109,13 +109,13 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
       ? (internal && p.project) || '—'
       : internal
         ? last.project +
-          ' · ' +
+          ', ' +
           last.pct +
           '%' +
-          (last.end && last.end !== '9999-12-31' ? ' · ' + t('đến ', 'to ') + short(last.end) : '')
+          (last.end && last.end !== '9999-12-31' ? ', ' + t('đến ', 'to ') + short(last.end) : '')
         : t('Phỏng vấn ', 'Interview ') +
           short(last.meeting) +
-          (last.result ? ' · ' + l.tr(last.result) : '');
+          (last.result ? ', ' + l.tr(last.result) : '');
     return { p, k, internal, full, kind, origin, free, blocked, history, verdict: { met, gaps, unknown } };
   }
   const rows = [

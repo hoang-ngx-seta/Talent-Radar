@@ -411,6 +411,110 @@ dialog .reviewSplit {
 }
 article[data-pane='request'] > :is(.sourcing, .reviewProposal),
 article[data-pane='people'] > :not(.sourcing, .reviewTitle),
-article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle) {
-  display: none;
+article[data-pane='people'] > .sourcing > .reviewReason,
+article[data-pane='proposal'] > .sourcing > :not(.reviewReason),
+article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
+  /* Each tab shows only its own part; the request summary has more specific display rules. */
+  display: none !important;
+}
+.reviewProposal [aria-invalid='true'],
+.sourcing [aria-invalid='true'] {
+  border-color: var(--danger, #c8322b);
+  outline: 2px solid color-mix(in srgb, var(--danger, #c8322b) 25%, transparent);
+}
+
+/* Request list card: title and one status tag, then project, headcount and date. */
+.reviewRows {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.reviewRows button {
+  gap: 7px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--ink);
+}
+.reviewRows button:hover {
+  background: #fff;
+  border-color: var(--line);
+}
+.reviewRows button[aria-current='true'] {
+  background: #fff;
+  border-color: var(--line);
+  box-shadow:
+    inset 3px 0 0 var(--humora-link, #2437d6),
+    0 1px 2px rgb(15 23 42 / 0.05);
+  color: var(--ink);
+}
+.reviewRows button .railTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.reviewRows button .railJob {
+  display: block;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.reviewRows button[aria-current='true'] .railJob {
+  color: var(--humora-link, #2437d6);
+}
+.reviewRows button .railState {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef1f6;
+  color: #44536b;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+.reviewRows button .railMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #58677d;
+}
+.reviewRows button .railMeta time {
+  font-variant-numeric: tabular-nums;
+}
+.reviewRows button .railNote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: #6a778c;
+}
+.reviewRows button .railNote .pendingEdit {
+  margin-left: auto;
+}
+.reviewRows button .railNote .pendingEdit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8a520c;
+}
+.reviewRows button .railNote .pendingEdit::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d98a14;
+}
+@media (max-width: 900px) {
+  .reviewRows {
+    display: flex;
+  }
+  .reviewRows button {
+    min-width: 220px;
+  }
 }
