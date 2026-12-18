@@ -26,7 +26,7 @@ it('uses the same shortlist in the actual create and approval dialogs', () => {
       fireEvent.click(panel.getByRole('tab', { name: /Nhân sự phù hợp/ }));
     }
     if(id){fireEvent.click(panel.getByRole('tab',{name:'Nhân sự'}));}
-    expect(panel.getByRole('table', { name: id ? 'Nhân sự được đề xuất' : 'Nhân sự phù hợp' })).toBeTruthy();
+    expect(panel.getByRole('table', { name: 'Nhân sự phù hợp' })).toBeTruthy();
     expect(panel.queryByText('Ngân sách · USD/tháng')).toBeNull();
   }
 });

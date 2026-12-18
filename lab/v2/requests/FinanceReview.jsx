@@ -1,9 +1,10 @@
 import React from 'react';
 import { JobSummary } from '../JobSummary.jsx';
 import { limits, lines } from '../approvalFinance.js';
-import { scenario } from '../decision.js';
+import { scenario, shortlist } from '../decision.js';
+import { Candidates } from './Tables.jsx';
 import { financials } from '../evaluation.js';
-import { By, Compare, percent, usd } from './DecisionParts.jsx';
+import { By, percent, usd } from './DecisionParts.jsx';
 import './finance-review.css';
 
 export function FinanceReview({ common, section, select }) {
@@ -66,11 +67,18 @@ export function FinanceReview({ common, section, select }) {
           <DecisionTab
             {...{ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced }}
           />
-        ) : (
+        ) : section === 'sources' ? (
           <>
-            <JobSummary section={section} review j={j} d={app} funded={cpo ? f.count : j.funded} />
-            {section === 'sources' && <Unpicked {...{ t, l, j, staff, pool }} />}
+            <Proposal {...{ t, l, j, f }} />
+            <Candidates
+              {...shortlist(db, j, staff, pool)}
+              v={{ selected: j.selected || [], talentIds: j.talentIds || [] }}
+              mode="cpo"
+              {...{ t, l, j, app }}
+            />
           </>
+        ) : (
+          <JobSummary section={section} review j={j} d={app} funded={cpo ? f.count : j.funded} />
         )}
       </article>
     </>
@@ -454,35 +462,12 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
     </tr>
   );
 
-  // What TAM put forward, whatever number the approver is trying out above.
-  const asks = {
-    internal: j.selected?.length || 0,
-    pool: j.talentIds?.length || 0,
-  };
-  asks.open = Math.max(0, j.qty - asks.internal - asks.pool);
-  const sourcing = [
-    asks.internal && t(`dùng ${asks.internal} người nội bộ`, `${asks.internal} internal`),
-    asks.pool && t(`${asks.pool} người từ Talent Pool`, `${asks.pool} from Talent Pool`),
-    asks.open &&
-      t(`tuyển ngoài ${asks.open} người`, `${asks.open} external ${asks.open === 1 ? 'hire' : 'hires'}`),
-  ].filter(Boolean);
   const minimum = Math.max(1, j.selected.length);
   const plans = cpo
     ? []
     : Array.from({ length: Math.max(0, j.funded - minimum + 1) }, (_, i) => j.funded - i).filter(
         (n) => !j.rejectedPlans?.[n],
       );
-  const mix = sourcing.join(', ');
-  const proposal = [
-    [t('Nguồn nhân sự', 'Sourcing'), mix && mix[0].toUpperCase() + mix.slice(1)],
-    [l.tr('Recruiter'), j.owner],
-    [l.tr('Required by'), j.due && l.fullDate(j.due)],
-    [
-      t('Lương offer đề xuất nếu phải tuyển ngoài', 'Proposed salary if hiring becomes necessary'),
-      !f.outside && j.high > 0 && usd(j.low) + ' – ' + usd(j.high),
-    ],
-    [t('Lý do của TAM', 'TAM reason'), j.benchReason],
-  ].filter(([, value]) => value);
   return (
     <div className="decPane">
       {j.reason && <blockquote>{j.reason}</blockquote>}
@@ -548,22 +533,6 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
         <tbody>{ledger.map((r) => line(r))}</tbody>
         <tbody>{totals.map((r) => line(r, true))}</tbody>
       </table>
-
-      {proposal.length > 0 && (
-        <>
-          <h3>{t('Đề xuất của TAM', 'TAM proposal')}</h3>
-          <table className="decTable decSheet" aria-label={t('Đề xuất của TAM', 'TAM proposal')}>
-            <tbody>
-              {proposal.map(([name, value]) => (
-                <tr key={name}>
-                  <th scope="row">{name}</th>
-                  <td>{value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
 
       {plans.length > 1 && (
         <>
@@ -642,33 +611,54 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   );
 }
 
-// Suitable people who were not proposed, so an approver can question an external hire.
-function Unpicked({ t, l, j, staff, pool }) {
-  const rest = [
-    ...staff.filter((p) => !j.selected?.includes(p.id)).map((p) => [p, t('Nội bộ', 'Internal')]),
-    ...pool.filter((p) => !j.talentIds?.includes(p.id)).map((p) => [p, 'Talent Pool']),
-  ].filter(([p]) => p.fit.score > 0);
-  if (!rest.length) return null;
+// What TAM put forward: it is about people, so it opens the People tab.
+function Proposal({ t, l, j, f }) {
+  const asks = { internal: j.selected?.length || 0, pool: j.talentIds?.length || 0 };
+  asks.open = Math.max(0, j.qty - asks.internal - asks.pool);
+  const mix = [
+    asks.internal && t(`dùng ${asks.internal} người nội bộ`, `${asks.internal} internal`),
+    asks.pool && t(`${asks.pool} người từ Talent Pool`, `${asks.pool} from Talent Pool`),
+    asks.open &&
+      t(`tuyển ngoài ${asks.open} người`, `${asks.open} external ${asks.open === 1 ? 'hire' : 'hires'}`),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const rows = [
+    [t('Nguồn nhân sự', 'Sourcing'), mix && mix[0].toUpperCase() + mix.slice(1)],
+    [l.tr('Recruiter'), j.owner],
+    [l.tr('Required by'), j.due && l.fullDate(j.due)],
+    [
+      t('Lương offer đề xuất nếu phải tuyển ngoài', 'Proposed salary if hiring becomes necessary'),
+      !f.outside && j.high > 0 && usd(j.low) + ' – ' + usd(j.high),
+    ],
+    [t('Lý do của TAM', 'TAM reason'), j.benchReason],
+  ].filter(([, value]) => value);
+  if (!rows.length) return null;
+  // Short facts sit two to a line; a long one takes the whole line.
+  const lines = [];
+  for (const row of rows) {
+    const wide = String(row[1]).length > 48;
+    const last = lines.at(-1);
+    if (!wide && last && last.length === 1 && !last[0][2]) last.push(row);
+    else lines.push([[...row, wide]]);
+  }
   return (
-    <div className="decPane unpicked">
-      <h3>{t('Phù hợp nhưng TAM không chọn', 'Suitable but not proposed by TAM')}</h3>
-        <Compare
-          label={t('Phù hợp nhưng TAM không chọn', 'Suitable but not proposed by TAM')}
-          columns={[
-            t('Tên', 'Name'),
-            t('Nguồn', 'Source'),
-            t('Cấp bậc', 'Seniority'),
-            t('Sẵn sàng từ', 'Available from'),
-            t('Điểm', 'Score'),
-          ]}
-          rows={rest.map(([p, source]) => [
-            p.name,
-            source,
-            p.grade || p.seniority || '—',
-            p.free || p.available ? l.fullDate(p.free || p.available) : '—',
-            p.fit.score + '%',
-          ])}
-        />
+    <div className="decPane tamProposal">
+      <h3>{t('Đề xuất của TAM', 'TAM proposal')}</h3>
+      <table className="decTable decPairs" aria-label={t('Đề xuất của TAM', 'TAM proposal')}>
+        <tbody>
+          {lines.map((pair) => (
+            <tr key={pair[0][0]}>
+              {pair.map(([name, value]) => (
+                <React.Fragment key={name}>
+                  <th scope="row">{name}</th>
+                  <td colSpan={pair.length === 1 ? 3 : 1}>{value}</td>
+                </React.Fragment>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

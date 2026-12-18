@@ -4,10 +4,12 @@ import { expect, it, vi } from 'vitest';
 import { seed } from './v2/model.js';
 import { App } from './v2/main.jsx';
 
-const open = () => {
+const open = (change) => {
   window.scrollTo = vi.fn();
   localStorage.clear();
-  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(seed()));
+  const db = seed();
+  change?.(db);
+  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
   cleanup();
   history.replaceState({}, '', '/approvals?role=cpo&modal=job&id=j6&lang=vi');
   render(<App />);
@@ -15,22 +17,43 @@ const open = () => {
 };
 
 it('TC1 CPO review opens on the decision, then Nhân sự and Yêu cầu, without a title subline', () => {
-  const panel = open();
+  // A second person who fits but was not proposed.
+  const panel = open((db) => {
+    const j = db.jobs.find((x) => x.id === 'j6');
+    db.people.push({ ...db.people.find((p) => p.id === j.selected[0]), id: 'pX', name: 'Khanh Ho', email: 'khanh.ho@example.com' });
+  });
   const tabs = [...panel.querySelectorAll('.finTabs [role=tab]')].map((x) => x.textContent);
   expect(tabs.slice(0, 3)).toEqual(['Quyết định', 'Nhân sự', 'Yêu cầu']);
   expect(panel.querySelector('.finHeader span')).toBeNull();
   expect(panel.textContent).not.toContain('Bước hiện tại');
   fireEvent.click(panel.querySelectorAll('.finTabs button')[1]);
-  const people = panel.querySelector('table[aria-label="Nhân sự được đề xuất"]');
-  expect([...people.rows[0].cells].map((x) => x.textContent)).toEqual([
+  const people = panel.querySelector('table[aria-label="Nhân sự phù hợp"]');
+  expect([...people.querySelectorAll('thead th')].map((x) => x.textContent)).toEqual([
     'Tên',
     'Nguồn',
-    'Kỹ năng khớp',
-    'Cấp bậc',
-    'Sẵn sàng từ',
     'Điểm',
+    'Vì sao phù hợp',
+    'Sẵn sàng từ',
+    'Lịch sử',
     'Đã chọn',
   ]);
+  // One read-only table: source filter, the proposed person first, nobody to tick.
+  expect([...panel.querySelectorAll('.sourceFilter button')].map((x) => x.textContent.replace(/\s*\d+$/, ''))).toEqual([
+    'Tất cả',
+    'Nội bộ',
+    'Talent Pool',
+    'Đã liên hệ',
+  ]);
+  const first = people.querySelector('tbody tr');
+  expect(first.textContent).toContain('Liam Pham');
+  expect(first.querySelector('.proposedTag').textContent).toBe('Được đề xuất');
+  expect(first.lastElementChild.textContent).toContain('TAM');
+  expect(people.querySelector('input')).toBeNull();
+  const other = [...people.querySelectorAll('tbody tr')].find((r) => r.textContent.includes('Khanh Ho'));
+  expect(other.querySelector('.proposedTag')).toBeNull();
+  expect(other.querySelector('td:nth-of-type(3)').textContent).toContain('Phù hợp');
+  expect(panel.textContent).not.toContain('TAM không chọn');
+  expect(panel.querySelector('table[aria-label="Nhân sự được đề xuất"]')).toBeNull();
   expect(panel.textContent).not.toContain('Đối chiếu hồ sơ');
 });
 
@@ -43,11 +66,20 @@ it('TC2 proposal tab prefills the HM client rate and uses the agreed finance ter
     'Giá bán cho khách',
     'Lương offer tối đa',
     'Lãi gộp',
-    'Đề xuất của TAM',
   ])
     expect(panel.textContent).toContain(text);
   for (const text of ['Trần chi mỗi tháng', 'Trần tổng chi cả kỳ', 'Trần chi mỗi người', 'Lương tối đa bình quân'])
     expect(panel.textContent).not.toContain(text);
+});
+
+it('TC2b the TAM proposal sits on the people tab, not on the decision tab', () => {
+  const panel = open();
+  expect(panel.querySelector('table[aria-label="Đề xuất của TAM"]')).toBeNull();
+  fireEvent.click(panel.querySelectorAll('.finTabs button')[1]);
+  const table = panel.querySelector('table[aria-label="Đề xuất của TAM"]');
+  expect(table.textContent).toContain('Nguồn nhân sự');
+  expect(table.textContent).toContain('Dùng 1 người nội bộ, tuyển ngoài 2 người');
+  expect(table.textContent).toContain('Chuyên viên tuyển dụng');
 });
 
 it('TC3 margins below 30% require CEO approval', () => {

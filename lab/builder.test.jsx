@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, cleanup, fireEvent, screen } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { App } from './v2/main.jsx';
 import { fitProfile, term } from './v2/requests/matching.js';
@@ -273,7 +273,16 @@ it('moves to the next approval and leaves other requests intact after return', (
       .map((x) => x.gate),
   ).toEqual(['Hiring Manager', 'TA Manager']);
 });
-it('keeps separate unsaved edits across filters and removes the decision form for empty results', () => {
+const answer = async (yes) => {
+  const box = await waitFor(() => {
+    const el = document.querySelector('.askBox');
+    if (!el) throw Error('no question');
+    return el;
+  });
+  fireEvent.click(box.querySelectorAll('button')[yes ? 1 : 0]);
+  await waitFor(() => expect(document.querySelector('.askBox')).toBeNull());
+};
+it('keeps separate unsaved edits across filters and removes the decision form for empty results', async () => {
   const form = start();
   for (const title of ['Điều phối dự án', 'Cloud operations']) {
     if (title === 'Cloud operations') fireEvent.click(screen.getByText('Add position'));
@@ -300,12 +309,8 @@ it('keeps separate unsaved edits across filters and removes the decision form fo
   expect(document.querySelector('.reviewSplit form')).toBeNull();
   search('dieu phoi');
   expect(low().value).toBe('1800');
-  vi.stubGlobal('confirm', () => true);
-  try {
-    fireEvent.click(screen.getByText('Discard edits'));
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  fireEvent.click(screen.getByText('Discard edits'));
+  await answer(true);
   expect(low().value).not.toBe('1800');
   search('cloud operations');
   expect(low().value).toBe('2400');
@@ -355,7 +360,8 @@ it('keeps recruiter and offer mandatory even when the HM filled every seat inter
   const update = (k, value) => fireEvent.change(input(k), { target: { value } });
   const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send to CPO' }));
   const reasons = review.querySelector('.jdReasons');
-  expect(reasons.querySelectorAll('li').length).toBeGreaterThanOrEqual(2);
+  // Reasons now read as one sentence per verdict.
+  expect(reasons.textContent.split(/[,.]/).filter((x) => x.trim()).length).toBeGreaterThanOrEqual(2);
   expect(reasons.textContent).not.toContain(' / ');
   for (const name of ['owner', 'low', 'high']) {
     expect(input(name).required).toBe(true);
@@ -387,8 +393,9 @@ it('keeps recruiter and offer mandatory even when the HM filled every seat inter
   cleanup();
   history.replaceState({}, '', '/approvals?role=cpo&modal=job&lang=en&id=' + read().id);
   render(<App />);
-  expect(document.querySelector('.jobSummary').textContent).toContain('Mai Tran');
-  fireEvent.click(screen.getByRole('tab',{name:'Proposal'}));
+  // What TAM put forward is read on the people tab.
+  fireEvent.click(document.querySelectorAll('.finTabs button')[1]);
+  expect(document.querySelector('.finBody').textContent).toContain('Mai Tran');
   expect(document.querySelector('.finBody').textContent).toContain('$2,500 – $2,700');
 });
 

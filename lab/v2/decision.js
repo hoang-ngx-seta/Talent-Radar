@@ -28,6 +28,32 @@ export const nearTalent = (db, j) =>
         !j.skills.every((s) => c.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
     )
     .map((c) => ({ ...c, fit: rank(c, j), partial: true }));
+// Everyone worth reading for a request: full matches, people free too late, and people or
+// pool profiles that cover only part of the skills. TAM picks from it; approvers read it.
+export function shortlist(db, j, staff, pool) {
+  const later = ranked(
+    db.people.filter(
+      (p) =>
+        !staff.some((x) => x.id === p.id) &&
+        p.free &&
+        p.free > j.due &&
+        j.skills.length &&
+        j.skills.every((s) => p.skills.includes(s)),
+    ),
+    j,
+  ).map((p) => ({ ...p, late: true }));
+  const listed = new Set([...staff, ...later].map((p) => p.id));
+  const near = db.people
+    .filter(
+      (p) =>
+        !p.inactive &&
+        !listed.has(p.id) &&
+        j.skills.some((s) => p.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
+    )
+    .map((p) => ({ ...p, fit: rank(p, j), partial: true }));
+  const nearPool = nearTalent(db, j).filter((c) => !pool.some((x) => x.id === c.id));
+  return { staff: [...staff, ...later, ...near], pool: [...pool, ...nearPool] };
+}
 export function scenario(j) {
   const count = Number(j.sources ? j.qty : j.funded || j.qty),
     internal = j.selected?.length || 0;

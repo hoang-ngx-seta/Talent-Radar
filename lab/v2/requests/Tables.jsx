@@ -121,7 +121,12 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
   const rows = [
     ...staff.map((p) => describe(p, 'selected')),
     ...pool.map((p) => describe(p, 'talentIds')),
-  ].sort((a, b) => Number(!!a.blocked) - Number(!!b.blocked) || b.p.fit.score - a.p.fit.score);
+  ].sort(
+    (a, b) =>
+      (read ? Number(v[b.k].includes(b.p.id)) - Number(v[a.k].includes(a.p.id)) : 0) ||
+      Number(!!a.blocked) - Number(!!b.blocked) ||
+      b.p.fit.score - a.p.fit.score,
+  );
   const tabs = [
     ['all', t('Tất cả', 'All'), t('Chưa có ai khớp kỹ năng yêu cầu.', 'Nobody matches the required skills.')],
     ['staff', t('Nội bộ', 'Internal'), t('Chưa có người nội bộ khớp kỹ năng yêu cầu.', 'No internal people match the required skills.')],
@@ -130,7 +135,7 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
   ];
   const shown = rows.filter((r) => tab === 'all' || r.kind === tab);
   return (
-    <div className="candidateList">
+    <div className="candidateList" data-read={read || undefined}>
       <h2>{name}</h2>
       {person && (
         <PersonDetail
@@ -187,7 +192,10 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                 <tr key={k + p.id} data-active={active} data-blocked={!!blocked}>
                   <th scope="row">
                     {read ? (
-                      who
+                      <>
+                        {who}
+                        {active && <em className="proposedTag">{t('Được đề xuất', 'Proposed')}</em>}
+                      </>
                     ) : (
                       <label>
                         <input

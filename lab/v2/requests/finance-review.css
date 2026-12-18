@@ -462,3 +462,70 @@ table.decSheet[aria-label] tbody th:first-child {
     border-top: 1px solid var(--line);
   }
 }
+
+/* People tab for approvers: TAM's proposal, then everyone who fits. */
+.finBody .tamProposal {
+  margin-bottom: 20px;
+}
+table.decPairs {
+  table-layout: auto;
+}
+table.decPairs th {
+  width: 1%;
+  padding-right: 20px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  vertical-align: top;
+}
+table.decPairs td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.proposedTag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e6f4ee;
+  color: #14624e;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  table.decPairs,
+  table.decPairs tbody,
+  table.decPairs tr,
+  table.decPairs th,
+  table.decPairs td {
+    display: block;
+    width: auto;
+  }
+  table.decPairs th {
+    white-space: normal;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+/* Read-only people table: no tick box, so nothing in the name cell is indented. */
+.requestDialog .requestWorkspace .candidateList[data-read] .taDetails {
+  display: block;
+  margin-top: 2px;
+  padding-left: 0;
+}
+.candidateList[data-read] .sheet.talent .taBlocked {
+  padding-left: 0;
+}
+.candidateList[data-read] .sheet.talent tbody th > span {
+  font-weight: 600;
+}
+.candidateList[data-read] .sheet.talent tbody th .proposedTag {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 2px;
+  padding: 1px 8px;
+}

@@ -17,7 +17,8 @@ it.each([
   const j = { ...data, cost };
   expect(scenario(j).verdict).toBe(verdict);
   expect(reasons({}, j).length > 0).toBe(ceo);
-  expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toContain('Incomplete term data');
+  expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toEqual(ceo ? ['Below margin target'] : []);
+  expect(reasons({}, { ...j, selected: [], monthly: null })).toContain('Incomplete term data');
 });
 it('sends margins below 30% to CEO with a rationale, lets CPO approve at 30% or more', () => {
   const db = seed(),
@@ -55,21 +56,23 @@ it('both approvers see the same request with its cost, risk, rationale and staff
   let panel = open('cpo');
   await userEvent.click(panel.querySelectorAll('.finTabs button')[1]);
   expect(panel.textContent).toContain('Liam Pham');
-  await userEvent.click(panel.querySelectorAll('.finTabs button')[2]);
+  await userEvent.click(panel.querySelectorAll('.finTabs button')[0]);
+  await userEvent.clear(panel.querySelector('[name=cost-0]'));
   await userEvent.type(panel.querySelector('[name=cost-0]'), '2460');
+  await userEvent.click(panel.querySelector('[name=escalate]'));
   await userEvent.type(panel.querySelector('[name=cpoNote]'), 'Confirm AVIA pipeline');
   await userEvent.click(panel.querySelector('form button[type=submit]'));
   panel = open('ceo');
   for (const text of [
     'Liam Pham',
     'Confirm AVIA pipeline',
-    'Thiếu thời hạn, giá bán cho khách hoặc lương',
-    'Lãi gộp cả kỳ',
-    'Linh Pham',
+    'CPO chủ động trình CEO',
+    'Lãi gộp',
+    '38,5%',
   ])
     expect(panel.textContent).toContain(text);
-  await userEvent.click(panel.querySelectorAll('.finTabs button')[2]);
-  expect(panel.textContent).toContain('38,5%');
+  await userEvent.click(panel.querySelectorAll('.finTabs button')[1]);
+  expect(panel.textContent).toContain('Linh Pham');
   const ta = open('ta_manager');
   expect(ta.textContent).not.toContain('38,5%');
   expect(ta.textContent).not.toContain('Confirm AVIA pipeline');
@@ -158,15 +161,15 @@ it.each([true, false])('checks Talent Pool fallback authority and reapproval (%s
   };
   step('ta_manager', (n) => transition(n, j.id, 'TA Manager', { ...proposal, talentIds: ['c18'] }));
   step('cpo', (n) =>
-    transition(n, j.id, 'CPO', { status: 'Budgeted', funded: 1, cost: 2500, fallback }),
+    transition(n, j.id, 'CPO', { status: 'Budgeted', funded: 1, cost: 2500, fallback, escalate: true, cpoNote: 'Pilot' }),
   );
   step('ceo', (n) => transition(n, j.id, 'CEO', {}));
   expect(sourceCapacity(db.jobs[1])).toBe(false);
   step('ta_manager', (n) => changeSource(n, j.id, 'TA Manager', { ...proposal, from: 'c18' }));
   if (!fallback) {
     expect(db.jobs[1].changeSource.gate).toBe('CPO');
-    step('cpo', (n) => changeSource(n, j.id, 'CPO', { cost: 2500, note: 'Still funded' }));
-    step('ceo', (n) => changeSource(n, j.id, 'CEO', {}));
+    // 2,520 a month on a 4,000 rate keeps 37%, so the CPO decides alone.
+    step('cpo', (n) => changeSource(n, j.id, 'CPO', {}));
   }
   expect(sourceCapacity(db.jobs[1])).toBe(true);
   expect(db.jobs[1].qty).toBe(1);

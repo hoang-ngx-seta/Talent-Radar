@@ -2,7 +2,7 @@ import { accepted, gateLabel } from '../workflow.js';
 import { Team, Research, Benchmark } from '../TA.jsx';
 import { timing, transfers } from '../ta.js';
 import { rank, ranked } from '../evaluation.js';
-import { nearTalent } from '../decision.js';
+import { shortlist } from '../decision.js';
 import React from 'react';
 
 import { Candidates } from './Tables.jsx';
@@ -64,32 +64,7 @@ export function RecruiterProposal({ app, db, j, v, t, l, patch, field }) {
   );
 }
 export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check }) {
-  const later = app
-    ? ranked(
-        db.people.filter(
-          (p) =>
-            !staff.some((x) => x.id === p.id) &&
-            p.free &&
-            p.free > j.due &&
-            j.skills.length &&
-            j.skills.every((s) => p.skills.includes(s)),
-        ),
-        j,
-      ).map((p) => ({ ...p, late: true }))
-    : [];
-  // People who cover part of the need: listed so the TAM sees why they fall short.
-  const listed = new Set([...staff, ...later].map((p) => p.id));
-  const near = app
-    ? db.people
-        .filter(
-          (p) =>
-            !p.inactive &&
-            !listed.has(p.id) &&
-            j.skills.some((s) => p.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
-        )
-        .map((p) => ({ ...p, fit: rank(p, j), partial: true }))
-    : [];
-  const nearPool = app ? nearTalent(db, j).filter((c) => !pool.some((x) => x.id === c.id)) : [];
+  const all = app ? shortlist(db, j, staff, pool) : { staff, pool };
   const permissions = app ? transfers(db, j, v.selected) : [];
   const outside = j.qty - v.selected.length;
   // Level of the last saved maximum pay. Evaluated on save only, so the TAM cannot
@@ -102,7 +77,7 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
     <>
       <section className="widePanel">
         <Candidates
-          {...{ staff: [...staff, ...later, ...near], pool: [...pool, ...nearPool], v, patch, t, l, j, app }}
+          {...{ staff: all.staff, pool: all.pool, v, patch, t, l, j, app }}
         />
         {permissions.map((r) => (
           <p className="taVerdict" key={r.key}>
