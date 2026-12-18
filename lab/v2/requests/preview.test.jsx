@@ -10,9 +10,12 @@ for (const role of ['hm', 'tam', 'cpo', 'ceo'])
 it('proposes, funds, approves', () => {
   render(<Preview />);
   fireEvent.click(screen.getByText('Gửi TAM'));
-  fireEvent.click(screen.getByLabelText('Đã rà soát nguồn lực nội bộ'));
+  fireEvent.click(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ'));
   proposal('2300');
-  for (const label of ['Trình CPO', 'Trình CEO', 'Duyệt 3 vị trí', 'Xác nhận']) click(label);
+  click('Trình CPO');
+  fireEvent.click(screen.getByLabelText('Trình CEO duyệt'));
+  change('Lý do của CPO', 'Khách hàng chiến lược');
+  for (const label of ['Trình CEO', 'Duyệt 3 vị trí', 'Xác nhận']) click(label);
   expect(screen.getByText('Đã phê duyệt')).toBeTruthy();
 });
 it('returns to CPO with a reason, then declines', () => {
@@ -53,13 +56,13 @@ it('imports and preserves a JD between roles', async () => {
   click('Gửi TAM');
   expect(screen.getByText('qa.txt')).toBeTruthy();
   expect(screen.getAllByText('Review tests').some(el=>!el.closest('.approvalLog'))).toBe(true);
-  expect(screen.getByLabelText('Đã rà soát nguồn lực nội bộ').checked).toBe(false);
+  expect(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ').checked).toBe(false);
 });
 it('uses TA cap and internal cost on partial approval', () => {
   render(<Preview />);
   click('CPO');
   expect(screen.getByLabelText('Lương offer được duyệt – đến').value).toBe('2050');
-  change('Số người duyệt tuyển', '1');
+  change('Số người được duyệt', '1');
   expect(screen.getByText('40%')).toBeTruthy();
   click('Phê duyệt');
   click('Xem 2 vị trí còn lại');
@@ -77,9 +80,9 @@ it('blocks unchecked reviews, then carries the actual TAM cap', () => {
   render(<Preview />);
   click('TAM');
   click('Trình CPO');
-  expect(screen.getByText('Đề xuất nguồn lực')).toBeTruthy();
+  expect(screen.getByText('Đề xuất nhân sự')).toBeTruthy();
   proposal('2300');
-  fireEvent.click(screen.getByLabelText('Đã rà soát nguồn lực nội bộ'));
+  fireEvent.click(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ'));
   click('Trình CPO');
   expect(screen.getByLabelText('Lương offer được duyệt – đến').value).toBe('2300');
 });
@@ -87,7 +90,7 @@ it('delegates with a reason and preserves the budget draft', () => {
   render(<Preview />);
   click('CPO');
   change('Lương offer được duyệt – đến', '2150');
-  click('Chuyển duyệt');
+  click('Giao người khác duyệt');
   change('Người duyệt', 'demo-cpo');
   fireEvent.change(screen.getByPlaceholderText('Nhập lý do'), {
     target: { value: 'Rà soát độc lập' },
@@ -104,14 +107,14 @@ it('routes two remaining seats back to CPO after partial CEO approval', () => {
   click('Duyệt 1 vị trí');
   click('Xác nhận');
   click('Xem 2 vị trí còn lại');
-  expect(screen.getByLabelText('Số người duyệt tuyển').value).toBe('2');
+  expect(screen.getByLabelText('Số người được duyệt').value).toBe('2');
 });
 it('accepts a voluntary escalation with a rationale and returns to TAM', () => {
   render(<Preview />);
   click('CPO');
-  change('Số người duyệt tuyển', '1');
+  change('Số người được duyệt', '1');
   fireEvent.click(screen.getByLabelText('Trình CEO duyệt'));
-  change('Lý do / ý kiến CPO', 'Duyệt ngoại lệ');
+  change('Lý do của CPO', 'Duyệt ngoại lệ');
   click('Trình CEO');
   expect(screen.getByText('Duyệt đề xuất')).toBeTruthy();
   for (const r of ['CPO', 'TAM']) {
@@ -121,7 +124,7 @@ it('accepts a voluntary escalation with a rationale and returns to TAM', () => {
     });
     click('Xác nhận');
   }
-  expect(screen.getByText('Đề xuất nguồn lực')).toBeTruthy();
+  expect(screen.getByText('Đề xuất nhân sự')).toBeTruthy();
 });
 it('keeps typed JD fields on fill blanks, removes file and rejects oversize files', async () => {
   render(<Preview />);
@@ -146,16 +149,16 @@ it('shows the submitted HM values when inspecting earlier roles', () => {
   click('TAM');
   expect(screen.getByRole('heading', { name: 'Cloud Developer' })).toBeTruthy();
   expect(document.querySelector('.jobSummary').textContent).toContain('Senior');
-  expect(document.querySelector('.jobFacts').textContent).toContain('/ 3');
+  expect(document.querySelector('.jobTable').textContent).toContain('3 người');
 });
 it('compares staffing sources live on the TAM screen', () => {
   render(<Preview />);
   click('TAM');
-  const mix = screen.getByLabelText('Phân bổ nguồn lực');
-  const external = () => [...mix.children].find((x) => x.querySelector('dt').textContent === 'Tuyển ngoài');
-  expect(external().querySelector('dd').textContent).toContain('TAM 2');
+  const mix = screen.getByLabelText('Cơ cấu nguồn');
+  const external = () => [...mix.rows].find((x) => x.cells[0].textContent === 'Tuyển ngoài');
+  expect(external().cells[2].textContent).toBe('2');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Liam Pham' }));
-  expect(external().querySelector('dd').textContent).toContain('TAM 3');
+  expect(external().cells[2].textContent).toBe('3');
 });
 it('presents the monthly P&L and approval basis without status banners', () => {
   render(<Preview />);
@@ -177,10 +180,10 @@ it('uses the same match table for HM, TAM and CPO', () => {
     expect(Array.from(table.rows[0].cells, (x) => x.textContent)).toEqual([
       'Tên',
       'Nguồn',
-      'Kỹ năng khớp',
-      'Cấp bậc',
-      'Sẵn sàng từ',
       'Điểm',
+      'Vì sao phù hợp',
+      'Sẵn sàng từ',
+      'Lịch sử',
       'Đã chọn',
     ]);
     expect(table.rows[1].textContent).toContain('Liam Pham');

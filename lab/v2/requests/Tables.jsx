@@ -53,12 +53,82 @@ export function MatchReasons({ t, met, gaps, unknown }) {
   );
 }
 
+// 08/01/27: the short date used inside lists.
+const short = (x) => {
+  const [y, m, d] = String(x).slice(0, 10).split('-');
+  return d ? d + '/' + m + '/' + y.slice(2) : '—';
+};
 export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }) {
   const hm = mode === 'hm',
     read = mode === 'cpo';
-  const [person, view] = React.useState(null);
-  const rows = [...staff.map((p) => [p, 'selected']), ...pool.map((p) => [p, 'talentIds'])];
+  const [person, view] = React.useState(null),
+    [tab, filter] = React.useState('all');
   const name = t('Nhân sự phù hợp', 'Matching talent');
+  // Everything a row and the drawer say about one person, worked out once.
+  function describe(p, k) {
+    const internal = k === 'selected';
+    const full = { ...(!internal && app?.candidates.find((x) => x.id === p.id)), ...p };
+    const missing = p.fit.missing || [];
+    const matched = j.skills.filter(
+      (s) =>
+        ![...missing, ...p.fit.verify].includes(s) &&
+        p.skills.some((x) => x.toLowerCase() === s.toLowerCase()),
+    );
+    const met = [],
+      gaps = [],
+      unknown = [];
+    if (matched.length) met.push(matched.join(', '));
+    if (p.fit.bonus.length) met.push('+ ' + p.fit.bonus.join(', '));
+    if (missing.length) gaps.push(t('Thiếu ', 'Missing ') + missing.join(', '));
+    if (p.fit.verify.length) unknown.push(p.fit.verify.join(', '));
+    const free = p.free || p.available;
+    if (!free) unknown.push(t('Ngày bắt đầu', 'Start date'));
+    else if (p.late || (j.due && free > j.due))
+      gaps.push(t('Sẵn sàng từ ', 'Available ') + l.fullDate(free));
+    else met.push(t('Sẵn sàng từ ', 'Available ') + l.fullDate(free));
+    const meetings = [...(full.previousMeetings || []), full].filter((x) => x.meeting);
+    const contacted = !internal && (full.lastContact || meetings.length > 0);
+    const kind = internal ? 'staff' : contacted ? 'contacted' : 'pool';
+    const origin = internal
+      ? t('Nội bộ', 'Internal')
+      : contacted
+        ? t('Đã liên hệ', 'Prior contacts')
+        : 'Talent Pool';
+    // Why this person can be read but not picked.
+    const blocked = p.late
+      ? t('Sẵn sàng sau ngày cần người', 'Available after the start date')
+      : p.partial
+        ? missing.length
+          ? t('Thiếu kỹ năng bắt buộc', 'Missing a required skill')
+          : t('Đang bận trong thời gian cần', 'Busy during the needed period')
+        : '';
+    const last = internal
+      ? [...(p.assignments || [])].sort((x, y) => String(y.end).localeCompare(String(x.end)))[0]
+      : meetings.at(-1);
+    const history = !last
+      ? (internal && p.project) || '—'
+      : internal
+        ? last.project +
+          ' · ' +
+          last.pct +
+          '%' +
+          (last.end && last.end !== '9999-12-31' ? ' · ' + t('đến ', 'to ') + short(last.end) : '')
+        : t('Phỏng vấn ', 'Interview ') +
+          short(last.meeting) +
+          (last.result ? ' · ' + l.tr(last.result) : '');
+    return { p, k, internal, full, kind, origin, free, blocked, history, verdict: { met, gaps, unknown } };
+  }
+  const rows = [
+    ...staff.map((p) => describe(p, 'selected')),
+    ...pool.map((p) => describe(p, 'talentIds')),
+  ].sort((a, b) => Number(!!a.blocked) - Number(!!b.blocked) || b.p.fit.score - a.p.fit.score);
+  const tabs = [
+    ['all', t('Tất cả', 'All'), t('Chưa có ai khớp kỹ năng yêu cầu.', 'Nobody matches the required skills.')],
+    ['staff', t('Nội bộ', 'Internal'), t('Chưa có người nội bộ khớp kỹ năng yêu cầu.', 'No internal people match the required skills.')],
+    ['pool', 'Talent Pool', t('Chưa có hồ sơ Talent Pool khớp kỹ năng yêu cầu.', 'No Talent Pool profiles match the required skills.')],
+    ['contacted', t('Đã liên hệ', 'Prior contacts'), t('Chưa có ứng viên đã liên hệ khớp kỹ năng yêu cầu.', 'No previously contacted candidates match the required skills.')],
+  ];
+  const shown = rows.filter((r) => tab === 'all' || r.kind === tab);
   return (
     <div className="candidateList">
       <h2>{name}</h2>
@@ -66,17 +136,24 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
         <PersonDetail
           t={t}
           l={l}
-          p={person}
+          p={person.full}
           internal={person.internal}
           origin={person.origin}
-          free={person.free || person.available}
-          score={person.fit.score}
+          free={person.free}
+          score={person.p.fit.score}
           verdict={person.verdict}
           need={j}
           pay={!hm}
           close={() => view(null)}
         />
       )}
+      <div className="sourceFilter" role="group" aria-label={t('Nguồn', 'Source')}>
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => filter(id)}>
+            {label} <b>{rows.filter((r) => id === 'all' || r.kind === id).length}</b>
+          </button>
+        ))}
+      </div>
       <div className="sheet talent">
         <table aria-label={name}>
           <thead>
@@ -84,10 +161,10 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
               {[
                 t('Tên', 'Name'),
                 t('Nguồn', 'Source'),
-                t('Kỹ năng khớp', 'Matched skills'),
-                t('Cấp bậc', 'Seniority'),
-                t('Sẵn sàng từ', 'Available from'),
                 t('Điểm', 'Score'),
+                t('Vì sao phù hợp', 'Why they fit'),
+                t('Sẵn sàng từ', 'Available from'),
+                t('Lịch sử', 'History'),
                 t('Đã chọn', 'Picked by'),
               ].map((label) => (
                 <th scope="col" key={label}>
@@ -97,41 +174,17 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
             </tr>
           </thead>
           <tbody>
-            {rows.map(([p, k]) => {
-              const internal = k === 'selected',
-                source = internal ? 'hmInternal' : 'hmTalent';
+            {shown.map((r) => {
+              const { p, k, internal, origin, free, blocked, history, verdict } = r;
+              const source = internal ? 'hmInternal' : 'hmTalent';
               const active = v[k].includes(p.id);
-              const level = p.seniority || p.grade || t('Chưa rõ', 'Unknown');
-              const missing = p.fit.missing || [];
-              const matched = j.skills.filter(
-                (s) =>
-                  ![...missing, ...p.fit.verify].includes(s) &&
-                  p.skills.some((x) => x.toLowerCase() === s.toLowerCase()),
-              );
-              const met = [],
-                gaps = [],
-                unknown = [];
-              if (matched.length) met.push(matched.join(', '));
-              if (p.fit.bonus.length) met.push('+ ' + p.fit.bonus.join(', '));
-              if (missing.length) gaps.push(missing.join(', '));
-              if (p.fit.verify.length) unknown.push(p.fit.verify.join(', '));
-              const free = p.free || p.available;
-              if (!free) unknown.push(t('Ngày bắt đầu', 'Start date'));
-              else if (p.late || (j.due && free > j.due))
-                gaps.push(t('Sẵn sàng từ ', 'Available ') + l.fullDate(free));
-              else met.push(t('Sẵn sàng từ ', 'Available ') + l.fullDate(free));
               const who = <span>{p.name}</span>;
-              const origin = internal
-                ? t('Nội bộ', 'Internal')
-                : p.lastContact || p.previousMeetings?.length
-                  ? t('Đã liên hệ', 'Prior contacts')
-                  : 'Talent Pool';
               const picks = [
                 j[source]?.includes(p.id) && 'HM',
                 !hm && active && 'TAM',
               ].filter(Boolean);
               return (
-                <tr key={k + p.id} data-active={active}>
+                <tr key={k + p.id} data-active={active} data-blocked={!!blocked}>
                   <th scope="row">
                     {read ? (
                       who
@@ -142,7 +195,8 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                           aria-label={p.name}
                           checked={active}
                           disabled={
-                            p.late || (!active && v.selected.length + v.talentIds.length >= j.qty)
+                            !!blocked ||
+                            (!active && v.selected.length + v.talentIds.length >= j.qty)
                           }
                           onChange={(e) =>
                             patch({
@@ -157,43 +211,28 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                       </label>
                     )}
                     {app && (
-                      <button
-                        type="button"
-                        className="link taDetails"
-                        onClick={() =>
-                          view({
-                            ...app.candidates.find((x) => !internal && x.id === p.id),
-                            ...p,
-                            internal,
-                            origin,
-                            verdict: { met, gaps, unknown },
-                          })
-                        }
-                      >
+                      <button type="button" className="link taDetails" onClick={() => view(r)}>
                         {t('Xem hồ sơ', 'View profile')}
                       </button>
                     )}
+                    {blocked && <small className="taBlocked">{blocked}</small>}
                   </th>
                   <td>{origin}</td>
-                  <td>{matched.join(', ') || '—'}</td>
-                  <td>{level}</td>
-                  <td>{free ? l.fullDate(free) : '—'}</td>
                   <td>
-                    <details className="scorePop">
-                      <summary>
-                        <b>{p.fit.score}%</b>
-                        <span aria-hidden="true">?</span>
-                      </summary>
-                      <MatchReasons {...{ t, met, gaps, unknown }} />
-                    </details>
+                    <b>{p.fit.score}%</b>
                   </td>
+                  <td>
+                    <MatchReasons t={t} {...verdict} />
+                  </td>
+                  <td>{free ? l.fullDate(free) : '—'}</td>
+                  <td>{history}</td>
                   <td>{picks.join(', ') || '—'}</td>
                 </tr>
               );
             })}
-            {!rows.length && (
+            {!shown.length && (
               <tr>
-                <td colSpan={7}>{l.tr('No matches')}</td>
+                <td colSpan={7}>{tabs.find((x) => x[0] === tab)[2]}</td>
               </tr>
             )}
           </tbody>

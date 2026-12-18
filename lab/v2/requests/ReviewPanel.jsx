@@ -1,6 +1,8 @@
+import { accepted, gateLabel } from '../workflow.js';
 import { Team, Research, Benchmark } from '../TA.jsx';
 import { timing, transfers } from '../ta.js';
-import { ranked } from '../evaluation.js';
+import { rank, ranked } from '../evaluation.js';
+import { nearTalent } from '../decision.js';
 import React from 'react';
 
 import { Candidates } from './Tables.jsx';
@@ -9,6 +11,8 @@ import { JobSummary, Fit } from '../JobSummary.jsx';
 import { roster } from '../recruiting.js';
 import { different } from '../evaluation.js';
 import { PayLevel } from '../CandidateReview.jsx';
+import { date } from '../model.js';
+const today = date();
 export function RecruiterProposal({ app, db, j, v, t, l, patch, field }) {
   return (
     <section className="reviewProposal">
@@ -39,14 +43,15 @@ export function RecruiterProposal({ app, db, j, v, t, l, patch, field }) {
         </label>
         {app &&
           j.qty > v.selected.length &&
-          field('targetDate', t('Hạn hoàn thành tuyển dụng', 'Recruitment deadline'), 'date', {
+          field('targetDate', t('Hạn tuyển xong', 'Hire by'), 'date', {
             value: v.targetDate ?? j.due ?? '',
+            min: j.due && j.due < today ? j.due : today,
             max: j.due,
           })}
       </div>
       <div className="pair">
-        {field('low', t('Lương tối thiểu (USD/tháng)', 'Min pay ($)'), 'number', { min: 1 })}
-        {field('high', t('Lương tối đa (USD/tháng)', 'Max ($/month)'), 'number', {
+        {field('low', t('Lương offer đề xuất – từ (USD/tháng)', 'Proposed salary – from (USD/month)'), 'number', { min: 1 })}
+        {field('high', t('Lương offer đề xuất – đến (USD/tháng)', 'Proposed salary – to (USD/month)'), 'number', {
           min: v.low || 1,
         })}
       </div>
@@ -70,6 +75,19 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
         j,
       ).map((p) => ({ ...p, late: true }))
     : [];
+  // People who cover part of the need: listed so the TAM sees why they fall short.
+  const listed = new Set([...staff, ...later].map((p) => p.id));
+  const near = app
+    ? db.people
+        .filter(
+          (p) =>
+            !p.inactive &&
+            !listed.has(p.id) &&
+            j.skills.some((s) => p.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
+        )
+        .map((p) => ({ ...p, fit: rank(p, j), partial: true }))
+    : [];
+  const nearPool = app ? nearTalent(db, j).filter((c) => !pool.some((x) => x.id === c.id)) : [];
   const permissions = app ? transfers(db, j, v.selected) : [];
   const outside = j.qty - v.selected.length;
   // Level of the last saved maximum pay. Evaluated on save only, so the TAM cannot
@@ -81,7 +99,9 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
   return (
     <>
       <section className="widePanel">
-        <Candidates {...{ staff: [...staff, ...later], pool, v, patch, t, l, j, app }} />
+        <Candidates
+          {...{ staff: [...staff, ...later, ...near], pool: [...pool, ...nearPool], v, patch, t, l, j, app }}
+        />
         {permissions.map((r) => (
           <p className="taVerdict" key={r.key}>
             {r.person} ({r.project}):{' '}
@@ -100,7 +120,7 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
             <summary>{t('Tìm thêm ứng viên', 'Find more candidates')}</summary>
             <p>
               {t(
-                'Bạn có thể lập danh sách sơ bộ. Chờ phê duyệt trước khi gửi thư mời nhận việc hoặc cam kết tuyển dụng.',
+                'Bạn có thể lập danh sách sơ bộ. Chờ duyệt rồi mới gửi offer hoặc hứa tuyển.',
                 'You can draw up a shortlist now. Wait for approval before making an offer or committing to a hire.',
               )}
             </p>
@@ -118,12 +138,12 @@ export function Sourcing({ app, db, j, v, t, l, patch, staff, pool, field, check
         )}
       </section>
       <section>
-        {check('reviewed', t('Đã rà soát nguồn lực nội bộ', 'Internal availability reviewed'), {
+        {check('reviewed', t('Đã kiểm tra nhân sự nội bộ', 'Internal availability reviewed'), {
           required: true,
         })}
       </section>
       <section className="reviewReason">
-        <h2>{t('Cơ sở đề xuất', 'Proposal details')}</h2>
+        <h2>{t('Căn cứ đề xuất', 'Proposal details')}</h2>
         {outside > 0 && (
           <>
             {app &&
@@ -172,11 +192,11 @@ export function Dossier({ j, v, t, l, f, ta, cpo, staff, pool, db, app }) {
   const last = j.history?.findLast((x) => !x.assignment)?.time;
   const reviewFields = [
     [l.tr('Sourcing notes'), !ta && j.scout || null],
-    [j.taAccepted ? t('Hạn trình CPO', 'Submit by') : t('Hạn tiếp nhận', 'Accept by'),
-      ta && last && app ? new Date(timing(j, db.rules).due).toLocaleString(l.locale) : null],
+    [accepted(j) ? t('Hạn trình CPO', 'Submit by') : t('Hạn tiếp nhận', 'Accept by'),
+      ta && last && app ? l.dateTime(timing(j, db.rules).due) : null],
     [t('Đã chờ', 'Waiting'), last && (!app || !ta)
-      ? Math.floor((Date.now() - last) / 3600000) + 'h / ' + (db.rules?.sla || 48) + 'h' : null],
-    [l.tr('Reserved until'), j.holdUntil > 0 ? new Date(j.holdUntil).toLocaleString(l.locale) : null],
+      ? Math.floor((Date.now() - last) / 3600000) + t(' giờ / hạn ', ' h of ') + (db.rules?.sla || 48) + t(' giờ', ' h') : null],
+    [l.tr('Reserved until'), j.holdUntil > 0 ? l.dateTime(j.holdUntil) : null],
   ];
   return (
     <div className="dossier">
@@ -218,7 +238,7 @@ export function Dossier({ j, v, t, l, f, ta, cpo, staff, pool, db, app }) {
             <table>
               <thead><tr><th>{l.tr('Position')}</th><th>{t('Số lượng', 'Seats')}</th><th>{l.tr('Current step')}</th></tr></thead>
               <tbody>{db.jobs.filter((x) => x.requestGroup === j.requestGroup).map((x) => (
-                <tr key={x.id}><td>{x.title}</td><td>{x.qty}</td><td>{l.tr(x.gate)}</td></tr>
+                <tr key={x.id}><td>{x.title}</td><td>{x.qty}</td><td>{l.tr(gateLabel(x))}</td></tr>
               ))}</tbody>
             </table>
           </div>
@@ -255,7 +275,7 @@ export function Dossier({ j, v, t, l, f, ta, cpo, staff, pool, db, app }) {
       {changed && (
         <blockquote>
           {t(
-            'Nguồn đã thay đổi. Cần rà soát lại trước khi duyệt.',
+            'Nhân sự phù hợp đã thay đổi. Cần kiểm tra lại trước khi duyệt.',
             'Availability changed. Review before approving.',
           )}
         </blockquote>

@@ -1115,3 +1115,97 @@ table.catalogTable td.rowActions button {
   padding: 0;
   list-style: none;
 }
+
+/* Matching people: source filter, reasons shown in the row, blocked rows muted. */
+.sourceFilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.requestDialog .requestWorkspace .sourceFilter button,
+.sourceFilter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line, #dfe3ea);
+  border-radius: 999px;
+  background: #fff;
+  color: #44536b;
+  font-size: 13px;
+  font-weight: 500;
+}
+.requestDialog .requestWorkspace .sourceFilter button[aria-pressed='true'],
+.sourceFilter button[aria-pressed='true'] {
+  border-color: var(--brand, #2437d6);
+  background: #eef0ff;
+  color: var(--brand, #2437d6);
+  font-weight: 600;
+}
+.sourceFilter button b {
+  font-weight: 600;
+  opacity: 0.75;
+}
+.sheet.talent :is(th, td):nth-child(3) {
+  width: auto;
+  white-space: nowrap;
+}
+.sheet.talent :is(th, td):nth-child(4) {
+  width: 34%;
+  min-width: 220px;
+}
+.sheet.talent td:nth-child(6) {
+  min-width: 150px;
+  color: #44536b;
+}
+.sheet.talent tr[data-blocked='true'] :is(th span, td > b) {
+  color: #6a778c;
+}
+.sheet.talent .taBlocked {
+  display: block;
+  margin-top: 4px;
+  padding-left: 26px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #a03429;
+}
+.sheet.talent table {
+  width: 100%;
+}
+.sheet.talent tbody :is(th, td) {
+  vertical-align: top;
+  background: none;
+}
+.sheet.talent :is(th, td):first-child {
+  min-width: 150px;
+}
+.sheet.talent :is(th, td):nth-child(2) {
+  min-width: 0;
+  white-space: nowrap;
+}
+.sheet.talent :is(th, td):nth-child(4) {
+  width: 30%;
+  min-width: 200px;
+}
+.sheet.talent td:nth-child(6) {
+  min-width: 120px;
+}
+.sheet.talent td:last-child {
+  min-width: 0;
+  white-space: nowrap;
+}
+.sheet.talent tbody th {
+  white-space: normal;
+}
+.sheet.talent :is(th, td) {
+  padding: 12px 10px;
+}
+.sheet.talent :is(th, td):nth-child(4) {
+  width: 28%;
+  min-width: 180px;
+}
+.sheet.talent td:nth-child(6) {
+  min-width: 100px;
+}

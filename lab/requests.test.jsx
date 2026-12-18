@@ -1,7 +1,7 @@
 import React from 'react';
 import { cleanup, render, fireEvent, within, waitFor } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
-import { seed } from './v2/model.js';
+import { seed, date, upgrade } from './v2/model.js';
 import { App } from './v2/main.jsx';
 const key = 'seta-workforce-sandbox-v2';
 function open(role, id) {
@@ -142,4 +142,58 @@ it('stores the original JD and the extracted fields across a real HM to TAM relo
   expect(ta.getByRole('link', { name: 'cloud.txt' })).toBeTruthy();
   expect(ta.getByRole('table', { name: 'Nhân sự phù hợp' })).toBeTruthy();
   expect(ta.getByText('Rà soát kiến trúc')).toBeTruthy();
+});
+it('TC4 TAM people tab filters three sources and lists partial matches with the reason', () => {
+  localStorage.clear();
+  const data = seed();
+  const j = {
+    id: 'ta4',
+    title: 'Cloud',
+    client: 'Aeris',
+    skills: ['AWS', 'Go'],
+    workflow: true,
+    gate: 'TA Manager',
+    qty: 2,
+    filled: 0,
+    requesterId: 'hiring_manager',
+    monthly: 4000,
+    due: date(20),
+    history: [{ role: 'Hiring Manager', time: Date.now() }],
+  };
+  data.jobs.push(j);
+  upgrade(data);
+  localStorage.setItem(key, JSON.stringify(data));
+  const panel = open('ta_manager', j.id);
+  fireEvent.click(panel.getByRole('tab', { name: 'Nhân sự' }));
+  const filter = document.querySelector('dialog .sourceFilter');
+  expect([...filter.querySelectorAll('button')].map((x) => x.textContent.replace(/\s*\d+$/, ''))).toEqual([
+    'Tất cả',
+    'Nội bộ',
+    'Talent Pool',
+    'Đã liên hệ',
+  ]);
+  const table = panel.getByRole('table', { name: 'Nhân sự phù hợp' });
+  expect([...table.rows[0].cells].map((x) => x.textContent)).toEqual([
+    'Tên',
+    'Nguồn',
+    'Điểm',
+    'Vì sao phù hợp',
+    'Sẵn sàng từ',
+    'Lịch sử',
+    'Đã chọn',
+  ]);
+  // Tuan Vu knows AWS but not Go: listed with the gap, not selectable.
+  const row = table.querySelector('[aria-label="Tuan Vu"]').closest('tr');
+  expect(row.querySelector('[aria-label="Tuan Vu"]').disabled).toBe(true);
+  expect(row.querySelector('.taBlocked').textContent).toBe('Thiếu kỹ năng bắt buộc');
+  expect(row.querySelector('[data-kind=gap]').textContent).toContain('Thiếu Go');
+  expect(row.querySelector('[data-kind=met]').textContent).toContain('AWS');
+  // The source filter narrows the list and its count matches the rows.
+  const staff = filter.querySelectorAll('button')[1];
+  fireEvent.click(staff);
+  expect(table.querySelectorAll('tbody tr').length).toBe(+staff.querySelector('b').textContent);
+  expect([...table.querySelectorAll('tbody tr')].every((r) => r.cells[1].textContent === 'Nội bộ')).toBe(true);
+  fireEvent.click(filter.querySelectorAll('button')[3]);
+  if (!+filter.querySelectorAll('button')[3].querySelector('b').textContent)
+    expect(table.querySelector('tbody').textContent).toBe('Chưa có ứng viên đã liên hệ khớp kỹ năng yêu cầu.');
 });
