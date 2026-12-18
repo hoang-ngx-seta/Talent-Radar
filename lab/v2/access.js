@@ -3,6 +3,7 @@ import { defaultTargets } from './recruiting.js';
 import { jobFields } from './amendments.js';
 import { scenario, talent } from './decision.js';
 import { freeSources, terms } from './seats.js';
+import { rateChangePending } from './candidateFlow.js';
 import { gap, roles, scoped } from './model.js';
 export const ids = [
   'ceo',
@@ -44,13 +45,13 @@ export const verbs = {
   exception: 'Review exception',
 };
 export const fields = {
-  rate: 'Selling rate',
-  budget: 'Budget',
+  rate: 'Client rate',
+  budget: 'Maximum offer salary',
   margin: 'Gross margin',
   salary: 'Current salary',
   expected: 'Expected salary',
   contact: 'Contact details',
-  offer: 'Offer salary',
+  offer: 'Proposed salary',
 };
 export const scopes = {
   default: 'Role defaults',
@@ -100,7 +101,8 @@ const standard = (id, i) => {
     builtin: true,
     permissions: [...pages, ...Object.keys(actions).filter((k) => actions[k])],
     fields: {
-      rate: hr ? 2 : ceo ? 1 : 0,
+      // The hiring manager enters the client rate, so they can always read it back.
+      rate: hr ? 2 : ceo || hm ? 1 : 0,
       // TAM and Recruiter work with candidate pay only; they see a pay level, not the ceiling.
       budget: hr ? 2 : ceo ? 1 : 0,
       margin: hr || ceo ? 1 : 0,
@@ -130,9 +132,12 @@ const clean = (s) =>
   String(s || '')
     .trim()
     .toLowerCase();
+// A reason is recorded when the administrator role gains any money field, and when an
+// existing role is given sight of the gross margin.
 export const needsReason = (prev, current) =>
-  current?.id === 'super_admin' &&
-  Object.keys(fields).some((k) => (current.fields?.[k] || 0) > (prev?.fields?.[k] || 0));
+  (!!prev && (current?.fields?.margin || 0) > (prev.fields?.margin || 0)) ||
+  (current?.id === 'super_admin' &&
+    Object.keys(fields).some((k) => (current.fields?.[k] || 0) > (prev?.fields?.[k] || 0)));
 export function changeAccess(db, actor, op) {
   const list = roleList(db),
     directory = users(db);
@@ -172,7 +177,7 @@ export function changeAccess(db, actor, op) {
       ) &&
       !op.reason?.trim()
     )
-      throw Error('Explain why administrative access needs sensitive data.');
+      throw Error('Enter the reason for granting this access.');
     return {
       id: r.id,
       name: r.name.trim(),
@@ -216,6 +221,14 @@ export function changeAccess(db, actor, op) {
       throw Error('Choose an employee profile.');
     if (op.roles.includes('super_admin') && !['default', 'all'].includes(op.scope))
       throw Error('Administration requires company scope.');
+    // Never leave the directory without someone who can manage access.
+    const admins = directory.filter((u) => u.roles.includes('super_admin') && !u.disabled);
+    if (
+      admins.length === 1 &&
+      admins[0].id === id &&
+      (op.disabled || !op.roles.includes('super_admin'))
+    )
+      throw Error('Keep at least one active administrator.');
     after = {
       id,
       name,
@@ -437,15 +450,17 @@ export function policyFor(db, identity) {
       for(const h of j.history||[]) if(h.financeNote)delete h.financeNote;
     }
     if (!field('margin') || !field('rate')) {
-      if (j.amendment) j.amendment = { gate: j.amendment.gate };
+      if (j.amendment) j.amendment = { gate: j.amendment.gate, rate: rateChangePending(j) };
       delete j.sourceChanges;
       if (j.changeSource) j.changeSource = { gate: j.changeSource.gate };
     }
     if (!field('rate')) {
       // HM enters the client rate and keeps seeing it; margin and cost stay hidden.
-      strip(j, has('hiring_manager') ? ['cpoNote'] : ['monthly', 'cpoNote']);
+      strip(j, has('hiring_manager') ? [] : ['monthly']);
       if (!has('hiring_manager')) strip(j, ['hmRate', 'inputRate', 'fx']);
     }
+    // The approver's note discusses margin, so it follows the margin permission.
+    if (!field('rate') || !field('margin')) strip(j, ['cpoNote']);
     if (!field('budget')) {
       strip(j, [
         'budget',
@@ -738,7 +753,7 @@ export function assertWrite(db, next, a) {
           }
           continue;
         }
-        if (diff('taDraft', 'taAccepted', 'poolPay', 'scout', 'targetDate'))
+        if (diff('taDraft', 'taAccepted', 'poolPay', 'scout', 'targetDate', 'targetEnd'))
           check(
             a.can('ta') &&
               a.can('approvals') &&
@@ -810,9 +825,11 @@ export function assertWrite(db, next, a) {
           );
           continue;
         }
+        const decidesSource =
+          (old.changeSource?.gate === 'CEO' && a.can('exception')) ||
+          (old.changeSource?.gate === 'CPO' && a.can('budget'));
         const sourceTransfer =
-          old.changeSource?.gate === 'CEO' &&
-          a.can('exception') &&
+          decidesSource &&
           row.owner === old.changeSource.owner &&
           !row.changeSource &&
           !diff(
@@ -899,8 +916,7 @@ export function assertWrite(db, next, a) {
         if (diff('owner'))
           check(
             a.can('ta') ||
-              (old.changeSource?.gate === 'CEO' &&
-                a.can('exception') &&
+              (decidesSource &&
                 row.owner === old.changeSource.owner),
           );
         if (diff('talentIds') && old.workflow)
@@ -965,7 +981,7 @@ export function assertWrite(db, next, a) {
         if (diff('owner'))
           check(
             row.owner === next.jobs.find((j) => j.id === row.job)?.owner &&
-              (a.can('ta') || a.can('exception')),
+              (a.can('ta') || a.can('budget') || a.can('exception')),
           );
         if (diff('name', 'rating', 'consent', 'source', 'applied', 'skills'))
           check(a.can('manage') && a.can('candidates'));
@@ -993,7 +1009,15 @@ export function assertWrite(db, next, a) {
         // An offer within the approved salary is approved on creation; no approver is involved.
         const auto =
           row.offer?.route === 'recruiter' && row.offer.version !== old.offer?.version;
-        if (diff('offer') && ['Approved', 'Returned'].includes(row.offer?.state) && !auto)
+        // The author may take back their own undecided offer; nobody else's, and never a decided one.
+        const recalled =
+          row.offer?.state === 'Returned' &&
+          old.offer?.state === 'Draft' &&
+          old.offer.authorId === a.identity &&
+          row.offer.salary === old.offer.salary &&
+          row.offer.reason === 'Withdrawn by the author';
+        if (recalled) check(writable('offer') && a.can('offers'));
+        if (diff('offer') && ['Approved', 'Returned'].includes(row.offer?.state) && !auto && !recalled)
           check(
             a.can('approveOffer') &&
               a.can('approvals') &&

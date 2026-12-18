@@ -1,3 +1,4 @@
+import { accepted, gateLabel } from './workflow.js';
 import React, { useState } from 'react';
 import { timing, saveTA, transfers, staffing } from './ta.js';
 import { useLanguage } from './i18n.js';
@@ -13,10 +14,10 @@ export function TAQueue({ d }) {
   const [tab, set] = useState('all'),
     [filters, filter] = useState({});
   const tabs = {
-    new: t('Chờ xử lý', 'New requests'),
+    new: t('Chờ TAM tiếp nhận', 'New requests'),
     draft: t('Đang xử lý', 'In progress'),
     pending: t('Chờ phê duyệt', 'Awaiting approval'),
-    back: t('Bị trả về', 'Returned'),
+    back: t('CPO, CEO trả về', 'Returned'),
     open: t('Đang tuyển', 'Recruiting'),
     done: t('Hoàn thành', 'Completed'),
     all: t('Tất cả', 'All'),
@@ -26,10 +27,10 @@ export function TAQueue({ d }) {
       const time = timing(j, d.db.rules);
       const state =
         j.gate === 'TA Manager'
-          ? j.taAccepted
-            ? 'draft'
-            : time.returned
-              ? 'back'
+          ? time.returned
+            ? 'back'
+            : j.taAccepted
+              ? 'draft'
               : 'new'
           : ['CEO', 'CPO'].includes(j.gate)
             ? 'pending'
@@ -70,8 +71,8 @@ export function TAQueue({ d }) {
     j.time.late && j.state !== 'open' && j.state !== 'done'
       ? tr('Overdue')
       : j.state === 'pending'
-        ? tr(j.gate === 'CEO' ? 'Awaiting CEO approval' : 'Awaiting CPO approval')
-        : tabs[j.state] || tr(j.gate);
+        ? tr(gateLabel(j))
+        : tabs[j.state] || tr(gateLabel(j));
   return (
     <section className="panel tablepanel taQueue">
       <div className="tools">
@@ -198,7 +199,7 @@ export function TAQueue({ d }) {
   );
 }
 export function TATasks({ d }) {
-  const { t, tr, locale } = useText();
+  const { t, tr, dateTime } = useText();
   const rows = d.pending
     .filter((j) => j.gate === 'TA Manager')
     .map((j) => ({ ...j, ...{ clock: timing(j, d.db.rules) } }))
@@ -208,19 +209,39 @@ export function TATasks({ d }) {
   return (
     <section className="panel taTasks">
       <h2>{t('Hạn xử lý yêu cầu tuyển dụng', 'Request deadlines')}</h2>
-      {rows.map((j) => (
-        <button key={j.id} onClick={() => d.open('job', j.id)}>
-          <b>{j.title}</b>
-          <span className={j.clock.late ? 'taLate' : ''}>
-            {j.clock.late ? tr('Overdue') + ', ' : ''}
-            {j.taAccepted ? t('Trình CPO', 'Submit to CPO') : t('Tiếp nhận', 'Accept')}　
-            {new Date(j.clock.due).toLocaleString(locale, {
-              dateStyle: 'short',
-              timeStyle: 'short',
-            })}
-          </span>
-        </button>
-      ))}
+      <div className="scroll">
+        <table className="dataTable">
+          <thead>
+            <tr>
+              {[
+                t('Vị trí', 'Position'),
+                t('Dự án', 'Project'),
+                t('Việc cần làm', 'To do'),
+                t('Hạn', 'Due'),
+              ].map((x) => (
+                <th key={x}>{x}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((j) => (
+              <tr key={j.id}>
+                <td>
+                  <button type="button" className="link" onClick={() => d.open('job', j.id)}>
+                    {j.title}
+                  </button>
+                </td>
+                <td>{j.client}</td>
+                <td>{accepted(j) ? t('Trình CPO', 'Submit to CPO') : t('Tiếp nhận', 'Accept')}</td>
+                <td className={j.clock.late ? 'taLate' : ''}>
+                  {dateTime(j.clock.due)}
+                  {j.clock.late ? ', ' + tr('Overdue').toLowerCase() : ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -266,7 +287,7 @@ export function DraftButton({ app, j, v, t }) {
     >
       {pending
         ? t('Lưu và xin xác nhận', 'Save and request confirmation')
-        : j.taAccepted
+        : accepted(j)
           ? t('Lưu nháp', 'Save draft')
           : t('Tiếp nhận và lưu nháp', 'Accept and save draft')}
     </button>
@@ -274,44 +295,74 @@ export function DraftButton({ app, j, v, t }) {
 }
 export function Team({ db, j, t, patch, v }) {
   const team = staffing(db, j);
+  const name = t('Chuyên viên tuyển dụng', 'Recruiter');
   return (
-    <details className="taTeam">
-      <summary>
-        {t('Gợi ý phân công', 'Suggested recruiter')} / {team[0]?.name}
-      </summary>
+    <div className="taTeam">
+      <h3>{name}</h3>
+      {/* Keeps the choice a required form value now that it is picked from the table. */}
+      <input
+        className="jdHidden"
+        name="owner"
+        aria-label={name}
+        tabIndex={-1}
+        required
+        value={v.owner || ''}
+        onChange={(e) => patch({ owner: e.target.value })}
+      />
       <div className="taScroll">
-        <table>
+        <table aria-label={name}>
           <thead>
             <tr>
               {[
                 'Recruiter',
                 t('Đang mở', 'Open'),
                 t('Trễ', 'Late'),
-                t('TB ngày', 'Avg days'),
+                t('Đúng hạn', 'On time'),
+                t('TB ngày', 'Average days'),
+                t('Tổng', 'Total'),
                 t('Kỹ năng đã tuyển', 'Past searches'),
-              ].map((x) => (
-                <th key={x}>{x}</th>
+                t('Điểm phù hợp', 'Fit score'),
+                '',
+              ].map((x, i) => (
+                <th scope="col" key={i}>
+                  {x}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {team.map((p) => (
-              <tr key={p.name}>
-                <td>
-                  <button type="button" className="link" onClick={() => patch({ owner: p.name })}>
-                    {p.name}
-                  </button>
-                </td>
-                <td>{p.open}</td>
-                <td>{p.late}</td>
-                <td>{p.avg ?? '—'}</td>
-                <td>{p.skills.join(', ') || '—'}</td>
-              </tr>
-            ))}
+            {team.map((p) => {
+              const active = v.owner === p.name;
+              return (
+                <tr key={p.name} data-active={active}>
+                  <th scope="row">{p.name}</th>
+                  <td>{p.open}</td>
+                  <td>{p.late}</td>
+                  <td>{p.total ? p.onTime + '/' + p.total : '—'}</td>
+                  <td>{p.avg ?? '—'}</td>
+                  <td>{p.total}</td>
+                  <td>{p.skills.join(', ') || '—'}</td>
+                  <td>
+                    <b>{p.fit}</b>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className={active ? 'primary' : ''}
+                      aria-pressed={active}
+                      aria-label={(active ? t('Đã chọn', 'Selected') : t('Chọn', 'Choose')) + ' ' + p.name}
+                      onClick={() => patch({ owner: active ? '' : p.name })}
+                    >
+                      {active ? t('Đã chọn', 'Selected') : t('Chọn', 'Choose')}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-    </details>
+    </div>
   );
 }
 export function Research({ db, t, v, patch }) {

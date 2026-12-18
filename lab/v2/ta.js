@@ -3,7 +3,7 @@ import { date } from './model.js';
 import { roster } from './recruiting.js';
 
 // Vietnam office hours, Monday–Friday, 08–12 and 13–17.
-export function deadline(start, hours) {
+export function deadline(start, hours, holidays = []) {
   const offset = 7 * 3600000;
   let d = new Date(start + offset),
     left = hours * 3600000;
@@ -11,7 +11,7 @@ export function deadline(start, hours) {
   while (left > 0) {
     const day = d.getUTCDay(),
       h = d.getUTCHours();
-    if (day === 0 || day === 6 || h >= 17) {
+    if (day === 0 || day === 6 || h >= 17 || holidays.includes(d.toISOString().slice(0, 10))) {
       d.setUTCHours(32, 0, 0, 0);
       continue;
     }
@@ -27,10 +27,11 @@ export function deadline(start, hours) {
 export function timing(j, rules = {}, now = Date.now()) {
   const last = j.history?.findLast((e) => !e.assignment);
   if (j.gate !== 'TA Manager' || !last?.time) return {};
-  const accept = deadline(last.time, rules.taAccept || 24),
-    submit = deadline(last.time, rules.taSubmit || 48);
-  const due = j.taAccepted ? submit : Math.min(accept, submit);
-  return { accept, submit, due, late: now > due, returned: last.role === 'CPO' };
+  const accept = deadline(last.time, rules.taAccept || 24, rules.holidays),
+    submit = deadline(last.time, rules.taSubmit || 48, rules.holidays);
+  const returned = ['CPO', 'CEO'].includes(last.role);
+  const due = j.taAccepted || returned ? submit : Math.min(accept, submit);
+  return { accept, submit, due, late: now > due, returned };
 }
 export function transfers(db, j, ids) {
   return db.people
@@ -84,6 +85,7 @@ export function saveTA(db, id, v, actor) {
       'high',
       'poolPay',
       'targetDate',
+      'targetEnd',
       'scout',
     ].map((k) => [k, v[k]]),
   );
@@ -104,8 +106,27 @@ export function staffing(db, j) {
         .map((c) => (Date.parse(c.since) - Date.parse(c.applied)) / 86400000)
         .filter((n) => n >= 0);
       const avg = days.length ? Math.round(days.reduce((a, b) => a + b, 0) / days.length) : null;
+      // Counted per person, so a three-person position filled twice in time reads 2 of 3.
+      const hired = db.candidates.filter(
+        (c) => c.stage === 'Hired' && owned.some((x) => x.id === c.job),
+      );
+      const onTime = hired.filter((c) => {
+        const due = owned.find((x) => x.id === c.job).due,
+          start = String(c.onboarding?.start || c.offer?.start || c.since || '').slice(0, 10);
+        return !due || (start && start <= due);
+      }).length;
+      const known = j.skills.filter((s) => skills.includes(s)).length;
+      // Out of 100: half for skills already hired, a quarter each for delivery and free time.
+      const fit = Math.round(
+        (j.skills.length ? known / j.skills.length : 0) * 50 +
+          (hired.length ? onTime / hired.length : 0.5) * 25 +
+          Math.max(0, 1 - (open.length + late) / 6) * 25,
+      );
       return {
         name,
+        total: hired.length,
+        onTime,
+        fit,
         open: open.length,
         late,
         skills,
@@ -117,5 +138,5 @@ export function staffing(db, j) {
           (avg ?? 30) / 10,
       };
     })
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.fit - a.fit || b.score - a.score);
 }

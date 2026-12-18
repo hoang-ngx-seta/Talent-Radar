@@ -1209,3 +1209,47 @@ table.catalogTable td.rowActions button {
 .sheet.talent td:nth-child(6) {
   min-width: 100px;
 }
+
+/* Recruiter choice: an always-open table with one Choose button per row. */
+.requestWorkspace div.taTeam {
+  display: grid;
+  gap: 10px;
+  position: relative;
+}
+.requestWorkspace div.taTeam h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.requestWorkspace div.taTeam table {
+  width: 100%;
+  min-width: 720px;
+}
+.requestWorkspace div.taTeam :is(th, td) {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.requestWorkspace div.taTeam td:nth-child(7) {
+  white-space: normal;
+  min-width: 160px;
+  color: #44536b;
+}
+.requestWorkspace div.taTeam tbody th {
+  font-weight: 600;
+  background: none;
+}
+.requestWorkspace div.taTeam tr[data-active='true'] :is(th, td) {
+  background: #f3f5ff;
+}
+.requestWorkspace div.taTeam td:last-child {
+  width: 1%;
+  text-align: right;
+}
+.requestDialog .requestWorkspace div.taTeam td button {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}

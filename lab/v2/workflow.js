@@ -5,7 +5,7 @@ import { roster } from './recruiting.js';
 import { ranked, different, historyEntry } from './evaluation.js';
 import { initSeats } from './seats.js';
 import { proposal, reasons, scenario, validPool, band } from './decision.js';
-import { allocate, eligible } from './model.js';
+import { allocate, date, eligible } from './model.js';
 export const demandTypes = ['Confirmed', 'Pipeline', 'Strategic', 'Internal', 'Backfill'];
 export const finance = (role) => ['CPO', 'CEO'].includes(role);
 export const policy = (db) => ({
@@ -13,6 +13,9 @@ export const policy = (db) => ({
   unbudgeted: true,
   over: true,
   margin: null,
+  fx: null,
+  days: 22,
+  holidays: [],
   ...db.rules,
 });
 export const matches = (db, j) =>
@@ -63,9 +66,15 @@ export function transition(db, id, role, v) {
       Object.values(poolPay).some((n) => !Number.isFinite(n) || n <= 0 || n > +v.high || n < +v.low)
     )
       throw Error('Check the salary range.');
-    if (external && v.targetDate && v.targetDate > j.due) throw Error('Check the target date.');
+    if (
+      external &&
+      v.targetDate &&
+      (v.targetDate > j.due || (v.targetDate < date() && v.targetDate !== j.due))
+    )
+      throw Error('Check the target date.');
     update.poolPay = poolPay;
     update.targetDate = external ? v.targetDate || j.due : null;
+    update.targetEnd = v.targetEnd || j.endDate || null;
     update.scout = external ? v.scout?.trim() || '' : '';
     if (different(j, selected, talentIds) && !v.reason?.trim()) throw Error('Reason required');
     if (v.support) throw Error('Choose another recruiter.');
@@ -149,13 +158,13 @@ export function transition(db, id, role, v) {
       )
         throw Error('Check the budget.');
       if (
-        [update.internalCost, update.envelope, update.delayDays].some(
+        [update.internalCost, update.delayDays].some(
           (x) => x != null && (!Number.isFinite(x) || x < 0),
         )
       )
         throw Error('Check the budget.');
       const term = limits(db, update, f);
-      const margin = v.costRows ? term.margin : f.margin;
+      const margin = (v.costRows ? term.margin : null) ?? f.margin;
       if ((margin == null || margin + 1e-9 < term.targetGM || v.escalate) && !update.cpoNote)
         throw Error('Reason required');
       update.exceptions = exceptions(db, update);
@@ -249,6 +258,8 @@ export function transition(db, id, role, v) {
         ...update,
         id: crypto.randomUUID(),
         parent: j.id,
+        // What was already approved, so the remainder explains itself.
+        partial: { approved: update.funded, asked: update.qty, at: Date.now() },
         approvedAt: null,
         holdUntil: null,
         sources: null,
@@ -291,3 +302,42 @@ export function transition(db, id, role, v) {
   if (j.gate === 'Approved') rescoreJob(db, j.id);
   return j.gate;
 }
+
+// Names the result of a review step from where the request went.
+export function outcome(before, after) {
+  const order = ['Hiring Manager', 'TA Manager', 'CPO', 'CEO'];
+  if (!after) return 'Review saved';
+  if (after.gate === 'Approved')
+    return after.funded < after.qty || after.remainderOf ? 'Request partly approved' : 'Request approved';
+  if (after.gate === 'Declined') return 'Request declined';
+  const from = order.indexOf(before.gate),
+    to = order.indexOf(after.gate);
+  if (to < 0 || from < 0 || to === from) return 'Review saved';
+  return (to < from ? 'Returned to ' : 'Sent to ') + after.gate;
+}
+
+// One set of position statuses for every screen. A status says what is being waited for,
+// never just the name of a role.
+// Who sent the request back to TAM, if the last step was a return from an approver.
+export const returnedBy = (j) => {
+  const last = j.history?.findLast((e) => !e.assignment);
+  return j.gate === 'TA Manager' && ['CPO', 'CEO'].includes(last?.role) ? last.role : null;
+};
+// A returned request was already accepted once; TAM revises it without accepting again.
+export const accepted = (j) => !!j.taAccepted || !!returnedBy(j);
+export const gateLabel = (j) =>
+  ({
+    'Hiring Manager':
+      j.submittedBy && !j.hmConfirmed
+        ? 'Awaiting HM confirmation'
+        : j.history?.length
+          ? 'Returned to HM'
+          : 'Draft with HM',
+    'TA Manager': returnedBy(j)
+      ? 'Returned by ' + returnedBy(j)
+      : j.taAccepted
+        ? 'TAM preparing proposal'
+        : 'TA review',
+    CPO: 'Awaiting CPO approval',
+    CEO: 'Awaiting CEO approval',
+  })[j.gate] || j.gate;

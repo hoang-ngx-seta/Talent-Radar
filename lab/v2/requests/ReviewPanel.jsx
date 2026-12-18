@@ -17,38 +17,21 @@ export function RecruiterProposal({ app, db, j, v, t, l, patch, field }) {
   return (
     <section className="reviewProposal">
       <h2>{t('Đề xuất tuyển dụng', 'Hiring proposal')}</h2>
-      <div className="pair">
-        <label>
-          {t('Chuyên viên tuyển dụng', 'Recruiter')}
-          <select
-            name="owner"
-            aria-label={app ? l.tr('Recruiter') : undefined}
-            value={v.owner}
-            required
-            onChange={(e) => patch({ owner: e.target.value })}
-          >
-            <option value="">{l.tr('Choose a recruiter.')}</option>
-            {roster(db, j).map((name) => (
-              <option key={name} value={name}>
-                {name} (
-                {
-                  db.jobs.filter(
-                    (x) => x.owner === name && x.gate === 'Approved' && x.filled < x.qty,
-                  ).length
-                }
-                )
-              </option>
-            ))}
-          </select>
-        </label>
-        {app &&
-          j.qty > v.selected.length &&
-          field('targetDate', t('Hạn tuyển xong', 'Hire by'), 'date', {
+      {app && (
+        <div className="pair">
+          {field('targetDate', t('Ngày bắt đầu dự kiến', 'Expected start date'), 'date', {
             value: v.targetDate ?? j.due ?? '',
             min: j.due && j.due < today ? j.due : today,
             max: j.due,
+            required: false,
           })}
-      </div>
+          {field('targetEnd', t('Ngày kết thúc dự kiến', 'Expected end date'), 'date', {
+            value: v.targetEnd ?? j.endDate ?? '',
+            min: v.targetDate ?? j.due ?? today,
+            required: false,
+          })}
+        </div>
+      )}
       <div className="pair">
         {field('low', t('Lương offer đề xuất – từ (USD/tháng)', 'Proposed salary – from (USD/month)'), 'number', { min: 1 })}
         {field('high', t('Lương offer đề xuất – đến (USD/tháng)', 'Proposed salary – to (USD/month)'), 'number', {
@@ -56,7 +39,26 @@ export function RecruiterProposal({ app, db, j, v, t, l, patch, field }) {
         })}
       </div>
 
-      {app && <Team {...{ db, j, t, patch, v }} />}
+      {app ? (
+        <Team {...{ db, j, t, patch, v }} />
+      ) : (
+        <label>
+          {t('Chuyên viên tuyển dụng', 'Recruiter')}
+          <select
+            name="owner"
+            value={v.owner}
+            required
+            onChange={(e) => patch({ owner: e.target.value })}
+          >
+            <option value="">{l.tr('Choose a recruiter.')}</option>
+            {roster(db, j).map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {app && j.qty > v.selected.length && <Benchmark {...{ db, j, t }} />}
     </section>
   );

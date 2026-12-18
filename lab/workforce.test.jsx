@@ -16,7 +16,7 @@ const role = (id) => userEvent.selectOptions(screen.getByLabelText('Test role'),
 it('passes a new request from TA through both approvers and assigns exactly one available person', async () => {
   render(React.createElement(App));
   await click('Positions');
-  await click('New demand');
+  await click('New staffing request');
   for (const [key, v] of [
     ['Position title', 'UX researcher'],
     ['Required skills, separated by commas', 'Figma, Research'],
@@ -27,8 +27,8 @@ it('passes a new request from TA through both approvers and assigns exactly one 
   await userEvent.click(screen.getByRole('tab', { name: /Matching people/ }));
   await click('Send to TA Manager');
   await userEvent.click(screen.getByLabelText('I reviewed internal availability'));
-  await userEvent.selectOptions(screen.getByLabelText('Recruiter'), 'Linh Pham');
-  const reason = screen.getByLabelText('Proposal rationale');
+  await userEvent.click(screen.getByRole('button', { name: /^(Choose|Chọn) Linh Pham$/ }));
+  const reason = screen.getByLabelText('Reason');
   if (reason) await userEvent.type(reason, 'Client requires bilingual support');
   await userEvent.type(screen.getByLabelText('Proposed salary – min (USD)'), '1800');
   await userEvent.type(screen.getByLabelText('Proposed salary – max (USD)'), '2200');
@@ -36,13 +36,13 @@ it('passes a new request from TA through both approvers and assigns exactly one 
   await role('cpo');
   await click(/^Approvals \d/);
   await click(/UX researcher/);
-  await userEvent.click(screen.getByRole('tab',{name:'Proposal'}));
+  await userEvent.click(screen.getByRole('tab',{name:'Decision'}));
   await userEvent.selectOptions(screen.getByLabelText('Budget source'), 'Unbudgeted');
-  await userEvent.clear(screen.getByLabelText(/Approved salary \/ Seat 1/));
-  await userEvent.type(screen.getByLabelText(/Approved salary \/ Seat 1/), '2250');
+  await userEvent.clear(screen.getByLabelText(/^Maximum offer salary/));
+  await userEvent.type(screen.getByLabelText(/^Maximum offer salary/), '2250');
   expect(screen.getAllByText('$2,700')[0]).toBeTruthy();
   await userEvent.type(screen.getByLabelText(/^Client rate/), '3000');
-  await userEvent.type(screen.getByLabelText('CPO reason'), 'Strategic project');
+  await userEvent.type(document.querySelector('[name=cpoNote]'), 'Strategic project');
   await click('Send to CEO');
   await role('ceo');
   await click(/^Approvals \d/);
@@ -51,8 +51,9 @@ it('passes a new request from TA through both approvers and assigns exactly one 
   await role('ta_manager');
   await click('Positions');
   await click(/UX researcher/);
+  await userEvent.click(screen.getByRole('tab', { name: 'People' }));
   await click('Allocate');
-  expect(screen.getByText(/0 \/ 1/)).toBeTruthy();
+  expect(screen.getByText('1, all filled')).toBeTruthy();
   await click('Close');
   await click('Allocation');
   expect(screen.getAllByText('AVIA').length).toBeGreaterThan(0);
@@ -60,7 +61,7 @@ it('passes a new request from TA through both approvers and assigns exactly one 
 it('keeps the interview panel in scope and isolates role-specific controls', async () => {
   render(React.createElement(App));
   await role('member');
-  expect(screen.queryByText('Business demand')).toBeNull();
+  expect(screen.queryByText('Staffing requests')).toBeNull();
   await click(/Alex Le/);
   expect(screen.queryByText('Save rating')).toBeNull();
   await userEvent.type(screen.getByLabelText('Panel feedback'), 'Follow up on AWS');
@@ -76,6 +77,7 @@ it('keeps the interview panel in scope and isolates role-specific controls', asy
   expect(screen.queryByText('Julio Vandervort')).toBeNull();
   await role('super_admin');
   await click('Settings');
+  await userEvent.click(screen.getByRole('tab', { name: 'Activity log' }));
   expect(screen.getByText('Feedback recorded')).toBeTruthy();
 });
 it('avoids allocating the same worker twice and blocks hiring into a filled role', () => {
@@ -287,7 +289,7 @@ it('keeps forecast totals, approval counts and vacancy facts readable without in
     view.unmount();
     history.replaceState({}, '', `/positions?modal=job&id=j1&lang=${lang}&role=ta_manager`);
     const job = render(React.createElement(App));
-    expect(job.container.querySelector('.jobFacts').textContent).toContain('AVIA');
+    expect(job.container.querySelector('.jobTable').textContent).toContain('AVIA');
     expect(job.container.querySelector('dialog').textContent).not.toMatch(/[·•]/);
     job.unmount();
   }

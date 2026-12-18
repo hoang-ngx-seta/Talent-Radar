@@ -300,7 +300,7 @@ it('QA5/35/36: review a local CV before saving and open it from the same candida
 it('QA49: change a scorecard plan without altering already booked rounds', async () => {
   history.replaceState({}, '', '/positions?modal=job&id=j0&lang=en');
   render(React.createElement(App));
-  await userEvent.click(screen.getByRole('tab', { name: 'People' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Manage' }));
   const input = screen.getByLabelText('Scoring criteria');
   await userEvent.clear(input);
   await userEvent.type(input, 'Go, Design');
@@ -323,7 +323,7 @@ it('QA27/48/54: retrospective and risk metrics use actual decisions', () => {
 it('QA9/37: creates a fresh application for a rejected candidate, preserving the old profile', async () => {
   history.replaceState({}, '', '/candidates?stage=Rejected&modal=candidate&id=c14&lang=en');
   render(React.createElement(App));
-  await userEvent.click(screen.getByText('Re-match to another role'));
+  await userEvent.click(screen.getByText('Find another role'));
   await userEvent.click(screen.getByRole('button', { name: 'Create application' }));
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(db.candidates[14].stage).toBe('Rejected');
@@ -371,9 +371,9 @@ it('QA49: a fractional allocation leaves a partial vacancy until fully staffed',
 it('QA39: scoring one booked round enables the offer transition in the UI', async () => {
   history.replaceState({}, '', '/interviews?modal=interview&id=c0&appointment=c0&lang=en');
   render(React.createElement(App));
-  await userEvent.click(screen.getByText('Quang Le', { selector: 'summary' }));
+  // The interviewer's own scorecard is already open, with a labelled 1 to 5 scale.
   for (const key of ['AWS', 'Kubernetes', 'Go', 'Overall rating'])
-    await userEvent.type(screen.getByLabelText(key), '4');
+    await userEvent.selectOptions(screen.getByLabelText(key), '4');
   for (const field of screen.getAllByLabelText('Evidence'))
     await userEvent.type(field, 'Project review');
   await userEvent.selectOptions(screen.getByLabelText('Result'), 'pass');
@@ -393,8 +393,8 @@ it('QA19/20: release and receipt endorsements commit the transfer', async () => 
   history.replaceState({}, '', '/mobility?role=hiring_manager&lang=en');
   render(React.createElement(App));
   const click = (name) => userEvent.click(screen.getByRole('button', { name }));
-  await click('Endorse release');
-  await click('Endorse receipt');
+  await click('Approve release');
+  await click('Approve receipt');
   const state = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(state.moves[0].state).toBe('Approved');
   expect(state.jobs[0].filled).toBe(3);
@@ -493,9 +493,9 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   history.replaceState({}, '', '/positions?role=recruiter&lang=en');
   render(React.createElement(App));
   const click = (name) => userEvent.click(screen.getByRole('button', { name }));
-  await click('New demand');
+  await click('New staffing request');
   await userEvent.selectOptions(screen.getByLabelText('Hiring type'), 'backfill');
-  await userEvent.selectOptions(screen.getByLabelText('Grade'), 'Senior');
+  await userEvent.selectOptions(screen.getByLabelText('Seniority'), 'Senior');
   for (const [k, v] of [
     ['Position title', 'UX researcher'],
     ['Required skills, separated by commas', 'Figma'],
@@ -533,8 +533,8 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   await click('Notifications');
   await click(/Review staffing request.*UX researcher/);
   await userEvent.click(screen.getByLabelText('I reviewed internal availability'));
-  await userEvent.selectOptions(screen.getByLabelText('Recruiter'), 'Linh Pham');
-  const reason = screen.getByLabelText('Proposal rationale');
+  await userEvent.click(screen.getByRole('button', { name: 'Choose Linh Pham' }));
+  const reason = screen.getByLabelText('Reason');
   if (reason) await userEvent.type(reason, 'Client requires bilingual support');
   await userEvent.type(screen.getByLabelText('Proposed salary – min (USD)'), '1800');
   await userEvent.type(screen.getByLabelText('Proposed salary – max (USD)'), '2200');
@@ -542,14 +542,14 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   await userEvent.selectOptions(screen.getByLabelText('Test role'), 'cpo');
   await click(/^Approvals \d/);
   await click(/UX researcher/);
-  await userEvent.click(screen.getByRole('tab',{name:'Proposal'}));
+  await userEvent.click(screen.getByRole('tab',{name:'Decision'}));
   expect(screen.getByLabelText('Approved headcount').value).toBe('1');
   await userEvent.selectOptions(screen.getByLabelText('Budget source'), 'Unbudgeted');
-  await userEvent.clear(screen.getByLabelText(/Approved salary \/ Seat 1/));
-  await userEvent.type(screen.getByLabelText(/Approved salary \/ Seat 1/), '2250');
+  await userEvent.clear(screen.getByLabelText(/^Maximum offer salary/));
+  await userEvent.type(screen.getByLabelText(/^Maximum offer salary/), '2250');
   expect(screen.getAllByText('$2,700')[0]).toBeTruthy();
   await userEvent.type(screen.getByLabelText(/^Client rate/), '3000');
-  await userEvent.type(screen.getByLabelText('CPO reason'), 'Strategic project');
+  await userEvent.type(document.querySelector('[name=cpoNote]'), 'Strategic project');
   await click('Send to CEO');
   expect(read().gate).toBe('CEO');
 });
@@ -660,7 +660,7 @@ it('Dev JD: import into a reviewable request, keep AM, priority, benefits and lo
 it('Dev plan: create Vietnamese before English, check dates and control internal visibility', async () => {
   history.replaceState({}, '', '/positions?modal=job&id=j0&lang=en');
   render(React.createElement(App));
-  await userEvent.click(screen.getByRole('tab', { name: 'People' }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Manage' }));
   await userEvent.click(screen.getByText('Recruitment plan'));
   for (const [k, v] of [
     ['Department', 'IT'],
@@ -673,7 +673,7 @@ it('Dev plan: create Vietnamese before English, check dates and control internal
   ])
     await userEvent.type(screen.getAllByLabelText(k)[0], v);
   await userEvent.selectOptions(screen.getByLabelText('Visibility'), 'INTERNAL');
-  await userEvent.selectOptions(screen.getByLabelText('Seniority'), 'Senior');
+  await userEvent.selectOptions(screen.getAllByLabelText('Seniority')[0], 'Senior');
   await userEvent.click(screen.getByRole('button', { name: 'Save plan' }));
   expect(
     JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs[0].plans.vi.visibility,
@@ -720,6 +720,7 @@ it('Dev setup: admin creates sample recruiter and source reused on the CV form',
   await userEvent.type(screen.getByLabelText('Full name'), 'Test HR');
   await userEvent.click(screen.getByLabelText('Recruiter'));
   await click('Save user');
+  await userEvent.click(screen.getByRole('tab', { name: 'Catalogues' }));
   await userEvent.click(screen.getByText('Add catalog value'));
   await userEvent.type(screen.getByLabelText('Value name'), 'Career Day');
   await click('Save value');
