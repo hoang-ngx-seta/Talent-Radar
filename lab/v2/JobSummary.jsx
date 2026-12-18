@@ -3,6 +3,10 @@ import React from 'react';
 import { useLanguage } from './i18n.js';
 import { gap } from './model.js';
 import { fitProfile, term } from './requests/matching.js';
+import { Margin, usd } from './requests/DecisionParts.jsx';
+import { scenario } from './decision.js';
+import { targetGM } from './approvalFinance.js';
+import { gateLabel } from './workflow.js';
 import './job-summary.css';
 
 export function Fit({ person, job }) {
@@ -18,7 +22,7 @@ export function Fit({ person, job }) {
     const exp = person.experience?.[key];
     const reasons = [];
     if (unknown) {
-      if (level == null) reasons.push(vi ? 'cấp độ' : 'level');
+      if (level == null) reasons.push(vi ? 'mức kỹ năng' : 'level');
       if (years && exp == null) reasons.push(vi ? 'kinh nghiệm' : 'experience');
     } else {
       if (level != null && level < min)
@@ -34,7 +38,7 @@ export function Fit({ person, job }) {
       [
         ...fit.matched.map((s) =>
           fit.missing.includes(s) || fit.verify.includes(s)
-            ? s + (vi ? ' (cấp độ)' : ' (level)')
+            ? s + (vi ? ' (mức kỹ năng)' : ' (level)')
             : s,
         ),
         ...fit.bonus,
@@ -48,14 +52,14 @@ export function Fit({ person, job }) {
         job.grade &&
           !fit.gradeOk &&
           (person.grade || person.seniority) &&
-          (vi ? 'Cấp bậc' : 'Grade'),
+          (vi ? 'Cấp bậc' : 'Seniority'),
       ],
     ],
     [
       vi ? 'Cần xác minh' : 'Verify',
       [
         ...fit.verify.map((s) => describe(s, true)),
-        job.grade && !person.grade && !person.seniority && (vi ? 'Cấp bậc' : 'Grade'),
+        job.grade && !person.grade && !person.seniority && (vi ? 'Cấp bậc' : 'Seniority'),
       ],
     ],
   ];
@@ -90,45 +94,197 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
   const t = (v, e) => (lang === 'vi' ? v : e);
   const fmt = (x) => (x ? fullDate(x) : '—');
   const number = (x) => Number(x).toLocaleString(locale, { maximumFractionDigits: 2 });
-  const fields = [
+  // Some previews render this without a signed-in role; they see no money.
+  const can = (k) => (d?.access?.field?.(k) ?? 0) > 0;
+  const seesMoney = can('margin') && can('budget');
+  const money = seesMoney ? { ...scenario(j) } : {};
+  // An approved position always has a rate and a salary ceiling; that is enough for its margin.
+  if (seesMoney && money.margin == null && j.monthly > 0 && j.budget > 0)
+    money.margin =
+      (100 * (j.monthly - j.budget * (1 + (j.overhead ?? d.db?.rules?.overhead ?? 20) / 100))) /
+      j.monthly;
+  const keyFacts = [
+    // Where the request stands, for anyone opening it before approval.
+    [t('Trạng thái', 'Status'), !review && j.gate !== 'Approved' && j.gate && tr(gateLabel(j))],
+    [
+      t('Người soạn thay', 'Drafted on behalf by'),
+      !review &&
+        j.submittedBy &&
+        (d?.db?.directory?.find((u) => u.id === j.submittedBy)?.name ||
+          tr({ recruiter: 'Recruiter', ta_manager: 'TA Manager' }[j.submittedBy] || j.submittedBy)),
+    ],
     [tr('Project'), j.client],
+    [
+      t('Giá bán cho khách / tháng', 'Client rate / month'),
+      !review && j.gate !== 'Approved' && can('rate') && (j.monthly || j.hmRate) > 0 &&
+        usd(j.monthly || j.hmRate),
+    ],
     [tr('Required by'), fmt(j.due)],
-    [tr('Requested by'), tr(j.requesterName || j.requestedBy || j.requesterId || '—')],
-    [tr('Recruiter'), j.owner || '—'],
-    [tr('Vacancies'), number(gap(j)) + ' / ' + j.qty],
-    [tr('Grade'), j.grade],
-    [tr('Demand type'), tr(j.demandType)],
-    [tr('Priority'), tr(j.priority)],
-    [tr('Account manager'), j.am],
-    [tr('Work location'), j.city],
-    [tr('Region'), tr(j.region)],
-    [tr('Contract type'), tr(j.contract)],
-    [tr('Contract reference'), j.contractRef],
-    [tr('Vacant position ID'), j.vacancy],
-    [tr('Round'), j.rounds?.map(tr).join(' → ')],
-    [t('Hạn tuyển', 'Hiring deadline'), j.targetDate && fmt(j.targetDate)],
-    [t('Phân bổ (MM)', 'Allocation (MM)'), j.endDate && number(term(j.due, j.endDate))],
-    ['Allocation', j.endDate && fmt(j.due) + ' – ' + fmt(j.endDate)],
-    ['Billing', j.billingStart && fmt(j.billingStart) + ' – ' + fmt(j.billingEnd)],
     [
-      tr('Billable months'),
-      j.months ? number(term(j.billingStart, j.billingEnd) ?? j.months) : null,
+      t('Số người cần', 'Headcount'),
+      gap(j) === j.qty
+        ? t(`${j.qty} người`, String(j.qty))
+        : gap(j) > 0
+          ? t(`${j.qty} người, còn thiếu ${number(gap(j))}`, `${j.qty}, ${number(gap(j))} still open`)
+          : t(`${j.qty} người, đã đủ`, `${j.qty}, all filled`),
+    ],
+    [tr('Seniority'), j.grade],
+  ].filter(([, x]) => x);
+  const place = [tr(j.city), j.region && tr(j.region)].filter(Boolean).join(', ');
+  const groups = [
+    [
+      t('Phụ trách', 'People in charge'),
+      [
+        [tr('Requested by'), tr(j.requesterName || j.requestedBy || j.requesterId)],
+        [tr('Recruiter'), j.owner],
+        [tr('Account manager'), j.am],
+      ],
     ],
     [
-      t('Đơn giá', 'Rate'),
-      review && j.inputRate ? number(j.inputRate) + ' ' + j.currency + ' ' + (lang === 'vi' ? 'mỗi ' : 'per ') + tr(j.unit).toLowerCase() : null,
+      t('Tuyển dụng', 'Recruitment'),
+      [
+        [tr('Priority'), tr(j.priority)],
+        [tr('Demand type'), tr(j.demandType)],
+        [t('Hạn tuyển xong', 'Hire by'), j.targetDate && j.targetDate !== j.due && fmt(j.targetDate)],
+        [tr('Interview rounds'), j.rounds?.map(tr).join(' → ')],
+        [tr('Vacant position ID'), j.vacancy],
+        ...reviewFields,
+      ],
     ],
-    ...reviewFields,
-    [tr('Business justification'), j.purpose],
-    [tr('Fallback plan'), j.backup],
-    ...Object.entries({
-      description: 'About the role',
-      responsibilities: 'Responsibilities',
-      requirements: 'Requirements',
-      preferred: 'Nice to have',
-      benefits: 'Benefits',
-    }).map(([key, label]) => [tr(label), j[key]]),
-  ].filter(([, x]) => x != null && x !== '');
+    [
+      // Money, each line only for the roles allowed to see it.
+      t('Tài chính', 'Finance'),
+      j.gate === 'Approved' && !review
+        ? [
+            [
+              t('Giá bán cho khách / tháng', 'Client rate / month'),
+              can('rate') && j.monthly > 0 && usd(j.monthly),
+            ],
+            [
+              t('Lương offer được duyệt / tháng', 'Approved salary / month'),
+              seesMoney &&
+                j.budget > 0 &&
+                (j.approvedLow && j.approvedLow < j.budget
+                  ? usd(j.approvedLow) + ' – ' + usd(j.budget)
+                  : t('Tối đa ', 'Up to ') + usd(j.budget)),
+            ],
+            [
+              t('Chi phí ngoài lương', 'Overhead'),
+              seesMoney && j.budget > 0 && (j.overhead ?? d.db?.rules?.overhead ?? 20) + '%',
+            ],
+            [
+              t('Biên lợi nhuận', 'Margin'),
+              seesMoney && money.margin != null && (
+                <Margin value={money.margin} floor={targetGM(d.db)} locale={locale} />
+              ),
+            ],
+            [
+              t('Số người được duyệt', 'Approved headcount'),
+              seesMoney && j.funded && j.funded + '/' + j.qty,
+            ],
+            [t('Nguồn ngân sách', 'Budget source'), seesMoney && j.status && tr(j.status)],
+          ]
+        : [],
+    ],
+    [
+      t('Hợp đồng', 'Contract'),
+      [
+        [tr('Work location'), place],
+        [tr('Contract type'), tr(j.contract)],
+        [tr('Contract reference'), j.contractRef],
+        [
+          t('Thời gian phân bổ', 'Allocation period'),
+          j.endDate &&
+            fmt(j.due) + ' – ' + fmt(j.endDate) + ' (' + number(term(j.due, j.endDate)) + t(' tháng', ' months') + ')',
+        ],
+        [
+          t('Thời gian tính phí', 'Billing period'),
+          j.billingStart && fmt(j.billingStart) + ' – ' + fmt(j.billingEnd),
+        ],
+        [
+          tr('Billable months'),
+          j.months ? number(term(j.billingStart, j.billingEnd) ?? j.months) : null,
+        ],
+        [
+          t('Giá bán cho khách', 'Client rate'),
+          review && j.inputRate
+            ? (j.currency === 'USD' ? usd(Number(j.inputRate)) : number(j.inputRate) + ' ' + j.currency) +
+              ' / ' +
+              tr(j.unit).toLowerCase()
+            : null,
+        ],
+        [tr('Fallback plan'), j.backup],
+      ],
+    ],
+  ]
+    .map(([name, rows]) => [name, rows.filter(([, x]) => x != null && x !== '' && x !== false)])
+    .filter(([, rows]) => rows.length);
+  const texts = [
+    [t('Lý do tuyển', 'Why we are hiring'), j.purpose],
+    [tr('About the role'), j.description],
+    [tr('Responsibilities'), j.responsibilities],
+    [tr('Requirements'), j.requirements],
+    [tr('Nice to have'), j.preferred],
+    [tr('Benefits'), j.benefits],
+  ].filter(([, x]) => x);
+  const skillRows = [...(j.skills || []), ...(j.bonus || [])].map((s, i) => {
+    const extra = i >= j.skills.length;
+    return {
+      name: s,
+      extra,
+      level: (extra ? j.bonusCriteria?.[s]?.level : j.minimum?.[s]) || 0,
+      years: (extra ? j.bonusCriteria?.[s]?.years : j['years' + i]) || 0,
+    };
+  });
+  const skillText = (rows) =>
+    rows
+      .map((r) => {
+        // Level 1 is the lowest, so it says nothing about what is required.
+        const detail = [
+          r.level > 1 && t('mức ', 'level ') + r.level,
+          r.years > 0 && r.years + ' ' + t('năm', Number(r.years) === 1 ? 'year' : 'years'),
+        ].filter(Boolean);
+        return r.name + (detail.length ? ' (' + detail.join(', ') + ')' : '');
+      })
+      .join(', ');
+  const prose = (text) => {
+    const parts = String(text)
+      .split('\n')
+      .map((x) => x.replace(/^\s*[-•*]\s*/, '').trim())
+      .filter(Boolean);
+    return parts.length > 1 ? (
+      <ul>
+        {parts.map((x, i) => (
+          <li key={i}>{x}</li>
+        ))}
+      </ul>
+    ) : (
+      parts[0]
+    );
+  };
+  const sheet = [
+    [
+      t('Vị trí', 'Position'),
+      [
+        ...keyFacts,
+        [t('Kỹ năng bắt buộc', 'Required skills'), skillText(skillRows.filter((r) => !r.extra))],
+        [t('Kỹ năng cộng điểm', 'Bonus skills'), skillText(skillRows.filter((r) => r.extra))],
+      ].filter(([, x]) => x),
+    ],
+    [t('Mô tả công việc', 'Job description'), texts.map(([k, x]) => [k, prose(x)])],
+    ...groups,
+  ].filter(([, rows]) => rows.length);
+  // Short facts sit two to a line (label, value, label, value); long ones take the line.
+  const long = (x) => (typeof x === 'string' ? x.length > 40 : typeof x !== 'number');
+  const lines = (rows) => {
+    const out = [];
+    for (const row of rows) {
+      const last = out.at(-1);
+      if (!long(row[1]) && last?.length === 1 && !long(last[0][1]) && !last.full) last.push(row);
+      else out.push([row]);
+    }
+    return out;
+  };
   const source = (a, b, known = true) =>
     known
       ? [
@@ -148,7 +304,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     : null;
   const labels = {
     title: 'Position title',
-    grade: 'Grade',
+    grade: 'Seniority',
     qty: t('Số lượng', 'Headcount'),
     client: 'Project',
     due: 'Required by',
@@ -165,15 +321,19 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     endDate: 'Allocation end',
     owner: 'Recruiter',
     rounds: 'Round',
-    monthly: t('Giá bán', 'Selling rate'),
-    costRows: t('Chi phí / MM', 'Cost / MM'),
-    budget: t('Trần lương', 'Salary cap'),
-    funded: t('SL duyệt', 'Approved headcount'),
+    monthly: t('Giá bán', 'Client rate'),
+    costRows: t('Chi phí / tháng', 'Cost / month'),
+    budget: t('Lương offer tối đa', 'Maximum offer salary'),
+    funded: t('Số người được duyệt', 'Approved headcount'),
   };
+  const r0 = (rows) => Number(rows[0].cost) || 0;
   const changeValue = (key, value) => {
     if (value == null || value === '') return '—';
     if (key === 'costRows')
-      return value.map((r, i) => tr('Seat') + ' ' + (i + 1) + ': ' + number(r.cost) + ' USD').join(', ');
+      return value.length === 1
+        ? usd(Math.round(r0(value)))
+        : value.map((r, i) => tr('Seat') + ' ' + (i + 1) + ': ' + usd(Math.round(r.cost))).join(', ');
+    if (['monthly', 'budget'].includes(key) && Number.isFinite(+value)) return usd(+value);
     if (Array.isArray(value)) return value.map(tr).join(', ') || '—';
     if (
       ['due', 'endDate', 'billingStart', 'billingEnd'].includes(key) &&
@@ -183,6 +343,14 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     return key === 'priority' ? tr(value) : String(value);
   };
   const LogContainer = section ? 'section' : 'details';
+  const role = (x) => ({ 'Hiring Manager': 'HM', 'TA Manager': 'TAM' })[x] || tr(x || '—');
+  const when = (time) => {
+    if (!time) return '—';
+    const x = new Date(time);
+    const pad = (n) => String(n).padStart(2, '0');
+    const day = `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+    return fullDate(day) + ' ' + pad(x.getHours()) + ':' + pad(x.getMinutes());
+  };
   const finance =
     section === 'history' && ['margin', 'rate', 'budget'].every((k) => d.access?.field?.(k));
   const history = (j.history || []).map((h) => ({
@@ -197,186 +365,167 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     <div className="jobSummary">
       {(section === 'history' || (!section && history.length > 0)) && (
         <LogContainer open={section ? undefined : true} className="approvalLog">
-          {section ? (
-            <h3>{t('Lịch sử duyệt', 'Approval history')}</h3>
-          ) : (
-            <summary>{t('Lịch sử duyệt', 'Approval history')}</summary>
-          )}
-          <div className="jobSheet">
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    '#',
-                    t('Bước', 'Step'),
-                    t('Hành động', 'Action'),
-                    t('Người xử lý', 'Actor'),
-                    t('Thời gian', 'Time'),
-                    t('Lý do', 'Reason'),
-                  ].map((x) => (
-                    <th key={x}>{x}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {history.map((h, i) => {
-                  const role = (x) =>
-                    ({ 'Hiring Manager': 'HM', 'TA Manager': 'TAM' })[x] || tr(x || '—');
-                  const order = ['Hiring Manager', 'TA Manager', 'CPO', 'CEO'];
-                  const event = h.assignment
-                    ? t('Phân công', 'Assigned')
-                    : h.gate === 'Declined'
-                      ? t('Từ chối', 'Declined')
-                      : h.gate === 'Approved'
-                        ? t('Đã duyệt', 'Approved')
-                        : h.role === h.gate
-                          ? t('Cập nhật', 'Updated')
-                          : (order.indexOf(h.gate) < order.indexOf(h.role)
-                              ? t('Trả về ', 'Return to ')
-                              : i && h.role === 'Hiring Manager'
-                                ? t('Gửi lại ', 'Resubmit to ')
-                                : t('Trình ', 'Submit to ')) + role(h.gate);
-                  return (
-                    <tr key={i}>
-                      <td data-label={'#'}>{String(i + 1).padStart(2, '0')}</td>
-                      <td data-label={t('Bước', 'Step')}>{role(h.role)}</td>
-                      <td data-label={t('Hành động', 'Action')}>
-                        {event}
-                        {!!h.changes?.length && (
-                          <details>
-                            <summary>{t('Chi tiết', 'Details')}</summary>
-                            <table>
-                              <thead>
-                                <tr>
-                                  <th>{t('Trường', 'Field')}</th>
-                                  <th>{t('Trước', 'Before')}</th>
-                                  <th>{t('Sau', 'After')}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {h.changes.map((c) => (
-                                  <tr key={c.key}>
-                                    <td>{tr(labels[c.key])}</td>
-                                    <td>{changeValue(c.key, c.from)}</td>
-                                    <td>{changeValue(c.key, c.to)}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </details>
-                        )}
-                      </td>
-                      <td data-label={t('Người xử lý', 'Actor')}>{tr(h.actor || h.role || '—')}</td>
-                      <td data-label={t('Thời gian', 'Time')}>
-                        {h.time
-                          ? new Date(h.time).toLocaleString(locale, {
-                              dateStyle: 'short',
-                              timeStyle: 'short',
-                            })
-                          : '—'}
-                      </td>
-                      <td data-label={t('Lý do', 'Reason')}>
-                        {h.reason || (finance && h.financeNote) || '—'}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {['Hiring Manager', 'TA Manager', 'CPO', 'CEO'].includes(j.gate) && (
-                  <tr>
-                    <td data-label={'#'}>{String(history.length + 1).padStart(2, '0')}</td>
-                    <td data-label={t('Bước', 'Step')}>
-                      {j.gate === 'TA Manager' ? 'TAM' : tr(j.gate)}
+          {!section && <summary>{t('Lịch sử duyệt', 'Approval history')}</summary>}
+          <table className="decTable logTable" aria-label={t('Lịch sử duyệt', 'Approval history')}>
+            <thead>
+              <tr>
+                {[
+                  t('Thời gian', 'Time'),
+                  t('Người làm', 'By'),
+                  t('Việc đã làm', 'Action'),
+                  t('Thay đổi', 'Changes'),
+                  t('Lý do', 'Reason'),
+                ].map((x) => (
+                  <th key={x} scope="col">
+                    {x}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((h, i) => {
+                const order = ['Hiring Manager', 'TA Manager', 'CPO', 'CEO'];
+                const event = h.assignment
+                  ? t('Phân công', 'Assigned')
+                  : h.gate === 'Declined'
+                    ? t('Từ chối', 'Declined')
+                    : h.gate === 'Approved'
+                      ? t('Đã duyệt', 'Approved')
+                      : h.role === h.gate
+                        ? t('Cập nhật', 'Updated')
+                        : (order.indexOf(h.gate) < order.indexOf(h.role)
+                            ? t('Trả về ', 'Returned to ')
+                            : i && h.role === 'Hiring Manager'
+                              ? t('Gửi lại ', 'Resubmitted to ')
+                              : t('Trình ', 'Sent to ')) + role(h.gate);
+                const who = h.actor && h.actor !== h.role ? tr(h.actor) : null;
+                const reason =
+                  h.reason ||
+                  (finance && h.financeNote) ||
+                  (h.role === 'Hiring Manager' && !i && j.hmReason);
+                return (
+                  <tr key={i}>
+                    <td data-label={t('Thời gian', 'Time')}>{when(h.time)}</td>
+                    <td data-label={t('Người làm', 'By')}>
+                      {who || role(h.role)}
+                      {who && <span className="logRole">{role(h.role)}</span>}
                     </td>
-                    <td data-label={t('Hành động', 'Action')}>
-                      <strong>{t('Chờ duyệt', 'Pending')}</strong>
+                    <td data-label={t('Việc đã làm', 'Action')}>{event}</td>
+                    <td data-label={t('Thay đổi', 'Changes')}>
+                      {h.changes?.length ? (
+                        <ul className="logChanges">
+                          {h.changes.map((c) => (
+                            <li key={c.key}>
+                              <span>{tr(labels[c.key])}</span>
+                              {c.from != null && c.from !== '' && c.from !== 0 && (
+                                <>
+                                  <i>{changeValue(c.key, c.from)}</i>
+                                  <i aria-hidden="true">→</i>
+                                </>
+                              )}
+                              <b>{changeValue(c.key, c.to)}</b>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        '—'
+                      )}
                     </td>
-                    <td data-label={t('Người xử lý', 'Actor')}>{j.delegate?.name || tr(j.gate)}</td>
-                    <td data-label={t('Thời gian', 'Time')}>—</td>
-                    <td data-label={t('Lý do', 'Reason')}>—</td>
+                    <td data-label={t('Lý do', 'Reason')}>{reason || '—'}</td>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                );
+              })}
+              {['Hiring Manager', 'TA Manager', 'CPO', 'CEO'].includes(j.gate) && (
+                <tr className="logNext">
+                  <td data-label={t('Thời gian', 'Time')}>{t('Đang chờ', 'Waiting')}</td>
+                  <td data-label={t('Người làm', 'By')}>
+                    {j.delegate?.name || role(j.gate)}
+                    {j.delegate?.name && <span className="logRole">{role(j.gate)}</span>}
+                  </td>
+                  <td data-label={t('Việc đã làm', 'Action')} colSpan={3}>
+                    {t('Chưa xử lý', 'Not decided yet')}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </LogContainer>
       )}
       {(!section || section === 'summary') && (
         <>
-          <h3>{t('Thông tin vị trí', 'Job details')}</h3>
-          <dl className="jobFacts factGrid">
-            {fields.map(([k, x]) => (
-              <div key={k} className={typeof x === 'string' && x.length > 60 ? 'wide' : undefined}>
-                <dt>{k}</dt>
-                <dd>{x}</dd>
-              </div>
-            ))}
-          </dl>
-          {!!j.skills?.length && (
-            <div className="jobSheet">
-              <table>
-                <thead>
-                  <tr>
-                    {[tr('Skills'), t('Loại', 'Type'), t('Cấp độ', 'Level'), t('Năm', 'Years')].map(
-                      (h) => (
-                        <th key={h}>{h}</th>
-                      ),
-                    )}
+          <table className="decTable jobTable" aria-label={t('Yêu cầu', 'Request')}>
+            {sheet.map(([name, rows]) => (
+              <tbody key={name}>
+                {name !== sheet[0][0] && (
+                  <tr className="decGroup">
+                    <th colSpan={4} scope="colgroup">
+                      {name}
+                    </th>
                   </tr>
-                </thead>
-                <tbody>
-                  {[...j.skills, ...(j.bonus || [])].map((s, i) => {
-                    const extra = i >= j.skills.length;
-                    return (
-                      <tr key={i}>
-                        <td>{s}</td>
-                        <td>{extra ? tr('Nice to have') : t('Bắt buộc', 'Required')}</td>
-                        <td>{(extra ? j.bonusCriteria?.[s]?.level : j.minimum?.[s]) || 1}/5</td>
-                        <td>{(extra ? j.bonusCriteria?.[s]?.years : j['years' + i]) || '—'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                )}
+                {lines(rows).map((pair) => (
+                  <tr key={pair[0][0]} data-wide={pair.length === 1}>
+                    {pair.map(([k, x]) => (
+                      <React.Fragment key={k}>
+                        <th scope="row">{k}</th>
+                        <td colSpan={pair.length === 1 ? 3 : 1}>{x}</td>
+                      </React.Fragment>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
         </>
       )}
       {(!section || section === 'sources') && (j.workflow || j.hmInternal || j.selected) && (
         <>
-          <h3>{t('Đề xuất nguồn tuyển', 'Staffing proposals')}</h3>
-          <dl className="jobFacts factGrid" aria-label={t('Phân bổ nguồn lực', 'Staffing mix')}>
-            {[
-              t('Nội bộ', 'Internal'),
-              'Talent Pool',
-              t('Tuyển ngoài', 'External'),
-              t('Tổng', 'Total'),
-            ].map((k, i) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>
-                  {[['HM', hm[i]], ['TAM', tam[i]], ...(approved ? [['CPO', approved[i]]] : [])]
-                    .map(([r, x]) => r + ' ' + x)
-                    .join(', ')}
-                </dd>
-              </div>
-            ))}
-            {(j.hmReason || j.benchReason) && (
-              <div className="wide">
-                <dt>{tr('Proposal rationale')}</dt>
-                <dd>
-                  {[['HM', j.hmReason], ['TAM', j.benchReason], ...(approved ? [['CPO', j.cpoNote]] : [])]
-                    .map(([r, x]) => r + ': ' + (x || '—'))
-                    .join(', ')}
-                </dd>
-              </div>
-            )}
-          </dl>
+          <h3>{t('Đề xuất nguồn tuyển', 'Staffing proposal')}</h3>
+          <div className="jobSheet staffingMix">
+            <table aria-label={t('Cơ cấu nguồn', 'Staffing mix')}>
+              <thead>
+                <tr>
+                  <th>{t('Nguồn', 'Source')}</th>
+                  <th>{t('HM yêu cầu', 'HM request')}</th>
+                  <th>{t('TAM đề xuất', 'TAM proposal')}</th>
+                  {approved && <th>{t('CPO duyệt', 'CPO approval')}</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  t('Nội bộ', 'Internal'),
+                  'Talent Pool',
+                  t('Tuyển ngoài', 'External'),
+                  t('Tổng', 'Total'),
+                ].map((k, i) => {
+                  // Sources nobody uses only add rows of zeros.
+                  const used = [0, 1, 2].filter((n) => hm[n] || tam[n] || approved?.[n]);
+                  if (i < 3 ? !used.includes(i) : used.length < 2) return null;
+                  return (
+                  <tr key={k}>
+                    <th scope="row">{k}</th>
+                    <td>{hm[i]}</td>
+                    <td>{tam[i]}</td>
+                    {approved && <td>{approved[i]}</td>}
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           {(() => {
             const rows = [
               ['hmInternal', 'selected', d?.people, true],
               ['hmTalent', 'talentIds', d?.candidates, false],
             ].flatMap(([a, b, list, internal]) =>
-              [...new Set([...(j[a] || []), ...(j[b] || [])])]
+              [
+                ...new Set([
+                  ...(j[a] || []),
+                  ...(j[b] || []),
+                  // People HM asked TAM to look at even though they do not fully match.
+                  ...(j.suggestions || []).filter((r) => r.internal === internal).map((r) => r.id),
+                ]),
+              ]
                 .map((id) => list?.find((p) => p.id === id))
                 .filter((p) => p?.skills)
                 .map((p) => ({ p, a, b, internal })),
@@ -406,6 +555,9 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
                       const free = p.free || p.available;
                       const picks = [
                         j[a]?.includes(p.id) && 'HM',
+                        j.suggestions?.some((r) => r.id === p.id && r.internal === internal) &&
+                          !j[a]?.includes(p.id) &&
+                          t('HM đề nghị xem xét', 'HM, for review'),
                         j[b]?.includes(p.id) && 'TAM',
                         approved &&
                           j[b]?.slice(0, internal ? approvedInternal : pool).includes(p.id) &&

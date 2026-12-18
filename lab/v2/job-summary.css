@@ -313,3 +313,127 @@ button.scoreHint,
 .finRate > small {
   color: var(--muted, #667085);
 }
+
+/* Request sheet: one row per item, label on the left. */
+table.jobTable {
+  table-layout: fixed;
+}
+table.jobTable th[scope='row'] {
+  width: 19%;
+  padding-right: 12px;
+  color: var(--small-text);
+  font-weight: 400;
+  vertical-align: top;
+}
+table.jobTable td:not([colspan='3']) {
+  width: 31%;
+}
+table.jobTable td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+table.jobTable td ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  white-space: normal;
+}
+table.jobTable tr.decGroup th {
+  padding-top: 22px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+/* Approval history */
+table.logTable :is(th, td) {
+  vertical-align: top;
+}
+table.logTable td:first-child {
+  white-space: nowrap;
+  color: var(--small-text);
+}
+table.logTable td:nth-child(2),
+table.logTable td:nth-child(3) {
+  white-space: nowrap;
+}
+table.logTable td:last-child {
+  overflow-wrap: anywhere;
+}
+table.logTable .logRole {
+  margin-left: 6px;
+  color: var(--small-text);
+}
+table.logTable ul.logChanges {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+table.logTable .logChanges li {
+  display: flex;
+  white-space: nowrap;
+  gap: 2px 6px;
+  align-items: baseline;
+}
+table.logTable .logChanges span::after {
+  content: ':';
+}
+table.logTable .logChanges span,
+table.logTable .logChanges :is(s, i) {
+  color: var(--small-text);
+  font-style: normal;
+}
+table.logTable .logChanges b {
+  white-space: normal;
+  font-weight: 600;
+}
+table.logTable tr.logNext td {
+  color: var(--small-text);
+  font-style: normal;
+}
+@media (max-width: 720px) {
+  table.jobTable :is(tbody, tr) {
+    display: grid;
+  }
+  table.jobTable tr {
+    padding-block: 10px;
+    gap: 2px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.jobTable :is(th, td),
+  table.jobTable th[scope='row'],
+  table.jobTable td:not([colspan='3']) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  table.jobTable tr:not(.decGroup) td:nth-child(2):not(:last-child) {
+    margin-bottom: 10px;
+  }
+  table.jobTable tr.decGroup {
+    padding-bottom: 4px;
+    border-bottom: 0;
+  }
+  table.logTable td:nth-child(2),
+  table.logTable td:nth-child(3) {
+    white-space: normal;
+  }
+  table.logTable td {
+    text-align: right;
+  }
+  table.logTable .logChanges li {
+    flex-wrap: wrap;
+    white-space: normal;
+    justify-content: flex-end;
+  }
+}
+/* Short cells of the proposed-people table stay on one line. */
+.jobSheet.profileScores td:nth-child(2),
+.jobSheet.profileScores td:nth-child(4),
+.jobSheet.profileScores td:nth-child(5),
+.jobSheet.profileScores th {
+  white-space: nowrap;
+}
