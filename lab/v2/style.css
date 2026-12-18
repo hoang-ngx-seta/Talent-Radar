@@ -2689,3 +2689,36 @@ header select.mode,
 header select.roles {
   height: 34px;
 }
+
+/* sign out, at the right of the account block */
+.profile > div {
+  min-width: 0;
+  flex: 1;
+}
+/* One line each: a long role name is cut, never pushed onto a second line. */
+.profile strong,
+.profile small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile .signOut {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--small-text);
+}
+.profile .signOut svg {
+  width: 17px;
+  height: 17px;
+}
+.profile .signOut:hover {
+  background: var(--soft);
+  color: var(--secondary);
+}

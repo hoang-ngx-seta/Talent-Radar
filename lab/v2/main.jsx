@@ -3,6 +3,7 @@ import { gateLabel } from './workflow.js';
 import { ConfirmHost, ask } from './Confirm.jsx';
 import { Skills } from './Skills.jsx';
 import { Logo } from './Logo.jsx';
+import { Gate, signOut } from './Login.jsx';
 import { JobSummary } from './JobSummary.jsx';
 import { BenchProfile } from './Resources.jsx';
 import { Resources } from './Resources.jsx';
@@ -93,6 +94,7 @@ import {
   Inbox,
   Layers,
   LayoutDashboard,
+  LogOut,
   Menu,
   Plus,
   RotateCcw,
@@ -958,9 +960,14 @@ function App() {
           <div className="profile">
             {avatar(live ? server.name : access.user?.name || role)}
             <div>
-              <strong>{live ? server.name : access.user?.name || tr(role)}</strong>
+              <strong title={live ? server.name : access.user?.name || tr(role)}>
+                {live ? server.name : access.user?.name || tr(role)}
+              </strong>
               <small>{tr(live ? role : 'Sample workspace')}</small>
             </div>
+            <button type="button" className="icon signOut" aria-label={tr('Sign out')} title={tr('Sign out')} onClick={signOut}>
+              <LogOut />
+            </button>
           </div>
         </aside>
         <div className="workspace">
@@ -3491,4 +3498,9 @@ function Panel(d) {
 
 export { App };
 
-if (document.getElementById('root')) createRoot(document.getElementById('root')).render(<App />);
+if (document.getElementById('root'))
+  createRoot(document.getElementById('root')).render(
+    <Gate>
+      <App />
+    </Gate>,
+  );
