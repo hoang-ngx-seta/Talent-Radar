@@ -1,7 +1,6 @@
 import { createContext, useContext } from 'react';
 
 const vi = {
-  'Sign out': 'Đăng xuất',
   'No sample users yet.': 'Chưa có người dùng mẫu.',
   'How stages are counted': 'Cách tính theo vòng',
   'Forecast calculation': 'Cách tính dự báo',
