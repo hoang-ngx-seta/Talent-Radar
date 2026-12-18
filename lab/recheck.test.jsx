@@ -374,6 +374,8 @@ it('walks one mixed request through five views and the recruiter inbox without m
   dialog = review('cpo');
   await userEvent.click(within(dialog).getByRole('tab',{name:'Decision'}));
   await userEvent.click(field('escalate'));
+  // Per-person salaries are set inside the revenue, cost and profit table.
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Set per person' }));
   await enter({ 'high-0':'2000','high-1':'2200', cpoNote:'Review allocation' });
   await submit();
   expect(saved().jobs.at(-1).gate).toBe('CEO');

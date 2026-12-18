@@ -77,3 +77,60 @@ it('TC7 request tab pairs short facts two to a row and gives long text the whole
   for (const row of table.querySelectorAll('tr[data-wide=true]'))
     expect(row.querySelector('td').colSpan).toBe(3);
 });
+
+const cells = (row) => [...row.querySelectorAll('td')].map((x) => x.textContent);
+it('TC9 revenue, cost and profit sit in one table and totals multiply by headcount', () => {
+  const panel = open();
+  const ledger = panel.querySelector('table[aria-label="Doanh thu, chi phí, lợi nhuận"]');
+  expect([...ledger.querySelectorAll('thead th')].map((x) => x.textContent)).toEqual([
+    'Khoản',
+    'Lương / tháng',
+    'Chi phí / tháng',
+    'Số người',
+    'Tổng / tháng',
+    'Ghi chú',
+  ]);
+  // Client rate: 3 people at $4,000.
+  expect(ledger.querySelector('[data-row=rate] [name=monthly]').value).toBe('4000');
+  expect(cells(ledger.querySelector('[data-row=rate]')).slice(1, 3)).toEqual(['3', '$12,000']);
+  // Two external hires at $2,050 with 20% overhead.
+  const out = ledger.querySelector('[data-row=out]');
+  expect(out.querySelector('[name=budget]').value).toBe('2050');
+  expect(cells(out).slice(1, 4)).toEqual(['$2,460', '2', '$4,920']);
+  expect(cells(ledger.querySelector('[data-row=cost]')).slice(2, 4)).toEqual(['3', '$6,320']);
+  expect(ledger.querySelector('[data-row=profit]').textContent).toContain('$5,680');
+  expect(panel.querySelector('details.decMore')).toBeNull();
+  expect(panel.textContent).not.toContain('Đặt lương riêng cho từng người');
+});
+
+it('TC10 a salary set per person inside the table moves cost, profit and margin under it', () => {
+  const panel = open();
+  const ledger = panel.querySelector('table.ledger');
+  fireEvent.click([...ledger.querySelectorAll('button')].find((b) => b.textContent === 'Đặt riêng từng người'));
+  const highs = ledger.querySelectorAll('[name^=high-]');
+  expect(highs.length).toBe(2);
+  expect(ledger.querySelector('[name=budget]')).toBeNull();
+  fireEvent.change(highs[1], { target: { value: '5000' } });
+  const row = ledger.querySelectorAll('[name^=high-]')[1].closest('tr');
+  expect(cells(row).slice(1, 4)).toEqual(['$6,000', '1', '$6,000']);
+  expect(ledger.querySelector('[data-row=cost]').textContent).toContain('$9,860');
+  expect(ledger.querySelector('[data-row=profit]').textContent).toContain('$2,140');
+  expect(ledger.querySelector('[data-row=margin]').textContent).toContain('17,8%');
+});
+
+it('TC11 the CEO reads the same table without salary inputs', () => {
+  const panel = open();
+  fireEvent.click(panel.querySelector('[name=escalate]'));
+  fireEvent.change(panel.querySelector('[name=cpoNote]'), { target: { value: 'Xin ý kiến' } });
+  fireEvent.click(panel.querySelector('form button[type=submit]'));
+  const saved = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
+  expect(saved.jobs.find((x) => x.id === 'j6').gate).toBe('CEO');
+  cleanup();
+  history.replaceState({}, '', '/approvals?role=ceo&modal=job&id=j6&lang=vi');
+  render(<App />);
+  const ledger = document.querySelector('dialog table.ledger');
+  expect(ledger.querySelectorAll('input').length).toBe(0);
+  expect(ledger.querySelector('[data-row=rate]').textContent).toContain('$12,000');
+  expect(cells(ledger.querySelector('[data-row=out]')).slice(0, 4)).toEqual(['$2,050', '$2,460', '2', '$4,920']);
+  expect(ledger.querySelector('[data-row=margin]').textContent).toContain('47,3%');
+});
