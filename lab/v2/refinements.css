@@ -1019,3 +1019,99 @@ table.catalogTable td.rowActions button {
   width: 100%;
   min-height: 76px;
 }
+
+/* Person drawer: facts as a 50/50 label-over-value grid, then plain tables. */
+.personDetail {
+  display: grid;
+  gap: 24px;
+}
+.personDetail section {
+  display: grid;
+  gap: 10px;
+}
+.personDetail h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.personDetail h3 b {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--brand, #2437d6);
+}
+.personDetail p {
+  margin: 0;
+  color: #52617a;
+}
+.personFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+}
+.personFacts > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.personFacts dt {
+  font-size: 12px;
+  color: #52617a;
+}
+.personFacts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.jdPopup .personDetail table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.jdPopup .personDetail :is(th, td) {
+  width: auto;
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  border-bottom: 1px solid #edf0f4;
+}
+.jdPopup .personDetail tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.jdPopup .personDetail thead th {
+  font-size: 12px;
+  font-weight: 600;
+  color: #52617a;
+  background: #f7f8fa;
+}
+.jdPopup .personDetail tbody th {
+  font-weight: 600;
+  background: none;
+}
+.jdPopup .personDetail tbody td {
+  color: var(--ink);
+}
+.jdPopup .personChecks {
+  table-layout: fixed;
+}
+.jdPopup .personChecks thead [data-kind='met'] {
+  color: #14624e;
+}
+.jdPopup .personChecks thead [data-kind='gap'] {
+  color: #a03429;
+}
+.jdPopup .personChecks thead [data-kind='verify'] {
+  color: #81520c;
+}
+.personChecks ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

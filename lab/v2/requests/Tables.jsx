@@ -1,5 +1,5 @@
-import { Outlook, usd } from './Approval.jsx';
-import { Popup } from './FilePreview.jsx';
+import { usd } from './DecisionParts.jsx';
+import { PersonDetail } from './PersonDetail.jsx';
 import React from 'react';
 import { scenario } from '../decision.js';
 import { financials } from '../evaluation.js';
@@ -44,13 +44,8 @@ export function MatchReasons({ t, met, gaps, unknown }) {
           items.length > 0 && (
             <div key={kind} data-kind={kind}>
               <dt>{label}</dt>
-              <dd>
-                <ul>
-                  {items.map((item, index) => (
-                    <li key={index}>{item}</li>
-                  ))}
-                </ul>
-              </dd>
+              {/* One sentence per verdict instead of a bullet list. */}
+              <dd>{items.join(', ')}.</dd>
             </div>
           ),
       )}
@@ -68,38 +63,19 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
     <div className="candidateList">
       <h2>{name}</h2>
       {person && (
-        <Popup drawer title={person.name} close={() => view(null)}>
-          <div className="taProfile">
-            {[
-              [t('Kỹ năng', 'Skills'), person.skills.join(', ')],
-              [t('Cấp bậc', 'Level'), person.grade || person.seniority],
-              [
-                t('Kinh nghiệm', 'Experience'),
-                Object.entries(person.experience || {})
-                  .map(([s, n]) => s + ' ' + n + t(' năm', ' years'))
-                  .join(', ') || person.years,
-              ],
-              [t('Sẵn sàng từ', 'Available from'), person.free || person.available],
-              [t('Dự án', 'Project'), person.project],
-              [t('Phân bổ', 'Allocation'), person.load != null ? person.load + '%' : null],
-              [t('Cần xác minh', 'Verify'), person.fit.verify.join(', ')],
-              [t('Lương kỳ vọng', 'Expected pay'), person.expected],
-              [t('Liên hệ gần nhất', 'Last contact'), person.lastContact],
-              [
-                t('Phỏng vấn', 'Interviews'),
-                [...(person.previousMeetings || []), person]
-                  .filter((x) => x.meeting)
-                  .map((x) => [x.meeting, x.result].filter(Boolean).join(' / '))
-                  .join(', '),
-              ],
-            ].map(([label, x]) => (
-              <div key={label}>
-                <small>{label}</small>
-                <strong>{x || '—'}</strong>
-              </div>
-            ))}
-          </div>
-        </Popup>
+        <PersonDetail
+          t={t}
+          l={l}
+          p={person}
+          internal={person.internal}
+          origin={person.origin}
+          free={person.free || person.available}
+          score={person.fit.score}
+          verdict={person.verdict}
+          need={j}
+          pay={!hm}
+          close={() => view(null)}
+        />
       )}
       <div className="sheet talent">
         <table aria-label={name}>
@@ -185,7 +161,13 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                         type="button"
                         className="link taDetails"
                         onClick={() =>
-                          view({ ...app.candidates.find((x) => !internal && x.id === p.id), ...p })
+                          view({
+                            ...app.candidates.find((x) => !internal && x.id === p.id),
+                            ...p,
+                            internal,
+                            origin,
+                            verdict: { met, gaps, unknown },
+                          })
                         }
                       >
                         {t('Xem hồ sơ', 'View profile')}
@@ -231,7 +213,6 @@ export function Economics(props) {
       <h2>
         {app ? t('Hiệu quả tài chính', 'Financial outlook') : name}
       </h2>
-      {app && <Outlook {...props} />}
       <details className="costBreakdown" open={!app}>
         <summary>
           {t('Chi tiết chi phí và ngân sách tháng', 'Monthly cost and budget breakdown')}
@@ -252,14 +233,9 @@ export function Economics(props) {
             [
               l.tr('Gross profit'),
               <b>
-                {pct(f.margin)} {!cpo && t('biên gộp', 'margin')}
+                {pct(f.margin)} {!cpo && t('biên lợi nhuận', 'margin')}
               </b>,
               profit(f.profit),
-            ],
-            [
-              t('Ngân sách còn lại', 'Available balance'),
-              draft.envelope ? usd(draft.envelope) + ' − ' + usd(f.total) : '—',
-              <span className={calc.balance < 0 ? 'loss' : ''}>{usd(calc.balance)}</span>,
             ],
             calc.savings != null && [
               t('Tiết kiệm nhờ nội bộ', 'Internal savings'),
@@ -268,7 +244,7 @@ export function Economics(props) {
             ],
             !app &&
               draft.delayDays > 0 && [
-                t('Doanh thu rủi ro', 'Revenue at risk'),
+                t('Doanh thu có thể mất', 'Revenue at risk'),
                 draft.delayDays + t(' ngày trễ', ' days late'),
                 usd(calc.delay),
               ],
@@ -316,8 +292,8 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
     t('Tìm mới', 'New'),
     t('Chi phí/tháng', 'Monthly cost'),
     t('Lãi gộp/tháng', 'Monthly profit'),
-    app?t('GM cả kỳ','Term GM'):t('Biên gộp', 'Margin'),
-    ...(app ? [t('Lãi cả kỳ', 'Term profit'), t('Còn lại', 'Deferred')] : []),
+    app?t('Biên cả kỳ','Full-term margin'):t('Biên lợi nhuận', 'Margin'),
+    ...(app ? [t('Lãi cả kỳ', 'Term profit'), t('Còn lại', 'Remaining')] : []),
     t('Quyết định', 'Decision'),
   ];
   const minimum = Math.max(1, j.selected.length),
@@ -459,9 +435,8 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
                 .join(', ') || '—',
             ],
             [t('Lý do trình CEO', 'Reasons for CEO review'), (j.exceptions || []).map((k) => l.tr(k)).join(', ') || '—'],
-            ...(j.envelope ? [[t('Trần chi mỗi tháng', 'Monthly spend cap'), usd(j.envelope)]] : []),
             [t('Giá bán cho khách', 'Client rate'), usd(j.monthly)],
-            [t('Ngày cần người', 'Required by'), l.fullDate(j.due)],
+            [t('Cần trước ngày', 'Required by'), l.fullDate(j.due)],
           ].map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>

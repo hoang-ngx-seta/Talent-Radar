@@ -46,6 +46,7 @@ it('TC7 separates gaps from unknowns and clears only the confirmed draft group',
   const data = seed();
   data.people[1].levels = { AWS: 4, Terraform: 3 };
   data.people[1].experience = {};
+  data.people[1].assignments = [{ project: 'Atlas', pct: 50, start: '2026-01-01', end: '2026-06-30' }];
   localStorage.setItem(key, JSON.stringify(data));
   const other = 'seta-hiring-draft-v3/recruiter/new';
   localStorage.setItem(other, 'other draft');
@@ -64,6 +65,22 @@ it('TC7 separates gaps from unknowns and clears only the confirmed draft group',
   expect(row.querySelector('[data-kind=met]').textContent).toContain('AWS');
   expect(row.querySelector('[data-kind=gap]').textContent).toContain('Thiếu Go');
   expect(row.querySelector('[data-kind=verify]').textContent).toContain('Kinh nghiệm AWS');
+  // TC3: the person drawer shows the score, the reasons and the history as tables.
+  fireEvent.click(row.querySelector('.jdName'));
+  const drawer = document.querySelector('dialog.jdDrawer');
+  const heads = (name) =>
+    [...drawer.querySelectorAll(`table[aria-label="${name}"] thead th`)].map((x) => x.textContent);
+  expect(drawer.querySelector('.personDetail h3').textContent).toMatch(/Điểm phù hợp \d+%/);
+  expect(heads('Đối chiếu yêu cầu')).toEqual(['Phù hợp', 'Chưa phù hợp', 'Cần xác minh']);
+  expect(drawer.querySelector('.personChecks').textContent).toContain('Thiếu Go');
+  expect(heads('Kỹ năng')).toEqual(['Kỹ năng', 'Mức', 'Số năm', 'Yêu cầu']);
+  expect(drawer.querySelector('table[aria-label="Kỹ năng"] tbody').textContent).toContain('Bắt buộc');
+  expect(heads('Lịch sử phân bổ')).toEqual(['Dự án', '%', 'Từ', 'Đến']);
+  expect(drawer.querySelector('table[aria-label="Lịch sử phân bổ"] tbody').textContent).toBe(
+    'Atlas50%01/01/202630/06/2026',
+  );
+  expect(drawer.querySelector('.personFacts').textContent).toContain('Nội bộ');
+  fireEvent.click(drawer.querySelector('.jdHead button'));
   fireEvent.click(form.querySelector('#part-tab-0'));
   button('Thêm vị trí');
   set('title', 'Second');
