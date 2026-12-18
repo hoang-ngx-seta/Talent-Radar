@@ -2722,3 +2722,15 @@ header select.roles {
   background: var(--soft);
   color: var(--secondary);
 }
+
+/* locked screens in the sidebar */
+aside nav button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+aside nav button .navLock {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  flex: none;
+}

@@ -19,7 +19,8 @@ import { Report } from './Report.jsx';
 import { teamMean } from './bi.js';
 import { Recruiting, Pipeline } from './Recruiting.jsx';
 import { startPool, talent, sourceCapacity } from './decision.js';
-import { Bell } from 'lucide-react';
+import { Bell, Lock } from 'lucide-react';
+import { lockedPages } from './locks.js';
 import { Access, PrivateFields } from './Access.jsx';
 import { assertWrite, policyFor, roleList, users } from './access.js';
 import {
@@ -401,10 +402,19 @@ function App() {
                   ? server.req
                   : server.hire)
         : access.can(k);
+  // Members reach candidates only through the interviews they sit on.
+  const inNav = (k) => allowed(k) && !(member && !live && k === 'candidates');
+  // Where someone lands when the overview, or the page they asked for, is not open to them.
+  const home =
+    groups.flatMap(([, ...items]) => items).find((k) => inNav(k) && !lockedPages.has(k)) ||
+    'overview';
   const page =
-    (!live || server) && Object.hasOwn(pages, route.page) && allowed(route.page)
+    (!live || server) &&
+    Object.hasOwn(pages, route.page) &&
+    allowed(route.page) &&
+    !lockedPages.has(route.page)
       ? route.page
-      : 'overview';
+      : home;
   // Only CPO and CEO approve there; for everyone else the same page is their list of requests.
   // A member sees only their own records, so the pages are named as theirs.
   const own = { overview: 'My work', skills: 'My skills', allocation: 'My project schedule' };
@@ -412,21 +422,27 @@ function App() {
     k === 'approvals' && !['CPO', 'CEO'].includes(role)
       ? 'Hiring requests'
       : (member && !live && own[k]) || pages[k][0];
-  // Members reach candidates only through the interviews they sit on.
-  const inNav = (k) => allowed(k) && !(member && !live && k === 'candidates');
   const pageTitle = tr(titleOf(page));
   // A page this role cannot open: say so and land on the overview, not on a silent swap.
-  const blocked =
-    (!live || server) && route.page && route.page !== 'overview' && page === 'overview';
+  const blocked = (!live || server) && route.page && route.page !== page;
   useEffect(() => {
     if (!blocked) return;
-    M({
-      error:
-        lang === 'vi'
-          ? 'Bạn không có quyền mở trang này. Đã chuyển về Tổng quan.'
-          : 'You cannot open that page. Showing the overview.',
-    });
-    go({ page: 'overview' }, true);
+    // Opening the app with no page asks for the overview; when that is locked, just land on home.
+    if (route.page !== 'overview')
+      M({
+        error: lockedPages.has(route.page)
+          ? lang === 'vi'
+            ? 'Màn này đang tạm khoá.'
+            : 'This screen is locked for now.'
+          : home === 'overview'
+            ? lang === 'vi'
+              ? 'Bạn không có quyền mở trang này. Đã chuyển về Tổng quan.'
+              : 'You cannot open that page. Showing the overview.'
+            : lang === 'vi'
+              ? 'Bạn không có quyền mở trang này.'
+              : 'You cannot open that page.',
+      });
+    go({ page: home }, true);
   }, [blocked]);
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -447,7 +463,7 @@ function App() {
   };
   const nav = (page, opts = {}) => {
     go({
-      page,
+      page: lockedPages.has(page) ? home : page,
       raMonth: null, allocationJob: null, matchId: null,
       effort: null,
       appointment: null,
@@ -942,11 +958,14 @@ function App() {
                         <button
                           type="button"
                           key={k}
-                          aria-current={page === k ? 'page' : undefined}
+                          aria-current={page === k && !lockedPages.has(k) ? 'page' : undefined}
+                          disabled={lockedPages.has(k)}
+                          title={lockedPages.has(k) ? tr('Locked for now') : undefined}
                           onClick={() => nav(k)}
                         >
                           <Icon />
                           <span className="navText">{tr(label)}</span>
+                          {lockedPages.has(k) && <Lock className="navLock" aria-label={tr('Locked for now')} />}
                           {k === 'approvals' && pending.length + data.offersPending.length > 0 && (
                             <b>{pending.length + data.offersPending.length}</b>
                           )}
@@ -1145,6 +1164,8 @@ function App() {
             )}
             {!live && !access.assigned.length ? (
               <p>{tr('No access')}</p>
+            ) : lockedPages.has(page) ? (
+              <p>{tr('The screens for this role are locked for now.')}</p>
             ) : page === 'overview' && (!member || !live) ? (
               <Dashboard
                 d={data}

@@ -336,6 +336,8 @@ const vi = {
   'Edit current salary': 'Cập nhật lương hiện tại',
   'Edit private details': 'Cập nhật thông tin cá nhân',
   'Edit profile': 'Sửa hồ sơ',
+  'Locked for now': 'Đang tạm khoá',
+  'The screens for this role are locked for now.': 'Các màn của vai trò này đang tạm khoá.',
   'Offer another position': 'Về bước Phỏng vấn để offer vị trí khác',
   'Save candidate': 'Lưu ứng viên',
   'Profile updated': 'Đã cập nhật hồ sơ',
