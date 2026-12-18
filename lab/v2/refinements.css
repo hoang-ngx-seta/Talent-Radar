@@ -430,6 +430,7 @@ dialog:has(.candidateHead) {
   border-radius: 0;
   padding: 10px 0;
   white-space: nowrap;
+  flex: none;
 }
 .jobTabs [aria-selected='true'] {
   color: var(--accent);
@@ -471,7 +472,8 @@ dialog:has(.candidateHead) {
   grid-template-columns: 1fr;
 }
 input.aiUnsure,
-select.aiUnsure {
+select.aiUnsure,
+.app .applicantBuilder :is(input, select, textarea).aiUnsure {
   background: var(--warning-soft);
   border-color: #e7c27a;
 }
@@ -652,6 +654,19 @@ dl.labelGrid dd {
   }
 }
 /* Pay level: label, one status pill, figures only for finance roles. */
+.payInput {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.payInput > [role='status'] {
+  min-width: 96px;
+  padding-bottom: 9px;
+}
+.payInput > [role='status']:empty {
+  display: none;
+}
 .payLevelRow {
   display: flex;
   flex-wrap: wrap;
@@ -668,4 +683,339 @@ dl.labelGrid dd {
 }
 .tag.payLevel {
   white-space: nowrap;
+}
+
+/* Allocation: one row per person, one cell per month */
+.resourceView .allocationGrid .monthTotal :is(td, td:first-child) {
+  background: white;
+  font-weight: 400;
+}
+.resourceView .allocationGrid .monthTotal .rowbutton {
+  font-weight: 600;
+}
+.resourceView .allocationGrid .monthTotal td:nth-child(2) {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.resourceView .allocationGrid .monthTotal button.raWeek {
+  align-content: center;
+  justify-items: start;
+  text-align: left;
+  width: 100%;
+  min-height: 52px;
+  min-width: 118px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  white-space: normal;
+}
+.resourceView .allocationGrid .raWeek b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.resourceView .allocationGrid .raWeek[data-tone='busy'] {
+  background: #f3f5f8;
+  color: var(--secondary);
+}
+.resourceView .allocationGrid .raWeek[data-tone='free'] {
+  background: #cdeedf;
+  color: #14553f;
+}
+.resourceView .raLegend i[data-tone='busy'] {
+  background: #dfe4ec;
+}
+.resourceView .raLegend i[data-tone='free'] {
+  background: #8fd6b6;
+}
+.resourceView .allocationGrid .monthFree th {
+  background: white;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.raLegend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  background: white;
+  font-size: 13px;
+  font-weight: 400;
+}
+.raLegend button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.resourceSummary .raLegend {
+  gap: 8px;
+}
+.resourceView .allocationGrid .monthTotal .rowbutton {
+  padding-left: 0;
+  margin-left: 0;
+}
+.resourceView .allocationGrid .monthFree th:first-child {
+  white-space: normal;
+}
+
+/* In-app confirmation, replacing the browser's own box. */
+.askBack {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  place-items: center;
+  padding: 16px;
+  background: rgb(15 23 42 / 0.38);
+}
+.askBack[open] {
+  display: grid;
+}
+.askBack::backdrop {
+  background: transparent;
+}
+.askBox {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 420px);
+  padding: 22px;
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  box-shadow: 0 18px 50px rgb(15 23 42 / 0.24);
+}
+.askBox p {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.askBox > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.toast.bad {
+  background: #ac373e;
+}
+/* Marks a required field; drawn in CSS so the label's own text stays clean. */
+.req::after {
+  content: ' *';
+  color: #ac373e;
+}
+form [aria-invalid='true'] {
+  border-color: #ac373e;
+  box-shadow: 0 0 0 3px rgb(172 55 62 / 0.14);
+}
+
+/* Search: the "nothing found" line shows only when the list under it is empty. */
+.searchNone {
+  margin: 0;
+  color: var(--muted);
+}
+.searchBox ~ .pick ~ .searchNone,
+.searchNone:has(~ .pick) {
+  display: none;
+}
+dl.factGrid.candidateFacts {
+  padding-bottom: 16px;
+}
+.askBox input {
+  width: 100%;
+  height: 40px;
+}
+.askBox input {
+  width: 100%;
+  height: 40px;
+}
+/* A checkbox with its label right beside it. */
+label.tick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+label.tick input {
+  width: auto;
+  flex: none;
+}
+/* Two fields side by side in a drawer form, stacked on a phone. */
+.flow form > .workpair {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 640px) {
+  .flow form > .workpair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+/* Position actions sit in one row under the collapsible forms. */
+.jobActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.jobActions:empty {
+  display: none;
+}
+/* The reason a request came back, labelled, above the form it applies to. */
+dl.returnNote {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line, #e3e6ee);
+  border-radius: 8px;
+}
+dl.returnNote dt {
+  font-size: 13px;
+  color: var(--muted, #5b6478);
+  margin-bottom: 4px;
+}
+dl.returnNote dd {
+  margin: 0;
+}
+/* A menu label stays on one line; the count badge keeps its own width. */
+nav button .navText {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+nav button b {
+  flex: none;
+}
+nav button:has(b) {
+  gap: 10px;
+  padding-right: 10px;
+}
+.applicantBuilder .jdFoot .stepNeed {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* Why a button is locked, on the same row. */
+.lockNote {
+  flex: 1 1 220px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* Breathing room between the collapsible actions in a drawer. */
+dialog .panelBody > details + .row,
+dialog .panelBody > .row + details,
+dialog details + .row,
+dialog .row + details {
+  margin-top: 12px;
+}
+/* Two fields side by side in the scheduling drawer. */
+dialog form > .workpair,
+dialog fieldset > .workpair {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 640px) {
+  dialog form > .workpair,
+  dialog fieldset > .workpair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+/* A secondary form inside a drawer keeps a quiet button. */
+details.sideForm button.primary {
+  background: none;
+  color: var(--secondary);
+  border: 1px solid var(--control, #cfd5e2);
+  width: auto;
+}
+/* Internal transfer requests as cards. */
+.moveCard {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 20px;
+  display: grid;
+  gap: 12px;
+}
+.moveCard + .moveCard {
+  margin-top: 16px;
+}
+.moveCard .moveHead {
+  justify-content: space-between;
+}
+.moveCard .row:empty {
+  display: none;
+}
+.moveCard .decBar {
+  position: static;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+h2.panelHead {
+  padding: 20px 24px 12px;
+}
+.app .tag.wait {
+  margin-left: 10px;
+  background: #fff4d6;
+  color: #7a5200;
+  vertical-align: middle;
+}
+.tools.ownSkills {
+  justify-content: space-between;
+}
+.tools.ownSkills .tag.wait {
+  margin-left: 0;
+}
+table.ownSkillTable th:first-child,
+table.ownSkillTable td:first-child {
+  width: 34%;
+}
+table.catalogTable td.rowActions {
+  text-align: right;
+  white-space: nowrap;
+}
+table.catalogTable td.rowActions button {
+  margin-left: 8px;
+}
+table.catalogTable {
+  margin: 12px 0 16px;
+}
+table.catalogTable td.rowActions button {
+  display: inline-flex;
+  width: auto;
+}
+/* Catalogue settings: label above its field, no stray asterisk at the far edge. */
+.intakeWrap > label,
+.intakeWrap > details label {
+  display: grid;
+  gap: 6px;
+  max-width: 320px;
+}
+.intakeWrap > label::after,
+.intakeWrap > details label::after {
+  content: none !important;
+}
+/* System values block in the approval rules: same width as the fieldset above it. */
+.approvalRules fieldset.systemValues {
+  width: min(100%, 664px);
+}
+.approvalRules fieldset.systemValues > label {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.approvalRules fieldset.systemValues textarea {
+  width: 100%;
+  min-height: 76px;
 }

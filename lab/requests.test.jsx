@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, fireEvent, within } from '@testing-library/react';
+import { cleanup, render, fireEvent, within, waitFor } from '@testing-library/react';
 import { it, expect, vi } from 'vitest';
 import { seed } from './v2/model.js';
 import { App } from './v2/main.jsx';
@@ -30,7 +30,18 @@ it('uses the same shortlist in the actual create and approval dialogs', () => {
     expect(panel.queryByText('Ngân sách · USD/tháng')).toBeNull();
   }
 });
-it('TC7 separates gaps from unknowns and clears only the confirmed draft group', () => {
+const answer = async (yes) => {
+  const box = await waitFor(() => {
+    const el = document.querySelector('.askBox');
+    if (!el) throw Error('no question');
+    return el;
+  });
+  // TC1: the question is a modal dialog, so it sits above the builder popup.
+  expect(box.closest('dialog.askBack').open).toBe(true);
+  fireEvent.click(box.querySelectorAll('button')[yes ? 1 : 0]);
+  await waitFor(() => expect(document.querySelector('.askBox')).toBeNull());
+};
+it('TC7 separates gaps from unknowns and clears only the confirmed draft group', async () => {
   localStorage.clear();
   const data = seed();
   data.people[1].levels = { AWS: 4, Terraform: 3 };
@@ -56,13 +67,16 @@ it('TC7 separates gaps from unknowns and clears only the confirmed draft group',
   fireEvent.click(form.querySelector('#part-tab-0'));
   button('Thêm vị trí');
   set('title', 'Second');
-  expect(form.querySelector('.jdFoot b').textContent).toBe('2 vị trí / 2 người');
+  // TC2: the footer no longer counts positions and people.
+  expect(form.querySelector('.jdFoot b')).toBeNull();
+  expect(form.querySelector('.jdFoot').textContent).not.toContain('vị trí /');
   expect(form.querySelector('.jdFoot').textContent).not.toContain('Chờ đề xuất');
-  vi.stubGlobal('confirm', vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
   try {
     button('Xóa tất cả thông tin');
+    await answer(false);
     expect(form.elements.title.value).toBe('Second');
     button('Xóa tất cả thông tin');
+    await answer(true);
     expect(form.querySelector('.jdSwitch')).toBeNull();
     expect(form.elements.title.value).toBe('');
     expect(form.querySelector('.jdPeople')).toBeNull();
@@ -75,18 +89,19 @@ it('TC7 separates gaps from unknowns and clears only the confirmed draft group',
     vi.unstubAllGlobals();
   }
 });
-it('persists a declined CEO alternative and approves the remaining seat on reload', () => {
+it('lets the CEO approve fewer people, or decline the whole request, and keeps the remaining seat on reload', () => {
   localStorage.clear();
   let panel = open('ceo', 'j7');
-  fireEvent.click(panel.getByRole('button', { name: 'Từ chối 2 vị trí' }));
+  fireEvent.click(panel.getByRole('button', { name: 'Từ chối' }));
   fireEvent.change(panel.getByPlaceholderText('Nhập lý do'), {
     target: { value: 'Chỉ cần một người' },
   });
   fireEvent.click(panel.getByRole('button', { name: 'Xác nhận' }));
+  expect(JSON.parse(localStorage.getItem(key)).jobs.find((x) => x.id === 'j7').gate).toBe('Declined');
+  localStorage.clear();
   panel = open('ceo', 'j7');
-  expect(panel.getByText('Chỉ cần một người')).toBeTruthy();
-  fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 vị trí' }));
-  fireEvent.click(panel.getByRole('button', { name: 'Xác nhận' }));
+  fireEvent.click(panel.getByRole('radio', { name: /^1 người/ }));
+  fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 người' }));
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.find((x) => x.id === 'j7')).toMatchObject({ gate: 'Approved', qty: 1 });
   expect(saved.jobs.find((x) => x.parent === 'j7')).toMatchObject({ gate: 'CPO', qty: 1 });
