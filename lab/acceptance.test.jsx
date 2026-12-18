@@ -507,23 +507,14 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');
   await userEvent.selectOptions(screen.getByLabelText('Project'), 'AVIA');
   await userEvent.click(screen.getByRole('tab', { name: /Matching people/ }));
-  await click('Request HM confirmation');
+  await click('Send to TA Manager');
   const read = () => JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs.at(-1);
+  // TC4 A request the recruiter sends goes straight to the TA Manager.
   expect(read()).toMatchObject({
-    gate: 'Hiring Manager',
+    gate: 'TA Manager',
     submittedBy: 'recruiter',
     requesterId: 'hiring_manager',
     owner: null,
-  });
-  await click('Close');
-  await userEvent.selectOptions(screen.getByLabelText('Test role'), 'hiring_manager');
-  await click('Notifications');
-  await click(/Confirm hiring request.*UX researcher/);
-  await userEvent.click(screen.getByRole('tab', { name: /Matching people/ }));
-  await click('Send to TA Manager');
-  expect(read().hmConfirmed).toBe(true);
-  expect(read()).toMatchObject({
-    gate: 'TA Manager',
     grade: 'Senior',
     vacancy: 'HEAD-28',
     responsibilities: 'Interview users',

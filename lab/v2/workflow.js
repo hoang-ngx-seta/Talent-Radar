@@ -330,7 +330,7 @@ export const accepted = (j) => !!j.taAccepted || !!returnedBy(j);
 export const gateLabel = (j) =>
   ({
     'Hiring Manager':
-      j.submittedBy && !j.hmConfirmed
+      j.submittedBy && !j.hmConfirmed && !j.reason
         ? 'Awaiting HM confirmation'
         : j.history?.length
           ? 'Returned to HM'

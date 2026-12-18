@@ -118,7 +118,7 @@ it('persists alert settings and uses the same thresholds for the bell and the de
   await click('Notifications');
   expect(within(screen.getByRole('dialog')).getByText('No CV received')).toBeTruthy();
 });
-it('blocks secondary access and bypassing confirmation even when a recruiter can edit JDs', () => {
+it('blocks secondary access and moving a request past TA even when a recruiter can edit JDs', () => {
   const db = seed();
   db.jobs[0].support = 'Mai Tran';
   upgrade(db);
@@ -135,7 +135,14 @@ it('blocks secondary access and bypassing confirmation even when a recruiter can
     gate: 'TA Manager',
   });
   assertWrite(db, draft, policyFor(db, 'recruiter'));
+  // Sent on the Hiring Manager's behalf: it waits at the TA Manager, unassigned.
+  expect(draft.jobs.at(-1)).toMatchObject({
+    gate: 'TA Manager',
+    owner: null,
+    requesterId: 'hiring_manager',
+    submittedBy: 'recruiter',
+  });
   const backdoor = structuredClone(draft);
-  backdoor.jobs.at(-1).gate = 'TA Manager';
+  backdoor.jobs.at(-1).gate = 'CPO';
   expect(() => assertWrite(draft, backdoor, policyFor(draft, 'recruiter'))).toThrow();
 });

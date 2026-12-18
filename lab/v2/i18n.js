@@ -49,8 +49,6 @@ const vi = {
   'Declining ends this request.': 'Nếu từ chối, quy trình duyệt yêu cầu này sẽ kết thúc.',
   'The recipient can edit and resubmit this request.':
     'Người nhận có thể chỉnh sửa và gửi lại yêu cầu.',
-  'The hiring manager must confirm this request before recruitment reviews it.':
-    'Quản lý bộ phận cần xác nhận yêu cầu trước khi chuyển cho quản lý tuyển dụng.',
 
   'Awaiting approval': 'Chờ duyệt',
   'Sourcing changes': 'Thay đổi nguồn tuyển',
@@ -82,9 +80,8 @@ const vi = {
   'No candidate update': 'Ứng viên lâu chưa được cập nhật',
   'No finalist near deadline': 'Gần hạn, chưa có ứng viên đạt vòng cuối',
   'Feedback overdue': 'Quá hạn đánh giá phỏng vấn',
-  'Request HM confirmation': 'Gửi HM xác nhận',
   'Confirm hiring request': 'Xác nhận yêu cầu tuyển dụng',
-  'Confirming hiring manager': 'HM xác nhận yêu cầu',
+  'Requesting hiring manager': 'Hiring Manager đứng tên yêu cầu',
   'Prepared by': 'Người tạo hộ',
   'Awaiting HM confirmation': 'Chờ HM xác nhận',
   'KPI month': 'Tháng đánh giá KPI',
