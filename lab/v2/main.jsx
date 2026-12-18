@@ -3085,14 +3085,52 @@ function Panel(d) {
         route.sort === 'name' ? a.name.localeCompare(b.name) : 0,
       ),
       idx = list.findIndex((x) => x.id === c.id),
-      movable =
-        manage &&
-        j.gate === 'Approved' &&
-        gap(j) >= 1 &&
-        !closed(c);
+      // A position is only needed for the offer, so an open application can always be worked.
+      movable = manage && !closed(c) && (!live || (j.gate === 'Approved' && gap(j) >= 1));
     const move = (s) => write(`${c.name} moved to ${s}`, (n) => advance(n, c.id, s));
     const t = (vi, en) => (lang === 'vi' ? vi : en),
       stuckAlert = !live && manage ? stuck(d.db).find((x) => x.c.id === c.id) : null;
+    const rejectForm = (
+                <Action
+                  label="Confirm decline"
+                  danger
+                  run={async (v) => {
+                    // Erasing cannot be undone, so it asks once more and says what is kept.
+                    if (
+                      v.destination === 'Erase data' &&
+                      !(await ask(
+                        t(
+                          `Xóa dữ liệu cá nhân của ${c.name}? Tên, liên hệ và CV sẽ bị xóa vĩnh viễn. Điểm đánh giá và lý do loại vẫn được giữ.`,
+                          `Erase ${c.name}'s personal data? Name, contact details and CV are removed for good. Scores and the reason are kept.`,
+                        ),
+                        tr('Erase data'),
+                      ))
+                    )
+                      return;
+                    return write(['Rejected', c.name], (n) => {
+                      rejectTo(n, c.id, v.reason, v.destination);
+                      const x = n.candidates.find((a) => a.id === c.id);
+                      if (x.destination !== 'Erase data') x.tags = split(v.tags || v.reason);
+                    });
+                  }}
+                >
+                  <Field label="Reason" name="reason" />
+                  <label>
+                    {t('Chuyển hồ sơ đến', 'Move the profile to')}
+                    <select name="destination" required defaultValue="">
+                      <option value="" disabled>
+                        —
+                      </option>
+                      {rejectDestinations.map((k) => (
+                        <option key={k} value={k}>
+                          {tr(k)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <Field label="Rejection tags" name="tags" required={false} />
+                </Action>
+    );
     return panel(
       'Application details',
       <>
@@ -3142,7 +3180,7 @@ function Panel(d) {
               'info',
               <>
         {!live && manage && d.allowed('candidates') && !c.pool && !outcomes.includes(c.stage) && (
-          <Journey key={c.id} d={d} c={c} j={j} />
+          <Journey key={c.id} d={d} c={c} j={j} rejectForm={rejectForm} />
         )}
         <dl className="jobFacts factGrid candidateFacts">
           <div>
@@ -3254,12 +3292,12 @@ function Panel(d) {
         )}
         {!live && (
           <>
-            <PrivateFields d={d} candidate={c} />
             <Profile d={d} c={c} />
+            <PrivateFields d={d} candidate={c} />
           </>
         )}
         {d.connected && <ApplicantActions d={d} c={c} />}
-        {movable &&
+        {live && movable &&
           c.stage !== 'Offer' &&
           !(c.consent === 'Pending' && c.stage === 'Screening') && (
             <div className="row">
@@ -3356,48 +3394,6 @@ function Panel(d) {
               </select>
             </label>,
           )}
-        {movable ? (
-          <details>
-            <summary>
-              {tr('Rating out of 5')}
-              {c.rating ? ': ' + c.rating : ''}
-            </summary>
-            {form(
-              'Save rating',
-              (v) => edit(c, 'Rating updated', (x) => (x.rating = +v.rating)),
-              field('Rating out of 5', 'rating', 'number', c.rating ?? '', { min: 0, max: 5 }),
-            )}
-          </details>
-        ) : null}
-        {!member && (
-          <>
-            <Title>{tr('Team notes')}</Title>
-            {[
-              ...c.notes,
-              ...(profile?.applications || [])
-                .filter((a) => a.application_id === c.id && a.note)
-                .map((a) => a.note),
-            ].map((s, i, notes) => (
-              <p key={occurrence(notes, i)}>
-                {typeof s === 'string' ? (
-                  legacyNote(s, tr)
-                ) : (
-                  <>
-                    <strong>{tr(s.author)}</strong>
-                    <br />
-                    {s.text}
-                  </>
-                )}
-              </p>
-            ))}
-            {(manage || hm) &&
-              form(
-                'Add note',
-                (v) => edit(c, 'Note added', (x) => x.notes.push({ author: role, text: v.note })),
-                <textarea name="note" aria-label={tr('Team note')} required />,
-              )}
-          </>
-        )}
               </>,
             ],
             [
@@ -3473,6 +3469,48 @@ function Panel(d) {
           <a href={`http://localhost:5175/candidates/${c.person}`}>{tr('Open full profile ↗')}</a>
         )}
               </>,
+            ],
+            [
+              'notes',
+              !member && (
+                <>
+        {movable &&
+          form(
+            'Save rating',
+            (v) => edit(c, 'Rating updated', (x) => (x.rating = +v.rating), () => {}),
+            field('Rating out of 5', 'rating', 'number', c.rating ?? '', { min: 0, max: 5 }),
+          )}
+        {!member && (
+          <>
+            <Title>{tr('Team notes')}</Title>
+            {[
+              ...c.notes,
+              ...(profile?.applications || [])
+                .filter((a) => a.application_id === c.id && a.note)
+                .map((a) => a.note),
+            ].map((s, i, notes) => (
+              <p key={occurrence(notes, i)}>
+                {typeof s === 'string' ? (
+                  legacyNote(s, tr)
+                ) : (
+                  <>
+                    <strong>{tr(s.author)}</strong>
+                    <br />
+                    {s.text}
+                  </>
+                )}
+              </p>
+            ))}
+            {(manage || hm) &&
+              form(
+                'Add note',
+                (v) => edit(c, 'Note added', (x) => x.notes.push({ author: role, text: v.note })),
+                <textarea name="note" aria-label={tr('Team note')} required />,
+              )}
+          </>
+        )}
+                </>
+              ),
             ],
             [
               'offer',

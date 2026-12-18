@@ -106,7 +106,9 @@ it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the 
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
   expect(gap(db.jobs[0])).toBe(2);
   expect(db.people[0].assignments[0].job).toBe('j0');
-  expect(db.candidates[0].stage).toBe('Rejected');
+  // The seat went to an internal move: the applicant keeps their stage and loses the position.
+  expect(db.candidates[0]).toMatchObject({ stage: 'Interview', detached: { reason: 'Seat filled' } });
+  expect(db.candidates[0].job).toBeUndefined();
   expect(db.candidates[6].stage).toBe('Attached');
   expect(() => reviewMove(db, m.id, 'Member', 'withdraw')).toThrow();
 });
@@ -150,11 +152,13 @@ it('QA13/14/39/50: immutable panel reviews gate the offer', () => {
   advance(db, c.id, 'Offer');
   expect(c.stage).toBe('Offer');
 });
-it('QA33: cancellation halts active applications and upcoming meetings', () => {
+it('QA33: cancellation frees the applications from the position and keeps their stage', () => {
   const db = seed();
   closeJob(db, 'j0', 'Cancelled', 'Lost project');
-  expect(db.candidates[0].status).toBe('Cancelled');
-  expect(() => advance(db, 'c6', 'Screening')).toThrow();
+  expect(db.candidates[0]).toMatchObject({ stage: 'Interview', detached: { reason: 'Lost project' } });
+  expect(db.candidates.some((c) => c.job === 'j0')).toBe(false);
+  advance(db, 'c6', 'Screening');
+  expect(db.candidates[6].stage).toBe('Screening');
 });
 it('QA5/35: extracts reviewable labeled CV data', () => {
   expect(
@@ -381,10 +385,18 @@ it('QA39: scoring one booked round enables the offer transition in the UI', asyn
   await userEvent.click(screen.getByRole('button', { name: 'Submit scorecard' }));
   await userEvent.click(screen.getByRole('button', { name: 'Complete round' }));
   await userEvent.click(screen.getByRole('button', { name: 'View profile' }));
+  // The offer step asks for the position and the amount before it moves.
   await userEvent.click(screen.getByRole('button', { name: 'Move to Offer' }));
   expect(JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates[0].stage).toBe(
-    'Offer',
+    'Interview',
   );
+  await userEvent.type(screen.getByLabelText('Proposed salary / month (USD)'), '1500');
+  await userEvent.click(screen.getByRole('button', { name: 'Submit offer for approval' }));
+  expect(JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates[0]).toMatchObject({
+    stage: 'Offer',
+    job: 'j0',
+    offer: { salary: 1500 },
+  });
 });
 it('QA19/20: release and receipt endorsements commit the transfer', async () => {
   const db = seed();

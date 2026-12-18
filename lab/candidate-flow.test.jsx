@@ -16,7 +16,7 @@ import {
   stuck,
 } from './v2/candidateFlow.js';
 import { App } from './v2/main.jsx';
-import { advance, date, offerDecision, seed } from './v2/model.js';
+import { advance, attachJob, canOffer, date, offerDecision, seed, startOffer } from './v2/model.js';
 
 beforeEach(() => localStorage.clear());
 
@@ -81,11 +81,77 @@ it('blocks screening without consent unless the person is internal', () => {
   c.origin = 'Internal';
   expect(() => advance(db, c.id, 'Screening')).not.toThrow();
 });
-it('keeps applications on unapproved jobs locked before screening', () => {
+it('lets an application move before the position is approved and stops it at the offer', () => {
   const db = seed(),
     j = db.jobs.find((x) => x.gate !== 'Approved');
-  db.candidates.push({ id: 'n1', name: 'N', job: j.id, stage: 'Attached', consent: 'Granted', events: [], skills: [] });
-  expect(() => advance(db, 'n1', 'Screening')).toThrow();
+  db.candidates.push({
+    id: 'n1', name: 'N', job: j.id, stage: 'Attached', consent: 'Granted', events: [], skills: [],
+    meeting: `${date(-1)}T10:00`, status: 'Completed', result: 'pass', recommendation: 'Hire',
+    round: 'Technical', panel: [{ user_id: 'u' }], cards: { u: {} },
+  });
+  advance(db, 'n1', 'Screening');
+  advance(db, 'n1', 'Interview');
+  expect(() => advance(db, 'n1', 'Offer')).toThrow('This position has no open seat.');
+});
+it('needs no position until the offer, then needs the position and the amount', () => {
+  const db = seed();
+  db.candidates.push({
+    id: 'n2', name: 'No Position', stage: 'Attached', consent: 'Granted', events: [], skills: ['Go'],
+  });
+  advance(db, 'n2', 'Screening');
+  advance(db, 'n2', 'Interview');
+  const c = db.candidates.at(-1);
+  Object.assign(c, {
+    meeting: `${date(-1)}T10:00`, status: 'Completed', result: 'pass', recommendation: 'Hire',
+    round: 'Technical', panel: [{ user_id: 'u' }], cards: { u: {} },
+  });
+  expect(() => advance(db, 'n2', 'Offer')).toThrow('Choose a position before the offer.');
+  const offer = { expires: date(3), start: date(7) };
+  expect(() => startOffer(db, 'n2', { ...offer, job: 'j0' }, 'Recruiter')).toThrow('Enter the offer amount.');
+  expect(() => startOffer(db, 'n2', { ...offer, salary: 1500 }, 'Recruiter')).toThrow(
+    'Choose a position before the offer.',
+  );
+  startOffer(db, 'n2', { ...offer, job: 'j0', salary: 1500 }, 'Recruiter');
+  expect(c).toMatchObject({ stage: 'Offer', job: 'j0', offer: { salary: 1500 } });
+});
+it('steps back one stage only with a reason', () => {
+  const db = seed(),
+    c = db.candidates.find((x) => x.stage === 'Screening');
+  expect(() => advance(db, c.id, 'Attached')).toThrow('Enter a reason.');
+  advance(db, c.id, 'Attached', { reason: 'Moved by mistake' });
+  expect(c.stage).toBe('Attached');
+  expect(c.history.at(-1)).toMatchObject({ stage: 'Attached', reason: 'Moved by mistake' });
+  expect(() => advance(db, c.id, 'Interview')).toThrow();
+});
+it('holds the last seat for a sent offer', () => {
+  const db = seed(),
+    j = db.jobs[0];
+  j.qty = j.filled + 1;
+  const ready = {
+    stage: 'Interview', consent: 'Granted', events: [], skills: [], meeting: `${date(-1)}T10:00`,
+    status: 'Completed', result: 'pass', recommendation: 'Hire', round: 'Technical',
+    panel: [{ user_id: 'u' }], cards: { u: {} },
+  };
+  db.candidates = [
+    { ...structuredClone(ready), id: 'a', name: 'A' },
+    { ...structuredClone(ready), id: 'b', name: 'B' },
+  ];
+  const offer = { job: j.id, salary: 1000, expires: date(3), start: date(7) };
+  startOffer(db, 'a', offer, 'Recruiter');
+  expect(canOffer(db, j, 'b')).toBe(true);
+  db.candidates[0].offer.state = 'Sent';
+  expect(() => startOffer(db, 'b', offer, 'Recruiter')).toThrow('This position has no open seat.');
+});
+it('changes the position on the same application and rescores the fit', () => {
+  const db = seed(),
+    c = db.candidates.find((x) => x.stage === 'Screening'),
+    count = db.candidates.length;
+  const other = db.jobs.find((j) => j.id !== c.job && j.gate === 'Approved');
+  attachJob(db, c.id, other.id);
+  expect(c).toMatchObject({ job: other.id, position: other.title, stage: 'Screening' });
+  expect(db.candidates).toHaveLength(count);
+  attachJob(db, c.id, null);
+  expect(c.job).toBeUndefined();
 });
 it('pauses the person’s other applications when one reaches offer', () => {
   const db = seed(),
@@ -118,7 +184,7 @@ it('rejects with a mandatory reason and destination, erasing data on request', (
   expect(db.candidates[1]).toMatchObject({ name: '—', stage: 'Rejected' });
   expect(db.candidates[1].email).toBeUndefined();
 });
-it('returns a declined offer to Talent Pool and resumes paused applications', () => {
+it('returns a declined offer to the passed interview stage without a position', () => {
   const db = seed(),
     c = db.candidates[2];
   db.candidates.push({
@@ -131,9 +197,10 @@ it('returns a declined offer to Talent Pool and resumes paused applications', ()
   });
   c.person = 'Q';
   declineToPool(db, c.id, 'Salary');
-  expect(c.stage).toBe('OfferDeclined');
+  expect(c).toMatchObject({ stage: 'Interview', declined: true, detached: { reason: 'Salary' } });
+  expect(c.job).toBeUndefined();
+  expect(c.offer).toBeUndefined();
   expect(db.candidates.find((x) => x.id === 'sib').stage).toBe('Screening');
-  expect(db.candidates.some((x) => x.pool && x.person === 'Q')).toBe(true);
 });
 it('completes an internal transfer only when both PMs confirm, then hands over in order', () => {
   const db = seed(),
@@ -173,7 +240,7 @@ it('limits interview rounds to 1–3', () => {
   expect(roundNames(2)).toEqual(['Round 1', 'Round 2']);
   expect(roundNames(9)).toHaveLength(3);
 });
-it('requires consent before the CV step and allows saving to Talent Pool without a JD', async () => {
+it('requires consent before the CV step and adds a working candidate without a JD', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=vi');
   render(React.createElement(App));
   expect(screen.getByRole('tab', { name: 'CV' }).disabled).toBe(true);
@@ -191,10 +258,12 @@ it('requires consent before the CV step and allows saving to Talent Pool without
   // Positions still waiting for approval cannot take an application.
   expect(screen.queryByText('Chưa duyệt')).toBeNull();
   const msgs = []; window.alert = (m) => msgs.push(m);
-  await userEvent.click(screen.getByRole('button', { name: 'Lưu vào Talent Pool' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Lưu ứng viên' }));
   expect([...msgs, ...screen.queryAllByRole('alert').map((a) => a.textContent)]).toEqual([]);
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
-  expect(db.candidates.at(-1)).toMatchObject({ name: 'Pool Person', pool: true, consent: 'Granted' });
+  expect(db.candidates.at(-1)).toMatchObject({ name: 'Pool Person', stage: 'Attached', consent: 'Granted' });
+  expect(db.candidates.at(-1).pool).toBeUndefined();
+  expect(db.candidates.at(-1).job).toBeUndefined();
 });
 it('internal staff skip consent', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en');
@@ -228,4 +297,31 @@ it('keeps candidate and approval screens free of #codes, name subtitles and slas
       if (!el.children.length) expect(el.textContent).not.toMatch(/[^\d\s] \/ \S/);
     v.unmount();
   }
+});
+it('edits the profile after creation and moves between stages from the stage bar', async () => {
+  const db = seed();
+  db.candidates.push({
+    id: 'free', person: 'free', name: 'Free Agent', email: 'free@example.test', skills: ['Go'],
+    stage: 'Attached', origin: 'New candidate', source: 'New candidate', consent: 'Granted',
+    applied: date(), since: date(), notes: [], events: [], rating: null,
+  });
+  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
+  history.replaceState({}, '', '/candidates?role=recruiter&modal=candidate&id=free&lang=en');
+  const view = render(React.createElement(App));
+  const saved = () =>
+    JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates.find((c) => c.id === 'free');
+  // No position, and the old button row under the profile is gone.
+  expect(view.container.querySelector('.journey').textContent).toContain('No position chosen');
+  await userEvent.click(screen.getByRole('button', { name: 'Move to Screening' }));
+  expect(saved().stage).toBe('Screening');
+  await userEvent.click(screen.getByRole('button', { name: 'Step back to New' }));
+  await userEvent.type(screen.getByLabelText('Reason'), 'Wrong click');
+  await userEvent.click(screen.getByRole('button', { name: 'Step back' }));
+  expect(saved().stage).toBe('Attached');
+  await userEvent.click(screen.getByText('Edit profile'));
+  const name = screen.getByLabelText('Candidate name');
+  await userEvent.clear(name);
+  await userEvent.type(name, 'Free Agent Jr');
+  await userEvent.click(screen.getByRole('button', { name: 'Save details' }));
+  expect(saved()).toMatchObject({ name: 'Free Agent Jr', skills: ['Go'] });
 });

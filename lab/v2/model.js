@@ -1,6 +1,6 @@
 import { workdays } from './requests/matching.js';
 import { capacityWindow, holdsFor, overlaps } from './capacity.js';
-import { offerNeedsCEO, offerRoute, rateChangePending, pauseSiblings, recordPay } from './candidateFlow.js';
+import { offerNeedsCEO, offerRoute, rateChangePending, pauseSiblings, resumeSiblings, recordPay, scoreFit } from './candidateFlow.js';
 import { initSeats, applicationSeats, checkSeat, terms, freeSources } from './seats.js';
 export const roles = [
   'CEO',
@@ -661,28 +661,110 @@ export function allocate(db, jid, pid) {
     end: j.endDate || forever,
   });
 }
-export function advance(db, id, stage) {
+// Seats promised to people who already hold a sent or accepted offer.
+export const heldSeats = (db, j, except) =>
+  db.candidates.filter(
+    (x) =>
+      x.job === j.id &&
+      x.id !== except &&
+      x.stage === 'Offer' &&
+      ['Sent', 'Accepted'].includes(x.offer?.state),
+  ).length;
+export const canOffer = (db, j, except) =>
+  !!j && j.gate === 'Approved' && gap(j) - heldSeats(db, j, except) >= 1;
+// A position is optional until the offer. Screening and interviews run without one.
+export function attachJob(db, id, jobId) {
+  const c = db.candidates.find((x) => x.id === id);
+  if (!c || c.pool || !['Attached', 'Screening', 'Interview'].includes(c.stage))
+    throw Error('This application is no longer open.');
+  if (!jobId) {
+    for (const k of ['job', 'seat', 'position', 'fit']) delete c[k];
+    c.events.unshift('Position removed');
+    return;
+  }
+  const j = db.jobs.find((x) => x.id === jobId);
+  if (!j || ['Declined', 'Cancelled'].includes(j.gate)) throw Error('Choose a position.');
+  if (
+    db.candidates.some(
+      (x) => x.id !== c.id && x.job === j.id && !x.pool && !closed(x) && samePerson(c, x),
+    )
+  )
+    throw Error('Application already exists.');
+  c.job = j.id;
+  c.position = j.title;
+  delete c.seat;
+  if (j.sources) c.seat = applicationSeats(j, c)[0];
+  delete c.detached;
+  if (j.skills?.length) c.fit = scoreFit(c, j);
+  else delete c.fit;
+  c.events.unshift('Position chosen');
+}
+// The position closed or filled up: the person keeps their stage and waits for another one.
+function detach(c, j, reason) {
+  if (closed(c)) return;
+  if (c.stage === 'Paused') {
+    c.stage = c.pausedFrom;
+    delete c.pausedFrom;
+    delete c.pausedBy;
+  }
+  if (c.stage === 'Offer') {
+    if (c.offer) {
+      c.versions ??= [];
+      c.versions.push({ ...c.offer, state: 'Cancelled' });
+      delete c.offer;
+    }
+    c.history ??= [{ stage: c.stage, at: c.since }];
+    c.history.push({ stage: 'Interview', at: date() });
+    c.stage = 'Interview';
+    c.since = date();
+  }
+  c.detached = { job: j.id, title: j.title, reason, at: date() };
+  for (const k of ['job', 'seat', 'position', 'fit']) delete c[k];
+  c.events.unshift(reason);
+}
+export function advance(db, id, stage, data = {}) {
   const c = db.candidates.find((x) => x.id === id),
     j = db.jobs.find((x) => x.id === c?.job);
   if (c?.stage === 'Paused') throw Error('Paused for another offer.');
-  if (
-    !c ||
-    !j ||
-    !openStages.includes(c.stage) ||
-    j.gate !== 'Approved' ||
-    (stage !== 'Rejected' && (gap(j) < 1 || stages[stages.indexOf(c.stage) + 1] !== stage))
-  )
+  if (!c || c.pool || !openStages.includes(c.stage))
+    throw Error('This application is no longer open.');
+  const at = stages.indexOf(c.stage);
+  // One step back is allowed with a reason; an offer already sent has to be closed first.
+  if (at > 0 && stage === stages[at - 1]) {
+    if (!data.reason?.trim()) throw Error('Enter a reason.');
+    if (['Sent', 'Accepted'].includes(c.offer?.state)) throw Error('Close the offer first.');
+    if (c.stage === 'Offer') {
+      if (c.offer) {
+        c.versions ??= [];
+        c.versions.push({ ...c.offer, state: 'Cancelled' });
+        delete c.offer;
+      }
+      resumeSiblings(db, c.id);
+    }
+    c.history ??= [{ stage: c.stage, at: c.since }];
+    c.history.push({ stage, at: date(), reason: data.reason.trim() });
+    c.stage = stage;
+    c.since = date();
+    c.events.unshift(`Moved back to ${stage}`);
+    return;
+  }
+  if (stage !== 'Rejected' && stages[at + 1] !== stage)
     throw Error('This application is no longer open.');
   if (['Screening', 'Interview'].includes(stage) && c.consent !== 'Granted' && c.origin !== 'Internal')
     throw Error('Consent required before screening.');
-  if (stage === 'Offer' && !readyForOffer(c, j))
-    throw Error('Complete all interview scorecards first.');
+  if (stage === 'Offer') {
+    if (!j) throw Error('Choose a position before the offer.');
+    if (!canOffer(db, j, c.id)) throw Error('This position has no open seat.');
+    if (!readyForOffer(c, j)) throw Error('Complete all interview scorecards first.');
+  }
   if (stage === 'Rejected') {
     c.rejectedAt = c.stage;
     for (const m of [c, ...(c.previousMeetings || [])])
       if (m.meeting && (!m.status || m.status === 'Scheduled')) m.status = 'Cancelled';
   }
   if (stage === 'Hired') {
+    if (!j || j.gate !== 'Approved' || gap(j) < 1)
+      throw Error('This application is no longer open.');
     checkSeat(j, c);
     if (c.offer?.checks && !['Passed', 'Waived'].includes(c.offer.check))
       throw Error('Checks pending');
@@ -697,6 +779,16 @@ export function advance(db, id, stage) {
   c.stage = stage;
   c.since = date();
   c.events.unshift(`Moved to ${stage}`);
+}
+// Entering the offer stage always names the position and the amount in one step.
+export function startOffer(db, id, data, role) {
+  const c = db.candidates.find((x) => x.id === id);
+  if (!c) throw Error('This application is no longer open.');
+  if (!(Number(data.salary) > 0)) throw Error('Enter the offer amount.');
+  if (data.job && data.job !== c.job) attachJob(db, id, data.job);
+  if (!c.job) throw Error('Choose a position before the offer.');
+  advance(db, id, 'Offer');
+  offerDecision(db, id, 'Draft', data, role);
 }
 export const onboardingTasks = {
   documents: 'Documents verified',
@@ -821,7 +913,7 @@ export function resizeOpenings(db, id, qty, seat, reason) {
   );
   const moves = db.moves.filter((m) => m.job === id && closing.includes(m.seat) && pendingMove(m));
   if (!seat && (apps.length || moves.length)) throw Error('Transfer active applications first.');
-  for (const c of apps) stop(c, reason);
+  for (const c of apps) detach(c, j, reason);
   for (const m of moves) {
     m.state = 'Cancelled';
     cancelBookings(m);
@@ -831,16 +923,6 @@ export function resizeOpenings(db, id, qty, seat, reason) {
   if (n > 0) j.closedSeats.push(...closing);
   if (n < 0) j.closedSeats.splice(Math.max(0, j.closedSeats.length + n));
   j.qty = qty;
-}
-function stop(c, reason) {
-  if (closed(c)) return;
-  c.rejectedAt = c.stage;
-  c.stage = 'Rejected';
-  c.rejection = reason;
-  c.since = date();
-  c.events.unshift(reason);
-  if (c.offer) c.offer.state = 'Cancelled';
-  cancelBookings(c);
 }
 function cancelBookings(c) {
   for (const m of [c, ...(c.previousMeetings || [])])
@@ -857,12 +939,12 @@ function settle(db, j, seat, winner) {
     }
   for (const c of db.candidates)
     if (c.job === j.id && c.id !== winner && !closed(c)) {
-      if (!gap(j)) stop(c, 'Seat filled');
+      if (!gap(j)) detach(c, j, 'Seat filled');
       else if (seat === c.seat) {
         // The position still needs people: keep the application and move it to a free opening.
         const [next] = applicationSeats(j, c);
         if (next) c.seat = next;
-        else stop(c, 'Seat filled');
+        else detach(c, j, 'Seat filled');
       }
     }
 }
@@ -872,7 +954,7 @@ export function closeJob(db, id, state, reason) {
     throw Error('Access denied.');
   j.gate = state;
   j.reason = reason;
-  for (const c of db.candidates) if (c.job === id) stop(c, reason);
+  for (const c of db.candidates) if (c.job === id) detach(c, j, reason);
   for (const m of db.moves)
     if (m.job === id && pendingMove(m)) {
       m.state = 'Cancelled';
@@ -1045,7 +1127,7 @@ export function readyForOffer(c, j) {
         (m) =>
           m.status === 'Completed' && m.panel?.length && m.panel.every((p) => m.cards?.[p.user_id]),
       ) &&
-      (j.rounds || ['Technical']).every((r) =>
+      (j?.rounds || ['Technical']).every((r) =>
         rounds.some((m) => m.round === r && m.result === 'pass'),
       ) &&
       rounds.at(-1).result === 'pass' &&
@@ -1117,6 +1199,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     recordPay(db, c, j, c.offer.salary, 'offer', data.actor || role);
   } else if (state === 'Sent' && o?.state === 'Approved' && o.expires >= date()) {
     if (rateChangePending(j)) throw Error('A client rate change is awaiting approval.');
+    if (!canOffer(db, j, c.id)) throw Error('This position has no open seat.');
     o.state = state;
     o.sent = date();
     o.letter = [

@@ -32,6 +32,7 @@ export function CandidateTabs({ panes, initial }) {
     info: t('Thông tin', 'Information'),
     history: t('Lịch sử', 'History'),
     offer: t('Offer', 'Offer'),
+    notes: t('Đánh giá và ghi chú', 'Rating and notes'),
   };
   const shown = panes.filter(([, body]) => body);
   const [tab, set] = useState(initial || shown[0]?.[0]);

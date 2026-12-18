@@ -516,8 +516,10 @@ export function policyFor(db, identity) {
   const candidates = structuredClone(
     db.candidates.filter(
       (c) =>
-        hasJob(c.job) &&
-        canReadCandidate(c) &&
+        // No position yet: recruiting works the profile, and interviewers see who they meet.
+        (c.job
+          ? hasJob(c.job) && canReadCandidate(c)
+          : (can('manage') && (can('candidates') || (can('talent') && c.pool))) || panel(c)) &&
         (can('candidates') ||
           (can('interviews') && c.meeting) ||
           (can('talent') && c.pool) ||
@@ -956,7 +958,7 @@ export function assertWrite(db, next, a) {
       } else if (kind === 'candidates') {
         if (!old) {
           const destination = next.jobs.find((j) => j.id === row.job);
-          if (row.stage === 'Attached') {
+          if (row.stage === 'Attached' && row.job) {
             check(destination?.gate === 'Approved' && gap(destination) >= 1);
             if (destination.sources) {
               const source = destination.talentIds?.includes(row.poolOrigin)
@@ -969,14 +971,16 @@ export function assertWrite(db, next, a) {
           check(
             a.can('manage') &&
               a.can('candidates') &&
-              ((!row.job && row.pool) || a.data.jobs.some((j) => j.id === row.job)) &&
+              ((!row.job && (row.pool || row.stage === 'Attached')) ||
+                a.data.jobs.some((j) => j.id === row.job)) &&
               writable('contact'),
           );
           continue;
         }
         if (diff('owner'))
           check(
-            row.owner === next.jobs.find((j) => j.id === row.job)?.owner &&
+            // With a position the owner follows it; without one the TA Manager assigns it.
+            (row.job ? row.owner === next.jobs.find((j) => j.id === row.job)?.owner : true) &&
               (a.can('ta') || a.can('budget') || a.can('exception')),
           );
         if (diff('name', 'rating', 'consent', 'source', 'applied', 'skills'))

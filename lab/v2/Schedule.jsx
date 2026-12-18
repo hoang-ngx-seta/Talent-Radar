@@ -47,9 +47,10 @@ export function Schedule({ d }) {
     live
       ? c.active && c.stage !== 'Offer'
       : c.consent !== 'Pending' &&
-        (c.internal ? pendingMove(c) : ['Attached', 'Screening', 'Interview'].includes(c.stage)) &&
-        position(c).gate === 'Approved' &&
-        gap(position(c)) >= 1,
+        // Interviews do not wait for a position; an internal move still needs its open one.
+        (c.internal
+          ? pendingMove(c) && position(c).gate === 'Approved' && gap(position(c)) >= 1
+          : !c.pool && ['Attached', 'Screening', 'Interview'].includes(c.stage)),
   );
   const [id, pick] = useState(route.id || options[0]?.id);
   const [providers, setProviders] = useState(live ? null : ['meet', 'teams', 'onsite']);
@@ -255,8 +256,8 @@ export function Schedule({ d }) {
               notifyPanel: form.has('notifyPanel'),
             },
             round,
-            criteria: [...j.criteria],
-            cardVersion: j.cardVersion,
+            criteria: j.criteria?.length ? [...j.criteria] : x.skills?.length ? [...x.skills] : ['Overall'],
+            cardVersion: j.cardVersion || 1,
             cards: moved ? x.cards || {} : {},
             recommendation: null,
             reminder: Number(form.get('reminder')),
@@ -407,7 +408,7 @@ export function Schedule({ d }) {
           <label>
             {tr('Round')}
             <select key={c.id} name="round" defaultValue={nextRound(c, position(c)) || c.round}>
-              {position(c).rounds.map((k) => (
+              {(position(c).rounds || ['Technical']).map((k) => (
                 <option key={k} value={k}>
                   {tr(k)}
                 </option>

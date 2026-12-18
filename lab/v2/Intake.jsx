@@ -149,7 +149,10 @@ export function Applicant({ d, targets }) {
     [jobs, setJobs] = useState(() => (targets.some((j) => j.id === d.route.id) ? [d.route.id] : []));
   const form = React.useRef();
   const internal = source === 'Internal',
-    open = internal || consent;
+    open = internal || consent,
+    // Without a JD, a new or internal person still becomes a working candidate; only the two
+    // storage sources keep the profile aside.
+    stored = !jobs.length && ['Talent Pool', 'Contacted'].includes(source);
   const tabs = [
     t('Nguồn & đồng ý', 'Source & consent'),
     t('CV', 'CV'),
@@ -272,7 +275,7 @@ export function Applicant({ d, targets }) {
               </button>
             ) : (
               <button type="submit" className="primary" key="save" disabled={locked || !!duplicate}>
-                {tr(jobs.length ? 'Add to pipeline' : 'Save to Talent Pool')}
+                {tr(stored ? 'Save to Talent Pool' : jobs.length ? 'Add to pipeline' : 'Save candidate')}
               </button>
             )}
           </footer>
@@ -324,12 +327,24 @@ export function Applicant({ d, targets }) {
           };
           const ids = [];
           d.write(
-            jobs.length
+            !stored
               ? 'Application received'
               : source === 'Contacted'
                 ? 'Kept as contacted'
                 : 'Kept in Talent Pool',
             (db) => {
+              if (!stored && !jobs.length) {
+                const id = crypto.randomUUID();
+                ids.push(id);
+                db.candidates.push({
+                  ...base,
+                  id,
+                  stage: 'Attached',
+                  owner: d.access.user?.name || d.role,
+                  events: ['Application received'],
+                });
+                return;
+              }
               if (!jobs.length) {
                 const id = crypto.randomUUID();
                 ids.push(id);
@@ -360,7 +375,7 @@ export function Applicant({ d, targets }) {
               }
             },
             () =>
-              jobs.length
+              !stored
                 ? d.nav('candidates', { modal: 'candidate', id: ids[0] })
                 : d.nav('talent', {
                     group: source === 'Contacted' ? 'contacted' : null,
@@ -500,7 +515,9 @@ export function Applicant({ d, targets }) {
             <Group title={t('Gắn JD (không bắt buộc)', 'Attach JD (optional)')}>
               {!jobs.length && (
                 <p className="notice">
-                  {t('Chưa chọn JD. Chọn một vị trí AI gợi ý, hoặc lưu vào Talent Pool.', 'No JD chosen. Pick one the AI suggests, or save to Talent Pool.')}
+                  {stored
+                    ? t('Chưa chọn JD. Hồ sơ sẽ được lưu lại, chưa vào quy trình tuyển.', 'No JD chosen. The profile is kept aside and does not enter the pipeline.')
+                    : t('Chưa chọn JD cũng được. JD chỉ bắt buộc khi sang bước Offer.', 'A JD is optional. It is only required at the offer step.')}
                 </p>
               )}
               <table className="jdPick">
@@ -522,7 +539,7 @@ export function Applicant({ d, targets }) {
                           aria-label={j.title + ' ' + j.client}
                           checked={jobs.includes(j.id)}
                           onChange={(e) =>
-                            setJobs(e.target.checked ? [...jobs, j.id] : jobs.filter((x) => x !== j.id))
+                            setJobs(e.target.checked ? [j.id] : [])
                           }
                         />
                       </td>

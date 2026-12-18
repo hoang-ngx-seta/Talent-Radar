@@ -19,7 +19,7 @@ import {
 import { mutate, createAllocations, monthRanges, updateAllocation } from './operations.js';
 import { finance, gateLabel } from './workflow.js';
 import { PayLevel } from './CandidateReview.jsx';
-import { offerNeedsCEO, rateChangePending } from './candidateFlow.js';
+import { offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
 
 export function Action({
   label,
@@ -962,6 +962,16 @@ export function Offer({ d, c }) {
             </Action>
           )}
         </>
+      )}
+      {o?.state === 'Declined' && d.manage && (
+        <button
+          type="button"
+          onClick={() =>
+            d.write(['Offer declined', c.name], (db) => declineToPool(db, c.id, o.reason), () => {})
+          }
+        >
+          {tr('Offer another position')}
+        </button>
       )}
       {o?.state === 'Declined' && d.manage && (
         <Action

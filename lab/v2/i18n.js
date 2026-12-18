@@ -335,6 +335,26 @@ const vi = {
   Delete: 'Xóa',
   'Edit current salary': 'Cập nhật lương hiện tại',
   'Edit private details': 'Cập nhật thông tin cá nhân',
+  'Edit profile': 'Sửa hồ sơ',
+  'Offer another position': 'Về bước Phỏng vấn để offer vị trí khác',
+  'Save candidate': 'Lưu ứng viên',
+  'Profile updated': 'Đã cập nhật hồ sơ',
+  'Step back': 'Lùi bước',
+  'Moved back to': 'Đã lùi về',
+  ' moved back to ': ' đã lùi về ',
+  'Change position': 'Đổi vị trí',
+  'Choose position': 'Chọn vị trí',
+  'Position chosen': 'Đã chọn vị trí',
+  'Position removed': 'Đã bỏ chọn vị trí',
+  'Keep as contacted': 'Lưu vào Đã liên hệ',
+  'Offer declined': 'Ứng viên từ chối offer',
+  'Declined offer': 'Ứng viên từ chối offer',
+  'Choose a position before the offer.': 'Cần chọn vị trí trước khi sang Offer.',
+  'This position has no open seat.': 'Vị trí này không còn chỗ trống.',
+  'Enter the offer amount.': 'Cần nhập mức offer.',
+  'Close the offer first.': 'Cần đóng offer đã gửi trước.',
+  'Choose a position.': 'Chọn vị trí.',
+  Overall: 'Đánh giá chung',
   'Save details': 'Lưu thông tin',
   'Details saved': 'Đã lưu thông tin',
   'Request external recruitment': 'Đề nghị tuyển ngoài',
@@ -1106,7 +1126,7 @@ const vi = {
   'Save scorecard': 'Lưu phiếu',
   'Past interviews without notes': 'Buổi phỏng vấn chưa có nhận xét',
   New: 'Mới',
-  Attached: 'Đã gắn vị trí',
+  Attached: 'Mới',
   OfferDeclined: 'Từ chối offer',
   'Interview V1': 'Phỏng vấn vòng 1',
   'Interview V2': 'Phỏng vấn vòng 2',
@@ -1438,7 +1458,7 @@ const en = {
   'Endorse release': 'Approve release',
   'Endorse receipt': 'Approve receipt',
   'Endorse transfer': 'Confirm transfer',
-  'Attached': 'Attached to a position',
+  'Attached': 'New',
   'Release': 'End allocation',
   'Released': 'Allocation ended',
   'Allocation released': 'Allocation ended',
@@ -1514,6 +1534,7 @@ export function language(lang, change) {
       'Added',
       'Skills updated for',
       'Application created for',
+      'Moved back to',
       'Moved to',
       'Unavailable',
     ]) {
@@ -1524,7 +1545,7 @@ export function language(lang, change) {
           tr(value.slice(prefix.length + 1).replace(/ for review$/, ' để xét duyệt'))
         );
     }
-    for (const token of [' assigned to ', ' moved to ', ' returned to bench']) {
+    for (const token of [' assigned to ', ' moved back to ', ' moved to ', ' returned to bench']) {
       if (value.includes(token)) return value.split(token).map(tr).join(tr(token));
     }
     return tr(value);

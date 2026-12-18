@@ -34,7 +34,7 @@ Xem [sơ đồ nghiệp vụ](http://localhost:5176/flows.html), [Bench](http://
 
 ## Tích hợp
 
-Mã giao diện chính nằm trong [lab/v2](lab/v2). Xem [kịch bản thử](lab/v2/PLAN.md) và [ghi chú tích hợp](lab/v2/STATUS.md). Các lệnh pnpm trong ghi chú cũ áp dụng cho monorepo gốc.
+Mã giao diện chính nằm trong [lab/v2](lab/v2). Xem [luồng ứng viên](lab/v2/CANDIDATE-FLOW.md), [kịch bản thử](lab/v2/PLAN.md) và [ghi chú tích hợp](lab/v2/STATUS.md). Các lệnh pnpm trong ghi chú cũ áp dụng cho monorepo gốc.
 
 Chế độ kết nối cần API, xác thực và quyền phía máy chủ. Vite chuyển tiếp /api đến localhost cổng 3000 trong lúc phát triển. Cấu hình Google Meet và Microsoft Teams ở phía máy chủ. Không lưu khóa hoặc token trong frontend.
 

@@ -214,7 +214,7 @@ it('applies field permissions independently and keeps salary out of restricted v
   const profile = load(saved, '/candidates?role=hiring_manager&lang=en&modal=candidate&id=c0');
   expect(profile.container.textContent).toContain('5299 USD');
   expect(profile.container.textContent).not.toContain('hidden@example.test');
-  expect(profile.container.textContent).not.toContain('Edit private details');
+  expect(profile.container.textContent).not.toContain('Edit profile');
 });
 it('removes only unused custom roles and tracks renames', () => {
   const db = seed();

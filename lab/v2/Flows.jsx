@@ -567,7 +567,8 @@ export function Profile({ d, c }) {
         </a>
       )}
       {c.tags && <small>{c.tags.join(', ')}</small>}
-      {d.manage && targets.length > 0 && !c.pool && !['Hired', 'Offer'].includes(c.stage) && (
+      {/* An open application changes position from the stage bar; this reopens a closed one. */}
+      {d.manage && targets.length > 0 && !c.pool && outcomes.includes(c.stage) && (
         <details>
           <summary>
             {tr(outcomes.includes(c.stage) ? 'Re-match to another role' : 'Transfer application')}

@@ -206,12 +206,24 @@ export function resumeSiblings(db, id) {
     }
 }
 
-// Declined offer: the person returns to Talent Pool and the opening stays free.
+// Declined offer: the person goes back to the passed interview stage without a position,
+// so another position can make an offer without interviewing again.
 export function declineToPool(db, id, reason) {
-  const c = db.candidates.find((x) => x.id === id);
+  const c = db.candidates.find((x) => x.id === id),
+    j = db.jobs.find((x) => x.id === c?.job);
+  if (!c || c.stage !== 'Offer') throw Error('This application is no longer open.');
   resumeSiblings(db, id);
-  rejectTo(db, id, reason || 'Declined offer', 'Talent Pool', 'OfferDeclined');
+  c.versions ??= [];
+  if (c.offer) c.versions.push({ ...c.offer, state: 'Declined', reason: reason || c.offer.reason });
+  delete c.offer;
   c.declined = true;
+  c.detached = { title: j?.title || c.position, reason: reason || 'Declined offer', at: date(), declined: true };
+  for (const k of ['job', 'seat', 'position', 'fit']) delete c[k];
+  c.history ??= [{ stage: 'Offer', at: c.since }];
+  c.history.push({ stage: 'Interview', at: date(), reason: reason || 'Declined offer' });
+  c.stage = 'Interview';
+  c.since = date();
+  c.events.unshift('Offer declined');
 }
 
 // Internal transfer needs both the receiving and releasing PM.

@@ -1,7 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
 import { Action, Field } from './Planning.jsx';
-import { date, gap, onboardingTasks } from './model.js';
+import {
+  date,
+  gap,
+  onboardingTasks,
+  openStages,
+  readyForOffer,
+  advance,
+  attachJob,
+  startOffer,
+  canOffer,
+} from './model.js';
 import { identity } from './recruiting.js';
 import { acknowledge, saveScreen, deadlineFor, nextStep } from './hiringSteps.js';
 import { PayLevel } from './CandidateReview.jsx';
@@ -102,13 +112,54 @@ export function Handoff({ d, j }) {
   );
 }
 
-export function Journey({ d, c, j }) {
-  const { tr, fmt, fullDate } = useLanguage();
+// The stage bar is also where the application moves: the neighbouring steps are buttons, and
+// choosing a position, stepping back and rejecting open right under it.
+export function Journey({ d, c, j, rejectForm }) {
+  const { tr, fmt, fullDate, lang } = useLanguage();
+  const t = (vi, en) => (lang === 'vi' ? vi : en);
   const steps = ['Attached', 'Screening', 'Interview', 'Offer', 'Hired'];
-  const next = nextStep(c, j),
+  const real = d.jobs.find((x) => x.id === c.job);
+  const next = nextStep(c, real),
     screen = c.screen;
+  const [panel, setPanel] = useState(null),
+    [error, setError] = useState(''),
+    [typed, setTyped] = useState(''),
+    [offerJob, setOfferJob] = useState(c.job || '');
+  const toggle = (k) => {
+    setError('');
+    setPanel(panel === k ? null : k);
+  };
   const pending = c.onboarding?.status === 'Pending';
-  const open = ['Attached', 'Screening'].includes(c.stage) && j.gate === 'Approved' && gap(j) >= 1;
+  const open = ['Attached', 'Screening'].includes(c.stage);
+  const at = steps.indexOf(c.stage),
+    canMove = d.manage && openStages.includes(c.stage),
+    forward = canMove && at < 3 ? steps[at + 1] : null,
+    back =
+      canMove && at > 0 && !['Sent', 'Accepted'].includes(c.offer?.state) ? steps[at - 1] : null,
+    ready = readyForOffer(c, real),
+    needConsent = c.consent !== 'Granted' && c.origin !== 'Internal';
+  const offerJobs = d.jobs.filter((g) => canOffer(d.db, g, c.id)),
+    attachJobs = d.jobs.filter(
+      (g) => g.id !== c.job && ['Approved', 'TA Manager', 'CPO', 'CEO'].includes(g.gate),
+    );
+  const actor = d.rec ? 'Recruiter' : 'TA Manager';
+  const run = (label, fn, after) => {
+    setError('');
+    try {
+      d.write(label, fn, () => {
+        setPanel(null);
+        after?.();
+      });
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  const go = (k) => {
+    if (k === 'Offer') return toggle('offer');
+    if (k === back) return toggle('back');
+    if (needConsent) return setError('Consent required before screening.');
+    run(`${c.name} moved to ${k}`, (db) => advance(db, c.id, k));
+  };
   const viewMeeting =
     d.allowed('interviews') &&
     ['View schedule', 'Record interview outcome', 'Collect scorecards', 'Review feedback'].includes(
@@ -116,20 +167,203 @@ export function Journey({ d, c, j }) {
     ) &&
     d.meetings.find((m) => (m.app || m.id) === c.id && m.meeting === c.meeting);
   return (
-    <section className="handoff" key={c.id}>
+    <section className="handoff journey" key={c.id}>
       <ol className="stepTrack">
         {steps.map((k) => {
           const entry =
             c.history?.findLast((e) => e.stage === k)?.at ||
             (k === c.stage ? c.since : k === 'Attached' ? c.applied : null);
-          return (
-            <li key={k} data-recorded={!!entry} aria-current={c.stage === k ? 'step' : undefined}>
+          const move = k === forward || k === back;
+          const body = (
+            <>
               {tr(k)}
-              <small>{entry ? fmt(entry) : '—'}</small>
+              <small>
+                {k === forward
+                  ? t('Chuyển sang', 'Move here') + ' →'
+                  : k === back
+                    ? '← ' + t('Lùi về', 'Step back')
+                    : entry
+                      ? fmt(entry)
+                      : '—'}
+              </small>
+            </>
+          );
+          return (
+            <li
+              key={k}
+              data-recorded={!!entry}
+              data-move={move ? (k === forward ? 'next' : 'back') : undefined}
+              aria-current={c.stage === k ? 'step' : undefined}
+            >
+              {move ? (
+                <button
+                  type="button"
+                  aria-expanded={k === 'Offer' || k === back ? panel === (k === back ? 'back' : 'offer') : undefined}
+                  aria-label={
+                    (k === forward ? tr('Move to ') : t('Lùi về ', 'Step back to ')) + tr(k)
+                  }
+                  onClick={() => go(k)}
+                >
+                  {body}
+                </button>
+              ) : (
+                body
+              )}
             </li>
           );
         })}
       </ol>
+      <div className="handoffLine journeyBar">
+        <span className="journeyJob">
+          {real ? (
+            <>
+              {tr('Position')}:{' '}
+              <button type="button" className="link" onClick={() => d.open('job', real.id)}>
+                {[real.title, real.client].filter(Boolean).join(', ')}
+              </button>
+            </>
+          ) : (
+            t('Chưa chọn vị trí', 'No position chosen')
+          )}
+        </span>
+        {canMove && (
+          <span className="journeyActions">
+            {c.stage !== 'Offer' && attachJobs.length > 0 && (
+              <button type="button" aria-expanded={panel === 'job'} onClick={() => toggle('job')}>
+                {real ? t('Đổi vị trí', 'Change position') : t('Chọn vị trí', 'Choose position')}
+              </button>
+            )}
+            {rejectForm && (
+              <button
+                type="button"
+                className="dangerText"
+                aria-expanded={panel === 'reject'}
+                onClick={() => toggle('reject')}
+              >
+                {tr('Reject')}
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+      {c.detached && !real && (
+        <p className="notice warn">
+          {t(
+            `Vị trí ${c.detached.title} không còn nhận người (${tr(c.detached.reason)}). Hồ sơ giữ nguyên bước, hãy chọn vị trí khác.`,
+            `${c.detached.title} is no longer hiring (${tr(c.detached.reason)}). The application keeps its stage; choose another position.`,
+          )}
+        </p>
+      )}
+      {error && (
+        <p className="notice warn" role="alert">
+          {tr(error)}
+        </p>
+      )}
+      {panel === 'job' && (
+        <Action
+          label={real ? 'Change position' : 'Choose position'}
+          run={(v) =>
+            d.write(['Position chosen', c.name], (db) => attachJob(db, c.id, v.job || null), () =>
+              setPanel(null),
+            )
+          }
+        >
+          <label>
+            {tr('Position')}
+            <select name="job" defaultValue="" required={!real}>
+              <option value="">{real ? t('Bỏ chọn vị trí', 'Remove the position') : '—'}</option>
+              {attachJobs.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.title} ({g.client})
+                  {g.gate !== 'Approved' ? ', ' + t('chưa duyệt', 'not approved yet') : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        </Action>
+      )}
+      {panel === 'back' && (
+        <Action
+          label="Step back"
+          run={(v) =>
+            d.write(
+              `${c.name} moved back to ${back}`,
+              (db) => advance(db, c.id, back, { reason: v.reason }),
+              () => setPanel(null),
+            )
+          }
+        >
+          <Field label="Reason" name="reason" />
+        </Action>
+      )}
+      {panel === 'reject' && rejectForm}
+      {panel === 'offer' &&
+        (!ready ? (
+          <p className="notice">
+            {tr('Pass every round with complete scorecards and a final hire recommendation.')}
+          </p>
+        ) : d.access.field('offer') !== 2 ? (
+          <p className="notice">{t('Bạn không có quyền soạn offer.', 'You cannot draft offers.')}</p>
+        ) : !offerJobs.length ? (
+          <p className="notice">
+            {t(
+              'Chưa có vị trí nào đã duyệt và còn chỗ trống để offer.',
+              'No approved position has an open seat for an offer.',
+            )}
+          </p>
+        ) : (
+          <Action
+            label="Submit offer for approval"
+            run={(v) =>
+              d.write(`${c.name} moved to Offer`, (db) => {
+                startOffer(db, c.id, v, actor);
+                db.candidates.find((x) => x.id === c.id).offer.authorId = d.access.identity;
+              }, () => setPanel(null))
+            }
+          >
+            <label>
+              <span>
+                {tr('Position')}
+                <span className="req" aria-hidden="true" />
+              </span>
+              <select
+                name="job"
+                required
+                value={offerJobs.some((g) => g.id === offerJob) ? offerJob : ''}
+                onChange={(e) => setOfferJob(e.target.value)}
+              >
+                <option value="" disabled>
+                  —
+                </option>
+                {offerJobs.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.title} ({g.client})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="payInput">
+              <Field
+                name="salary"
+                label="Proposed salary / month (USD)"
+                type="number"
+                min="1"
+                onChange={(e) => setTyped(e.target.value)}
+              />
+              <span role="status">
+                {d.payLevelOf?.(offerJob, typed) && <PayLevel level={d.payLevelOf(offerJob, typed)} />}
+              </span>
+            </div>
+            <div className="workpair">
+              <Field name="expires" label="Valid until" type="date" min={date()} defaultValue={date(3)} />
+              <Field name="start" label="Start date" type="date" min={date()} defaultValue={date(7)} />
+            </div>
+            <label className="tick">
+              <input type="checkbox" name="checks" />
+              {tr('Require reference check')}
+            </label>
+          </Action>
+        ))}
       <div className="handoffLine">
         <strong>{tr(next)}</strong>
         {viewMeeting && (
@@ -159,9 +393,9 @@ export function Journey({ d, c, j }) {
             </button>
           )}
       </div>
-      {c.stage === 'Interview' && (
+      {c.stage === 'Interview' && real?.rounds?.length > 0 && (
         <div>
-          {j.rounds?.map((round) => {
+          {real.rounds.map((round) => {
             return (
               <div className="handoffLine" key={round}>
                 <span>{tr(round)}</span>
@@ -218,7 +452,7 @@ export function Journey({ d, c, j }) {
             }
           >
             <div className="verifySkills">
-              {j.skills.map((s, i) => (
+              {(real?.skills || c.skills || []).map((s, i) => (
                 <label key={s}>
                   <input
                     type="checkbox"
