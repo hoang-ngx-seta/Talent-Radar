@@ -117,7 +117,7 @@ it('lets the CEO approve fewer people, or decline the whole request, and keeps t
   expect(JSON.parse(localStorage.getItem(key)).jobs.find((x) => x.id === 'j7').gate).toBe('Declined');
   localStorage.clear();
   panel = open('ceo', 'j7');
-  fireEvent.click(panel.getByRole('radio', { name: /^1 người/ }));
+  fireEvent.change(panel.getByLabelText('Số người được duyệt'), { target: { value: '1' } });
   fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 người' }));
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.find((x) => x.id === 'j7')).toMatchObject({ gate: 'Approved', qty: 1 });

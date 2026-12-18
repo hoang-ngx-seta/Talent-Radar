@@ -529,3 +529,34 @@ table.decPairs td {
   margin: 4px 0 2px;
   padding: 1px 8px;
 }
+
+/* Decision tab: headcount typed in the People column, budget source beside the note. */
+table.ledger td.num :is(input, select) {
+  width: 84px;
+  margin-left: auto;
+  text-align: right;
+}
+table.ledger td.num select {
+  width: 104px;
+  padding-inline: 12px 28px;
+  text-align: left;
+}
+.finActions .finSource {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+}
+.finActions .finSource label {
+  flex: 0 1 260px;
+}
+.finBody .decPane > table.decPairs {
+  margin-bottom: 18px;
+}
+@media (max-width: 720px) {
+  table.ledger td :is(input, select),
+  table.ledger td.num :is(input, select) {
+    width: 168px;
+    max-width: 100%;
+  }
+}

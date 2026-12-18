@@ -61,8 +61,6 @@ it('TC2 proposal tab prefills the HM client rate and uses the agreed finance ter
   const panel = open();
   expect(panel.querySelector('[name=monthly]').value).toBe('4000');
   for (const text of [
-    'Đề xuất',
-    'CPO duyệt',
     'Giá bán cho khách',
     'Lương offer tối đa',
     'Lãi gộp',
@@ -124,7 +122,8 @@ it('TC9 revenue, cost and profit sit in one table and totals multiply by headcou
   ]);
   // Client rate: 3 people at $4,000.
   expect(ledger.querySelector('[data-row=rate] [name=monthly]').value).toBe('4000');
-  expect(cells(ledger.querySelector('[data-row=rate]')).slice(1, 3)).toEqual(['3', '$12,000']);
+  expect(ledger.querySelector('[data-row=rate] [name=funded]').value).toBe('3');
+  expect(cells(ledger.querySelector('[data-row=rate]'))[2]).toBe('$12,000');
   // Two external hires at $2,050 with 20% overhead.
   const out = ledger.querySelector('[data-row=out]');
   expect(out.querySelector('[name=budget]').value).toBe('2050');
@@ -165,4 +164,33 @@ it('TC11 the CEO reads the same table without salary inputs', () => {
   expect(ledger.querySelector('[data-row=rate]').textContent).toContain('$12,000');
   expect(cells(ledger.querySelector('[data-row=out]')).slice(0, 4)).toEqual(['$2,050', '$2,460', '2', '$4,920']);
   expect(ledger.querySelector('[data-row=margin]').textContent).toContain('47,3%');
+});
+
+it('TC3b headcount is typed in the money table and there is no separate terms table', () => {
+  const panel = open();
+  expect(panel.querySelector('table[aria-label="Điều khoản cần duyệt"]')).toBeNull();
+  const ledger = panel.querySelector('table.ledger');
+  fireEvent.change(ledger.querySelector('[name=funded]'), { target: { value: '2' } });
+  expect(cells(ledger.querySelector('[data-row=rate]'))[2]).toBe('$8,000');
+  expect(ledger.querySelector('[data-row=cost]').textContent).toContain('$3,860');
+  expect(ledger.querySelector('[data-row=margin]').textContent).toContain('51,8%');
+  expect(ledger.querySelector('[data-row=rate]').textContent).toContain('1 người còn lại quay về CPO duyệt sau');
+  const source = panel.querySelector('.finActions [name=status]');
+  fireEvent.change(source, { target: { value: 'Unbudgeted' } });
+  expect(panel.querySelector('.finActions').textContent).toContain('Cần CEO duyệt');
+});
+
+it('TC4b notes appear only when there is something to act on', () => {
+  const panel = open();
+  const ledger = panel.querySelector('table.ledger');
+  const noteOf = (row) => ledger.querySelector(`[data-row=${row}] .decNote`).textContent;
+  expect(noteOf('rate')).toBe('');
+  expect(noteOf('in0')).toBe('');
+  expect(noteOf('cost')).toBe('');
+  expect(panel.textContent).not.toContain('HM đề xuất');
+  fireEvent.change(ledger.querySelector('[name=monthly]'), { target: { value: '4200' } });
+  expect(noteOf('rate')).toContain('HM đề xuất $4,000');
+  fireEvent.change(ledger.querySelector('[name=budget]'), { target: { value: '3900' } });
+  expect(noteOf('margin')).toContain('Dưới 30%, cần CEO duyệt');
+  expect(panel.querySelector('form button[type=submit]').textContent).toContain('Trình CEO');
 });

@@ -1,10 +1,9 @@
 import React from 'react';
 import { JobSummary } from '../JobSummary.jsx';
 import { limits, lines } from '../approvalFinance.js';
-import { scenario, shortlist } from '../decision.js';
+import { shortlist } from '../decision.js';
 import { Candidates } from './Tables.jsx';
-import { financials } from '../evaluation.js';
-import { By, percent, usd } from './DecisionParts.jsx';
+import { percent, usd } from './DecisionParts.jsx';
 import './finance-review.css';
 
 export function FinanceReview({ common, section, select }) {
@@ -152,7 +151,6 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
 
   const rateLabel = t('Giá bán cho khách / tháng', 'Client rate / month'),
     payLabel = t('Lương offer tối đa / tháng', 'Maximum offer salary / month'),
-    countLabel = t('Số người', 'Headcount'),
     budgetLabel = t('Nguồn ngân sách', 'Budget source');
   const use = (value) =>
     cpo && (
@@ -194,39 +192,48 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
       {hint}
     </div>
   );
-  const terms = [
-    [
-      countLabel,
-      <By who="HM">{j.qty}</By>,
-      cpo
-        ? bare('funded', l.tr('Approved headcount'), 'number', {
-            min: Math.max(1, j.selected.length),
-            max: j.qty,
-          })
-        : j.funded,
-      j.qty > count && count > 0
-        ? note(
-            t(
-              `${j.qty - count} người còn lại quay về CPO duyệt sau`,
-              `${j.qty - count} remaining return to the CPO later`,
-            ),
-          )
-        : j.partial &&
-          note(
-            t(
-              `Phần còn lại. Đã duyệt ${j.partial.approved}/${j.partial.asked} người ngày ${l.day(j.partial.at)}`,
-              `Remainder. ${j.partial.approved} of ${j.partial.asked} approved on ${l.day(j.partial.at)}`,
-            ),
+  const minimum = Math.max(1, j.selected.length);
+  const plans = cpo
+    ? []
+    : Array.from({ length: Math.max(0, j.funded - minimum + 1) }, (_, i) => j.funded - i).filter(
+        (n) => !j.rejectedPlans?.[n],
+      );
+  // Headcount is decided where it multiplies: in the People column of the sheet.
+  const headcount = cpo ? (
+    bare('funded', l.tr('Approved headcount'), 'number', { min: minimum, max: j.qty })
+  ) : plans.length > 1 ? (
+    <select
+      name="funded"
+      aria-label={l.tr('Approved headcount')}
+      value={Number(v.funded)}
+      onChange={(e) => patch({ funded: Number(e.target.value) })}
+    >
+      {plans.map((n) => (
+        <option key={n} value={n}>
+          {n}
+        </option>
+      ))}
+    </select>
+  ) : (
+    count
+  );
+  const rest =
+    !cpo && count < j.funded
+      ? note(t(`CPO đề xuất ${j.funded} người`, `The CPO proposed ${j.funded}`))
+      : j.qty > count && count > 0
+      ? note(
+          t(
+            `${j.qty - count} người còn lại quay về CPO duyệt sau`,
+            `${j.qty - count} remaining return to the CPO later`,
           ),
-    ],
-    [
-      budgetLabel,
-      '—',
-      cpo ? bare('status', l.tr('Budget source'), ['Budgeted', 'Unbudgeted']) : l.tr(j.status || '—'),
-      cpo && flags.includes('Unbudgeted') && note(ceoOnly, true),
-      true,
-    ],
-  ];
+        )
+      : j.partial &&
+        note(
+          t(
+            `Phần còn lại. Đã duyệt ${j.partial.approved}/${j.partial.asked} người ngày ${l.day(j.partial.at)}`,
+            `Remainder. ${j.partial.approved} of ${j.partial.asked} approved on ${l.day(j.partial.at)}`,
+          ),
+        );
 
   const perPerson = !f.internal && limit > 0 && !rows.some((r) => r.high !== rows[0].high);
   const money = (n) => usd(n == null || !Number.isFinite(+n) || !n ? null : Math.round(n));
@@ -279,7 +286,9 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
     </button>
   );
   const tamRange =
-    j.high > 0 && note(t(`TAM đề xuất ${usd(j.low)} – ${usd(j.high)}`, `TAM proposed ${usd(j.low)} – ${usd(j.high)}`));
+    j.high > 0 &&
+    outside.some((i) => Number(highOf(i)) !== Number(j.high)) &&
+    note(t(`TAM đề xuất ${usd(j.low)} – ${usd(j.high)}`, `TAM proposed ${usd(j.low)} – ${usd(j.high)}`));
   const sum = (list) => list.reduce((a, i) => a + Number(costOf(i, people[i].type) || 0), 0);
   const same = outside.every(
     (i) => Number(costOf(i, people[i].type)) === Number(costOf(outside[0], people[outside[0]].type)),
@@ -297,9 +306,16 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
             disabled: app.access.field('rate') !== 2,
           })
         : usd(draft.monthly),
-      qty: count,
+      qty: headcount,
       total: money(f.revenue),
-      hint: j.hmRate > 0 && note(t(`HM đề xuất ${usd(j.hmRate)}`, `HM proposed ${usd(j.hmRate)}`)),
+      hint: (
+        <>
+          {j.hmRate > 0 &&
+            Number(draft.monthly) !== Number(j.hmRate) &&
+            note(t(`HM đề xuất ${usd(j.hmRate)}`, `HM proposed ${usd(j.hmRate)}`))}
+          {rest}
+        </>
+      ),
     },
     ...people.map((p, i) => {
       if (p.type !== 'internal') return null;
@@ -319,7 +335,10 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
           : usd(costOf(i, 'internal')),
         qty: 1,
         total: money(costOf(i, 'internal')),
-        hint: current > 0 && note(t(`Chi phí hiện tại ${usd(current)}`, `Current cost ${usd(current)}`)),
+        hint:
+          current > 0 &&
+          Number(costOf(i, 'internal')) !== Number(current) &&
+          note(t(`Chi phí hiện tại ${usd(current)}`, `Current cost ${usd(current)}`)),
       };
     }),
     ...(split
@@ -377,9 +396,6 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
       name: t('Tổng chi phí / tháng', 'Total cost / month'),
       qty: count,
       total: money(f.total),
-      hint:
-        outside.length > 0 &&
-        note(t(`Lương + ${pc(overhead)} chi phí ngoài lương`, `Salary + ${pc(overhead)} overhead`)),
     },
     {
       key: 'profit',
@@ -398,6 +414,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
               ? note(t(`Dưới ${pc(x.targetGM)}, cần CEO duyệt`, `Below ${pc(x.targetGM)}, needs the CEO`), true)
               : note(t(`Tối thiểu ${pc(x.targetGM)}`, `Minimum ${pc(x.targetGM)}`))}
           {askedMargin != null &&
+            Math.abs(askedMargin - (f.margin ?? askedMargin)) > 0.05 &&
             note(
               t(
                 `Theo đề xuất của TAM: ${percent(askedMargin, x.targetGM, l.locale)}`,
@@ -462,59 +479,31 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
     </tr>
   );
 
-  const minimum = Math.max(1, j.selected.length);
-  const plans = cpo
-    ? []
-    : Array.from({ length: Math.max(0, j.funded - minimum + 1) }, (_, i) => j.funded - i).filter(
-        (n) => !j.rejectedPlans?.[n],
-      );
   return (
     <div className="decPane">
       {j.reason && <blockquote>{j.reason}</blockquote>}
-      <table className="decTable decSheet" aria-label={t('Điều khoản cần duyệt', 'Terms to approve')}>
-        <thead>
-          <tr>
-            <th scope="col">{t('Khoản', 'Term')}</th>
-            <th scope="col">{t('Đề xuất', 'Proposed')}</th>
-            <th scope="col">{t('CPO duyệt', 'CPO approval')}</th>
-            <th scope="col">{t('Ghi chú', 'Note')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {!cpo && why.length > 0 && (
-            <tr className="decWhy">
-              <th scope="row">{t('Cần CEO duyệt vì', 'Needs the CEO because')}</th>
-              <td colSpan={3}>{why.join(', ')}</td>
-            </tr>
-          )}
-          {!cpo && j.cpoNote && (
+      {!cpo && (
+        <table className="decTable decPairs" aria-label={t('Căn cứ trình CEO', 'Why this reached the CEO')}>
+          <tbody>
+            {why.length > 0 && (
+              <tr className="decWhy">
+                <th scope="row">{t('Cần CEO duyệt vì', 'Needs the CEO because')}</th>
+                <td>{why.join(', ')}</td>
+              </tr>
+            )}
+            {j.cpoNote && (
+              <tr>
+                <th scope="row">{t('Lý do của CPO', 'CPO reason')}</th>
+                <td>{j.cpoNote}</td>
+              </tr>
+            )}
             <tr>
-              <th scope="row">{t('Lý do của CPO', 'CPO reason')}</th>
-              <td colSpan={3}>{j.cpoNote}</td>
+              <th scope="row">{budgetLabel}</th>
+              <td>{l.tr(j.status || '—')}</td>
             </tr>
-          )}
-          {terms.filter(Boolean).map(([name, proposed, decided, hint, wide]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td data-label={t('Đề xuất', 'Proposed')}>{proposed}</td>
-              {wide ? (
-                // A control too long for its column takes the note column too.
-                <td data-label={t('CPO duyệt', 'CPO approval')} colSpan={2}>
-                  <div className="decWide">
-                    {decided}
-                    {hint}
-                  </div>
-                </td>
-              ) : (
-                <>
-                  <td data-label={t('CPO duyệt', 'CPO approval')}>{decided}</td>
-                  <td className="decNote">{hint}</td>
-                </>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      )}
 
       <h3>{t('Doanh thu, chi phí, lợi nhuận', 'Revenue, cost and profit')}</h3>
       <table
@@ -534,69 +523,17 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
         <tbody>{totals.map((r) => line(r, true))}</tbody>
       </table>
 
-      {plans.length > 1 && (
-        <>
-          <h3>{t('Chọn số người duyệt', 'Choose how many to approve')}</h3>
-          <table
-            className="decTable numbers"
-            aria-label={t('So sánh phương án', 'Compare decisions')}
-          >
-            <thead>
-              <tr>
-                {[
-                  t('Phương án', 'Plan'),
-                  t('Nguồn', 'Sources'),
-                  t('Chi phí / tháng', 'Cost / month'),
-                  t('Lãi gộp / tháng', 'Profit / month'),
-                  t('Biên', 'Margin'),
-                ].map((c) => (
-                  <th key={c} scope="col">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {plans.map((n) => {
-                const plan = scenario({ ...j, funded: n });
-                return (
-                  <tr key={n}>
-                    <th scope="row">
-                      <label>
-                        <input
-                          type="radio"
-                          name="plan"
-                          checked={Number(v.funded) === n}
-                          onChange={() => patch({ funded: n })}
-                        />
-                        {n + t(' người', n === 1 ? ' person' : ' people')}
-                        {n === j.funded && ' (' + t('CPO đề xuất', 'CPO proposal') + ')'}
-                      </label>
-                    </th>
-                    <td>
-                      {[
-                        plan.internal && plan.internal + t(' nội bộ', ' internal'),
-                        plan.pool && plan.pool + ' Talent Pool',
-                        plan.open && plan.open + t(' tuyển ngoài', ' external'),
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </td>
-                    <td>{usd(plan.total)}</td>
-                    <td>{usd(plan.profit)}</td>
-                    <td>{pc(financials(j, plan).margin ?? plan.margin)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </>
-      )}
       {cpo && (
         <div className="finActions">
           {!unpriced && !below && check('escalate', t('Vẫn trình CEO duyệt', 'Send to the CEO anyway'))}
           {f.pool > 0 &&
             check('fallback', l.tr('Allow external sourcing if Talent Pool falls through'))}
+          <div className="finSource">
+            {field('status', budgetLabel, ['Budgeted', 'Unbudgeted'], {
+              'aria-label': l.tr('Budget source'),
+            })}
+            {flags.includes('Unbudgeted') && note(ceoOnly, true)}
+          </div>
           {field(
             'cpoNote',
             needsCEO
