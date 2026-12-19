@@ -21,6 +21,7 @@ import { Recruiting, Pipeline } from './Recruiting.jsx';
 import { startPool, talent, sourceCapacity } from './decision.js';
 import { Bell, Lock } from 'lucide-react';
 import { lockedPages } from './locks.js';
+import { addedFilters, useFilterTypes } from './filters.jsx';
 import { Access, PrivateFields } from './Access.jsx';
 import { assertWrite, policyFor, roleList, users } from './access.js';
 import {
@@ -486,6 +487,7 @@ function App() {
       slot: null,
       platform: null,
       calendars: null,
+      ...addedFilters,
       ...opts,
     });
     window.scrollTo(0, 0);
@@ -720,7 +722,7 @@ function App() {
       <option value="">{tr(label)}</option>
       {options.map((o) => (
         <option key={o.id || o} value={o.id || o}>
-          {k === 'source' ? tr(o) : o.title || o}
+          {['source', 'owner', 'level'].includes(k) ? tr(o) : o.title || o}
         </option>
       ))}
     </select>
@@ -740,6 +742,7 @@ function App() {
             source: null,
             skill: null,
             calendars: null,
+            ...addedFilters,
           },
           true,
         )
@@ -892,6 +895,7 @@ function App() {
       stage: null,
       source: null,
       skill: null,
+      ...addedFilters,
       filter: null,
       layout: null,
       section: null,
@@ -1761,6 +1765,17 @@ function CandidateRows(d) {
     H(items);
   };
   const filtered = filterCandidates(d);
+  const values = (pick) => [...new Set(pool.map(pick).filter(Boolean))].sort();
+  const drop = (k) => () => route[k] && filt(k, null);
+  const bar = useFilterTypes(page, d.role, [
+    ...(list.length > 1 ? [{ key: 'stage', label: 'Status', clear: drop('stage') }] : []),
+    { key: 'job', label: 'Position', clear: drop('job') },
+    { key: 'source', label: 'Source', clear: drop('source') },
+    { key: 'skill', label: 'Skills', clear: drop('skill') },
+    { key: 'owner', label: 'Assigned recruiter', on: false, clear: drop('owner') },
+    { key: 'level', label: 'Seniority', on: false, clear: drop('level') },
+    { key: 'applied', label: 'Applied', on: false, clear: drop('applied') },
+  ]);
 
   const sort = route.sort === 'name',
     U = (v) => filt('sort', v ? 'name' : null);
@@ -1801,7 +1816,7 @@ function CandidateRows(d) {
           </div>
         )}
         {query('Name, position or skill')}
-        {list.length > 1 && (
+        {bar.has('stage') && (
           <select
             className="filterSelect"
             aria-label={tr('Status')}
@@ -1825,10 +1840,27 @@ function CandidateRows(d) {
             })}
           </select>
         )}
-        {select('job', 'All positions', jobs)}
-        {select('source', 'All sources', [...new Set(pool.map((c) => c.source))])}
-        {select('skill', 'All skills', [...new Set(pool.flatMap((c) => c.skills))].sort())}
+        {bar.has('job') && select('job', 'All positions', jobs)}
+        {bar.has('source') &&
+          select('source', 'All sources', [...new Set(pool.map((c) => c.source))])}
+        {bar.has('skill') &&
+          select('skill', 'All skills', [...new Set(pool.flatMap((c) => c.skills))].sort())}
+        {bar.has('owner') &&
+          select('owner', 'All recruiters', values((c) => candidateOwner(c, position)))}
+        {bar.has('level') && select('level', 'All levels', values(candidateLevel))}
+        {bar.has('applied') && (
+          <select
+            aria-label={tr('Applied')}
+            value={route.applied || ''}
+            onChange={(e) => filt('applied', e.target.value)}
+          >
+            <option value="">{tr('Applied: any time')}</option>
+            <option value="7">{tr('Applied in the last 7 days')}</option>
+            <option value="30">{tr('Applied in the last 30 days')}</option>
+          </select>
+        )}
         {reset}
+        {bar.chooser}
         <button type="button" onClick={() => B(true)}>
           <SlidersHorizontal />
           {tr('Columns')}
@@ -1874,6 +1906,9 @@ function CandidateRows(d) {
               route.job ||
               route.skill ||
               route.source ||
+              route.owner ||
+              route.level ||
+              route.applied ||
               route.filter ||
               route.period
               ? 'No matching applications. Try a different search or clear the filters.'
@@ -1928,12 +1963,17 @@ function CandidateRows(d) {
 function searchable(value) {
   return value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
 }
+const candidateOwner = (c, position) => c.owner || position(c).owner;
+const candidateLevel = (c) => c.seniority || c.grade;
 function matchesCandidate(c, { route: r, search, position }) {
   return (
     (!r.mine || position(c).owner === r.mine) &&
     (!r.job || r.job === c.job) &&
     (!r.skill || c.skills.includes(r.skill)) &&
     (!r.source || r.source === c.source) &&
+    (!r.owner || candidateOwner(c, position) === r.owner) &&
+    (!r.level || candidateLevel(c) === r.level) &&
+    (!r.applied || inPeriod(c, r.applied)) &&
     search(c.name, c.skills, position(c).title, position(c).client)
   );
 }

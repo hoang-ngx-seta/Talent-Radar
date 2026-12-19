@@ -1361,3 +1361,16 @@ table.catalogTable td.rowActions button {
   border-radius: 10px;
   background: #f7f9fc;
 }
+
+/* filter chooser: which filter types a list shows */
+.filterChooserEnd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+.filterChooserEnd button.link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
