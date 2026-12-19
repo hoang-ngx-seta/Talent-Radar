@@ -77,3 +77,47 @@ it('keeps the search box out of the chooser', () => {
     'Applied',
   ]);
 });
+
+it('TC5 gives the request queue its own filter types and clears them on reset', () => {
+  const app = show('/demand?role=ta_manager&lang=en');
+  expect(filter(app, 'Filter by Recruiter')).toBeTruthy();
+  expect(filter(app, 'Filter by Requester')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Recruiter' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Requester' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(filter(app, 'Filter by Recruiter')).toBeNull();
+  const requester = filter(app, 'Filter by Requester');
+  expect(requester).toBeTruthy();
+  const all = app.container.querySelectorAll('.taQueue tbody tr').length;
+  const pick = [...requester.options].find((o) => o.value)?.value;
+  if (pick) {
+    fireEvent.change(requester, { target: { value: pick } });
+    expect(app.container.querySelectorAll('.taQueue tbody tr').length).toBeLessThanOrEqual(all);
+    fireEvent.click(within(tools(app)).getByRole('button', { name: 'Reset' }));
+    expect(filter(app, 'Filter by Requester').value).toBe('');
+  }
+});
+it('adds project, recruiter and due date to the positions list', () => {
+  const app = show('/positions?role=ta_manager&lang=en');
+  expect(filter(app, 'All projects')).toBeNull();
+  const all = rows(app);
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  for (const name of ['Project', 'Recruiter', 'Due date'])
+    fireEvent.click(screen.getByRole('checkbox', { name }));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(filter(app, 'Due date')).toBeTruthy();
+  fireEvent.change(filter(app, 'All recruiters'), { target: { value: 'Mai Tran' } });
+  expect(rows(app)).toBeGreaterThan(0);
+  expect(rows(app)).toBeLessThan(all);
+  fireEvent.click(within(tools(app)).getByRole('button', { name: 'Reset' }));
+  expect(rows(app)).toBe(all);
+});
+it('adds a project filter to the approval list', () => {
+  const app = show('/approvals?role=cpo&lang=en');
+  fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+  expect(filter(app, 'All skills')).toBeTruthy();
+  expect(filter(app, 'All projects')).toBeNull();
+  choose('Project');
+  expect(filter(app, 'All projects')).toBeTruthy();
+});

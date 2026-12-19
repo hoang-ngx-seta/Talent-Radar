@@ -1,4 +1,5 @@
 import React from 'react';
+import { useFilterTypes } from '../filters.jsx';
 import { date, dueLabel } from '../model.js';
 import { proposal, reasons, scenario, sourceCost } from '../decision.js';
 import { price } from '../approvalFinance.js';
@@ -24,6 +25,12 @@ export function ApprovalList({ d, Table, l }) {
   const { tr, locale } = l;
   const t = (vi, en) => (l.lang === 'vi' ? vi : en);
   const [filter, set] = React.useState('');
+  const drop = (k) => () => d.route[k] && d.filt(k, null);
+  const bar = useFilterTypes('approvalList', d.role, [
+    { key: 'skill', label: 'Skills', clear: drop('skill') },
+    { key: 'filter', label: 'Request type', clear: () => set('') },
+    { key: 'project', label: 'Project', on: false, clear: drop('project') },
+  ]);
   const floor = targetGM(d.db);
   const all = [
     ...d.pending.map((j) => {
@@ -77,6 +84,7 @@ export function ApprovalList({ d, Table, l }) {
       ({ j, risks, extra }) =>
         d.search(j.client, j.title, j.skills, j.requesterName, j.id, j.owner) &&
         (!d.route.skill || j.skills?.includes(d.route.skill)) &&
+        (!d.route.project || j.client === d.route.project) &&
         (!filter ||
           (filter === 'risk'
             ? risks.length
@@ -113,8 +121,15 @@ export function ApprovalList({ d, Table, l }) {
     <section className="panel tablepanel">
       <div className="tools">
         {d.query('Find a position or account')}
-        {d.select('skill', 'All skills', [...new Set(d.pending.flatMap((j) => j.skills))])}
-        <select
+        {bar.has('skill') &&
+          d.select('skill', 'All skills', [...new Set(d.pending.flatMap((j) => j.skills))])}
+        {bar.has('project') &&
+          d.select(
+            'project',
+            'All projects',
+            [...new Set(all.map((x) => x.j.client).filter(Boolean))].sort(),
+          )}
+        {bar.has('filter') && <select
           aria-label={t('Lọc yêu cầu', 'Filter requests')}
           value={filter}
           onChange={(e) => set(e.target.value)}
@@ -126,15 +141,16 @@ export function ApprovalList({ d, Table, l }) {
           </option>
           <option value="extra">{t('Offer và thay đổi sau duyệt', 'Offers and later changes')}</option>
           <option value="done">{t('Đã xử lý', 'Decided')}</option>
-        </select>
+        </select>}
         <button
           onClick={() => {
             set('');
-            d.go({ q: null, skill: null, filter: null }, true);
+            d.go({ q: null, skill: null, filter: null, project: null }, true);
           }}
         >
           {tr('Reset')}
         </button>
+        {bar.chooser}
       </div>
       {filter === 'done' ? (
         <Table

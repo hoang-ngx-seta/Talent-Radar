@@ -722,7 +722,7 @@ function App() {
       <option value="">{tr(label)}</option>
       {options.map((o) => (
         <option key={o.id || o} value={o.id || o}>
-          {['source', 'owner', 'level'].includes(k) ? tr(o) : o.title || o}
+          {['source', 'owner', 'level', 'recruiter'].includes(k) ? tr(o) : o.title || o}
         </option>
       ))}
     </select>
@@ -1960,6 +1960,64 @@ function CandidateRows(d) {
     </section>
   );
 }
+// Due-date filter shared by the lists of positions: overdue, or due within so many days.
+const dueWithin = (j, span) =>
+  !span || (!!j.due && (span === 'overdue' ? j.due < date() : j.due <= date(+span)));
+function DueSelect({ d }) {
+  const { tr } = useLanguage();
+  return (
+    <select
+      aria-label={tr('Due date')}
+      value={d.route.dueIn || ''}
+      onChange={(e) => d.filt('dueIn', e.target.value)}
+    >
+      <option value="">{tr('Due: All')}</option>
+      <option value="overdue">{tr('Overdue')}</option>
+      <option value="7">{tr('Within 7 days')}</option>
+      <option value="30">{tr('Within 30 days')}</option>
+    </select>
+  );
+}
+// The bar of the positions, demand and approvals lists.
+function JobFilters({ d }) {
+  const { tr } = useLanguage();
+  const { page, route, jobs, query, select, reset, filt } = d;
+  const drop = (k) => () => route[k] && filt(k, null);
+  const values = (pick) => [...new Set(jobs.map(pick).filter(Boolean))].sort();
+  const bar = useFilterTypes(page, d.role, [
+    { key: 'skill', label: 'Skills', clear: drop('skill') },
+    { key: 'filter', label: 'Staffing status', clear: drop('filter') },
+    { key: 'project', label: 'Project', on: false, clear: drop('project') },
+    { key: 'recruiter', label: 'Recruiter', on: false, clear: drop('recruiter') },
+    { key: 'dueIn', label: 'Due date', on: false, clear: drop('dueIn') },
+  ]);
+  return (
+    <div className="tools">
+      {page === 'positions' && <Layout d={d} />}
+      {query('Find a position or account')}
+      {bar.has('skill') &&
+        select('skill', 'All skills', [...new Set(jobs.flatMap((j) => j.skills))])}
+      {bar.has('filter') && (
+        <select
+          aria-label={tr('Staffing status')}
+          value={route.filter || ''}
+          onChange={(e) => filt('filter', e.target.value)}
+        >
+          <option value="">{tr('All requests')}</option>
+          <option value="gap">{tr('Unfilled seats')}</option>
+          <option value="urgent">{tr('Gaps due within 14 days')}</option>
+          {page !== 'approvals' && <option value="paused">{tr('Paused')}</option>}
+          {page !== 'approvals' && <option value="cancelled">{tr('Cancelled')}</option>}
+        </select>
+      )}
+      {bar.has('project') && select('project', 'All projects', values((j) => j.client))}
+      {bar.has('recruiter') && select('recruiter', 'All recruiters', values((j) => j.owner))}
+      {bar.has('dueIn') && <DueSelect d={d} />}
+      {reset}
+      {bar.chooser}
+    </div>
+  );
+}
 function searchable(value) {
   return value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
 }
@@ -2209,6 +2267,9 @@ function Content(d) {
         (j) =>
           search(j.client, j.title, j.skills) &&
           (!route.skill || j.skills.includes(route.skill)) &&
+          (!route.project || j.client === route.project) &&
+          (!route.recruiter || j.owner === route.recruiter) &&
+          dueWithin(j, route.dueIn) &&
           (f === 'urgent'
             ? j.gate === 'Approved' && j.missing && j.due && j.due <= date(14)
             : f === 'gap'
@@ -2221,23 +2282,7 @@ function Content(d) {
       );
     return (
       <section className="panel tablepanel">
-        <div className="tools">
-          {page === 'positions' && <Layout d={d} />}
-          {query('Find a position or account')}
-          {select('skill', 'All skills', [...new Set(jobs.flatMap((j) => j.skills))])}
-          <select
-            aria-label={tr('Staffing status')}
-            value={f || ''}
-            onChange={(e) => filt('filter', e.target.value)}
-          >
-            <option value="">{tr('All requests')}</option>
-            <option value="gap">{tr('Unfilled seats')}</option>
-            <option value="urgent">{tr('Gaps due within 14 days')}</option>
-            {page !== 'approvals' && <option value="paused">{tr('Paused')}</option>}
-            {page !== 'approvals' && <option value="cancelled">{tr('Cancelled')}</option>}
-          </select>
-          {reset}
-        </div>
+        <JobFilters d={d} />
         {page === 'positions' && list.length > 0 && route.layout === 'board' ? (
           <Board d={d} rows={list} positions />
         ) : (

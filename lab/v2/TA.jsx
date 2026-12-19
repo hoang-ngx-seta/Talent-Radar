@@ -2,6 +2,7 @@ import { accepted, gateLabel } from './workflow.js';
 import React, { useState } from 'react';
 import { timing, saveTA, transfers, staffing } from './ta.js';
 import { useLanguage } from './i18n.js';
+import { useFilterTypes } from './filters.jsx';
 import { closed, date, dueLabel } from './model.js';
 import './ta.css';
 
@@ -67,6 +68,28 @@ export function TAQueue({ d }) {
       ),
   );
   const count = (k) => (k === 'all' ? rows.length : rows.filter((j) => j.state === k).length);
+  const unset = (k) => () => filters[k] && filter({ ...filters, [k]: '' });
+  const fields = {
+    client: t('Dự án', 'Project'),
+    skills: tr('All skills'),
+    rec: tr('Recruiter'),
+    hm: t('Người yêu cầu', 'Requester'),
+  };
+  const bar = useFilterTypes('queue', d.role, [
+    { key: 'status', label: 'Status', clear: () => set('all') },
+    { key: 'client', label: 'Project', clear: unset('client') },
+    { key: 'skills', label: 'Skills', clear: unset('skills') },
+    { key: 'rec', label: 'Recruiter', clear: unset('rec') },
+    {
+      key: 'due',
+      label: 'Due date',
+      clear: () => {
+        setSpan('');
+        unset('due')();
+      },
+    },
+    { key: 'hm', label: 'Requester', on: false, clear: unset('hm') },
+  ]);
   const label = (j) =>
     j.time.late && j.state !== 'open' && j.state !== 'done'
       ? tr('Overdue')
@@ -77,22 +100,18 @@ export function TAQueue({ d }) {
     <section className="panel tablepanel taQueue">
       <div className="tools">
         {d.query('Find a position or account')}
-        <select
-          aria-label={tr('Status')}
-          value={tab}
-          onChange={(e) => set(e.target.value)}
-        >
-          {Object.entries(tabs).map(([k, text]) => (
-            <option key={k} value={k} disabled={k !== 'all' && !count(k)}>
-              {(k === 'all' ? tr('Status') + ': ' : '') + text} ({count(k)})
-            </option>
-          ))}
-        </select>
-        {Object.entries({
-          client: t('Dự án', 'Project'),
-          skills: tr('All skills'),
-          rec: tr('Recruiter'),
-        }).map(([k, label]) => (
+        {bar.has('status') && (
+          <select aria-label={tr('Status')} value={tab} onChange={(e) => set(e.target.value)}>
+            {Object.entries(tabs).map(([k, text]) => (
+              <option key={k} value={k} disabled={k !== 'all' && !count(k)}>
+                {(k === 'all' ? tr('Status') + ': ' : '') + text} ({count(k)})
+              </option>
+            ))}
+          </select>
+        )}
+        {Object.entries(fields)
+          .filter(([k]) => bar.has(k))
+          .map(([k, label]) => (
           <select
             key={k}
             aria-label={t('Lọc theo ', 'Filter by ') + label}
@@ -105,7 +124,7 @@ export function TAQueue({ d }) {
             ))}
           </select>
         ))}
-        <select
+        {bar.has('due') && <select
           aria-label={tr('Due date')}
           value={span}
           onChange={(e) => {
@@ -118,8 +137,8 @@ export function TAQueue({ d }) {
           <option value="7">{t('Trong 7 ngày', 'Within 7 days')}</option>
           <option value="30">{t('Trong 30 ngày', 'Within 30 days')}</option>
           <option value="custom">{t('Chọn ngày…', 'Pick a date…')}</option>
-        </select>
-        {span === 'custom' && (
+        </select>}
+        {bar.has('due') && span === 'custom' && (
           <input
             type="date"
             aria-label={t('Cần trước hoặc vào', 'Due by')}
@@ -137,6 +156,7 @@ export function TAQueue({ d }) {
         >
           {tr('Reset')}
         </button>
+        {bar.chooser}
       </div>
       <div className="taScroll">
         <table>
