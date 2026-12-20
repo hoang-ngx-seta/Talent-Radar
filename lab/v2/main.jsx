@@ -722,7 +722,7 @@ function App() {
       <option value="">{tr(label)}</option>
       {options.map((o) => (
         <option key={o.id || o} value={o.id || o}>
-          {['source', 'owner', 'level', 'recruiter'].includes(k) ? tr(o) : o.title || o}
+          {['source', 'owner', 'level', 'recruiter', 'round'].includes(k) ? tr(o) : o.title || o}
         </option>
       ))}
     </select>
@@ -1978,6 +1978,60 @@ function DueSelect({ d }) {
     </select>
   );
 }
+// Filters of the interviews list, after its view switch.
+function InterviewFilters({ d }) {
+  const { tr } = useLanguage();
+  const { route, meetings, position, query, select, reset, filt } = d;
+  const drop = (k) => () => route[k] && filt(k, null);
+  const bar = useFilterTypes('interviews', d.role, [
+    { key: 'filter', label: 'Interview status', clear: drop('filter') },
+    { key: 'job', label: 'Position', on: false, clear: drop('job') },
+    { key: 'round', label: 'Round', on: false, clear: drop('round') },
+  ]);
+  const jobs = [...new Map(meetings.map((m) => [position(m).id, position(m)])).values()].filter(
+    (j) => j.id,
+  );
+  const rounds = [...new Set(meetings.map((m) => m.round).filter(Boolean))].sort();
+  return (
+    <>
+      {query('Search interviews')}
+      {bar.has('filter') && (
+        <select
+          aria-label={tr('Interview status')}
+          value={route.filter || ''}
+          onChange={(e) => filt('filter', e.target.value)}
+        >
+          <option value="">{tr('All interviews')}</option>
+          <option value="future">{tr('Upcoming')}</option>
+          <option value="due">{tr('Feedback due')}</option>
+        </select>
+      )}
+      {bar.has('job') && select('job', 'All positions', jobs)}
+      {bar.has('round') && select('round', 'All rounds', rounds)}
+      {(route.q || route.filter || route.calendars || route.job || route.round) && reset}
+      {bar.chooser}
+    </>
+  );
+}
+// Filters of the skills matrix.
+function PeopleFilters({ d, skills }) {
+  const { route, people, query, select, reset, filt } = d;
+  const drop = (k) => () => route[k] && filt(k, null);
+  const bar = useFilterTypes('skills', d.role, [
+    { key: 'skill', label: 'Skills', clear: drop('skill') },
+    { key: 'level', label: 'Seniority', on: false, clear: drop('level') },
+  ]);
+  return (
+    <>
+      {query('Name, skill or project')}
+      {bar.has('skill') && select('skill', 'All skills', skills)}
+      {bar.has('level') &&
+        select('level', 'All levels', [...new Set(people.map((p) => p.grade).filter(Boolean))].sort())}
+      {reset}
+      {bar.chooser}
+    </>
+  );
+}
 // The bar of the positions, demand and approvals lists.
 function JobFilters({ d }) {
   const { tr } = useLanguage();
@@ -2302,6 +2356,8 @@ function Content(d) {
             position(m).title,
             m.panel?.map((p) => p.display_name),
           ) &&
+          (!route.job || position(m).id === route.job) &&
+          (!route.round || m.round === route.round) &&
           (f === 'due'
             ? due(m)
             : f === 'future'
@@ -2352,17 +2408,7 @@ function Content(d) {
         )}
         <div className="tools">
           <Views d={d} />
-          {query('Search interviews')}
-          <select
-            aria-label={tr('Interview status')}
-            value={f || ''}
-            onChange={(e) => filt('filter', e.target.value)}
-          >
-            <option value="">{tr('All interviews')}</option>
-            <option value="future">{tr('Upcoming')}</option>
-            <option value="due">{tr('Feedback due')}</option>
-          </select>
-          {(route.q || route.filter || route.calendars) && reset}
+          <InterviewFilters d={d} />
         </div>
         {route.view === 'calendar' ? (
           <Calendar booking={booking} list={list} d={d} select={selectInterview} />
@@ -2439,15 +2485,14 @@ function Content(d) {
     const list = people.filter(
       (p) =>
         search(p.name, p.title, p.project, p.skills) &&
-        (!route.skill || p.skills.includes(route.skill)),
+        (!route.skill || p.skills.includes(route.skill)) &&
+        (!route.level || p.grade === route.level),
     );
     const skills = [...new Set(people.flatMap((p) => p.skills))].sort();
     return (
       <section className="panel tablepanel">
         <div className="tools">
-          {query('Name, skill or project')}
-          {select('skill', 'All skills', skills)}
-          {reset}
+          <PeopleFilters d={d} skills={skills} />
           <small>
             {list.length} {tr('people')}
           </small>

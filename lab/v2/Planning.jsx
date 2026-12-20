@@ -4,6 +4,7 @@ import { CheckWindow } from './Resources.jsx';
 import { plus } from './capacity.js';
 import React from 'react';
 import { useLanguage } from './i18n.js';
+import { useFilterTypes } from './filters.jsx';
 import {
   book,
   date,
@@ -1021,13 +1022,31 @@ export function Offer({ d, c }) {
 export function Onboarding({ d }) {
   const { tr, fmt } = useLanguage();
   const hires = d.candidates.filter(
-    (c) => c.stage === 'Hired' && d.search(c.name, d.position(c).title, c.skills),
+    (c) =>
+      c.stage === 'Hired' &&
+      d.search(c.name, d.position(c).title, c.skills) &&
+      (!d.route.job || c.job === d.route.job),
   );
+  const bar = useFilterTypes('onboarding', d.role, [
+    {
+      key: 'job',
+      label: 'Position',
+      on: false,
+      clear: () => d.route.job && d.filt('job', null),
+    },
+  ]);
+  const hiredJobs = [
+    ...new Map(
+      d.candidates.filter((c) => c.stage === 'Hired').map((c) => [c.job, d.position(c)]),
+    ).values(),
+  ].filter((j) => j.id);
   return (
     <section className="panel tablepanel">
       <div className="tools">
         {d.query('Name, position or skill')}
+        {bar.has('job') && d.select('job', 'All positions', hiredJobs)}
         {d.reset}
+        {bar.chooser}
       </div>
       <div className="scroll">
         <table>

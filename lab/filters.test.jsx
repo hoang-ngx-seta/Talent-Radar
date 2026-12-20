@@ -121,3 +121,39 @@ it('adds a project filter to the approval list', () => {
   choose('Project');
   expect(filter(app, 'All projects')).toBeTruthy();
 });
+
+it('TC6 offers status, position and round on the interviews list and no entry for search', () => {
+  const app = show('/interviews?role=ta_manager&lang=en');
+  expect(filter(app, 'Interview status')).toBeTruthy();
+  expect(filter(app, 'All positions')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  const names = screen.getAllByRole('checkbox').map((x) => x.closest('label').textContent);
+  expect(names).toEqual(['Interview status', 'Position', 'Round']);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Position' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(filter(app, 'All positions')).toBeTruthy();
+  expect(within(tools(app)).getByRole('textbox', { name: 'Search interviews' })).toBeTruthy();
+});
+it('adds a position filter to onboarding', () => {
+  const app = show('/onboarding?role=ta_manager&lang=en');
+  expect(filter(app, 'All positions')).toBeNull();
+  choose('Position');
+  expect(filter(app, 'All positions')).toBeTruthy();
+});
+it('adds level to the skills matrix and level and project to the bench', () => {
+  let app = show('/skills?role=ta_manager&lang=en');
+  choose('Seniority');
+  expect(filter(app, 'All levels')).toBeTruthy();
+  app.unmount();
+  app = show('/bench?role=ta_manager&lang=en');
+  expect(filter(app, 'Availability filter')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Seniority' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Availability' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(filter(app, 'Availability filter')).toBeNull();
+  const level = filter(app, 'All levels');
+  const all = app.container.querySelectorAll('.resourceView tbody tr').length;
+  fireEvent.change(level, { target: { value: 'Senior' } });
+  expect(app.container.querySelectorAll('.resourceView tbody tr').length).toBeLessThan(all);
+});

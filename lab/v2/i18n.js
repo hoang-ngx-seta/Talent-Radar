@@ -337,6 +337,8 @@ const vi = {
   'Edit private details': 'Cập nhật thông tin cá nhân',
   'Edit profile': 'Sửa hồ sơ',
   Filters: 'Bộ lọc',
+  'All rounds': 'Mọi vòng',
+  Availability: 'Tình trạng',
   'All projects': 'Mọi dự án',
   'Due: All': 'Thời hạn: Tất cả',
   'Within 7 days': 'Trong 7 ngày',
