@@ -1,5 +1,5 @@
 import { date, gap, readyForOffer } from './model.js';
-import { offerNeedsCEO, recordPay } from './candidateFlow.js';
+import { permitted, offerNeedsCEO, recordPay } from './candidateFlow.js';
 export const deadlineFor = (j) => j.targetDate || j.due;
 export function nextRound(c, j) {
   return (j?.rounds || ['Technical']).find(
@@ -12,6 +12,8 @@ export function nextRound(c, j) {
 export function nextStep(c, j) {
   const o = c.offer;
   if (['Rejected', 'Withdrawn', 'OfferDeclined'].includes(c.stage)) return 'View history';
+  if(c.standby) return 'Standby';
+  if(c.reconfirm) return 'Confirm continued interest';
   if (c.stage === 'Paused') return 'Paused for another offer';
   if (c.pool) return 'Review fit';
   if (c.stage === 'Hired')
@@ -70,7 +72,7 @@ export function acknowledge(db, id, owner) {
 export function saveScreen(db, id, v, actor) {
   const c = db.candidates.find((x) => x.id === id);
   const j = db.jobs.find((x) => x.id === c?.job);
-  if (!c || c.pool || !['Attached', 'Screening'].includes(c.stage))
+  if (!c || c.pool || !permitted(c) || c.standby || c.reconfirm || !['Attached', 'Screening'].includes(c.stage))
     throw Error('This application is no longer open.');
   if (!v.summary?.trim() || !['Proceed', 'Verify', 'Hold'].includes(v.decision))
     throw Error('Reason required');

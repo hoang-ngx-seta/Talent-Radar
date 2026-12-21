@@ -1,3 +1,6 @@
+import {verifySkills} from './evidence.js';
+import {extendHold} from './workflow.js';
+import { permitted } from './candidateFlow.js';
 import {List as ListIcon, Kanban} from 'lucide-react';
 import { DecisionBar } from './requests/DecisionParts.jsx';
 import { usd } from './money.js';
@@ -5,7 +8,7 @@ import { Notifications } from './Notifications.jsx';
 import { nextStep } from './hiringSteps.js';
 import { timing } from './ta.js';
 import { alerts } from './recruiting.js';
-import { proposeEdit } from './amendments.js';
+import { proposeEdit,submitContent,reviewContent } from './amendments.js';
 import { historyEntry } from './evaluation.js';
 import { sourceCapacity } from './decision.js';
 import React from 'react';
@@ -14,11 +17,11 @@ import { FIT_THRESHOLD, offerNeedsCEO, STUCK_RECRUITER, STUCK_TA, suggestJobs } 
 import { useLanguage } from './i18n.js';
 import { days, metrics } from './insights.js';
 import {
-  applyMove,
+  applyMove,decideInterview,waiveCard,
   closed,
   openStages,
   outcomes,
-  closeJob,
+  closeJob, finalizeCancellation,
   date,
   gap,
   moveCapacity,
@@ -69,8 +72,8 @@ export function Mobility({ d }) {
           {moves.map((m) => {
             const j = db.jobs.find((j) => j.id === m.job),
               p = db.people.find((x) => x.id === m.pid);
-            const step = m.state === 'Release review' ? 'release' : 'receive';
-            const can = pendingMove(m) && d.access.can('endorse');
+            const step = {'Release review':'release','Member confirmation':'confirm','Receiving review':'receive','Policy review':'policy'}[m.state];
+            const can = step==='confirm'?member:step==='policy'?d.access.can('budget'):pendingMove(m) && d.access.can('endorse') && d.access.identity===(step==='release'?m.releaseManagers?.[0]:m.receiver||'hiring_manager');
             const act = (op, v = {}) =>
               write(
                 'Internal mobility',
@@ -78,16 +81,16 @@ export function Mobility({ d }) {
                   reviewMove(
                     n,
                     m.id,
-                    op === 'withdraw' ? role : 'Hiring Manager',
+                    member?'Member':step==='policy'?'CPO':'Hiring Manager',
                     op,
                     v.reason,
-                    Boolean(v.override),
-                    d.access.person,
+                    false,
+                    member?d.access.person:d.access.identity,
                   ),
                 stay,
               );
             const period = moveCapacity(db, p, j),
-              over = period.peak > 0;
+              over = period.free < (j.requiredPct??100);
             return (
               <article key={m.id} className="moveCard">
                 <div className="row moveHead">
@@ -162,22 +165,24 @@ export function Mobility({ d }) {
                     </button>
                   )}
                 </div>
+                {d.access.can('delivery') && (m.state==='Delivery review' || (m.state==='Release review' && m.responseBy<=Date.now())) &&
+                  <Action label="Request new handover dates" run={v=>write('Delivery review',db=>reviewMove(db,m.id,'COO','resolve',v.reason,false,d.access.identity),stay)}>
+                    <Field name="reason" label="Reason"/>
+                  </Action>}
+                {can && over && <p role="alert">{tr('Capacity exceeds 100%.')}</p>}
                 {can && (
                   // Agree or decline side by side; declining always asks why.
                   <DecisionBar
                     approveLabel={
-                      over && step === 'receive'
-                        ? lang === 'vi'
-                          ? 'Đồng ý nhận, vượt 100% công suất'
-                          : 'Receive above 100% capacity'
+                      step==='policy'||step==='confirm' ? tr('Confirm')
                         : tr(step === 'release' ? 'Endorse release' : 'Endorse receipt')
                     }
                     approve={(text) =>
-                      act(step, { reason: text, override: over && step === 'receive' })
+                      act(step, { reason: text })
                     }
                     rejectLabel={lang === 'vi' ? 'Từ chối' : 'Decline'}
                     reject={(text) => act('reject', { reason: text })}
-                    reason={over && step === 'receive' ? 'required' : 'optional'}
+                    reason='optional'
                     reasonLabel={tr('Decision note')}
                   />
                 )}
@@ -319,7 +324,9 @@ export function Cards({ d, m }) {
       (c) => fn(m.app ? c.previousMeetings.find((x) => x.id === m.id) : c),
       d.returnToRounds ? () => d.returnToRounds() : stay,
     );
-  const missing = m.panel?.filter((p) => !m.cards?.[p.user_id]) || [];
+  const job=d.jobs.find(j=>j.id===d.candidate?.job);
+  const owner=job && d.hm && d.access.identity===(job.decisionOwner||job.requesterId||'hiring_manager');
+  const missing = m.panel?.filter((p) => !m.cards?.[p.user_id] && !m.waivers?.[p.user_id]) || [];
   return (
     <section className="flow">
       <h2>
@@ -429,6 +436,13 @@ export function Cards({ d, m }) {
           </details>
         );
       })}
+      {owner && missing.filter(p=>p.optional).map(p=><Action key={p.user_id} label={vi?'Miễn phiếu quá hạn':'Waive overdue card'} run={v=>save('Waiver',x=>waiveCard(x,job,d.access.identity,p.user_id,v.reason))}>
+        <strong>{p.display_name}</strong><Field name="reason" label="Reason"/>
+      </Action>)}
+      {owner && m.status==='Completed' && <Action label={vi?'Chốt kết quả':'Decide round'} run={v=>save('Decision',x=>decideInterview(x,job,d.access.identity,v.decision,v.reason))}>
+        <select name="decision" defaultValue={m.recommendation}>{['Hire','Next round','No hire'].map(item=><option key={item} value={item}>{tr(item)}</option>)}</select>
+        <Field name="reason" label="Reason"/>
+      </Action>}
       {open && future && <small>{tr('Scoring opens at the interview start time.')}</small>}
       {open && d.manage && !missing.length && m.panel?.length > 0 && (
         <button type="button" onClick={() => save('Round completed', submitRound)}>
@@ -571,7 +585,7 @@ export function Profile({ d, c }) {
       )}
       {c.tags && <small>{c.tags.join(', ')}</small>}
       {/* An open application changes position from the stage bar; this reopens a closed one. */}
-      {d.manage && targets.length > 0 && !c.pool && outcomes.includes(c.stage) && (
+      {d.manage && permitted(c,'future') && targets.length > 0 && !c.pool && outcomes.includes(c.stage) && (
         <details>
           <summary>
             {tr(outcomes.includes(c.stage) ? 'Re-match to another role' : 'Transfer application')}
@@ -610,7 +624,7 @@ export function Profile({ d, c }) {
                         'expected',
                         'available',
                         'retainUntil',
-                        'consentLog',
+                        'consentLog','rights',
                         'extraNote',
                       ].map((k) => [k, c[k]]),
                     ),
@@ -657,6 +671,7 @@ export function Profile({ d, c }) {
 export function JobPlan({ d, j }) {
   const { tr } = useLanguage();
   const can = d.plan;
+  const owns=d.hm && d.access.identity===(j.requesterId||'hiring_manager');
   return (
     <section className="flow">
       <RecordFields
@@ -667,7 +682,30 @@ export function JobPlan({ d, j }) {
         }}
       />
       <RecruitmentPlan d={d} j={j} />
-
+      {j.contentReview && <details open><summary>JD · {tr(j.contentReview.gate)}</summary>
+        {Object.entries(j.contentReview.changes).map(([key,value])=><p key={key}>{tr(key)} · {String(value)}</p>)}
+        {(j.contentReview.gate==='Hiring Manager'?owns:d.access.can('ta')) &&
+          <Action label="Approve changes" run={v=>d.write('JD',db=>reviewContent(db,db.jobs.find(x=>x.id===j.id),d.access,v.reason,!v.reject))}>
+            <Field label="Reason" name="reason"/><label><input type="checkbox" name="reject"/>{tr('Decline')}</label>
+          </Action>}
+      </details>}
+      {d.access.can('budget') && j.reviewHold && <Action label="Resubmit to CEO" run={v=>d.write('Resubmit to CEO',db=>{
+        const x=db.jobs.find(x=>x.id===j.id);
+        x.resubmitted={actor:d.access.identity,time:Date.now(),reason:v.reason,role:'CPO',gate:x.gate};
+        x.history=[...(x.history||[]),x.resubmitted];
+      })}><Field label="Reason" name="reason"/></Action>}
+      {j.ceoMessage && <p className="notice">CEO · {j.ceoMessage.reason}</p>}
+      {d.access.has('resource_manager') && j.holdUntil>Date.now() && !j.holdExtension &&
+        <Action label="Extend hold" run={v=>d.write('Extend hold',db=>extendHold(db,db.jobs.find(x=>x.id===j.id),+v.days,d.access,v.reason))}>
+          <Field name="days" label="Working days" type="number" min="1" max="2"/><Field name="reason" label="Reason"/>
+        </Action>}
+      {d.hm && (!j.requesterId || j.requesterId===d.access.identity) && ['Approved','Paused'].includes(j.gate) &&
+        <details><summary>{tr('Cancel position')}</summary>
+          <Action label="Cancel position" danger run={v=>d.write(n=>n.jobs.find(x=>x.id===j.id).gate,n=>closeJob(n,j.id,'Cancelled',v.reason))}><Field label="Reason" name="reason"/></Action>
+        </details>}
+      {d.access.can('budget') && j.gate==='Cancellation Pending' && <Action label="Confirm cancellation" run={v=>d.write('Cancelled',n=>finalizeCancellation(n,j.id,'CPO',v.end))}>
+        <p>{j.reason} · {j.cancellation.offers.length} Offer · {j.cancellation.allocations.length} Allocation</p><Field label="Billing end" type="date" name="end"/>
+      </Action>}
       {d.db.moves
         .filter((m) => m.job === j.id)
         .map((m) => (
@@ -702,7 +740,9 @@ export function JobPlan({ d, j }) {
                       cardVersion: j.cardVersion + 1,
                       due: v.due,
                     };
-                    if (job.workflow) proposeEdit(job, fields, d.role);
+                    const changes=Object.fromEntries(Object.entries(fields).filter(([k,val])=>k!=='cardVersion' && JSON.stringify(val??'')!==JSON.stringify(job[k]??'')));
+                    if(v.copyOnly || Object.keys(changes).every(k=>!['benefits','grade','due'].includes(k))) submitContent(job,changes,d.access.identity,!!v.copyOnly);
+                    else if (job.workflow) proposeEdit(job, fields, d.role);
                     else Object.assign(job, fields);
                   },
                   stay,
@@ -713,6 +753,7 @@ export function JobPlan({ d, j }) {
                 {tr('Job description')}
                 <textarea name="description" defaultValue={j.description} />
               </label>
+              <label><input type="checkbox" name="copyOnly"/>{tr('Correct a typo only')}</label>
               <Field name="grade" label="Grade" required={false} defaultValue={j.grade} />
               {Object.entries({
                 responsibilities: 'Responsibilities',
@@ -734,6 +775,10 @@ export function JobPlan({ d, j }) {
               />
             </Action>
           </details>
+        </>
+      )}
+      {owns && ['Approved','Paused'].includes(j.gate) && (
+        <>
           <details>
             <summary>{tr('Manage openings')}</summary>
             <Action
@@ -822,16 +867,7 @@ export function JobPlan({ d, j }) {
               </Action>
             )}
           </details>
-          <details>
-            <summary>{tr('Cancel position')}</summary>
-            <Action
-              label="Cancel position"
-              danger
-              run={(v) => d.write('Cancelled', (db) => closeJob(db, j.id, 'Cancelled', v.reason))}
-            >
-              <Field label="Reason" name="reason" />
-            </Action>
-          </details>
+
         </>
       )}
     </section>
@@ -872,6 +908,8 @@ export function attention(d) {
       );
   }
   for (const j of d.jobs) {
+    if (j.ceoMessage && ((d.hm && j.requesterId===d.access.identity) || d.canReview('CPO'))) add('CEO',j.title,'demand',{modal:'job',id:j.id},j.ceoMessage.time);
+    if(j.holdUntil && j.holdUntil-Date.now()<=86400000 && (d.access.has('resource_manager') || d.canReview(j.gate))) add(j.holdUntil<=Date.now()?'Hold expired':'Hold expires soon',j.title,'positions',{modal:'job',id:j.id},j.holdUntil);
     if (j.rateChange && d.canReview('CPO'))
       add('Selling rate changed', j.title, 'approvals', { modal: 'job', id: j.id }, j.rateChange.at);
     if (d.canReview('TA Manager') && timing(j, d.db.rules).late)
@@ -992,7 +1030,7 @@ export function attention(d) {
       c.stage === 'Offer' &&
       c.offer?.state === 'Draft' &&
       c.offer.authorId !== d.access.identity &&
-      (!offerNeedsCEO(c.offer) || d.access.has('ceo')) &&
+      (offerNeedsCEO(c.offer) === d.access.has('ceo')) &&
       d.access.can('approveOffer') &&
       d.allowed('approvals') &&
       d.access.field('offer') > 0
@@ -1003,7 +1041,8 @@ export function attention(d) {
     // Idle applications: the recruiter after 5 days, the TA Manager after 10.
     if (
       openStages.includes(c.stage) &&
-      ((d.rec && days(c.since) > STUCK_RECRUITER) || (d.access.can('ta') && days(c.since) > STUCK_TA))
+      !c.standby && !(c.screen?.follow>date() || c.meeting?.slice(0,10)>date()) &&
+      ((d.rec && days(c.since) > (d.db.rules?.recruitment?.stage??STUCK_RECRUITER)) || (d.access.can('ta') && days(c.since) > (d.db.rules?.recruitment?.escalation??STUCK_TA)))
     )
       add('Stage overdue', c.name, 'candidates', { modal: 'candidate', id: c.id });
     // A CV kept without a JD: tell recruiting when an open JD now matches at 70% or more.
@@ -1032,6 +1071,8 @@ export function attention(d) {
   for (const m of d.db.moves)
     if (
       (d.access.can('endorse') && ['Release review', 'Receiving review'].includes(m.state)) ||
+      (d.access.can('delivery') && (m.state==='Delivery review' || (m.state==='Release review' && m.responseBy<=Date.now()))) ||
+      (d.access.can('budget') && m.state==='Policy review') ||
       (d.member && m.pid === d.access.person)
     )
       add(m.state, d.db.jobs.find((j) => j.id === m.job)?.title, 'mobility', { move: m.id });
@@ -1395,6 +1436,7 @@ export function Verification({ d, p }) {
                         const person = db.people.find((x) => x.id === p.id);
                         if (!person.proposal)
                           throw Error('Record changed or unavailable. Refresh and review.');
+                        if(op==='Verify skills') verifySkills(person,person.proposal,d.access,date());
                         if (op === 'Verify skills')
                           Object.assign(person, {
                             skills: Object.keys(person.proposal.levels),

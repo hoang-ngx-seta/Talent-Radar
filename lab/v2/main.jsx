@@ -1,3 +1,5 @@
+import {Market,Coverage,HiringMilestones,FollowUps} from './Governance.jsx';
+import { matchable, permitted } from './candidateFlow.js';
 import { MatchingRules } from './MatchingRules.jsx';
 import { ProjectHistory, historyPeople } from './ProjectHistory.jsx';
 import { WorkforceDesk } from './WorkforceDesk.jsx';
@@ -15,7 +17,7 @@ import { Resources } from './Resources.jsx';
 import './resources.css';
 import { Journey, Handoff } from './HiringSteps.jsx';
 import { nextStep } from './hiringSteps.js';
-import { ApprovalList } from './requests/Approval.jsx';
+import { ApprovalList,ExecutiveMonitor } from './requests/Approval.jsx';
 import { pendingOffers } from './requests/OfferReview.jsx';
 import { TAQueue, ReleaseTasks, TATasks } from './TA.jsx';
 import HiringOverview from './HiringOverview.jsx';
@@ -676,7 +678,11 @@ function App() {
   const candidate = candidates.find((c) => c.id === route.id),
     job = jobBy(route.id),
     worker = people.find((p) => p.id === route.id);
-  const write = (msg, fn, after = close) => {
+  // Serialize the revision check and local commit across tabs where Web Locks are available.
+  const write = (...args) => navigator.locks?.request
+    ? navigator.locks.request(key,()=>commit(...args))
+    : commit(...args);
+  const commit = (msg, fn, after = close) => {
     if (live) return;
     try {
       const current = JSON.parse(localStorage.getItem(key) || 'null');
@@ -695,7 +701,12 @@ function App() {
           JSON.stringify({ ...c, owner: null }) !==
             JSON.stringify({ ...previous.get(c.id), owner: null })
         )
-          c.updatedAt = Date.now();
+          {
+            const old=previous.get(c.id);
+            c.updatedAt=Date.now();
+            if(!old || ['stage','meeting','screen','offer','status','cards','job'].some(k=>JSON.stringify(old[k])!==JSON.stringify(c[k]))) c.activityAt=c.updatedAt;
+            else c.activityAt=old.activityAt||old.updatedAt||Date.parse(old.since+'T00:00');
+          }
       if (msg !== 'Sample restored' || !admin) assertWrite(db, next, access);
 
       if(msg !== 'Sample restored') journal(db,next,role,access.user?.name);
@@ -829,8 +840,7 @@ function App() {
             .filter(
               (c) =>
                 c.pool &&
-                c.consent === 'Granted' &&
-                (!c.retainUntil || c.retainUntil >= date()) &&
+                matchable(c) &&
                 (visible.candidates.some((x) => x.id === c.id) ||
                   (hm && (!access.user || access.user.scope === 'default'))),
             )
@@ -1303,7 +1313,7 @@ function WorkQueue({ d }) {
 function Dashboard({ d, benchmark }) {
   const { tr, lang } = useLanguage();
   if (d.role === 'Hiring Manager' && !['bi', 'capacity', 'hiring'].includes(d.route.section))
-    return <HiringOverview key={d.access?.identity || 'live'} d={d} />;
+    return <><FollowUps d={d}/><HiringOverview key={d.access?.identity || 'live'} d={d} /></>;
   const manager =
     !d.live && d.role === 'TA Manager' && d.access.can('ta') && d.allowed('approvals');
   const recruiting = (manager || (d.rec && !d.live)) && d.allowed('candidates');
@@ -1363,6 +1373,7 @@ function Dashboard({ d, benchmark }) {
           ))}
         </div>
       )}
+      {selected==='home' && !d.live && <><FollowUps d={d}/><Market d={d}/></>}
       {manager && selected === 'home' && <TATasks d={d} />}
       {d.hm && !d.live && d.allowed('demand') && <ReleaseTasks d={d} />}
       {selected === 'bi' ? (
@@ -1370,10 +1381,12 @@ function Dashboard({ d, benchmark }) {
       ) : selected === 'capacity' ? (
         <>
           {(manager || analysis) && <Outlook {...d} />}
+          <Coverage d={d}/>
           <Forecast d={d} />
         </>
       ) : selected === 'hiring' ? (
         <>
+          {!d.live && <HiringMilestones d={d}/>}
           <section className="panel tablepanel">
             <Title action={<Period d={d} />}>{tr('Recruitment by source')}</Title>
             <Table
@@ -2009,7 +2022,7 @@ function CandidateRows(d) {
               ),
               Stage: <Tag>{stageKey(c)}</Tag>,
               'AI score': (() => {
-                const fit = c.fit?.version === 2 && c.fit.job === j.id ? c.fit : j.skills.length ? scoreFit(c, j) : null;
+                const fit = !matchable(c)?null:c.fit?.version === 2 && c.fit.job === j.id ? c.fit : j.skills.length ? scoreFit(c, j) : null;
                 return fit ? (
                   <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
                 ) : (
@@ -2250,6 +2263,7 @@ function Content(d) {
         {[[null,tr('Approvals')],['decisions',lang==='vi'?'Giám sát tuyển dụng':'Decision history']].map(([id,name])=>
           <button key={name} aria-pressed={(route.section||null)===id} onClick={()=>nav('approvals',{section:id})}>{name}</button>)}
       </div>
+      {role==='CEO' && <ExecutiveMonitor d={d} l={l}/>}
       {route.section==='decisions'?<Decisions key={route.event || d.access.identity} d={d}/>:
       <ReviewInbox key={d.access.identity} d={d}>
         <ApprovalList d={d} Table={Table} l={l} />
@@ -2400,7 +2414,7 @@ function Content(d) {
       page === 'approvals'
         ? pending
         : page === 'positions'
-          ? jobs.filter((j) => ['Approved', 'Paused', 'Cancelled'].includes(j.gate))
+          ? jobs.filter((j) => ['Approved', 'Paused', 'Cancelled','Cancellation Pending'].includes(j.gate))
           : jobs
     )
       .map((j) => d.jobBy(j.id))
@@ -2995,7 +3009,7 @@ function Panel(d) {
                 Object.assign(n, seed());
                 delete n.rules;
                 delete n.matchingRules;
-                delete n.targets;
+                delete n.targets; delete n.market; delete n.marketSources;
               },
               () => {
                 for (const k of Object.keys(localStorage))
@@ -3186,8 +3200,7 @@ function Panel(d) {
                 {!live &&
                   !j.amendment &&
                   !j.changeSource &&
-                  plan &&
-                  !hm &&
+                  (d.access.can('ta') || (hm && (!j.requesterId||j.requesterId===d.access.identity))) &&
                   ['Approved', 'Paused', 'Declined'].includes(j.gate) && (
                     <button
                       type="button"
@@ -3321,7 +3334,7 @@ function Panel(d) {
       ),
       idx = list.findIndex((x) => x.id === c.id),
       // A position is only needed for the offer, so an open application can always be worked.
-      movable = manage && !closed(c) && (!live || (j.gate === 'Approved' && gap(j) >= 1));
+      movable = manage && !c.standby && !c.reconfirm && !closed(c) && (!live || (j.gate === 'Approved' && gap(j) >= 1));
     const t = (vi, en) => (lang === 'vi' ? vi : en);
     const rating = cardScore(c) ?? c.rating;
     const interviewRating = !member && (rating == null ? tr('Unrated') : Math.round(rating*20)+' / 100');
@@ -3335,7 +3348,7 @@ function Panel(d) {
       .filter(a => a.application_id === c.id && a.note).map(a => a.note)];
     const selectedRound = appointments.find(i => i.id === route.focusRound);
     const canSchedule = d.canBook && (live ? c.active && c.stage !== 'Offer' :
-      movable && !c.pool && c.consent !== 'Pending' && ['Attached','Screening','Interview'].includes(c.stage));
+      movable && !c.pool && matchable(c) && ['Attached','Screening','Interview'].includes(c.stage));
     const openRound = (i, roundAction) => go({
       modal: roundAction === 'book' ? 'schedule' : 'interview',
       id: c.id, appointment: i?.id || null, roundAction, slot: null, platform: null,
@@ -3353,14 +3366,14 @@ function Panel(d) {
                       v.destination === 'Erase data' &&
                       !(await ask(
                         t(
-                          `Xóa dữ liệu cá nhân của ${c.name}? Tên, liên hệ và CV sẽ bị xóa vĩnh viễn. Điểm đánh giá và lý do loại vẫn được giữ.`,
-                          `Erase ${c.name}'s personal data? Name, contact details and CV are removed for good. Scores and the reason are kept.`,
+                          `Xóa dữ liệu cá nhân của ${c.name}? Xóa thông tin nhận diện, CV và phiếu đánh giá của đơn này. Các bản sao liên quan cần HR rà soát.`,
+                          `Erase ${c.name}'s personal data? This removes identifying details, CV and scores on this application. HR must review linked copies.`,
                         ),
                         tr('Erase data'),
                       ))
                     )
                       return;
-                    return write(['Rejected', c.name], (n) => {
+                    return write(v.destination==='Erase data'?'Data erased':['Rejected', c.name], (n) => {
                       rejectTo(n, c.id, v.reason, v.destination);
                       const x = n.candidates.find((a) => a.id === c.id);
                       if (x.destination !== 'Erase data') x.tags = split(v.tags || v.reason);
@@ -3374,7 +3387,7 @@ function Panel(d) {
                       <option value="" disabled>
                         —
                       </option>
-                      {rejectDestinations.map((k) => (
+                      {rejectDestinations.filter(k=>k==='Erase data'||permitted(c,k==='Contacted'?'contact':'future')).map((k) => (
                         <option key={k} value={k}>
                           {tr(k)}
                         </option>
@@ -3412,6 +3425,20 @@ function Panel(d) {
           <Person p={c} />
           <Tag>{stageKey(c)}</Tag>
         </div>
+        {c.reviewVersion && <p className="notice">JD v{c.reviewVersion} · {t('Cần rà soát lại','Review required')}
+          {(d.access.can('ta')||d.hm) && <button type="button" onClick={()=>write('JD',db=>{
+            const x=db.candidates.find(x=>x.id===c.id);
+            x.events.unshift('JD v'+x.reviewVersion+' · '+d.access.identity);
+            delete x.reviewVersion;
+          },()=>{})}>{tr('Confirm')}</button>}
+        </p>}
+        {c.standby && <p className="notice">Standby · {c.standby.followUp.join(' · ')}</p>}
+        {c.reconfirm && manage && <button type="button" onClick={()=>write('Confirmed',db=>{
+          const x=db.candidates.find(x=>x.id===c.id);
+          if(!matchable(x)) throw Error('Consent required');
+          delete x.reconfirm;
+          x.events.unshift('Interest reconfirmed');
+        },()=>{})}>{t('Đã xác nhận lại nguyện vọng','Confirm continued interest')}</button>}
         {c.stage === 'Paused' && (
           <p className="notice">
             {t('Tạm dừng vì ứng viên đang có offer ở vị trí khác.', 'Paused while this person has an offer on another job.')}
@@ -3511,14 +3538,14 @@ function Panel(d) {
                       v.destination === 'Erase data' &&
                       !(await ask(
                         t(
-                          `Xóa dữ liệu cá nhân của ${c.name}? Tên, liên hệ và CV sẽ bị xóa vĩnh viễn. Điểm đánh giá và lý do loại vẫn được giữ.`,
-                          `Erase ${c.name}'s personal data? Name, contact details and CV are removed for good. Scores and the reason are kept.`,
+                          `Xóa dữ liệu cá nhân của ${c.name}? Xóa thông tin nhận diện, CV và phiếu đánh giá của đơn này. Các bản sao liên quan cần HR rà soát.`,
+                          `Erase ${c.name}'s personal data? This removes identifying details, CV and scores on this application. HR must review linked copies.`,
                         ),
                         tr('Erase data'),
                       ))
                     )
                       return;
-                    return write(['Rejected', c.name], (n) => {
+                    return write(v.destination==='Erase data'?'Data erased':['Rejected', c.name], (n) => {
                       rejectTo(n, c.id, v.reason, v.destination);
                       const x = n.candidates.find((a) => a.id === c.id);
                       if (x.destination !== 'Erase data') x.tags = split(v.tags || v.reason);
@@ -3532,7 +3559,7 @@ function Panel(d) {
                       <option value="" disabled>
                         —
                       </option>
-                      {rejectDestinations.map((k) => (
+                      {rejectDestinations.filter(k=>k==='Erase data'||permitted(c,k==='Contacted'?'contact':'future')).map((k) => (
                         <option key={k} value={k}>
                           {tr(k)}
                         </option>
@@ -3639,7 +3666,7 @@ function Panel(d) {
         {!live &&
           allowed('offers') &&
           d.access.field('offer') > 0 &&
-          ((j.gate === 'Approved' && c.stage === 'Offer') || (c.stage === 'Hired' && c.offer)) && (
+          (((j.gate === 'Approved'||['Sent','Accepted'].includes(c.offer?.state)) && c.stage === 'Offer') || (c.stage === 'Hired' && c.offer)) && (
             <Offer d={d} c={c} />
           )}
                   <AfterHire d={d} c={c} j={j} write={write} manage={manage} />

@@ -17,6 +17,7 @@ export function criteria(v) {
     id: v.id,
     grade: v.grade,
     matchingVersion: v.matchingVersion,
+    requiredPct:Number(v.requiredPct || 100),
     due: v.due,
     endDate: v.endDate,
     skills,
@@ -46,23 +47,15 @@ export function submitHM(db, j, v, t) {
       ),
     );
   if (v.endDate && v.endDate < v.due) throw Error('End date precedes start date.');
-  if (
-    v.kind === 'backfill' &&
-    (!v.vacancy?.trim() ||
-      +v.qty !== 1 ||
-      db.jobs.some(
-        (other) =>
-          other.id !== j.id &&
-          other.vacancy?.trim().toLowerCase() === v.vacancy.trim().toLowerCase() &&
-          !['Declined', 'Cancelled'].includes(other.gate) &&
-          gap(other) > 0,
-      ))
-  )
-    throw Error('Position already requested.');
+  const vacancies=v.kind==='backfill'?(v.vacancy||'').split(',').map(k=>k.trim()).filter(Boolean):[];
+  const normalized=vacancies.map(k=>k.toLowerCase());
+  if(v.kind==='backfill' && (vacancies.length!==Number(v.backfillCount||1) || vacancies.length>+v.qty || new Set(normalized).size!==vacancies.length || db.jobs.some(other=>other.id!==j.id && !['Declined','Cancelled'].includes(other.gate) && gap(other)>0 && (other.vacancy||'').split(',').some(k=>normalized.includes(k.trim().toLowerCase()))))) throw Error('Position already requested.');
+  const seatPlan=Array.from({length:+v.qty},(_,i)=>({id:j.id+'-'+(i+1),kind:vacancies[i]?'backfill':'new',vacancy:vacancies[i]||null}));
   const staff = matches(db, data),
     pool = talent(db, data);
   const selected = v.hmInternal.filter((id) => staff.some((p) => p.id === id)),
     ids = v.hmTalent.filter((id) => pool.some((p) => p.id === id));
+  if (!(data.requiredPct > 0 && data.requiredPct<=100) || (+v.qty>1 && !['Flexible','Minimum','All'].includes(v.staffing)) || (v.staffing==='Minimum' && !(Number.isInteger(+v.minPeople) && +v.minPeople>0 && +v.minPeople<=+v.qty))) throw Error(t('Kiểm tra tỷ lệ và số người tối thiểu','Check effort and minimum headcount.'));
   const open = +v.qty - selected.length - ids.length;
   if (open < 0) throw Error('Outside funded headcount.');
   const external = open > 0 && !!v.external;
@@ -79,7 +72,7 @@ export function submitHM(db, j, v, t) {
     selected,
     talentIds: ids,
     checked: [],
-    qty: +v.qty,
+    qty: +v.qty, minPeople:+v.qty===1?1:v.staffing==='All'?+v.qty:v.staffing==='Minimum'?+v.minPeople:1,
     project: v.client === 'N/A' ? '' : v.client,
     criteria: data.skills,
     hmRate: rate,
@@ -89,7 +82,9 @@ export function submitHM(db, j, v, t) {
     delegate: null,
     reviewed: false,
     vacancy: v.kind === 'backfill' ? v.vacancy.trim() : '',
-    demandType: v.kind === 'backfill' ? 'Backfill' : v.demandType,
+    seatPlan,
+    demandType:v.demandType,
+    commercialStatus: ['Internal','Strategic'].includes(v.demandType)?'Not applicable':v.commercialStatus || (v.demandType==='Confirmed'?'Signed':'Pipeline'),
     chance: v.demandType === 'Confirmed' ? 100 : 75,
   };
   update.history = [...(j.history || []), historyEntry(j, update, j.gate, j.gate)];
@@ -268,6 +263,10 @@ export function IntakePanel(props) {
             min: 1,
             readOnly: v.kind === 'backfill',
           })}
+          {field('requiredPct',t('Phân bổ mỗi người (%)','Effort per person (%)'),'number',{min:1,max:100,value:v.requiredPct??100})}
+          <small>{+v.qty * +(v.requiredPct || 100)/100} FTE</small>
+          {+v.qty>1 && field('staffing',t('Điều kiện triển khai','Staffing requirement'),['','Flexible','Minimum','All'])}
+          {+v.qty>1 && v.staffing==='Minimum' && field('minPeople',t('Tối thiểu','Minimum people'),'number',{min:1,max:v.qty})}
           {field('due', t('Cần trước ngày', 'Start date'), 'date', { min: props.today })}
           {field(
             'city',

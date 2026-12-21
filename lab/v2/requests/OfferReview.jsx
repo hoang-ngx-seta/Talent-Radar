@@ -21,7 +21,7 @@ export function pendingOffers({ candidates, access, allowed, live }) {
       c.stage === 'Offer' &&
       c.offer?.state === 'Draft' &&
       c.offer.authorId !== access.identity &&
-      (access.has('ceo') ? offerNeedsCEO(c.offer) || !c.offer.route : !offerNeedsCEO(c.offer)),
+      (access.has('ceo') ? offerNeedsCEO(c.offer) : !offerNeedsCEO(c.offer)),
   );
 }
 
@@ -33,8 +33,8 @@ export function OfferReview({ d, c }) {
     limit = terms(j, c.seat).high,
     overhead = Number(d.db.rules?.overhead ?? 20),
     cost = (o.salary * (100 + overhead)) / 100,
-    rate = Number(j.monthly) || null,
-    margin = rate ? (100 * (rate - cost)) / rate : null,
+    rate = Number(j.monthly)*(j.requiredPct??100)/100 || null,
+    margin = o.margin??(rate ? (100 * (rate - cost)) / rate : null),
     floor = targetGM(d.db),
     approvedCost = limit ? Math.round((limit * (100 + overhead)) / 100) : null;
   const decide = (state, v = {}) =>
@@ -65,6 +65,7 @@ export function OfferReview({ d, c }) {
               )}
             </div>,
           ],
+          ...(o.bonus ? [[t('Thưởng ký hợp đồng','Signing bonus'),usd(0),usd(o.bonus)]]:[]),
           [t('Chi phí / tháng', 'Cost / month'), usd(approvedCost), usd(Math.round(cost))],
           [t('Giá bán cho khách / tháng', 'Client rate / month'), usd(rate), usd(rate)],
           [
@@ -113,8 +114,8 @@ export function OfferReview({ d, c }) {
         ]}
       />
       <DecisionBar
-        approveLabel={tr('Approve offer')}
-        approve={() => decide('Approved')}
+        approveLabel={tr(d.access.has('ceo')?'Approve offer':'Send to CEO')} reason={d.access.has('ceo')?'required':null} reasonLabel={tr('Reason')}
+        approve={(reason) => decide('Approved',{reason,actor:d.access.identity})}
         rejectLabel={tr('Return for revision')}
         reject={(reason) => decide('Returned', { reason })}
       />

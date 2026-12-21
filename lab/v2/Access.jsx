@@ -41,6 +41,7 @@ function UserEditor({ db, user, list, save, close }) {
           email: v.email,
           person: v.person,
           roles: f.getAll('roles'),
+          roleProjects:Object.fromEntries(f.getAll('roles').map(id=>[id,f.getAll('project-'+id)]).filter(([,values])=>values.length)),
           scope,
           values: f.getAll('values'),
           disabled: !!v.disabled,
@@ -74,6 +75,14 @@ function UserEditor({ db, user, list, save, close }) {
           ))}
         </div>
       </fieldset>
+      <details><summary>{tr('Limit projects per role')}</summary>
+        <p>{tr('Leave blank to inherit the account scope.')}</p>
+        {list.filter(r=>r.id!=='super_admin').map(r=><label key={r.id}>{tr('Project')} / {tr(r.name)}
+          <select multiple name={'project-'+r.id} defaultValue={user?.roleProjects?.[r.id]||[]}>
+            {unique(db.jobs.map(j=>j.project||j.client)).map(project=><option key={project}>{project}</option>)}
+          </select>
+        </label>)}
+      </details>
       <div className="workpair">
         <label>
           {tr('Data scope')}

@@ -46,7 +46,7 @@ export function reviewEdit(j, role, v, db) {
     if (Object.keys(a.changes).some((k) => k !== 'monthly')) j.cardVersion++;
     delete j.amendment;
   };
-  if (v.reject) delete j.amendment;
+  if (v.reject && role==='CEO') delete j.amendment;
   else if (role === 'CPO') {
     if (v.monthly !== undefined) a.changes.monthly = +v.monthly || null;
     if (
@@ -54,18 +54,93 @@ export function reviewEdit(j, role, v, db) {
       (!Number.isFinite(a.changes.monthly) || a.changes.monthly <= 0)
     )
       throw Error('Check the budget.');
-    // A change that leaves the client rate alone cannot move the margin, so the CPO decides it.
-    const rateMoves = a.changes.monthly != null && +a.changes.monthly !== +j.monthly;
-    if (v.direct && !rateMoves) {
-      delete a.changes.monthly;
-      apply();
-    } else {
-      a.note = v.reason;
-      a.gate = 'CEO';
-    }
+    a.opposed=!!v.reject;
+    a.note=v.reason;
+    a.gate='CEO';
   } else apply();
   const entry = historyEntry(before, j, role, v.actor, v.reason);
-  entry.gate = v.reject ? 'Declined' : j.amendment?.gate || 'Approved';
+  entry.gate = v.reject && role==='CEO' ? 'Declined' : j.amendment?.gate || 'Approved';
   entry.amendment = true;
   j.history = [...(j.history || []), entry];
+}
+
+// Content changes have their own review trail. Sent offers keep the original text.
+export function submitContent(j, changes, actor, copyOnly = false) {
+  if (j.gate !== 'Approved' || j.contentReview || j.amendment) throw Error('Review pending.');
+  const keys = Object.keys(changes);
+  if (
+    !keys.length ||
+    keys.some(
+      (k) =>
+        ![
+          'description',
+          'criteria',
+          'requirements',
+          'responsibilities',
+          'preferred',
+          'rounds',
+          'skills',
+        ].includes(k),
+    )
+  )
+    throw Error('Check the JD.');
+  if (copyOnly) {
+    if (keys.length !== 1 || keys[0] !== 'description')
+      throw Error('Only the description can be corrected.');
+    j.history = [
+      ...(j.history || []),
+      {
+        actor,
+        time: Date.now(),
+        gate: j.gate,
+        reason: 'Copy correction',
+        changes: [{ key: 'description', from: j.description, to: changes.description }],
+      },
+    ];
+    j.description = changes.description;
+    for (const plan of Object.values(j.plans || {})) plan.needsUpdate = true;
+    return;
+  }
+  j.contentReview = { changes, actor, gate: 'Hiring Manager', time: Date.now() };
+}
+
+export function reviewContent(db, j, access, reason, accept) {
+  const request = j.contentReview;
+  if (!request || !reason?.trim() || !access.includesJob(j)) throw Error('Reason required');
+  const hm = request.gate === 'Hiring Manager';
+  if (
+    hm
+      ? !(access.can('endorse') && access.identity === (j.requesterId || 'hiring_manager'))
+      : !access.can('ta')
+  )
+    throw Error('Access denied.');
+  j.history = [
+    ...(j.history || []),
+    {
+      actor: access.identity,
+      role: request.gate,
+      gate: j.gate,
+      time: Date.now(),
+      reason,
+      accept,
+      content: true,
+    },
+  ];
+  if (!accept) {
+    delete j.contentReview;
+    return;
+  }
+  if (hm) {
+    request.gate = 'TA Manager';
+    return;
+  }
+  Object.assign(j, request.changes);
+  j.cardVersion = (j.cardVersion || 1) + 1;
+  for (const plan of Object.values(j.plans || {})) plan.needsUpdate = true;
+  for (const c of db.candidates)
+    if (c.job === j.id && !['Sent', 'Accepted'].includes(c.offer?.state)) {
+      c.reviewVersion = j.cardVersion;
+      delete c.fit;
+    }
+  delete j.contentReview;
 }

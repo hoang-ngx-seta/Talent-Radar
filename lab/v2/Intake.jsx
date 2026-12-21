@@ -10,18 +10,11 @@ import { parseResume, resumeText } from './insights.js';
 import { date, gap, samePerson, split } from './model.js';
 import { Action, Field } from './Planning.jsx';
 import { matches } from './workflow.js';
+import { applyMove } from './model.js';
 import { candidateSources, duplicateOf, recordPay, rescoreJob, roundNames, scoreFit } from './candidateFlow.js';
 
-const cities = {
-  North:
-    'Bắc Ninh|Cao Bằng|Hà Nội|Hưng Yên|Hải Phòng|Lai Châu|Lào Cai|Lạng Sơn|Ninh Bình|Phú Thọ|Quảng Ninh|Sơn La|Thái Nguyên|Tuyên Quang|Điện Biên',
-  Central:
-    'Gia Lai|Huế|Hà Tĩnh|Khánh Hòa|Lâm Đồng|Nghệ An|Quảng Ngãi|Quảng Trị|Thanh Hóa|Đà Nẵng|Đắk Lắk',
-  South: 'An Giang|Cà Mau|Cần Thơ|Hồ Chí Minh|Tây Ninh|Vĩnh Long|Đồng Nai|Đồng Tháp',
-};
-export const regions = Object.fromEntries(
-  Object.entries(cities).flatMap(([region, list]) => list.split('|').map((city) => [city, region])),
-);
+import { regions } from './locations.js';
+export { regions };
 const levels = ['Intern', 'Fresher', 'Junior', 'Middle', 'Senior', 'Lead', 'Expert'];
 const sources = [
   'LinkedIn',
@@ -65,7 +58,7 @@ function Choice({ label, name, items, optional = false, ...props }) {
     </label>
   );
 }
-function City({ work = false, initial = '' }) {
+function City({ work = false, initial = '', db = {} }) {
   const { tr } = useLanguage(),
     [city, set] = useState(initial);
   return (
@@ -73,7 +66,7 @@ function City({ work = false, initial = '' }) {
       <Choice
         name="city"
         label={work ? 'Work location' : 'Province or city'}
-        items={Object.keys(regions).sort((a, b) => a.localeCompare(b, 'vi'))}
+        items={[...new Set([...choices(db,'Work location'),initial].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'))}
         optional={!work}
         defaultValue={city}
         onChange={(e) => set(e.target.value)}
@@ -164,9 +157,9 @@ export function Applicant({ d, targets }) {
     return { ...v, skills: split(v.skills || ''), cvText: file?.text };
   };
   // Only approved positions can take an application.
-  const scored = targets
+  const scored = (consent ? targets : [])
     .filter((j) => j.gate === 'Approved')
-    .map((j) => ({ j, fit: scoreFit({ ...draft }, j) }))
+    .map((j) => ({ j, fit: scoreFit({ ...draft,consent:'Granted' }, j) }))
     .sort((a, b) => b.fit.score - a.fit.score);
   // Kept while ticking, so rows do not move under the pointer.
   const suggested = scored
@@ -225,6 +218,12 @@ export function Applicant({ d, targets }) {
     warn(duplicateOf(d.db, v) || null);
     setDraft(v);
   };
+  if(internal) return <Action label="Internal mobility" run={v=>d.write('Internal mobility',db=>applyMove(db,v.job,v.pid,v.note))}>
+    <label>Employee ID<select required name="pid" defaultValue=""><option disabled value="">—</option>{d.db.people.filter(p=>!p.inactive).map(p=><option key={p.id} value={p.id}>{p.name} · {p.id}</option>)}</select></label>
+    <label>{tr('Position')}<select required name="job" defaultValue={jobs[0]||''}><option disabled value="">—</option>{targets.filter(j=>j.gate==='Approved').map(j=><option key={j.id} value={j.id}>{j.title} · {j.client}</option>)}</select></label>
+    <Field name="note" label="Reason"/>
+    <button type="button" onClick={()=>setSource('')}>{tr('Previous')}</button>
+  </Action>;
   const ai = (name) => (unsure.includes(name) ? 'aiUnsure' : undefined);
   return (
     <div
@@ -319,6 +318,8 @@ export function Applicant({ d, targets }) {
             since: date(),
             notes: [],
             consent: 'Granted',
+            rights:{application:true, future:fd.has('future'),contact:fd.has('contact'),share:fd.has('share')},
+            retainUntil:v.retainUntil || date(source==='Contacted'?183:365),
             consentLog: {
               source: internal ? 'Internal staff' : 'Recorded by recruiter',
               at: new Date().toISOString(),
@@ -333,6 +334,8 @@ export function Applicant({ d, targets }) {
                 ? 'Kept as contacted'
                 : 'Kept in Talent Pool',
             (db) => {
+              if(stored && !(source==='Talent Pool'?base.rights.future:base.rights.contact)) throw Error('Consent required for this purpose.');
+              if(base.email && db.people.some(p=>!p.inactive && p.email?.trim().toLowerCase()===base.email.trim().toLowerCase())) throw Error('Choose an employee.');
               if (!stored && !jobs.length) {
                 const id = crypto.randomUUID();
                 ids.push(id);
@@ -434,6 +437,11 @@ export function Applicant({ d, targets }) {
                   )}
                 </label>
               )}
+              {!internal && <>
+                <label><input type="checkbox" name="future" required={source==='Talent Pool'}/>{t('Đồng ý xét cơ hội tương lai','Future opportunities')}</label>
+                <label><input type="checkbox" name="contact" required={source==='Contacted'}/>{t('Đồng ý liên hệ lại','Future contact')}</label>
+                <label><input type="checkbox" name="share"/>{t('Đồng ý chia sẻ với khách','Client sharing')}</label>
+              </>}
               {!internal && (
                 <Field
                   name="retainUntil"
@@ -441,7 +449,7 @@ export function Applicant({ d, targets }) {
                   min={date()}
                   label="Retention deadline"
                   required={false}
-                  defaultValue={date(183)}
+                  key={source} defaultValue={date(source==='Contacted'?183:365)}
                 />
               )}
             </Group>
@@ -494,7 +502,7 @@ export function Applicant({ d, targets }) {
                 <Field name="languages" label="Languages" required={false} className={ai('languages')} onBlur={check} />
                 <Field label="Date of birth" name="birthday" type="date" max={date()} required={false} className={ai('birthday')} />
               </div>
-              <City />
+              <City db={d.db} />
               <Contacts db={d.db} />
             </Group>
           </section>
@@ -893,7 +901,7 @@ export function RequestForm({ d, original }) {
               required={false}
             />
           </div>
-          <City work initial={original?.city} />
+          <City db={d.db} work initial={original?.city} />
           <div className="workpair">
             <Choice
               name="priority"
@@ -1255,7 +1263,9 @@ export function RecruitmentPlan({ d, j }) {
             {tr('Show salary on the listing')}
           </label>
           <Field name="schedule" label="Work schedule" defaultValue={base.schedule} />
-          <Field name="location" label="Work location" defaultValue={base.location || j.city} />
+          <Choice name="location" label="Work location"
+            items={[...new Set([...choices(d.db,'Work location'), base.location, j.city].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'))}
+            defaultValue={base.location || j.city || ''} />
           <div className="workpair">
             <Field
               label="Start date"

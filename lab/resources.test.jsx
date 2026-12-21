@@ -25,7 +25,6 @@ it('uses a free interval before a later full booking in both sourcing and mobili
   expect(eligible(p, j)).toBe(true);
   expect(matches(db, j).find((x) => x.id === p.id).free).toBe(j.due);
   const m = applyMove(db, j.id, p.id, 'Growth');
-  reviewMove(db, m.id, 'Hiring Manager', 'release');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
   expect(m.override).toBe(false);
   expect(p.assignments.at(-1).end).toBe(j.endDate);

@@ -84,7 +84,10 @@ function describe(n, d, l, t) {
   } else if (n.label === 'Stage overdue' && c?.since) {
     const elapsed = days(c.since);
     order = Date.parse(c.since);
-    caption = t(elapsed + ' ngày ở bước ' + l.tr(stageKey(c)), elapsed + ' days in ' + l.tr(stageKey(c)));
+    caption = t(
+      elapsed + ' ngày ở bước ' + l.tr(stageKey(c)),
+      elapsed + ' days in ' + l.tr(stageKey(c)),
+    );
   } else if (n.label === 'Screening follow-up due' && c?.screen?.follow) {
     order = Date.parse(c.screen.follow);
     caption = t('Hẹn liên hệ ', 'Follow up ') + l.fmt(c.screen.follow);
@@ -129,6 +132,9 @@ export function Notifications({ d, list, state, save, mark }) {
   const [tab, set] = useState('All'),
     [settings, toggle] = useState(false),
     [expanded, expand] = useState(false);
+  const [unfolded, unfold] = useState({});
+  const [full, setFull] = useState(false),
+    [query, search] = useState('');
   const ref = useRef(null),
     scroll = useRef(null);
   const unread = list.filter((n) => !n.read).length;
@@ -143,6 +149,14 @@ export function Notifications({ d, list, state, save, mark }) {
   const rows = list
     .filter((n) => (tab === 'Unread' ? !n.read : tab === 'Action required' ? n.task : true))
     .map((n) => describe(n, d, l, t))
+    .filter(
+      (n) =>
+        !full ||
+        [n.name, n.context, tr(n.label), n.caption]
+          .join(' ')
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+    )
     .sort((a, b) => a.order - b.order || Number(a.read) - Number(b.read));
   useLayoutEffect(() => {
     const el = ref.current,
@@ -168,14 +182,14 @@ export function Notifications({ d, list, state, save, mark }) {
   }, []);
   const flip = (n) =>
     save({
-      read: n.read ? state.read.filter((id) => id !== n.id) : [...state.read, n.id].slice(-500),
+      read: n.read ? state.read.filter((id) => id !== n.id) : [...state.read, n.id],
     });
   const read = tr('Mark all as read'),
     prefs = tr('Notification preferences');
   return (
     <dialog
       ref={ref}
-      className="bellPanel"
+      className={full ? 'bellPanel bellFull' : 'bellPanel'}
       aria-label={tr('Notifications')}
       onCancel={(e) => {
         e.preventDefault();
@@ -249,6 +263,16 @@ export function Notifications({ d, list, state, save, mark }) {
           </button>
         ))}
       </div>
+      {full && (
+        <input
+          className="bellSearch"
+          type="search"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          placeholder={t('Tìm thông báo', 'Search notifications')}
+          aria-label={t('Tìm thông báo', 'Search notifications')}
+        />
+      )}
       <div className="bellFeed" ref={scroll}>
         {!rows.length && (
           <div className="bellEmpty">
@@ -266,63 +290,96 @@ export function Notifications({ d, list, state, save, mark }) {
         {names.map((name, i) => {
           const items = rows.filter((n) => n.group === i);
           if (!items.length) return null;
-          const fold = i === 4 && items.length > 3;
+          const fold = !full && i === 4 && items.length > 3;
           return (
             <div key={name} className="bellGroup" data-urgency={i}>
               <h3>
                 {name}
                 <span>{items.length}</span>
               </h3>
-              {(fold && !expanded ? items.slice(0, 3) : items).map((n) => {
-                const change =
-                  (n.read
-                    ? t('Đánh dấu chưa đọc', 'Mark as unread')
-                    : t('Đánh dấu đã đọc', 'Mark as read')) +
-                  ' — ' +
-                  n.name;
+              {Object.entries(
+                Object.groupBy(fold && !expanded ? items.slice(0, 3) : items, (n) => n.label),
+              ).map(([label, batch]) => {
+                const key = tab + i + label;
+                const grouped = !full && batch.length >= 3 && i !== 4;
                 return (
-                  <div key={n.id} className="bellItem" data-read={n.read}>
-                    <button
-                      type="button"
-                      className="bellOpen"
-                      aria-label={[tr(n.label), n.name, n.context, n.caption]
-                        .filter(Boolean)
-                        .join(' ')}
-                      onClick={() => {
-                        mark([n]);
-                        d.nav(n.page, n.opts);
-                      }}
-                    >
-                      <span className="bellGlyph">
-                        <n.Icon />
-                      </span>
-                      <span className="bellCopy">
-                        <strong>{n.name || tr(n.label)}</strong>
-                        {n.name && <span>{tr(n.label)}</span>}
-                        {n.caption && (
+                  <React.Fragment key={key}>
+                    {grouped && (
+                      <button
+                        type="button"
+                        className="bellBatch"
+                        aria-expanded={!!unfolded[key]}
+                        onClick={() => unfold({ ...unfolded, [key]: !unfolded[key] })}
+                      >
+                        <strong>
+                          {tr(label)} — {batch.length}
+                        </strong>
+                        <ChevronDown size={16} />
+                        {!unfolded[key] && (
                           <small>
-                            <time>{n.caption}</time>
+                            {batch
+                              .slice(0, 2)
+                              .map((n) => n.name)
+                              .join(', ')}
+                            …
                           </small>
-                          )}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="bellRead"
-                      title={change}
-                      aria-label={change}
-                      onClick={() => flip(n)}
-                    >
-                      {!n.read ? (
-                        <>
-                          <i />
-                          <Check />
-                        </>
-                      ) : (
-                        <BellRing />
-                      )}
-                    </button>
-                  </div>
+                        )}
+                      </button>
+                    )}
+                    {(!grouped || unfolded[key]) &&
+                      batch.map((n) => {
+                        const change =
+                          (n.read
+                            ? t('Đánh dấu chưa đọc', 'Mark as unread')
+                            : t('Đánh dấu đã đọc', 'Mark as read')) +
+                          ' — ' +
+                          n.name;
+                        return (
+                          <div key={n.id} className="bellItem" data-read={n.read}>
+                            <button
+                              type="button"
+                              className="bellOpen"
+                              aria-label={[tr(n.label), n.name, n.context, n.caption]
+                                .filter(Boolean)
+                                .join(' ')}
+                              onClick={() => {
+                                mark([n]);
+                                d.nav(n.page, n.opts);
+                              }}
+                            >
+                              <span className="bellGlyph">
+                                <n.Icon />
+                              </span>
+                              <span className="bellCopy">
+                                <strong>{n.name || tr(n.label)}</strong>
+                                {n.name && <span>{tr(n.label)}</span>}
+                                {n.caption && (
+                                  <small>
+                                    <time>{n.caption}</time>
+                                  </small>
+                                )}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="bellRead"
+                              title={change}
+                              aria-label={change}
+                              onClick={() => flip(n)}
+                            >
+                              {!n.read ? (
+                                <>
+                                  <i />
+                                  <Check />
+                                </>
+                              ) : (
+                                <BellRing />
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </React.Fragment>
                 );
               })}
               {fold && (
@@ -345,6 +402,9 @@ export function Notifications({ d, list, state, save, mark }) {
           );
         })}
       </div>
+      <button className="bellAll" type="button" onClick={() => setFull(!full)}>
+        {full ? t('Thu gọn', 'Collapse') : t('Xem tất cả thông báo', 'View all notifications')}
+      </button>
     </dialog>
   );
 }

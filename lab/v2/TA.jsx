@@ -1,8 +1,10 @@
+import { matchable } from './candidateFlow.js';
 import { internalRanking } from './internalMatch.js';
 import { MatchList } from './JobSummary.jsx';
 import { accepted, gateLabel } from './workflow.js';
 import React, { useState } from 'react';
 import { timing, saveTA, transfers, staffing } from './ta.js';
+import {marketReference,marketAge} from './governance.js';
 import { useLanguage } from './i18n.js';
 import { useFilterTypes } from './filters.jsx';
 import { closed, date, dueLabel } from './model.js';
@@ -393,8 +395,7 @@ export function Research({ db, t, v, patch }) {
   const results = db.candidates.filter(
     (c) =>
       c.pool &&
-      c.consent === 'Granted' &&
-      (!c.retainUntil || c.retainUntil >= date()) &&
+      matchable(c) &&
       [c.name, ...(c.skills || [])].join(' ').toLowerCase().includes(q.trim().toLowerCase()),
   );
   return (
@@ -443,7 +444,9 @@ export function Benchmark({ db, j, t }) {
         ),
     )
     .map((c) => Number(c.offer.salary));
-  if (history.length < 3) return null;
+  const ref=marketReference(db,j);
+  if(ref) return <small>{ref.source} / {ref.survey} / {marketAge(ref.survey)} / n={ref.n} / P25–P50–P75 / {ref.low} – {ref.median} – {ref.high} USD</small>;
+  if (history.length < 3) return <small>{t('Chưa có dữ liệu thị trường phù hợp','No matching market data')}</small>;
   return (
     <small>
       {t('Lịch sử tuyển dụng mẫu', 'Sample hiring history')} ({history.length}) / {j.city} /{' '}

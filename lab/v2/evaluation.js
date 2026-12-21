@@ -19,8 +19,8 @@ export function financials(j, f) {
   const duration = term(j.billingStart, j.billingEnd) ?? +j.months;
   const costDuration = term(j.due, j.endDate) ?? (+j.allocationMonths || duration);
   const profit = f.profit;
-  const revenue = duration > 0 && f.revenue > 0 ? duration * f.revenue : null;
-  const total = costDuration > 0 && f.total > 0 ? costDuration * f.total : null;
+  const revenue = j.contractValue>0 && ['Fixed Price','Dedicated Team','Hybrid'].includes(j.pricingModel) ? +j.contractValue : duration > 0 && f.revenue > 0 ? duration * f.revenue : null;
+  const total = costDuration > 0 && f.total > 0 ? costDuration * (f.total + Number(j.projectCost || 0)) + Number(j.oneTimeCost || 0) : null;
   const unit = total && duration > 0 && f.count > 0 ? total / (duration * f.count) : null;
   const up = (value) => Math.ceil(Number((value * 100).toFixed(8))) / 100;
   return {
@@ -56,7 +56,7 @@ export function historyEntry(before, after, role, actor, reason) {
     'client',
     'skills',
     'grade',
-    'qty',
+    'qty','requiredPct','minPeople','originalQty',
     'due',
     'months',
     'projectStart',
@@ -94,7 +94,7 @@ export function historyEntry(before, after, role, actor, reason) {
   const changes = fields
     .filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]))
     .map((key) => ({ key, from: before[key], to: after[key] }));
-  const entry={ role, actor, reason, time: Date.now(), gate: after.gate, changes };
+  const entry={ role, actor, reason,job:before.id,delegatedBy:before.delegate?.by, time: Date.now(), gate: after.gate, changes };
   if(role==='CPO'&&['CEO','Approved'].includes(after.gate))entry.financeNote=after.cpoNote;
   if(role==='TA Manager'&&after.gate==='CPO')entry.reason=after.benchReason;
   return entry;
@@ -110,9 +110,9 @@ export function progress(db, j, today) {
     ).length,
     Onboarded: rows.filter((c) => c.onboarding?.status === 'Completed').length,
     'Scheduled allocations': assignments.filter((a) => a.start > today).length,
-    'Active allocations': assignments.filter((a) => a.start <= today && a.end >= today).length,
+    'Active allocations': assignments.filter((a) => a.actual!==false && a.start <= today && a.end >= today).length,
     'Confirmed billable': assignments.filter(
-      (a) => a.start <= today && a.end >= today && a.billable,
+      (a) => a.actual!==false && a.start <= today && a.end >= today && (a.billable || a.billing?.start<=today),
     ).length,
   };
 }

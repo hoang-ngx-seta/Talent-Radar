@@ -221,7 +221,7 @@ it('removes only unused custom roles and tracks renames', () => {
   custom(db);
   change(db, { kind: 'role', ...roleList(db).at(-1), name: 'Reader 2' });
   change(db, { kind: 'remove', id: 'r1' });
-  expect(roleList(db)).toHaveLength(7);
+  expect(roleList(db)).toHaveLength(13);
   expect(db.accessHistory[0].before.name).toEqual('Reader 2');
   expect(policyFor(db, 'r1').assigned).toHaveLength(0);
 });

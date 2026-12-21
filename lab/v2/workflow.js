@@ -1,3 +1,5 @@
+import { contingency, approvedPayroll, portfolio } from './commitments.js';
+import { holdDeadline } from './capacity.js';
 import { recordPay, rescoreJob } from './candidateFlow.js';
 import { price, limits } from './approvalFinance.js';
 import { transfers } from './ta.js';
@@ -19,19 +21,143 @@ export const policy = (db) => ({
   holidays: [],
   ...db.rules,
 });
-export const matches = (db, j) => internalProfiles(db, j).filter(p => p.match.band === 'ready');
+export const matches = (db, j) => internalProfiles(db, j).filter((p) => p.match.band === 'ready');
+export const profileKey = (p, j) =>
+  JSON.stringify([
+    p.match.free,
+    p.match.start,
+    j.due,
+    j.endDate,
+    j.skills.map((s) => [s, p.levels?.[s], j.minimum?.[s]]),
+  ]);
+export function pendingInternal(db, j) {
+  if (!j.internalAudit || j.gate !== 'Approved') return [];
+  return matches(db, j).filter(
+    (p) => !j.selected?.includes(p.id) && j.internalAudit[p.id] !== profileKey(p, j),
+  );
+}
+export function answerQuestion(j, id, access, text) {
+  const q = j.questions?.find((q) => q.id === id);
+  if (
+    !q ||
+    q.answer ||
+    !text?.trim() ||
+    !access.includesJob(j) ||
+    !access.forJob(j).can({ HM: 'endorse', TAM: 'ta', CPO: 'budget' }[q.recipient]) ||
+    (q.recipient === 'HM' && j.requesterId !== access.identity)
+  )
+    throw Error('Access denied.');
+  q.answer = { by: access.identity, at: Date.now(), text: text.trim() };
+}
 export const marginOf = (j) => scenario(j).margin;
 export const exceptions = reasons;
+export function seatOrder(j, ids) {
+  if (!ids) return j;
+  const plan = j.seatPlan || [],
+    chosen = new Set(ids);
+  if (
+    !ids.length ||
+    ids.length !== chosen.size ||
+    plan.length !== j.qty ||
+    ids.some((id) => !plan.some((s) => s.id === id))
+  )
+    throw Error('Check remaining seats.');
+  // Named assignments cannot silently become anonymous positions.
+  if (
+    plan
+      .slice(0, j.selected.length + (j.talentIds?.length || 0))
+      .some((s, i) => chosen.has(s.id) !== i < ids.length)
+  )
+    throw Error('Check the internal shortlist.');
+  const index = plan
+    .map((s, i) => i)
+    .sort((a, b) => Number(chosen.has(plan[b].id)) - Number(chosen.has(plan[a].id)));
+  return {
+    ...j,
+    seatPlan: index.map((i) => plan[i]),
+    costRows: j.costRows && index.map((i) => j.costRows[i]),
+  };
+}
+function seatInfo(seats) {
+  if (!seats) return {};
+  const vacancies = seats.map((s) => s.vacancy).filter(Boolean);
+  return {
+    seatPlan: seats,
+    kind: vacancies.length ? 'backfill' : 'new',
+    vacancy: vacancies.join(', '),
+    backfillCount: vacancies.length,
+  };
+}
+export function confirmDelivery(db, id, identity, reason) {
+  const j = db.jobs.find((r) => r.id === id),
+    saved = j?.conditionalApproval;
+  if (!saved || j.gate !== 'Hiring Manager' || j.requesterId !== identity || !reason?.trim())
+    throw Error('Access denied.');
+  const copy = structuredClone(db),
+    x = copy.jobs.find((r) => r.id === id);
+  x.deliveryConfirmed = { by: identity, reason: reason.trim(), at: Date.now() };
+  x.history.push({
+    role: 'Hiring Manager',
+    actor: identity,
+    reason: reason.trim(),
+    gate: 'Approved',
+    time: Date.now(),
+  });
+  x.gate = 'CEO';
+  delete x.conditionalApproval;
+  delete x.proposedCount;
+  transition(copy, id, 'CEO', {
+    ...saved.reserve,
+    funded: saved.decision.count,
+    actor: saved.decision.actor,
+    ceoReason: saved.decision.reason,
+    partialReason: saved.reason,
+    remainder: saved.destination,
+    deferUntil: saved.until,
+    seatIds: saved.seatIds,
+  });
+  x.finalDecision = saved.decision;
+  Object.assign(db, copy);
+}
 export function transition(db, id, role, v) {
   const j = db.jobs.find((x) => x.id === id);
   if (!j?.workflow || j.gate !== role || !['TA Manager', 'CEO', 'CPO'].includes(role))
     throw Error('Access denied.');
   const update = { ...j, delegate: null };
+  if (
+    !(
+      Number.isInteger(j.qty) &&
+      j.qty > 0 &&
+      (j.requiredPct ?? 100) > 0 &&
+      (j.requiredPct ?? 100) <= 100
+    )
+  )
+    throw Error('Check approved effort.');
+  if (role === 'TA Manager' && v.decision === 'reshape') {
+    if (
+      !j.requesterId ||
+      !v.reason?.trim() ||
+      !Number.isInteger(+v.count) ||
+      +v.count < 1 ||
+      !(+v.pct > 0 && +v.pct <= 100) ||
+      +v.count * +v.pct !== j.qty * (j.requiredPct ?? 100)
+    )
+      throw Error('Check effort and minimum headcount.');
+    update.alternative = { qty: +v.count, requiredPct: +v.pct, reason: v.reason.trim() };
+    v = { ...v, decision: 'returnHM' };
+  }
   const pool = matches(db, j);
+  if (role === 'TA Manager' && j.dispute?.trim() && ['returnHM', 'return'].includes(v.decision))
+    throw Error('Submit the disagreement to CPO.');
+  if (role !== 'CEO' && v.decision === 'decline') throw Error('Access denied.');
   if (v.decision === 'returnHM') {
-    if (!['CPO', 'TA Manager'].includes(role) || !v.reason?.trim()) throw Error('Reason required');
+    if (!v.reason?.trim()) throw Error('Reason required');
     if (!j.requesterId) throw Error('Missing requester');
     update.gate = 'Hiring Manager';
+    update.reason = v.reason.trim();
+  } else if (v.decision === 'returnTA' && role === 'CEO') {
+    if (!v.reason?.trim()) throw Error('Reason required');
+    update.gate = 'TA Manager';
     update.reason = v.reason.trim();
   } else if (v.decision === 'return' || v.decision === 'decline') {
     if (!v.reason?.trim()) throw Error('Reason required');
@@ -47,6 +173,8 @@ export function transition(db, id, role, v) {
       selected.some((pid) => !pool.some((p) => p.id === pid))
     )
       throw Error('Check the internal shortlist.');
+    delete update.alternative;
+    delete update.proposedCount;
     if (selected.length < j.qty && pool.length > selected.length && !v.reason?.trim())
       throw Error('Explain why internal matches were skipped.');
     const external = j.qty > selected.length;
@@ -99,6 +227,7 @@ export function transition(db, id, role, v) {
       escalate: false,
       funded: 0,
       checked: pool.map((p) => p.id),
+      internalAudit: Object.fromEntries(pool.map((p) => [p.id, profileKey(p, j)])),
       selected,
       benchReason: v.reason?.trim(),
       low: +v.low,
@@ -108,8 +237,9 @@ export function transition(db, id, role, v) {
     });
   } else {
     if (
-      j.selected.some((pid) => !pool.some((p) => p.id === pid)) ||
-      (j.qty > j.selected.length && pool.some((p) => !j.checked.includes(p.id)))
+      !(j.holdUntil && j.holdUntil <= Date.now()) &&
+      (j.selected.some((pid) => !pool.some((p) => p.id === pid)) ||
+        (j.qty > j.selected.length && pool.some((p) => !j.checked.includes(p.id))))
     )
       throw Error('Internal availability changed. Return to TA.');
     if (role === 'CPO') {
@@ -128,7 +258,7 @@ export function transition(db, id, role, v) {
               row.cost > 0 &&
               (i < j.selected.length ||
                 (Number.isFinite(row.high) &&
-                  row.high >= Number(v.approvedLow) &&
+                  row.high >= Number(v.approvedLow || j.low) &&
                   row.cost >= row.high)),
           )
         )
@@ -136,7 +266,10 @@ export function transition(db, id, role, v) {
       }
       Object.assign(update, proposal(j, v), { reason: null, fallback: !!v.fallback });
       const f = scenario(update);
-      if (!(update.monthly > 0) || (f.outside && !(update.budget > 0)))
+      if (
+        !(update.monthly > 0 || update.contractValue > 0 || update.investmentBudget > 0) ||
+        (f.outside && !(update.budget > 0))
+      )
         throw Error('Enter the client rate and salary before approving.');
       if (
         !['Budgeted', 'Unbudgeted'].includes(v.status) ||
@@ -161,15 +294,43 @@ export function transition(db, id, role, v) {
       )
         throw Error('Check the budget.');
       const term = limits(db, update, f);
-      const margin = (v.costRows ? term.margin : null) ?? f.margin;
-      if ((margin == null || margin + 1e-9 < term.targetGM || v.escalate) && !update.cpoNote)
+      const margin = term.margin ?? f.margin;
+      if (
+        (margin == null ||
+          margin < Math.max(35, term.targetGM) ||
+          (f.revenue &&
+            v.costRows?.some(
+              (row) => row.cost > (f.revenue / f.count) * (1 - term.targetGM / 100),
+            )) ||
+          v.escalate ||
+          v.oppose) &&
+        !update.cpoNote
+      )
         throw Error('Reason required');
       update.exceptions = exceptions(db, update);
+      update.recommendation = {
+        count: update.funded,
+        opposed: !!v.oppose,
+        by: v.identity || v.actor,
+        reason: update.cpoNote,
+        actor: v.actor,
+        at: Date.now(),
+      };
+      if (v.costRows && update.funded < j.qty) {
+        const all = price(db, j, { ...v, funded: j.qty, budget: v.budget || j.high });
+        update.costRows = [...v.costRows, ...all.costRows.slice(v.costRows.length)];
+      }
+      if (update.funded < j.qty)
+        Object.assign(update, {
+          remainder: v.remainder,
+          deferUntil: v.deferUntil,
+          partialReason: v.partialReason,
+        });
     } else if (v.funded !== undefined) {
       if (
         !Number.isInteger(+v.funded) ||
         +v.funded < Math.max(1, j.selected.length) ||
-        +v.funded > j.funded
+        +v.funded > j.qty
       )
         throw Error('Outside funded headcount.');
       update.funded = +v.funded;
@@ -177,24 +338,127 @@ export function transition(db, id, role, v) {
     if (role === 'CEO' && j.rejectedPlans?.[update.funded])
       throw Error('Outside funded headcount.');
     validPool(db, j, (j.talentIds || []).slice(0, scenario(update).pool));
-    update.gate = role === 'CPO' && update.exceptions.length ? 'CEO' : 'Approved';
+    update.gate = role === 'CPO' ? 'CEO' : 'Approved';
+    if (role === 'CEO') {
+      if (
+        update.costRows &&
+        (update.costRows.length < update.funded ||
+          update.costRows.slice(0, update.funded).some((r) => !(r.cost > 0)))
+      )
+        throw Error('Check the budget.');
+      if (update.funded > j.selected.length && !update.budget) {
+        if (!(j.high > 0 && update.costRows?.[update.funded - 1]?.high > 0))
+          throw Error('Check the budget.');
+        update.budget = j.high;
+        update.approvedLow = j.low;
+      }
+      if (v.seatIds) {
+        if (v.seatIds.length !== update.funded) throw Error('Check remaining seats.');
+        Object.assign(update, seatOrder(update, v.seatIds));
+      }
+      const f = scenario(update);
+      const gm = limits(db, update, f).margin ?? f.margin;
+      const override =
+        j.recommendation?.opposed ||
+        update.funded > (j.recommendation?.count ?? j.funded) ||
+        j.status === 'Unbudgeted' ||
+        (gm != null && gm < Math.max(35, j.targetGM || 0));
+      update.reason = v.ceoReason?.trim() || v.reason?.trim() || v.partialReason?.trim() || '';
+      if (override && !update.reason) throw Error('Reason required');
+      update.finalDecision = {
+        count: update.funded,
+        actor: v.actor,
+        at: Date.now(),
+        gm,
+        override: !!override,
+        reason: update.reason,
+      };
+    }
   }
   if (role === 'CPO' || update.gate === 'Approved') update.rejectedPlans = undefined;
   if (role === 'TA Manager' || update.gate === 'TA Manager') {
+    update.holdExtension = undefined;
     update.taDraft = undefined;
     update.taAccepted = undefined;
     if (db.releases) db.releases = db.releases.filter((r) => r.job !== id);
   }
   update.holdUntil =
     ['CPO', 'CEO'].includes(update.gate) && update.selected?.length
-      ? Date.now() + 3600000 * (db.rules?.sla || 48)
+      ? role === 'TA Manager'
+        ? holdDeadline(db.rules?.holidays, Date.now(), db.rules?.holdDays || 3)
+        : j.holdUntil
       : null;
   if (role === 'TA Manager' && update.gate === 'CPO')
     recordPay(db, update, { ...update, gate: 'TA Manager' }, update.high, 'range', v.actor);
   update.history = [...(j.history || []), historyEntry(j, update, role, v.actor, update.reason)];
   if (update.gate === 'Approved') {
+    const asked = j.qty;
+    const reason = v.partialReason?.trim() || v.reason?.trim() || j.partialReason || update.cpoNote;
+    const destination = v.remainder || j.remainder || 'TA Manager';
+    const until = v.deferUntil || j.deferUntil;
+    if (update.funded < asked) {
+      if (!reason) throw Error('Reason required');
+      if (
+        !['Declined', 'Deferred', 'TA Manager', 'Hiring Manager'].includes(destination) ||
+        (destination === 'Deferred' && !(until > date()))
+      )
+        throw Error('Check remaining seats.');
+      if (update.funded < (j.minPeople || 1) && !j.deliveryConfirmed) {
+        Object.assign(j, {
+          gate: 'Hiring Manager',
+          reason,
+          proposedCount: update.funded,
+          conditionalApproval: {
+            reserve: {
+              reserveMode: v.reserveMode,
+              reserveAmount: v.reserveAmount,
+              reserveSeats: v.reserveSeats,
+            },
+            seatIds: v.seatIds,
+            decision: update.finalDecision,
+            destination,
+            until,
+            reason,
+            respondBy: holdDeadline(db.rules?.holidays, Date.now(), 2),
+          },
+          holdUntil: null,
+          history: [
+            ...(j.history || []),
+            { role, actor: v.actor, gate: 'Hiring Manager', time: Date.now(), reason },
+          ],
+        });
+        return j.gate;
+      }
+      update.originalQty = asked;
+    }
+    if (j.selected?.length && j.holdUntil && j.holdUntil <= Date.now()) {
+      Object.assign(j, {
+        gate: 'TA Manager',
+        budgetReview: { by: role, at: Date.now(), funded: update.funded },
+        reason: 'Hold expired',
+        holdUntil: null,
+      });
+      return j.gate;
+    }
+    update.policySnapshot = {
+      floor: limits(db, update, scenario(update)).targetGM,
+      overhead: db.rules?.overhead ?? 20,
+      fx: db.rules?.fx,
+      version: db.rules?.version ?? 1,
+    };
     update.approvedAt = Date.now();
+    update.approvalUntil = date(
+      (j.kind === 'backfill' && j.backfillCount === update.funded) || j.demandType === 'Backfill'
+        ? 60
+        : j.demandType === 'Strategic'
+          ? 180
+          : 90,
+    );
+    update.marketSnapshot = j.marketReference || null;
+    update.contingency = contingency(update, v, date());
     const remaining = update.qty - update.funded;
+    const restSeats = update.seatPlan?.slice(update.funded);
+    Object.assign(update, seatInfo(update.seatPlan?.slice(0, update.funded)));
     if (update.costRows) update.costRows = update.costRows.slice(0, update.funded);
     if (!scenario(update).outside) {
       update.cost = update.internalCost || update.cost;
@@ -224,6 +488,18 @@ export function transition(db, id, role, v) {
       released: 0,
     };
     initSeats(update, db);
+    if (update.seatPlan)
+      update.seatPlan = update.seatPlan.map((s) => ({
+        ...s,
+        until: date(s.kind === 'backfill' ? 60 : j.demandType === 'Strategic' ? 180 : 90),
+      }));
+    update.salaryLimit = approvedPayroll(update);
+    if (
+      db.rules?.payrollLimit &&
+      portfolio({ ...db, jobs: db.jobs.map((row) => (row.id === id ? update : row)) }, date())
+        .free < 0
+    )
+      throw Error('Check the budget.');
     const splitChoices = update.splitChoices;
     delete update.splitChoices;
     update.history[update.history.length - 1] = historyEntry(
@@ -233,6 +509,7 @@ export function transition(db, id, role, v) {
       v.actor,
       update.reason,
     );
+    if (remaining) update.history.at(-1).partialReason = reason;
     const trial = structuredClone(db);
     Object.assign(
       trial.jobs.find((x) => x.id === id),
@@ -254,9 +531,15 @@ export function transition(db, id, role, v) {
       db.jobs.push({
         ...update,
         id: crypto.randomUUID(),
+        policySnapshot: undefined,
+        approvalUntil: null,
+        finalDecision: null,
+        recommendation: null,
+        partialReason: undefined,
+        remainder: undefined,
         parent: j.id,
         // What was already approved, so the remainder explains itself.
-        partial: { approved: update.funded, asked: update.qty, at: Date.now() },
+        partial: { approved: update.funded, asked, reason, at: Date.now() },
         approvedAt: null,
         holdUntil: null,
         sources: null,
@@ -267,6 +550,11 @@ export function transition(db, id, role, v) {
         closedSeats: [],
         sourceChanges: [],
         ...splitChoices,
+        ...seatInfo(restSeats),
+        salaryLimit: null,
+        contingency: null,
+        deliveryConfirmed: null,
+        marketSnapshot: null,
         qty: remaining,
         filled: 0,
         funded: 0,
@@ -281,16 +569,23 @@ export function transition(db, id, role, v) {
         cost: null,
         cpoNote: '',
         escalate: false,
-        gate: 'CPO',
+        gate: destination,
+        deferUntil: destination === 'Deferred' ? until : null,
+        originalQty: undefined,
+        low: null,
+        high: null,
+        poolPay: {},
+        reason,
         budget: null,
         status: null,
         exceptions: [],
         history: [
           {
             role,
-            gate: 'CPO',
+            gate: destination,
+            actor: v.actor,
             time: Date.now() + 1,
-            reason: 'Remaining seats after partial approval',
+            reason,
           },
         ],
       });
@@ -305,7 +600,9 @@ export function outcome(before, after) {
   const order = ['Hiring Manager', 'TA Manager', 'CPO', 'CEO'];
   if (!after) return 'Review saved';
   if (after.gate === 'Approved')
-    return after.funded < after.qty || after.remainderOf ? 'Request partly approved' : 'Request approved';
+    return after.originalQty > after.qty || after.funded < after.qty || after.remainderOf
+      ? 'Request partly approved'
+      : 'Request approved';
   if (after.gate === 'Declined') return 'Request declined';
   const from = order.indexOf(before.gate),
     to = order.indexOf(after.gate);
@@ -335,6 +632,55 @@ export const gateLabel = (j) =>
       : j.taAccepted
         ? 'TAM preparing proposal'
         : 'TA review',
-    CPO: 'Awaiting CPO approval',
+    CPO: 'Awaiting CPO recommendation',
     CEO: 'Awaiting CEO approval',
   })[j.gate] || j.gate;
+
+export function executiveReview(db, id, action, reason, access, recipient = 'HM') {
+  const j = db.jobs.find((x) => x.id === id);
+  if (
+    !j ||
+    !access.can('exception') ||
+    !access.includesJob(j) ||
+    !['question', 'review', 'resume'].includes(action)
+  )
+    throw Error('Access denied.');
+  if (!reason?.trim()) throw Error('Reason required');
+  if (action === 'resume') {
+    if (!j.reviewHold || !(j.resubmitted?.time >= j.reviewHold.time))
+      throw Error('CPO review required.');
+    delete j.reviewHold;
+  }
+  const event = {
+    role: 'CEO',
+    actor: access.identity,
+    gate: j.gate,
+    reason: reason.trim(),
+    time: Date.now(),
+    action,
+  };
+  j.history = [...(j.history || []), event];
+  if (action === 'question') {
+    if (!['HM', 'TAM', 'CPO'].includes(recipient)) throw Error('Access denied.');
+    event.recipient = recipient;
+    event.id = crypto.randomUUID();
+    j.questions = [...(j.questions || []), { ...event }];
+  }
+  j.ceoMessage = event;
+  if (action === 'review') j.reviewHold = event;
+}
+
+export function extendHold(db, j, days, access, reason) {
+  if (
+    !access.has('resource_manager') ||
+    !access.includesJob(j) ||
+    !reason?.trim() ||
+    j.holdExtension ||
+    !(j.holdUntil > Date.now()) ||
+    ![1, 2].includes(days)
+  )
+    throw Error('Access denied.');
+  const until = holdDeadline(db.rules?.holidays, j.holdUntil, days);
+  j.holdExtension = { by: access.identity, from: j.holdUntil, until, reason, at: Date.now() };
+  j.holdUntil = until;
+}

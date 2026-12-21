@@ -314,8 +314,8 @@ export function Economics(props) {
         <p>
           {j.qty - f.count}{' '}
           {t(
-            'vị trí còn lại sẽ chuyển về CPO sau khi duyệt.',
-            'remaining seats will return to CPO on approval.',
+            'vị trí còn lại cần phương án xử lý.',
+            'remaining seats need a decision.',
           )}
         </p>
       )}
@@ -344,7 +344,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
     t('Quyết định', 'Decision'),
   ];
   const minimum = Math.max(1, j.selected.length),
-    total = j.funded - minimum + 1;
+    total = j.qty - minimum + 1;
   const [page, setPage] = React.useState(0);
   const name = t('So sánh phương án', 'Compare decisions');
   const choose = (n, kind) => {
@@ -365,7 +365,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
           </thead>
           <tbody>
             {Array.from({ length: Math.min(5, total - page * 5) }, (_, index) => {
-              const n = j.funded - page * 5 - index,
+              const n = j.qty - page * 5 - index,
                 plan = scenario({ ...j, funded: n }),
                 gm=app?financials(j,plan).margin:plan.margin,
                 reason = j.rejectedPlans?.[n],
@@ -382,7 +382,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
                     >
                       {qty}
                     </button>
-                    {index === 0 && !page && (
+                    {n===j.funded && (
                       <span className="tag approved">{t('CPO đề xuất', 'CPO proposal')}</span>
                     )}
                   </th>

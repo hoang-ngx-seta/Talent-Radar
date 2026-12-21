@@ -2,13 +2,15 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { reviewContent } from './v2/amendments.js';
+import { policyFor as accessForJD, assertWrite as checkJD } from './v2/access.js';
 import { metrics, parseResume } from './v2/insights.js';
 import { App } from './v2/main.jsx';
 import {
   advance,
   applyMove,
   book,
-  closeJob,
+  closeJob, finalizeCancellation,
   date,
   finishOnboarding,
   gap,
@@ -67,7 +69,7 @@ it('QA16/17/18/46: one identity, one hire, reuses former worker', () => {
     periods: [{}],
   });
   issue(db, 'c2', { expires: date(), start: date() });
-  issue(db, 'c11');
+  expect(()=>issue(db, 'c11')).toThrow('already committed');
   offerDecision(db, 'c2', 'Accepted', {}, 'TA Manager');
   expect(c.stage).toBe('Hired');
   expect(() => offerDecision(db, 'c11', 'Accepted', {}, 'TA Manager')).toThrow();
@@ -102,7 +104,6 @@ it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the 
   const db = seed();
   const m = applyMove(db, 'j0', 'p0', 'Growth');
   expect(() => reviewMove(db, m.id, 'CPO', 'release')).toThrow();
-  reviewMove(db, m.id, 'Hiring Manager', 'release');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
   expect(gap(db.jobs[0])).toBe(2);
   expect(db.people[0].assignments[0].job).toBe('j0');
@@ -120,14 +121,13 @@ it('QA20: migrates a legacy PMO review transfer to Approved', () => {
   expect(m.state).toBe('Approved');
   expect(db.moves.some((x) => x.state === 'PMO review')).toBe(false);
 });
-it('QA21: requires explicit override for simultaneous assignments', () => {
+it('QA21: refuses override for simultaneous assignments', () => {
   const db = seed();
   book(db, 'p0', { project: 'Other', start: date(), pct: 50 });
   const m = applyMove(db, 'j0', 'p0', 'Growth');
-  reviewMove(db, m.id, 'Hiring Manager', 'release');
   expect(() => reviewMove(db, m.id, 'Hiring Manager', 'receive')).toThrow();
-  reviewMove(db, m.id, 'Hiring Manager', 'receive', 'Approved overtime', true);
-  expect(m.override).toBe(true);
+  expect(()=>reviewMove(db, m.id, 'Hiring Manager', 'receive', 'Approved overtime', true)).toThrow('Capacity');
+  expect(m.state).toBe('Receiving review');
 });
 it('QA13/14/39/50: immutable panel reviews gate the offer', () => {
   const db = seed(),
@@ -155,6 +155,8 @@ it('QA13/14/39/50: immutable panel reviews gate the offer', () => {
 it('QA33: cancellation frees the applications from the position and keeps their stage', () => {
   const db = seed();
   closeJob(db, 'j0', 'Cancelled', 'Lost project');
+  expect(db.jobs[0].gate).toBe('Cancellation Pending');
+  finalizeCancellation(db,'j0','CPO',date());
   expect(db.candidates[0]).toMatchObject({ stage: 'Interview', detached: { reason: 'Lost project' } });
   expect(db.candidates.some((c) => c.job === 'j0')).toBe(false);
   advance(db, 'c6', 'Screening');
@@ -189,8 +191,8 @@ it('QA26/44: counts real stage entries and source spend', () => {
   expect(result.funnel[0].entered).toBe(1);
 });
 it.each([
-  ['en', 'Follow', 'Following', 'Motivation', 'Apply internally', 'Release review'],
-  ['vi', 'Theo dõi', 'Đang theo dõi', 'Lý do ứng tuyển', 'Ứng tuyển nội bộ', 'Chờ quản lý bên giao'],
+  ['en', 'Follow', 'Following', 'Motivation', 'Apply internally', 'Receiving review'],
+  ['vi', 'Theo dõi', 'Đang theo dõi', 'Lý do ứng tuyển', 'Ứng tuyển nội bộ', 'Chờ quản lý bên nhận'],
 ])('TC2 QA4: member can follow and apply without redundant summaries (%s)', async (
   lang, follow, following, motivation, apply, status,
 ) => {
@@ -310,6 +312,12 @@ it('QA49: change a scorecard plan without altering already booked rounds', async
   await userEvent.type(input, 'Go, Design');
   await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
+  expect(db.jobs[0].cardVersion).toBe(1);
+  for(const actor of ['hiring_manager','ta_manager']) {
+    const before=structuredClone(db), access=accessForJD(before,actor);
+    reviewContent(db,db.jobs[0],access,'Reviewed',true);
+    checkJD(before,db,access);
+  }
   expect(db.jobs[0].cardVersion).toBe(2);
   expect(db.candidates[0].criteria).toEqual(['AWS', 'Kubernetes', 'Go']);
 });
@@ -317,6 +325,7 @@ it('QA27/48/54: retrospective and risk metrics use actual decisions', () => {
   const db = seed(),
     j = db.jobs[0];
   closeJob(db, j.id, 'Cancelled', 'Budget');
+  finalizeCancellation(db,j.id,'CPO',date());
   db.candidates[0].tags = ['Timing'];
   db.candidates[0].status = 'Completed';
   db.candidates[0].result = 'pass';
@@ -398,19 +407,19 @@ it('QA39: scoring one booked round enables the offer transition in the UI', asyn
     offer: { salary: 1500 },
   });
 });
-it('QA19/20: release and receipt endorsements commit the transfer', async () => {
+it('QA19/20: bench transfer needs only receipt', async () => {
   const db = seed();
   applyMove(db, 'j0', 'p0', 'Growth');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
   history.replaceState({}, '', '/mobility?role=hiring_manager&lang=en');
   render(React.createElement(App));
   const click = (name) => userEvent.click(screen.getByRole('button', { name }));
-  await click('Approve release');
+  expect(screen.queryByRole('button',{name:'Approve release'})).toBeNull();
   await click('Approve receipt');
   const state = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(state.moves[0].state).toBe('Approved');
   expect(state.jobs[0].filled).toBe(3);
-  expect(state.log.slice(0, 2).map((x) => x.role)).toEqual(['Hiring Manager', 'Hiring Manager']);
+  expect(state.log[0].role).toBe('Hiring Manager');
   expect(JSON.stringify(state)).not.toContain('PMO');
 });
 it('QA10/19: books an internal applicant, blocks self interview and hides panel scores from the applicant', async () => {
@@ -497,7 +506,7 @@ it('QA23/49: closing one vacancy preserves sibling paths and reopening respects 
 it('QA20: each endorsement captures available capacity at the proposed start date', () => {
   const db = seed(),
     m = applyMove(db, 'j0', 'p0', 'Growth');
-  reviewMove(db, m.id, 'Hiring Manager', 'release');
+  reviewMove(db,m.id,'Hiring Manager','receive');
   expect(m.history.at(-1).available).toBe(100);
 });
 
@@ -584,8 +593,9 @@ it('QA47: records title and grade on the effective date and retains movement his
   p.grade = 'L3';
   j.due = date();
   const m = applyMove(db, j.id, p.id, 'Growth');
-  reviewMove(db, m.id, 'Hiring Manager', 'release');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
+  expect(m.state).toBe('Policy review');
+  reviewMove(db,m.id,'CPO','policy');
   expect(p.grade).toBe('L4');
   release(db, p.id, m.assignment);
   expect(p.movements[0]).toMatchObject({ fromGrade: 'L3', grade: 'L4', released: date() });
@@ -669,12 +679,13 @@ it('Dev plan: create Vietnamese before English, check dates and control internal
     ['Department', 'IT'],
     ['Monthly salary (USD)', '2100'],
     ['Work schedule', 'Mon to Fri'],
-    ['Work location', 'Remote'],
+
     ['About the role', 'QA'],
     ['Requirements', 'SQL'],
     ['Benefits', 'Insurance'],
   ])
     await userEvent.type(screen.getAllByLabelText(k)[0], v);
+  await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');
   await userEvent.selectOptions(screen.getByLabelText('Visibility'), 'INTERNAL');
   await userEvent.selectOptions(screen.getAllByLabelText('Seniority')[0], 'Senior');
   await userEvent.click(screen.getByRole('button', { name: 'Save plan' }));
@@ -754,13 +765,13 @@ it('Dev interview: reserved rooms block unrelated interviews with a different pa
   expect(screen.getByRole('button', { name: 'Save sample interview' }).disabled).toBe(true);
 });
 
-it('Dev onboarding: admin and project handovers are required before creating a worker', () => {
+it('Dev onboarding: tracks pending equipment after arrival', () => {
   const db = seed();
   issue(db, 'c2', { expires: date(), start: date() });
   offerDecision(db, 'c2', 'Accepted', {}, 'TA Manager');
   const basics = { documents: true, equipment: true, access: true };
-  expect(() => finishOnboarding(db, 'c2', basics)).toThrow();
-  finishOnboarding(db, 'c2', { ...basics, workspace: true, orientation: true });
+  finishOnboarding(db,'c2',{...basics,equipment:false});
+  expect(db.candidates[2].onboarding.pendingTasks.map(x=>x.task)).toContain('equipment');
   expect(db.candidates[2].onboarding.status).toBe('Completed');
 });
 it('Dev CV: distinguish finder KPI from the handling recruiter', () => {

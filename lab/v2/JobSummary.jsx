@@ -121,6 +121,7 @@ export function MatchDetails({ person }) {
       <summary>
         <strong>{person.name} · {m.score}%</strong> · {bandName(t,m.band)}
         <span> · {t('Rảnh','Free')} {m.free}%</span>
+        {m.required.filter(x=>x.freshness==='review').map(x=><span key={x.skill}> · {x.skill} {t('cần rà soát','needs review')}</span>)}
       </summary>
       <div className="radarDetail">
         <p>{fullDate(m.start)} – {m.end === '9999-12-31' ? t('Chưa có ngày kết thúc','Open end') : fullDate(m.end)}
@@ -190,6 +191,9 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
           tr({ recruiter: 'Recruiter', ta_manager: 'TA Manager' }[j.submittedBy] || j.submittedBy)),
     ],
     [tr('Project'), j.client],
+    [t('Đề nghị ban đầu','Originally requested'),j.originalQty],
+    [t('Phân bổ','Effort'),j.requiredPct && (j.requiredPct+'% × '+j.qty+' = '+(j.requiredPct*j.qty/100)+' FTE')],
+    ['CEO',j.ceoMessage?.reason],
     [
       t('Giá bán cho khách / tháng', 'Client rate / month'),
       !review && j.gate !== 'Approved' && can('rate') && (j.monthly || j.hmRate) > 0 &&
@@ -578,7 +582,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
                   <th>{t('Nguồn', 'Source')}</th>
                   <th>{t('HM yêu cầu', 'HM request')}</th>
                   <th>{t('TAM đề xuất', 'TAM proposal')}</th>
-                  {approved && <th>{t('CPO duyệt', 'CPO approval')}</th>}
+                  {approved && <th>{t('CEO duyệt', 'CEO approval')}</th>}
                 </tr>
               </thead>
               <tbody>

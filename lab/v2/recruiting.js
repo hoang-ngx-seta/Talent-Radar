@@ -16,11 +16,11 @@ export const targetLabels = {
   acceptance: 'Acceptance (%)',
   time: 'Time to hire (days)',
 };
-export const defaults = { first: 48, feedback: 24, stale: 3, final: 7 };
+export const defaults = { first: 48, feedback: 24, stale: 3, stage:5, escalation:10, final: 7 };
 export const thresholds = {
   first: 'Hours to first CV',
   feedback: 'Hours to interview feedback',
-  stale: 'Days without an update',
+  stale: 'Days without an update', stage:'Days in a stage', escalation:'Days before stage escalation',
   final: 'Days before deadline without a finalist',
 };
 export const identity = (d) => d.access.user?.name || (d.rec ? 'Linh Pham' : 'TA Manager');
@@ -52,7 +52,7 @@ export function roster(db, j) {
 }
 export const openJob = (j) => j.gate === 'Approved' && gap(j) > 0;
 export const current = (c) => ['Attached', 'Screening', 'Interview', 'Offer'].includes(c.stage);
-export function assign(db, j, owner, actor = 'TA Manager') {
+export function assign(db, j, owner, actor = 'TA Manager',support=j.support) {
   if (j.gate !== 'Approved' || !roster(db, j).includes(owner)) throw Error('Choose a recruiter.');
   const from = j.owner;
   if (from !== owner) {
@@ -60,9 +60,9 @@ export function assign(db, j, owner, actor = 'TA Manager') {
     delete j.receivedBy;
   }
   j.owner = owner;
-  delete j.support;
+  if(Array.isArray(support)) j.support=[...new Set(support)].filter(name=>name!==owner && roster(db,j).includes(name));
   for (const plan of Object.values(j.plans || {})) plan.owner = owner;
-  for (const c of db.candidates) if (c.job === j.id && current(c)) c.owner = owner;
+  for (const c of db.candidates) if (c.job === j.id && current(c) && !c.owner) c.owner = owner;
   if (from !== owner)
     j.history = [
       ...(j.history || []),
@@ -121,7 +121,8 @@ export function alerts(d) {
           opts: { modal: 'candidate', id: c.id },
           job: j.id,
         });
-      const last = c.updatedAt || Date.parse((c.since || c.applied) + 'T00:00');
+      if(c.standby || c.screen?.follow>date() || c.meeting?.slice(0,10)>date()) continue;
+      const last = c.activityAt || c.updatedAt || Date.parse((c.since || c.applied) + 'T00:00');
       if (now - last >= rules.stale * 86400000)
         out.push({
           label: 'No candidate update',

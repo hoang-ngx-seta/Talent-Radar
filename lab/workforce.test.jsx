@@ -47,7 +47,7 @@ it('passes a new request from TA through both approvers and assigns exactly one 
   await role('ceo');
   await click(/^Approvals \d/);
   await click(/UX researcher/);
-  await click('Approve position');
+  await userEvent.type(document.querySelector('[name=ceoReason]'),'Approved risk');await click('Approve position');
   await role('ta_manager');
   await click('Positions');
   await click(/UX researcher/);
@@ -268,7 +268,7 @@ it('limits interview creation across seven calendar roles', () => {
     history.replaceState({}, '', `/interviews?view=calendar&role=${id}&lang=en`);
     const view = render(React.createElement(App));
     expect(!!screen.queryByText('Schedule interview')).toBe(
-      ['ta_manager', 'super_admin', 'recruiter'].includes(id),
+      ['ta_manager', 'recruiter'].includes(id),
     );
     view.unmount();
   }

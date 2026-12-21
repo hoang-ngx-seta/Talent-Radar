@@ -15,7 +15,7 @@ export function SourceReview({ d, j, recruiters, inline = false }) {
       (db) => {
         const pending = db.jobs.find((x) => x.id === j.id)?.changeSource;
         return [
-          v.reject
+          v.reject && role==='CEO'
             ? 'Change declined'
             : !pending
               ? 'Change approved'
@@ -38,7 +38,7 @@ export function SourceReview({ d, j, recruiters, inline = false }) {
     const now = scenario(j);
     const floor = targetGM(d.db);
     const ceo = sourceNeedsCEO(d.db, j, cost);
-    const direct = change.gate === 'CEO' || !ceo;
+    const direct = change.gate === 'CEO';
     return (
       <section className="flow decPane">
         {!inline && <h2>{tr('Switch to external sourcing')}</h2>}
@@ -76,7 +76,7 @@ export function SourceReview({ d, j, recruiters, inline = false }) {
           approve={(note) => submit(change.gate, { note })}
           reason={direct ? null : 'required'}
           reasonLabel={tr('CPO reason')}
-          rejectLabel={tr('Decline')}
+          rejectLabel={direct?tr('Decline'):t('Không đồng ý và trình CEO','Oppose and submit to CEO')}
           reject={(note) => submit(change.gate, { note, reject: true })}
         />
       </section>

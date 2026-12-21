@@ -57,7 +57,7 @@ it('opens the CEO event from notifications and filters by project', () => {
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
   history.replaceState({}, '', '/approvals?role=ceo&lang=en&modal=notifications');
   render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /CPO — Approved Platform Engineer/ }));
+  fireEvent.click(screen.getByRole('button', { name: /CPO — .*Platform Engineer/ }));
   expect(document.querySelector('.radarEntry[aria-current=true]')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'Aeris' } });
   expect(document.querySelectorAll('.radarScroll tbody tr')).toHaveLength(2);
@@ -358,7 +358,7 @@ it('uses one outcome select for CPO decisions, including reset', () => {
   const initial=rows();
   expect(screen.queryByText(/yêu cầu — TAM/)).toBeNull();
   expect(screen.queryByRole('button',{name:/CPO duyệt/})).toBeNull();
-  fireEvent.change(select,{target:{value:'CPO|Approved'}});
+  fireEvent.change(select,{target:{value:'CPO|CEO'}});
   expect(rows()).toBe(1);
   fireEvent.click(screen.getByRole('button',{name:'Đặt lại'}));
   expect(rows()).toBe(initial);
@@ -366,9 +366,9 @@ it('uses one outcome select for CPO decisions, including reset', () => {
 });
 it('shows level evidence and reconciles the CV score with the JD',()=>{
   const j={id:'test',skills:['Go','AWS'],minimum:{Go:4,AWS:3}};
-  const fit=scoreFit({skills:['Go','AWS'],levels:{Go:2}},j);
-  expect(fit.score).toBe(25);
-  expect(fit.items[0].rows[1]).toMatchObject({level:null,ratio:0});
+  const fit=scoreFit({consent:'Granted',skills:['Go','AWS'],levels:{Go:2}},j);
+  expect(fit.score).toBe(50);
+  expect(fit.items[0].rows[1]).toMatchObject({level:null,ratio:null});
   const db=seed();
   Object.assign(db.jobs[0],{minimum:{AWS:4}});
   Object.assign(db.candidates[0],{levels:{AWS:3}});

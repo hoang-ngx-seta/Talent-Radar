@@ -5,7 +5,7 @@ import { useLanguage } from '../i18n.js';
 import { Editor } from './Editor.jsx';
 import { initialValues } from './submission.js';
 import { dueLabel } from '../model.js';
-import { gateLabel, outcome, returnedBy } from '../workflow.js';
+import { confirmDelivery, gateLabel, outcome, returnedBy } from '../workflow.js';
 import styles from './preview.css?inline';
 import './workspace.css';
 
@@ -15,6 +15,20 @@ import { SourceReview } from '../SourceReview.jsx';
 import { OfferReview } from './OfferReview.jsx';
 import { requestType } from './Approval.jsx';
 export function Workspace({ d, original }) {
+  const [revise,setRevise]=useState(false);
+  const {lang}=useLanguage();
+  if(original?.conditionalApproval && !revise){
+    const vi=lang==='vi';
+    return <form className="panel flow" onSubmit={e=>{
+      e.preventDefault();const reason=new FormData(e.currentTarget).get('reason');
+      d.write('Delivery confirmed',db=>confirmDelivery(db,original.id,d.access.identity,reason),d.close);
+    }}><h2>{vi?'Đã duyệt ngân sách, chờ HM xác nhận':'Budget approved, awaiting HM confirmation'}</h2>
+    <p>{original.title} / {original.proposedCount} / {original.qty} / {vi?'Tối thiểu':'Minimum'} {original.minPeople}</p>
+    <p>{vi?'Hạn phản hồi':'Respond by'} {new Date(original.conditionalApproval.respondBy).toLocaleDateString(lang)}</p>
+    <label>{vi?'Phương án triển khai':'Delivery plan'}<textarea name="reason" required/></label>
+    <button type="submit" className="primary">{vi?'Xác nhận triển khai':'Confirm delivery'}</button>
+    <button type="button" onClick={()=>setRevise(true)}>{vi?'Đề xuất điều chỉnh':'Revise request'}</button></form>;
+  }
   if (!original || original.gate === 'Hiring Manager') return <Builder d={d} original={original} />;
   return d.page === 'approvals' ? (
     <ReviewInbox d={d} initial={original} />
@@ -98,6 +112,8 @@ export function reviewable(d, j) {
     !d.member &&
     j?.workflow &&
     d.canReview(j.gate) &&
+    (!d.access.forJob || d.access.forJob(j).can({'TA Manager':'ta',CPO:'budget',CEO:'exception'}[j.gate])) &&
+    (j.delegate?.id!==d.access.identity || (j.delegate.job===j.id && j.delegate.until>Date.now())) &&
     (j.gate === 'TA Manager' ||
       (['CPO', 'CEO'].includes(j.gate) &&
         ['rate', 'margin', 'budget', 'offer'].every((k) => d.access.field(k) > 0)))

@@ -326,14 +326,14 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                           className="row assignRow"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            const owner = new FormData(e.currentTarget).get('owner');
+                            const data=new FormData(e.currentTarget), owner=data.get('owner');
                             d.write(
                               'Recruiter assigned',
                               (db) =>
                                 assign(
                                   db,
                                   db.jobs.find((x) => x.id === j.id),
-                                  owner,
+                                  owner,'TA Manager',data.getAll('support'),
                                 ),
                               () => edit(null),
                             );
@@ -345,6 +345,9 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                                 {tr(n)}
                               </option>
                             ))}
+                          </select>
+                          <select name="support" multiple aria-label={lang==='vi'?'Người hỗ trợ':'Supporting recruiters'} defaultValue={j.support||[]}>
+                            {roster(d.db,j).map(name=><option key={name}>{name}</option>)}
                           </select>
                           <button type="submit" className="primary">
                             {lang === 'vi' ? 'Lưu' : 'Save'}
@@ -369,7 +372,7 @@ export function Recruiting({ d, team }) {
   const { tr } = useLanguage();
   const me = identity(d);
   const people = team ? roster(d.db) : [me];
-  const scope = d.jobs.filter((j) => team || j.owner === me);
+  const scope = d.jobs.filter((j) => team || j.owner === me || j.support?.includes(me) || d.candidates.some(c=>c.job===j.id && c.owner===me));
   const jobs = scope
     .filter(openJob)
     .sort((a, b) => (deadlineFor(a) || '9999').localeCompare(deadlineFor(b) || '9999'));

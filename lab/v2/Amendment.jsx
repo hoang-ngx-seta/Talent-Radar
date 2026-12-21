@@ -15,7 +15,7 @@ export function Amendment({ j, d, inline = false }) {
   const submit = (v) =>
     d.write(
       [
-        v.reject
+        v.reject && role==='CEO'
           ? 'Change declined'
           : role === 'CPO' && !v.direct
             ? 'Change sent to the CEO'
@@ -113,13 +113,13 @@ export function Amendment({ j, d, inline = false }) {
           ]}
         />
           <DecisionBar
-            approveLabel={tr(role === 'CPO' && changedRate ? 'Send to CEO' : 'Approve changes')}
+            approveLabel={tr(role === 'CPO' ? 'Send to CEO' : 'Approve changes')}
             approve={(reason) =>
-              submit({ reason, ...(editRate ? { monthly } : {}), direct: role === 'CPO' && !changedRate })
+              submit({ reason, ...(editRate ? { monthly } : {}), direct: false })
             }
             reason="required"
             reasonLabel={tr('Reason')}
-            rejectLabel={a ? tr('Decline') : null}
+            rejectLabel={a ? role==='CPO' ? t('Không đồng ý và trình CEO','Oppose and submit to CEO') : tr('Decline') : null}
             reject={a ? (reason) => submit({ reason, reject: true }) : null}
           />
         </>

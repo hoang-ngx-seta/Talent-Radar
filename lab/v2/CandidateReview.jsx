@@ -1,8 +1,9 @@
+import { matchable } from './candidateFlow.js';
 import React, { useId, useRef, useState } from 'react';
 import { useLanguage } from './i18n.js';
 import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
 import {
-  completeHandoff,
+  completeHandoff, commercialDate,
   handoffOwners,
   confirmTransfer,
   declineToPool,
@@ -11,7 +12,7 @@ import {
   salaryCheck,
   scoreFit,
 } from './candidateFlow.js';
-import { outcomes, stageKey } from './model.js';
+import { date,outcomes, stageKey } from './model.js';
 
 const useT = () => {
   const { lang } = useLanguage();
@@ -121,7 +122,8 @@ function FitHint() {
 export function FitReview({ c, j, rating, meta, showPay, showBudget }) {
   const t = useT();
   const { fullDate, locale } = useLanguage();
-  const fit = c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
+  const fit = !matchable(c)?null:c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
+  if(!fit) return <p>{t('Chưa có quyền chấm hồ sơ','Scoring unavailable without consent')}</p>;
   const check = c.payCheck?.screening, pay = salaryCheck(c,j);
   const total = fit.items.reduce((sum,x)=>sum+x.weight,0);
   const points = n => n.toLocaleString(locale,{maximumFractionDigits:1});
@@ -217,7 +219,12 @@ export function AfterHire({ d, c, j, write, manage }) {
   const t = useT(),
     { fmt } = useLanguage();
   const done = (x) => (x ? fmt(x) : t('Chưa xong', 'Not done'));
-  const run = (msg, fn) => write(msg, (n) => fn(n), () => {});
+  const run = (msg, fn) =>
+    write(
+      msg,
+      (n) => fn(n),
+      () => {},
+    );
   const steps = {
     hr: t('tiếp nhận nhân viên', 'onboarding'),
     pm: t('phân bổ vào dự án', 'project allocation'),
@@ -225,11 +232,13 @@ export function AfterHire({ d, c, j, write, manage }) {
   };
   const nextStep = c.handoff && handoffSteps.find((k) => !c.handoff[k]);
   const step = nextStep || 'hr';
+  const [effective,setEffective]=useState(date());
+  const [reason,setReason]=useState('');
   const mine = handoffOwners[step].filter((r) => d.access.has(r));
   const owners = {
-    hr: t('TAM hoặc Recruiter', 'TAM or the Recruiter'),
+    hr:'HR Operations',
     pm: t('Hiring Manager', 'the Hiring Manager'),
-    finance: 'CPO',
+    finance:'Finance',
   };
   return (
     <>
@@ -246,20 +255,10 @@ export function AfterHire({ d, c, j, write, manage }) {
               <dd>{done(c.transfer?.releasing)}</dd>
             </div>
           </dl>
-          {manage && j.gate === 'Approved' && (
-            <div className="row">
-              {!c.transfer?.receiving && (
-                <button type="button" onClick={() => run('Receiving PM confirmed', (n) => confirmTransfer(n, c.id, 'receiving'))}>
-                  {t('PM bên nhận xác nhận', 'Receiving PM confirms')}
-                </button>
-              )}
-              {!c.transfer?.releasing && (
-                <button type="button" onClick={() => run('Releasing PM confirmed', (n) => confirmTransfer(n, c.id, 'releasing'))}>
-                  {t('PM bên giao xác nhận', 'Releasing PM confirms')}
-                </button>
-              )}
-            </div>
-          )}
+          {manage && j.gate==='Approved' && !c.moveId && <select aria-label="Employee ID" value="" onChange={e=>{const id=e.target.value;run('Internal mobility',n=>confirmTransfer(n,c.id,id));}}>
+            <option value="" disabled>Employee ID</option>
+            {d.db.people.map(p=><option key={p.id} value={p.id}>{p.name} · {p.id}</option>)}
+          </select>}
         </section>
       )}
       {c.offer?.state === 'Declined' && c.stage === 'Offer' && manage && (
@@ -273,6 +272,18 @@ export function AfterHire({ d, c, j, write, manage }) {
       {c.stage === 'Hired' && (
         <section className="afterHire">
           <h3>{t('Bàn giao sau khi nhận việc', 'Handover after hire')}</h3>
+          {c.onboarding?.status==='Completed' && d.access.can('onboard') && <label>{t('Kết quả thử việc','Probation outcome')}
+            <select value={c.onboarding.probation||''} disabled={!!c.onboarding.probation} onChange={e=>{
+              const value=e.target.value;
+              run('Probation',n=>{
+                const x=n.candidates.find(r=>r.id===c.id);
+                if(x.onboarding.probation || !['Passed','Exit','Failed'].includes(value))throw Error('Access denied.');
+                Object.assign(x.onboarding,{probation:value,probationAt:date(),probationBy:d.access.identity});
+                x.events.unshift('Probation / '+value);
+              });
+            }}>
+            <option value="" disabled>{t('Chờ đánh giá','Pending')}</option>
+            <option value="Passed">{t('Đạt','Passed')}</option><option value="Failed">{t('Không đạt','Failed')}</option><option value="Exit">{t('Nghỉ thử việc','Probation exit')}</option></select></label>}
           <dl className="jobFacts factGrid">
             {handoffSteps.map((k) => (
               <div key={k}>
@@ -281,14 +292,20 @@ export function AfterHire({ d, c, j, write, manage }) {
               </div>
             ))}
           </dl>
+          {nextStep && (mine.length || (step==='finance' && d.access.can('commercial'))) &&
+            <label>{step==='pm'?t('Ngày bắt đầu thực tế','Actual start'):t('Ngày bắt đầu tính phí','Billing start')}
+              <input type="date" min={c.onboarding?.start} value={effective} onChange={e=>setEffective(e.target.value)}/>
+            </label>}
+          {step==='finance' && d.access.can('commercial') && <div className="row">
+            <input value={reason} placeholder={t('Lý do','Reason')} onChange={e=>setReason(e.target.value)}/>
+            <button type="button" onClick={()=>run('AM',db=>commercialDate(db,c.id,d.access,effective,reason))}>{t('Xác nhận ngày điều chỉnh','Confirm new billing date')}</button>
+          </div>}
           {(c.handoff ? nextStep : true) &&
-            (mine.length ? (
+            (mine.length && step!=='hr' ? (
               <button
                 type="button"
                 className="primary"
-                onClick={() =>
-                  run(steps[step], (n) => completeHandoff(n, c.id, step, mine))
-                }
+                onClick={() => run(steps[step], (n) => completeHandoff(n, c.id, step, mine,d.access.identity,effective))}
               >
                 {t('Xác nhận', 'Confirm')} {steps[step]}
               </button>
@@ -357,7 +374,7 @@ export function JobPipeline({ d, j }) {
         </thead>
         <tbody>
           {rows.map((c) => {
-            const fit = c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
+            const fit = !matchable(c)?null:c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
             return (
               <tr key={c.id}>
                 <td>
@@ -371,7 +388,7 @@ export function JobPipeline({ d, j }) {
                 </td>
                 <td>{tr(c.origin || c.source)}</td>
                 <td className="nowrap">
-                  <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}</span>
+                  <span className={fit?.low ? 'fitScore low' : 'fitScore'}>{fit?.score??'—'}</span>
                 </td>
                 <td className="nowrap">
                   <span className={`tag ${c.stage.toLowerCase()}`}>{tr(stageKey(c))}</span>

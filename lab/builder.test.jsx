@@ -134,6 +134,7 @@ it('restores a grouped draft and submits only when both positions are valid', ()
   fireEvent.click(screen.getByText('Add position'));
   set('title', 'UX Designer');
   set('qty', '2');
+  set('staffing','Flexible');
   form = start();
   expect(field('title').value).toBe('UX Designer');
   const before = db()?.jobs.length;

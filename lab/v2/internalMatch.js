@@ -1,3 +1,4 @@
+import { evidenceState } from './evidence.js';
 import { date } from './model.js';
 import { grades } from './requests/matching.js';
 import { capacityWindow, holdsFor, indefinite } from './capacity.js';
@@ -25,11 +26,12 @@ export function internalMatch(p, job, db = {}, today = date()) {
     const requiredLevel = Number(minimum) || 1;
     const experienceFit = years > 0 ? ratio(days, years * yearDays) : null;
     const levelFit = level == null ? Number(!!used && requiredLevel === 1) : ratio(level, requiredLevel);
+    const freshness=evidenceState(p,name,requiredLevel,today,db.rules);
     if (mandatory) {
       if ((!name && !used) || (level != null && level < requiredLevel)) missing.push(skill);
-      else if (!name || level == null || levelFit < 1 || (years > 0 && experienceFit < 1)) verify.push(skill);
+      else if (freshness==='reassess' || !name || level == null || levelFit < 1 || (years > 0 && experienceFit < 1)) verify.push(skill);
     }
-    return { skill, level, requiredLevel, levelFit, years, experienceFit, days,
+    return { skill,freshness, level, requiredLevel, levelFit, years, experienceFit, days,
       last: used?.last, sources: used?.projects.map(e => e.id) || [] };
   }
   const required = skills.map((skill, i) => skillFit(skill, job.minimum?.[skill],
@@ -82,14 +84,14 @@ export function internalMatch(p, job, db = {}, today = date()) {
   const capacity = capacityWindow(person, start, end, holdsFor(db.jobs || [], p.id, job.id));
   const free = capacity.free;
   const held = capacity.segments.some(x => x.held);
-  const requiredPct = 100;
+  const requiredPct = job.requiredPct ?? 100;
   const reasons = [];
   if (!skills.length || !total) reasons.push('requirements');
   if (missing.length) reasons.push('skills');
   if (verify.length) reasons.push('evidence');
   if (!gradeOk) reasons.push('grade');
   if (score < rules.ready) reasons.push('score');
-  if (held) reasons.push('hold');
+  if (held && free < requiredPct) reasons.push('hold');
   if (free < requiredPct && !held) reasons.push('capacity');
   if (p.inactive) reasons.push('inactive');
   const band = !total || !skills.length || p.inactive || score < rules.potential ? 'unmet' :

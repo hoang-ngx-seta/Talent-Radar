@@ -1,7 +1,9 @@
+import { regions } from './locations.js';
 import { usd } from './money.js';
 import { MD_PER_MM, workdays } from './requests/matching.js';
 import { CheckWindow } from './Resources.jsx';
 import { plus } from './capacity.js';
+import {rubric,verifySkills} from './evidence.js';
 import React from 'react';
 import { useLanguage } from './i18n.js';
 import { useFilterTypes } from './filters.jsx';
@@ -21,7 +23,8 @@ import { mutate, createAllocations, monthRanges, updateAllocation } from './oper
 import { finance, gateLabel } from './workflow.js';
 import { PayLevel } from './CandidateReview.jsx';
 import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
-import { offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
+import {attendance} from './governance.js';
+import { pendingContract, offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
 
 export function Action({
   label,
@@ -103,7 +106,7 @@ export function Action({
     </form>
   );
 }
-export function Field({ label, name, type = 'text', ...props }) {
+export function Field({ label, name, type = 'text', places = [], ...props }) {
   const { tr } = useLanguage();
   return (
     <label>
@@ -113,7 +116,12 @@ export function Field({ label, name, type = 'text', ...props }) {
           <span className="req" aria-hidden="true" />
         )}
       </span>
-      <input type={type} name={name} required {...props} />
+      {label === 'Work location' ? (
+        <select name={name} required {...props}>
+          <option value="">—</option>
+          {[...new Set([...Object.keys(regions), ...places, props.defaultValue].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi')).map(place=><option key={place}>{place}</option>)}
+        </select>
+      ) : <input type={type} name={name} required {...props} />}
     </label>
   );
 }
@@ -134,7 +142,7 @@ export function Capacity({ d }) {
   const [start, setStart] = React.useState(begin),
     [end, setEnd] = React.useState(initial?.endDate || (last && plus(last, -1)) || plus(begin, 90)),
     [pct, setPct] = React.useState(
-      +d.route.effort || Math.min(100, initial ? Math.round(gap(initial) * 100) : 100),
+      initial?.requiredPct || +d.route.effort || Math.min(100, initial ? Math.round(gap(initial) * 100) : 100),
     );
   const [rates, setRates] = React.useState({});
   const [sending, lock] = React.useState(false);
@@ -226,7 +234,7 @@ export function Capacity({ d }) {
                   const begin = next.due > date() ? next.due : date();
                   setStart(begin);
                   setEnd(next.endDate || plus(begin, 90));
-                  setPct(Math.min(100, Math.round(gap(next) * 100)));
+                  setPct(next.requiredPct || Math.min(100, Math.round(gap(next) * 100)));
                 }
               }}
             >
@@ -690,6 +698,7 @@ export function Levels({ d, p }) {
                 }
                 if (d.member) x.proposal = record;
                 else {
+                  verifySkills(x,record,d.access,date());
                   Object.assign(x, {
                     skills: Object.keys(record.levels),
                     levels: record.levels,
@@ -710,6 +719,9 @@ export function Levels({ d, p }) {
             )
           }
         >
+          <details><summary>{tr('Skill levels')} · Java</summary>
+            {rubric.map(([name,description,example],i)=><p key={name}>{i+1} · {name} · {description} · {example}</p>)}
+          </details>
           {p.skills.map((s, i) => (
             <label key={s}>
               {s}
@@ -869,6 +881,7 @@ export function Offer({ d, c }) {
             {t('Lương offer được duyệt', 'Approved salary')}: {usd(b.low)} – {usd(b.high)}
           </p>
         ))}
+      {o?.bonus>0 && <p>{t('Thưởng ký hợp đồng','Signing bonus')} {usd(o.bonus)}</p>}
       {o && <OfferSummary d={d} c={c} />}
       {d.manage &&
         d.access.field('offer') === 2 &&
@@ -890,6 +903,8 @@ export function Offer({ d, c }) {
               <span role="status">{typedLevel && <PayLevel level={typedLevel} />}</span>
             </div>
             <div className="workpair">
+              <Field
+                name="bonus" label="Signing bonus (USD)" type="number" min="0" defaultValue={o?.bonus??0} />
               <Field
                 name="expires"
                 label="Valid until"
@@ -916,6 +931,7 @@ export function Offer({ d, c }) {
                 key={k}
                 label={label}
                 name={k}
+                places={d.db.catalog?.['Work location']}
                 required={false}
                 defaultValue={
                   o?.[k] ??
@@ -934,29 +950,14 @@ export function Offer({ d, c }) {
         )}
       {o?.state === 'Draft' && (o.overLimit || o.route) && (
         <p className="notice">
-          {o.margin == null
-            ? o.route === 'cpo'
-              ? t('Cần CPO duyệt.', 'CPO approval required.')
-              : tr('CEO approval required')
-            : o.route === 'cpo'
-            ? t(
-                `Vượt lương offer được duyệt, biên ${o.margin}% vẫn đạt 30%: CPO duyệt.`,
-                `Above the approved salary, margin ${o.margin}% is at least 30%: CPO approves.`,
-              )
-            : o.route === 'ceo'
-              ? t(
-                  `Biên ${o.margin}% thấp hơn 30%, cần CEO duyệt.`,
-                  `Margin ${o.margin}% is below 30%, CEO approval required.`,
-                )
-              : tr('CEO approval required')}
+          {o.route==='blocked'?tr('Check the budget.'):offerNeedsCEO(o)?tr('CEO approval required'):t('Chờ CPO kiến nghị','Awaiting CPO recommendation')}
         </p>
       )}
       {o?.state === 'Draft' &&
-        (canApprove && (!offerNeedsCEO(o) || d.access.has('ceo')) ? (
+        (canApprove && offerNeedsCEO(o)===d.access.has('ceo') ? (
           <>
-            <button type="button" className="primary" onClick={() => decide('Approved')}>
-              {tr('Approve offer')}
-            </button>
+            {d.access.has('ceo')?<Action label="Approve offer" run={v=>decide('Approved',v)}><Field label="Reason" name="reason"/></Action>:
+              <button type="button" onClick={()=>decide('Approved')}>{tr('Send to CEO')}</button>}
             <Action label="Return for revision" run={(v) => decide('Returned', v)}>
               <Field label="Reason" name="reason" />
             </Action>
@@ -974,7 +975,15 @@ export function Offer({ d, c }) {
       {d.manage && o?.state === 'Approved' && (
         <>
           <small>{tr('Sample record only. No email is sent.')}</small>
-          {rateChangePending(d.position(c)) ? (
+          {pendingContract(d.position(c)) ? <section className="notice">
+          <strong>{t('Chờ ký hợp đồng dự án','Offer on hold · Pending contract')}</strong>
+          <p>{c.softHold?.until && (c.softHold.until<date()?t('Hết ưu tiên','Priority expired'):t('Ưu tiên đến ','Priority until ')+c.softHold.until)} {c.softHold && ' · '+t('Liên hệ lại ','Follow up ')+c.softHold.followUp}</p>
+          {(!c.softHold || (d.access.can('ta') && !c.softHold.extended && c.softHold.until>=date())) && <button type="button" onClick={()=>d.write('Soft hold',db=>{
+            const x=db.candidates.find(r=>r.id===c.id);
+            if(!x.softHold) x.softHold={from:date(),until:date(7),followUp:date(3),review:date(5)};
+            else if(d.access.can('ta') && !x.softHold.extended && x.softHold.until>=date()) x.softHold={...x.softHold,extended:true,until:new Date(Date.parse(x.softHold.until)+7*86400000).toISOString().slice(0,10)};
+          })}>{c.softHold?t('Gia hạn 7 ngày','Extend 7 days'):t('Giữ ưu tiên 7 ngày','Hold priority for 7 days')}</button>}
+          </section> : rateChangePending(d.position(c)) ? (
             <p className="notice" role="status">
               {tr('A client rate change is awaiting approval.')}
             </p>
@@ -1134,7 +1143,7 @@ export function Onboarding({ d }) {
   );
 }
 export function Checklist({ d, c }) {
-  const { tr, fullDate } = useLanguage();
+  const { tr, fullDate,lang } = useLanguage();
   const o = c.onboarding;
   const keys = Object.keys(onboardingTasks);
   const [tasks, setTasks] = React.useState(() =>
@@ -1191,6 +1200,7 @@ export function Checklist({ d, c }) {
                 const record = n.candidates.find((x) => x.id === c.id);
                 if (d.position(c).endDate && start > d.position(c).endDate)
                   throw Error('Start date exceeds assignment end.');
+                if(!v.arrived) throw Error('Confirm arrival.');
                 record.onboarding.start = start;
                 finishOnboarding(n, c.id, tasks);
               });
@@ -1223,10 +1233,11 @@ export function Checklist({ d, c }) {
               onChange={(e) => setStart(e.target.value)}
             />
           )}
+          {!d.live && <label className="row"><input type="checkbox" required name="arrived" disabled={start>date()}/>{tr('Confirm arrival')}</label>}
           {keys.map((k) => (
             <label key={k} className="row">
               <input
-                required
+                required={d.live || k==='documents'}
                 type="checkbox"
                 name={k}
                 checked={tasks[k]}
@@ -1238,7 +1249,7 @@ export function Checklist({ d, c }) {
           {!d.live && (
             <button
               type="button"
-              disabled={!start}
+              disabled={!start || (tasks.access && start>date())}
               onClick={() =>
                 d.write(['Progress saved', c.name], (n) => {
                   if (d.position(c).endDate && start > d.position(c).endDate)
@@ -1254,11 +1265,18 @@ export function Checklist({ d, c }) {
             </button>
           )}
           {!d.live && start > date() && (
-            <p>{tr('Complete all tasks on or after the start date.')}</p>
+            <p>{tr('Verify documents and arrival on or after the start date.')}</p>
           )}
         </Action>
       )}
-      {!d.live && can && (
+      {!d.live && can && o.start<=date() && <details open={!!o.noShow}>
+        <summary>{lang==='vi'?'Xác minh vắng mặt':'Verify no-show'}</summary>
+        {o.noShow && <p>{o.noShow.reason} / {new Date(o.noShow.due).toLocaleString(lang)}</p>}
+        <Action label="Confirm" run={v=>d.write('No-show',db=>attendance(db,c.id,v.event,v.reason,d.access))}>
+        <select name="event">{o.noShow?<><option value="arrived">{lang==='vi'?'Đã có mặt':'Arrived'}</option><option value="confirmed">{lang==='vi'?'Xác nhận không gia nhập':'Confirmed no-show'}</option></>:<option value="verify">{lang==='vi'?'Chờ xác minh':'Pending verification'}</option>}</select>
+        <Field label="Reason" name="reason"/></Action>
+      </details>}
+      {!d.live && can && !o.noShow && (
         <details>
           <summary>{tr('Withdraw before start')}</summary>
           <Action

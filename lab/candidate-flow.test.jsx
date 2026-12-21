@@ -23,23 +23,23 @@ beforeEach(() => localStorage.clear());
 it('scores a CV against a JD per criterion with evidence, gaps and a 70% weak-match flag', () => {
   const j = { id: 'x', skills: ['Go', 'AWS'], grade: 'Senior', due: date(10) };
   const strong = scoreFit(
-    { skills: ['Go', 'AWS'], seniority: 'Senior', available: date(5), cvText: 'Skills: Go, AWS\nLevel: Senior' },
+    { consent:'Granted', skills: ['Go', 'AWS'], seniority: 'Senior', available: date(5), cvText: 'Skills: Go, AWS\nLevel: Senior' },
     j,
   );
   expect(strong.score).toBe(100);
   expect(strong.low).toBe(false);
   expect(strong.items.find((x) => x.key === 'required')).toMatchObject({ state: 'match', quote: 'Skills: Go, AWS' });
-  const weak = scoreFit({ skills: ['Go'], seniority: 'Junior' }, j);
+  const weak = scoreFit({ consent:'Granted', skills: ['Go'], seniority: 'Junior' }, j);
   expect(weak.low).toBe(true);
-  expect(weak.items.find((x) => x.key === 'required').state).toBe('partial');
+  expect(weak.items.find((x) => x.key === 'required').state).toBe('unverified');
   expect(weak.gaps.length).toBeGreaterThan(0);
   expect(weak.gaps.length).toBeLessThanOrEqual(3);
   expect(weak.questions.length).toBeLessThanOrEqual(3);
 });
 it('keeps salary out of the score and warns separately above the salary ceiling', () => {
   const j = { id: 'x', skills: ['Go'], budget: 2000 };
-  const a = scoreFit({ skills: ['Go'], expected: '1500' }, j),
-    b = scoreFit({ skills: ['Go'], expected: '9000' }, j);
+  const a = scoreFit({ consent:'Granted', skills: ['Go'], expected: '1500' }, j),
+    b = scoreFit({ consent:'Granted', skills: ['Go'], expected: '9000' }, j);
   expect(a.score).toBe(b.score);
   expect(salaryCheck({ expected: '2500 USD' }, j)).toMatchObject({ over: true, want: 2500, cap: 2000 });
   expect(salaryCheck({ expected: '1800' }, j).over).toBe(false);
@@ -58,7 +58,7 @@ it('routes an offer by approved salary and the 30% margin floor', () => {
   const j = { monthly: 4000, budget: 2000 };
   expect(offerRoute(db, j, 2000).route).toBe('recruiter');
   expect(offerRoute(db, j, 2300)).toMatchObject({ route: 'cpo', margin: 31 });
-  expect(offerRoute(db, j, 2500)).toMatchObject({ route: 'ceo', margin: 25 });
+  expect(offerRoute(db, j, 2500)).toMatchObject({ route: 'cpo', margin: 25 });
   expect(offerRoute(db, { budget: 2000 }, 2500).route).toBe('blocked');
 });
 it('sends an offer within the approved salary without CPO, and requires CEO below 30% margin', () => {
@@ -71,6 +71,7 @@ it('sends an offer within the approved salary without CPO, and requires CEO belo
   offerDecision(db, c.id, 'Draft', { salary: 2300, start: date(7), expires: date(3) }, 'Recruiter');
   expect(c.offer).toMatchObject({ state: 'Draft', route: 'cpo' });
   offerDecision(db, c.id, 'Approved', {}, 'CPO');
+  expect(c.offer.route).toBe('ceo');offerDecision(db,c.id,'Approved',{reason:'Exception'},'CEO');
   expect(c.offer.state).toBe('Approved');
 });
 it('blocks screening without consent unless the person is internal', () => {
@@ -153,7 +154,7 @@ it('changes the position on the same application and rescores the fit', () => {
   attachJob(db, c.id, null);
   expect(c.job).toBeUndefined();
 });
-it('pauses the person’s other applications when one reaches offer', () => {
+it('pauses the person’s other applications only on acceptance', () => {
   const db = seed(),
     c = db.candidates[0];
   const twin = { ...structuredClone(c), id: 'twin', job: 'j2', stage: 'Screening', person: 'P1', events: [] };
@@ -168,6 +169,9 @@ it('pauses the person’s other applications when one reaches offer', () => {
   c.panel = [{ user_id: 'u' }];
   c.cards = { u: {} };
   advance(db, c.id, 'Offer');
+  expect(twin.stage).toBe('Screening');
+  c.offer={state:'Sent',expires:date(),start:date(),checks:true};
+  offerDecision(db,c.id,'Accepted',{},'Recruiter');
   expect(twin).toMatchObject({ stage: 'Paused', pausedFrom: 'Screening', pausedBy: 'j0' });
   expect(() => advance(db, 'twin', 'Interview')).toThrow('Paused for another offer.');
 });
@@ -202,22 +206,14 @@ it('returns a declined offer to the passed interview stage without a position', 
   expect(c.offer).toBeUndefined();
   expect(db.candidates.find((x) => x.id === 'sib').stage).toBe('Screening');
 });
-it('completes an internal transfer only when both PMs confirm, then hands over in order', () => {
-  const db = seed(),
-    c = db.candidates[0],
-    j = db.jobs[0],
-    filled = j.filled;
-  c.origin = 'Internal';
-  confirmTransfer(db, c.id, 'receiving');
+it('routes internal profiles to employee mobility without creating a hire',()=>{
+  const db=seed(),c=db.candidates[0];
+  c.origin='Internal';
+  expect(()=>confirmTransfer(db,c.id,'receiving')).toThrow();
+  confirmTransfer(db,c.id,'p0');
+  expect(db.moves[0].pid).toBe('p0');
   expect(c.stage).not.toBe('Hired');
-  confirmTransfer(db, c.id, 'releasing');
-  expect(c.stage).toBe('Hired');
-  expect(j.filled).toBe(filled + 1);
-  expect(() => completeHandoff(db, c.id, 'pm')).toThrow();
-  completeHandoff(db, c.id, 'hr');
-  completeHandoff(db, c.id, 'pm');
-  completeHandoff(db, c.id, 'finance');
-  expect(Object.values(c.handoff).every(Boolean)).toBe(true);
+  expect(()=>completeHandoff(db,c.id,'hr')).toThrow();
 });
 it('alerts the recruiter after 5 idle days and the TA Manager after 10', () => {
   const db = seed();
@@ -265,11 +261,11 @@ it('requires consent before the CV step and adds a working candidate without a J
   expect(db.candidates.at(-1).pool).toBeUndefined();
   expect(db.candidates.at(-1).job).toBeUndefined();
 });
-it('internal staff skip consent', async () => {
+it('internal staff use the employee directory', async () => {
   history.replaceState({}, '', '/candidates?modal=add&lang=en');
   render(React.createElement(App));
   await userEvent.click(screen.getByLabelText('Internal'));
-  expect(screen.getByRole('tab', { name: 'CV' }).disabled).toBe(false);
+  expect(screen.getByLabelText('Employee ID')).toBeTruthy();
 });
 it('shows the candidate profile as Information, History and Offer tabs with the AI review', async () => {
   history.replaceState({}, '', '/candidates?modal=candidate&id=c0&lang=vi');

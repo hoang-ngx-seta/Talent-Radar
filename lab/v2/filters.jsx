@@ -5,6 +5,9 @@ import { useLanguage } from './i18n.js';
 // Route keys of the filter types a list can add. Leaving the page, changing role and
 // "Reset" clear them together with the older keys.
 export const addedFilters = {
+  candidateLocation: null,
+  candidateProject: null,
+  candidateAction: null,
   owner: null,
   level: null,
   applied: null,
@@ -60,14 +63,14 @@ export function useFilterTypes(screen, role, types) {
   };
 }
 
-function FilterChooser({ types, has, toggle, restore, changed }) {
+function FilterChooser({ types, has, toggle, restore, changed, customize }) {
   const { tr } = useLanguage();
   const [open, show] = useState(false);
   return (
     <>
-      <button type="button" className="filterChooser" onClick={() => show(true)}>
+      <button type="button" className="filterChooser" aria-label={tr('Filters')} onClick={() => show(true)}>
         <SlidersHorizontal />
-        {tr('Filters')}
+        {customize ? tr('Choose filters') : tr('Filters')}
       </button>
       {open && (
         <Sheet title={tr('Choose filters')} close={() => show(false)}>

@@ -355,6 +355,7 @@ export function Journey({ d, c, j, rejectForm }) {
               </span>
             </div>
             <div className="workpair">
+              <Field name="bonus" label="Signing bonus (USD)" type="number" min="0" defaultValue="0"/>
               <Field name="expires" label="Valid until" type="date" min={date()} defaultValue={date(3)} />
               <Field name="start" label="Start date" type="date" min={date()} defaultValue={date(7)} />
             </div>
@@ -364,8 +365,9 @@ export function Journey({ d, c, j, rejectForm }) {
             </label>
           </Action>
         ))}
-      <div className="handoffLine">
-        <strong>{tr(next)}</strong>
+      <div className="handoffLine candidateNext">
+        <div><strong>{tr(next)}</strong>
+        {c.stage === 'Interview' && real?.rounds?.length > 0 && <small>{real.rounds.map(r=>tr(r)).join(', ')}</small>}</div>
         {viewMeeting && (
           <button
             type="button"
@@ -393,17 +395,6 @@ export function Journey({ d, c, j, rejectForm }) {
             </button>
           )}
       </div>
-      {c.stage === 'Interview' && real?.rounds?.length > 0 && (
-        <div>
-          {real.rounds.map((round) => {
-            return (
-              <div className="handoffLine" key={round}>
-                <span>{tr(round)}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
       {screen && (
         <div>
           <b>{tr(screen.decision)}</b>
