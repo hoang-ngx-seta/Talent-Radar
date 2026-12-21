@@ -52,14 +52,15 @@ it('offers the minimum free effort and never suggests splitting a funded whole s
   const db = seed(),
     p = db.people[0],
     j = db.jobs[0];
-  book(db, p.id, { project: 'Delta', start: date(5), end: date(5), pct: 60 });
+  const weekday = [5,6,7].map(n=>date(n)).find(day=>![0,6].includes(new Date(day).getUTCDay()));
+  book(db, p.id, { project: 'Delta', start: weekday, end: weekday, pct: 60 });
   expect(opportunity(p, j, []).effort).toBe(40);
   expect(opportunity(p, { ...j, sources: { 1: 'open' } }, [])).toBeNull();
   const id = book(db, p.id, { job: j.id, start: j.due, pct: 40 });
   expect(gap(j)).toBe(2.6);
   release(db, p.id, id, 'New priorities', 'TA Manager');
   expect(gap(j)).toBe(3);
-  expect(dayCapacity(p, date(5)).free).toBe(40);
+  expect(dayCapacity(p, weekday).free).toBe(40);
   expect(p.allocationHistory[0].reason).toBe('New priorities');
 });
 it('preserves past work and restricts release history edits', () => {
