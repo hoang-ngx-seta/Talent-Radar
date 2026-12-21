@@ -41,7 +41,7 @@ function calendarFile(m, url) {
   ];
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`;
 }
-export function Room({ m, roleId, detail = false }) {
+export function Room({ m, roleId, detail = false, compact = false }) {
   const { tr, lang } = useLanguage();
   const [status, set] = React.useState('');
   const url = roomUrl(m, lang, roleId);
@@ -69,14 +69,16 @@ export function Room({ m, roleId, detail = false }) {
       rel="noopener noreferrer"
     >
       <Video size={15} />
-      {tr(m.roomId ? 'Open demo room' : 'Join room')} ({name})
+      {compact ? (m.roomId ? tr('Open demo room') : lang === 'vi' ? 'Tham gia phỏng vấn' : 'Join interview') :
+        tr(m.roomId ? 'Open demo room' : 'Join room') + ' (' + name + ')'}
     </a>
   );
   if (!detail) return link;
   return (
     <div className="roomActions">
       {link}
-      <input aria-label={tr('Room link')} readOnly value={url} onFocus={(e) => e.target.select()} />
+      {(!compact || status.startsWith('Select')) &&
+        <input aria-label={tr('Room link')} readOnly value={url} onFocus={(e) => e.target.select()} />}
       <button
         type="button"
         onClick={async () => {
@@ -93,10 +95,10 @@ export function Room({ m, roleId, detail = false }) {
       </button>
       <a className="join" download="interview.ics" href={calendarFile(m, url)}>
         <Download size={15} />
-        {tr('Add to calendar')}
+        {compact ? (lang === 'vi' ? 'Tải lịch' : 'Download calendar') : tr('Add to calendar')}
       </a>
       {status && <small role="status">{tr(status)}</small>}
-      {m.roomId && (
+      {!compact && m.roomId && (
         <small>{tr('Demo link works in this browser only. No invitations sent.')}</small>
       )}
     </div>

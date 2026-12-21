@@ -65,6 +65,7 @@ import {
 } from './Planning.jsx';
 import { Review, Rules } from './Review.jsx';
 import { Lobby, Room } from './Rooms.jsx';
+import { InterviewRounds } from './InterviewRounds.jsx';
 import { dayOf, due, Schedule, Views } from './Schedule.jsx';
 import { Calendar } from './Week.jsx';
 
@@ -3589,60 +3590,26 @@ function Panel(d) {
             [
               'interviews',
               allowed('interviews') && (
-          <section>
-            <Title>{tr('Interviews & feedback')}</Title>
-            {!appointments.length && <p>{tr('No interviews scheduled.')}</p>}
-            {appointments.map((i) => (
-              <div key={i.id} className="appointmentRow">
-                <button
-                  className="link"
-                  type="button"
-                  onClick={() => d.go({ modal: 'interview', appointment: i.id, id: c.id })}
-                >
-                  {tr('View interview')}{' '}
-                  {new Date(i.meeting).toLocaleString(locale, {
-                    dateStyle: 'short',
-                    timeStyle: 'short',
-                  })}
-                </button>
-                <span>
-                  {i.duration || 60} {tr('min')}
-                </span>
-                {(!i.status || i.status === 'Scheduled') && <Tag>Scheduled</Tag>}
-                <Room roleId={route.role} detail m={i} />
-                {(live ||
-                  i.app ||
-                  !(member || hm || manage) ||
-                  (i.status && i.status !== 'Scheduled')) && <Feedback meeting={i} />}
-              </div>
-            ))}
-            {!live && (
-              <>
-                {movable &&
-                  d.canBook &&
-                  c.consent !== 'Pending' &&
-                  ['Attached', 'Screening', 'Interview'].includes(c.stage) && (
+                <InterviewRounds appointments={appointments} role={route.role}
+                  booking={!live && movable && d.canBook && c.consent !== 'Pending' &&
+                    ['Attached', 'Screening', 'Interview'].includes(c.stage) &&
                     <button type="button" onClick={() => open('schedule', c.id)}>
                       {tr('Schedule interview')}
+                    </button>}
+                  actions={(i) => <>
+                    <button className="link" type="button"
+                      onClick={() => d.go({ modal: 'interview', appointment: i.id, id: c.id })}>
+                      {tr('View interview')}
                     </button>
-                  )}
-                {panelAccess &&
-                  d.access.can('feedback') &&
-                  allowed('interviews') &&
-                  c.meeting &&
-                  (!c.status || c.status === 'Scheduled') &&
-                  (member || hm || manage) &&
-                  form(
-                    'Save feedback',
-                    (v) => edit(c, 'Feedback recorded', (x) => (x.feedback = v.feedback)),
-                    <label>
-                      {tr('Panel feedback')}
-                      <textarea name="feedback" defaultValue={c.feedback} required />
-                    </label>,
-                  )}
-              </>
-            )}
-          </section>
+                    {!live && !i.app && panelAccess && d.access.can('feedback') &&
+                      (!i.status || i.status === 'Scheduled') && (member || hm || manage) &&
+                      form('Save feedback',
+                        (v) => edit(c, 'Feedback recorded', (x) => (x.feedback = v.feedback)),
+                        <label>{tr('Panel feedback')}
+                          <textarea name="feedback" defaultValue={c.feedback} required />
+                        </label>)}
+                  </>}
+                />
         )],
         ['history', <>
         <Title>{tr('Activity')}</Title>

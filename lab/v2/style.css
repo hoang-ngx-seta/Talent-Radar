@@ -2321,15 +2321,46 @@ dialog.wide {
 .reportIntro .jobFacts dt {
   line-height: 1.4;
 }
-.appointmentRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  padding-block: 10px;
-}
-.appointmentRow + .appointmentRow {
-  border-top: 1px solid var(--line);
+.ir { container-type: inline-size; }
+.irTitle, .irTools { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; }
+.irTitle h2 { margin:0; font-size:17px; }
+.irList { border:1px solid var(--line); border-radius:10px; }
+.irGrid { display:grid; grid-template-columns:1.2fr 1fr 1fr 1.1fr; gap:6px; text-align:left; align-items:center; padding:10px 14px; }
+.irHead { color:var(--small-text); background:var(--canvas); font-size:12px; font-weight:500; border-radius:10px 10px 0 0; }
+.irHead span:first-child { padding-left:22px; }
+.irRound { position:relative; border-top:1px solid var(--line); }
+.ir button.irToggle { width:100%; min-height:52px; font-weight:400; font-size:13px; border:0; border-radius:0; white-space:normal; background:transparent; box-shadow:none; }
+.irToggle strong { display:flex; align-items:center; gap:6px; overflow-wrap:anywhere; }
+.irToggle svg { flex:none; }
+.irToggle[aria-expanded=true] svg { transform:rotate(90deg); }
+.ir button.irToggle:is(:hover,[aria-expanded=true]) { background:var(--nav-active); }
+.irToggle[aria-expanded=true] strong { color:var(--accent-ink); }
+.irStatus { color:var(--secondary); background:var(--soft); justify-self:start; font-size:12px; padding:4px 8px; border-radius:5px; }
+.irStatus[data-state=Scheduled] { color:var(--progress); background:var(--progress-soft); }
+.irStatus[data-state=pending] { color:var(--warning); background:var(--warning-soft); }
+.irStatus[data-state=Completed] { color:var(--success); background:var(--success-soft); }
+.irBody { padding:16px 18px; display:grid; gap:16px; grid-template-columns:minmax(0,1fr); border-top:1px solid var(--line); font-size:13px; }
+.irBody dl { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:14px; margin:0; }
+.irBody dt { color:var(--small-text); font-size:12px; }
+.irBody dd { margin:4px 0 0; font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+.ir .roomActions { margin:0; gap:8px; }
+.ir .roomActions :is(button,a.join) { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--control); padding:8px 10px; color:var(--secondary); font-size:13px; text-decoration:none; border-radius:7px; }
+.ir .roomActions a:first-child { color:white; background:var(--accent); border-color:var(--accent); }
+.irBody h3 { font-size:14px; margin:0 0 10px; }
+.irCouncil { overflow:auto; }
+.irCouncil table { width:100%; min-width:400px; border-collapse:collapse; }
+.irCouncil :is(th,td) { padding:9px; border:1px solid var(--line); font-size:13px; white-space:normal; text-align:left; }
+.irCouncil th, .irCouncil tfoot td { background:var(--canvas); font-weight:600; }
+.irCouncil summary { cursor:pointer; color:var(--accent-ink); }
+.irCouncil details { max-width:210px; overflow-wrap:anywhere; }
+.irCouncil p { white-space:pre-wrap; }
+@container (max-width:520px) {
+  .irHead { display:none; }
+  .ir button.irToggle { grid-template-columns:1fr 1fr; padding:10px; }
+  .irStatus { grid-row:1; grid-column:2; }
+  .irToggle span:nth-child(2) { padding-left:22px; }
+  .irBody dl { grid-template-columns:1fr 1fr; }
+  .irBody { padding:12px; }
 }
 .bell {
   position: relative;

@@ -323,3 +323,62 @@ it('formats old log and note prefixes without changing punctuation inside a manu
     'Recruiter · AWS · Go',
   );
 });
+
+import { InterviewRounds } from './v2/InterviewRounds.jsx';
+import { Language, language } from './v2/i18n.js';
+
+const roundFixture = (id, overrides = {}) => ({
+  id, round: 'Round ' + id, meeting: '2099-06-09T09:00', duration: 60,
+  provider:'meet', roomId:'test-' + id, panel:[{user_id:'a', display_name:'Mai'}, {user_id:'b',display_name:'An'}],
+  ...overrides,
+});
+const listOfRounds = appointments => (
+  <Language.Provider value={language('en')}>
+    <InterviewRounds appointments={appointments} role="recruiter" />
+  </Language.Provider>
+);
+it('TC1 opens only the selected interview and handles an empty schedule', async () => {
+  const view = render(listOfRounds([]));
+  expect(screen.getByText('No interviews scheduled.')).toBeTruthy();
+  view.rerender(listOfRounds(Array.from({length:5},(_,i)=>roundFixture(i))));
+  const rows = screen.getAllByRole('button',{name:/Round [0-4]/});
+  expect(rows).toHaveLength(5);
+  expect(rows[0].textContent).toContain('09:00 – 10:00');
+  rows[4].focus();
+  await userEvent.keyboard('{Enter}');
+  expect(rows[0].getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByText('Mai, An')).toBeTruthy();
+  expect(screen.getByRole('link',{name:/demo room/i}).href).toContain('test-4');
+  await userEvent.click(rows[4]);
+  expect(screen.queryByText('Mai, An')).toBeNull();
+});
+it('TC2 keeps room links compact and out of onsite and cancelled rounds', async () => {
+  const user = userEvent.setup();
+  render(listOfRounds([roundFixture(1), roundFixture(2,{provider:'onsite',location:'Hanoi'}),
+    roundFixture(3,{status:'Cancelled'})]));
+  expect(screen.queryByLabelText('Room link')).toBeNull();
+  expect(screen.queryByText(/Demo link works/)).toBeNull();
+  const url = screen.getByRole('link',{name:/demo room/i}).href;
+  await user.click(button('Copy link'));
+  expect(await navigator.clipboard.readText()).toBe(url);
+  expect(decodeURIComponent(screen.getByRole('link',{name:'Download calendar'}).href)).toContain(url);
+  await user.click(button(/Round 2/));
+  expect(screen.getByText('Hanoi')).toBeTruthy();
+  expect(screen.queryByText('Copy link')).toBeNull();
+  await user.click(button(/Round 3/));
+  expect(screen.queryByRole('link')).toBeNull();
+});
+it('TC3 shows individual scores on 100 and waits for every card before averaging', async () => {
+  const past = {meeting:'2020-01-02T12:30',cards:{a:{rating:4,recommendation:'Hire',transcript:'Example'}}};
+  render(listOfRounds([roundFixture(1),roundFixture(2,past),roundFixture(3,{...past,
+    status:'Completed',cards:{...past.cards,b:{rating:5,recommendation:'Hire'}}})]));
+  expect(screen.queryByRole('table')).toBeNull();
+  await click(/Round 2/);
+  expect(screen.getByText('80 / 100')).toBeTruthy();
+  expect(screen.queryByText('Average')).toBeNull();
+  await click(/Round 3/);
+  expect(screen.getByText('100 / 100')).toBeTruthy();
+  expect(screen.getByText('90 / 100')).toBeTruthy();
+  await userEvent.click(screen.getAllByText('View comments')[0]);
+  expect(screen.getByText('Example')).toBeVisible();
+});
