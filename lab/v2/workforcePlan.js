@@ -1,6 +1,6 @@
-import { date, gap, eligible } from './model.js';
+import { date, gap } from './model.js';
 import { plus, holdsFor, dayCapacity } from './capacity.js';
-import { fitProfile } from './requests/matching.js';
+import { internalMatch, internalRanking } from './internalMatch.js';
 
 export const horizons = [15, 30, 45, 60, 75, 90];
 export function coverageTotals(rows) {
@@ -10,11 +10,8 @@ export function coverageTotals(rows) {
   };
 }
 export const roundFte = (n) => Math.round(n * 100) / 100;
-export function qualified(p, j, jobs) {
-  const fit = fitProfile(p, j);
-  return (
-    eligible(p, j, jobs) && (!j.grade || fit.gradeOk) && !fit.missing.length && !fit.verify.length
-  );
+export function qualified(p, j, jobs, rules) {
+  return internalMatch(p, j, { jobs, matchingRules:rules }).band === 'ready';
 }
 
 // One full-time suggestion per person across the horizon. Reserve confirmed demand first.
@@ -53,8 +50,11 @@ export function workforce(d, horizon, mode, lead, from = date()) {
       );
       const accepted = Math.min(gap(j), new Set(offers.map(c => c.id ?? c)).size);
       const need = roundFte(Math.max(0, gap(j) - accepted) * probability);
-      const available = d.people
-        .filter((p) => !assigned.has(p.id) && qualified(p, { ...j, due: start }, d.jobs))
+      const ranking = internalRanking({
+        people: d.people, jobs: d.jobs, matchingRules: d.db?.matchingRules ?? d.matchingRules,
+      }, j, from);
+      const available = ranking
+        .filter(p => !assigned.has(p.id) && p.match.band === 'ready')
         .sort(
           (a, b) =>
             Number(j.selected?.includes(b.id) || false) -
@@ -67,6 +67,7 @@ export function workforce(d, horizon, mode, lead, from = date()) {
         need,
         overdue: j.due < from,
         options,
+        ranking,
         accepted,
         missing: roundFte(need - options.length),
         begin: plus(j.due, -lead),

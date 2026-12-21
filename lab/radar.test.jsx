@@ -277,3 +277,43 @@ it('TC7 persists valid weights and thresholds after a reload and leaves approval
   expect(screen.getByLabelText('Kỹ năng bắt buộc (%)').value).toBe('30');
   expect(JSON.parse(localStorage.getItem(key)).matchingRules.required).toBe(35);
 });
+
+import { internalMatch } from './v2/internalMatch.js';
+
+it('TC8 scores only verified work, explains sources and keeps missing evidence in the denominator', () => {
+  const person = { ...seed().people[0], skills:['Java'], levels:{Java:4}, experience:{Java:9},
+    assignments:[], allocationHistory:[], ready:date(-50) };
+  const job = { skills:['Java'], years0:1, domain:'Retail', similarProjects:true,
+    recencyMonths:6, due:date(3) };
+  const record = {...pastWork, start:date(-400), end:date(-1), state:'verified'};
+  const score = event => internalMatch({...person,projectEvents:[event]},job);
+  const verified = score(record), pending = score({...record,state:'pending'});
+  expect(verified.score).toBe(100);
+  expect(verified.projects[0]).toMatchObject({project:'Previous',evidence:'Ticket 42'});
+  expect(verified.required[0].days).toBe(400);
+  expect(verified.score).toBeGreaterThan(score({...record,domain:'Travel'}).score);
+  expect(pending.score).toBe(Math.round(100*30/85));
+  expect(pending.projects).toEqual([]);
+  expect(pending.breakdown.find(x=>x.key==='experience').points).toBe(0);
+  expect(pending.verify).toEqual(['Java']);
+  expect(internalMatch(person,{skills:['Java']}).score).toBe(100);
+});
+
+it('TC9 keeps the score at 85 with only half the required capacity, and applies inclusive thresholds', () => {
+  const db=seed(), p={...db.people[0],ready:date(),assignments:[]};
+  const job={...db.jobs[0],due:date(1),endDate:date(10),qty:1,filled:0,bonus:['Unknown']};
+  const rules = required => ({...defaultMatching,required,preferred:100-required,
+    experience:0,projects:0,domain:0,grade:0,recency:0});
+  const busy={...p,assignments:[{start:date(5),end:date(7),pct:50}]};
+  const match=(person,n)=>internalMatch(person,job,{matchingRules:rules(n)});
+  expect(match(p,85)).toMatchObject({score:85,free:100,band:'ready'});
+  expect(match(busy,85)).toMatchObject({score:85,free:50,band:'potential',reasons:['capacity']});
+  expect(match(p,65).band).toBe('potential');
+  expect(match(p,64).band).toBe('unmet');
+  const d={people:[busy],jobs:[job],candidates:[],matchingRules:rules(85)};
+  expect(workforce(d,15,'confirmed',5).filled).toBe(0);
+  const hold={...job,id:'hold',gate:'CPO',selected:[p.id],holdUntil:Date.now()+60000};
+  expect(internalMatch(p,job,{jobs:[hold],matchingRules:rules(85)})).toMatchObject({
+    score:85,band:'potential',held:true,free:0,
+  });
+});
