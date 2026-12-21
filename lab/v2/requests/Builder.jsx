@@ -4,22 +4,37 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Plus, Copy, Trash2, ArrowRight, X } from 'lucide-react';
 import { useLanguage } from '../i18n.js';
 import { date, split } from '../model.js';
-import { choices, regions, managers, jdLabels } from '../Intake.jsx';
+import { choices, managers, jdLabels } from '../Intake.jsx';
 import { initialValues, saveIntake } from './submission.js';
-import { UploadJD } from './IntakePanel.jsx';
-import { Shortlist, profiles } from './Shortlist.jsx';
+import { internalProfiles } from '../internalMatch.js';
+import { UploadJD, criteria } from './IntakePanel.jsx';
+import { Shortlist, profiles as legacyProfiles } from './Shortlist.jsx';
 import { grades, term, MD_PER_MM } from './matching.js';
 import './builder.css';
 const uid = () => crypto.randomUUID();
 const projectDefaults = ['client', 'am', 'projectStart', 'projectEnd', 'hmId'];
+const historyFields = ['domain','similarProjects','recencyMonths'];
+function profiles(d, v) {
+  const job = { ...criteria(v), domain:v.domain, similarProjects:v.similarProjects,
+    recencyMonths:v.recencyMonths };
+  const staff = new Map(internalProfiles(d.db,job).map(p=>[p.id,p]));
+  const rows = legacyProfiles(d,v);
+  return rows.map(row => {
+    if (!row.internal) return row;
+    const p = staff.get(row.p.id);
+    if (!p) return { ...row, ready:false };
+    return { ...row, p, fit:p.fit, ready:p.match.band==='ready', free:p.free };
+  }).sort((a,b)=> b.fit.score-a.fit.score || Number(b.ready)-Number(a.ready));
+}
 const matchFields = [
+  ...historyFields,
   'title',
   'skills',
   'bonus',
   'levels',
   'experience',
   'grade',
-  'qty',
+  'qty','requiredPct','staffing','minPeople',
   'city',
   'client',
   'projectStart',
@@ -30,6 +45,7 @@ const matchFields = [
   'pending',
 ];
 const copyable = [
+  ...historyFields,
   'title',
   'client',
   'city',
@@ -38,7 +54,7 @@ const copyable = [
   'grade',
   'skills',
   'bonus',
-  'qty',
+  'qty','requiredPct','staffing','minPeople',
   'purpose',
   'priority',
   'am',
@@ -59,7 +75,7 @@ function blank(d, template) {
     city: '',
     client: '',
     due: date(14),
-    qty: 1,
+    qty: 1, requiredPct:100, staffing:'',
     demandType: 'Pipeline',
     skills: [],
     hmId: 'hiring_manager',
@@ -287,7 +303,7 @@ export function Builder({ d, original }) {
         'billingStart',
         'billingEnd',
         'kind',
-        'vacancy',
+        'dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','reviewDate','pricingModel','contractValue',
         'demandType',
         'inputRate',
         'currency',
@@ -509,6 +525,9 @@ export function Builder({ d, original }) {
           )
             throw Error('Record changed or unavailable. Refresh and review.');
           saveIntake(db, row, x, t, d, !original);
+          row.domain = x.domain?.trim() || '';
+          row.similarProjects = !!x.similarProjects;
+          row.recencyMonths = Number(x.recencyMonths) || 0;
           row.requestGroup = batch;
           if (!original) db.jobs.push(row);
         }
@@ -724,21 +743,28 @@ export function Builder({ d, original }) {
             hidden={tab !== 0}
           >
             <UploadJD {...{ v, patch, t, l, busy, wait }} />
+            {original?.reason && <><p>{original.reason}</p>{field('dispute',t('Giải trình bất đồng để TAM trình CPO','Request escalation to CPO'),'area')}</>}
             <div className="jdFields">
               {field('title', tr('Position title'), 'text', { required: true })}
               {field('grade', t('Cấp bậc', 'Seniority'), [
                 ['', t('Không yêu cầu', 'Any')],
                 ...new Set([...grades, ...d.jobs.map((x) => x.grade), v.grade].filter(Boolean)),
               ])}
+              {original?.alternative && <p className="notice">TAM / {original.alternative.qty} × {original.alternative.requiredPct}% / {original.alternative.reason}</p>}
+              {original?.proposedCount && <p className="notice">{t('Số người đề xuất','Proposed headcount')} {original.proposedCount}</p>}
               {field('qty', t('Số người cần tuyển', 'Headcount'), 'number', {
                 required: true,
                 min: 1,
-                readOnly: v.kind === 'backfill',
+
               })}
+              {field('requiredPct',t('Phân bổ mỗi người (%)','Effort per person (%)'),'number',{min:1,max:100,required:true})}
+              <small>{+v.qty * +(v.requiredPct || 100)/100} FTE</small>
+              {+v.qty>1 && field('staffing',t('Điều kiện triển khai','Staffing requirement'),[['',t('Chọn','Choose')],'Flexible','Minimum','All'],{required:true})}
+              {+v.qty>1 && v.staffing==='Minimum' && field('minPeople',t('Số người tối thiểu','Minimum people'),'number',{min:1,max:v.qty,required:true})}
               {field(
                 'city',
                 tr('Work location'),
-                [['', t('Chọn địa điểm', 'Choose location')], ...Object.keys(regions).sort()],
+                [['', t('Chọn địa điểm', 'Choose location')], ...new Set([...choices(d.db,'Work location'),v.city].filter(Boolean).sort())],
                 { required: true },
               )}
               {field('priority', tr('Priority'), ['High', 'Medium', 'Low'])}
@@ -753,13 +779,17 @@ export function Builder({ d, original }) {
                   onChange: (e) =>
                     patch({
                       kind: e.target.value,
-                      qty: e.target.value === 'backfill' ? 1 : v.qty,
-                      demandType: 'Confirmed',
+                      backfillCount:1,
                     }),
                 },
               )}
-              {v.kind === 'backfill' &&
-                field('vacancy', tr('Vacant position ID'), 'text', { required: true })}
+              {v.kind === 'backfill' && <>
+                {+v.qty>1 && field('backfillCount',t('Số suất thay thế','Replacement seats'),'number',{min:1,max:v.qty,required:true})}
+                {field('vacancy',+v.backfillCount>1?t('Mã vị trí, cách nhau bằng dấu phẩy','Vacancy IDs, comma separated'):tr('Vacant position ID'),'text',{required:true})}
+                {field('vacancyReason',t('Lý do thay thế','Replacement reason'))}
+                {field('leaveDate',t('Ngày rời vị trí','Release date'),'date')}
+                <small>{t('Tuyển mới','New hire')} {Math.max(0,v.qty-(v.backfillCount||1))}</small>
+              </>}
               {field('contract', t('Loại hợp đồng', 'Contract type'), [
                 ['', '—'],
                 ...new Set(
@@ -769,12 +799,47 @@ export function Builder({ d, original }) {
               {field(
                 'demandType',
                 tr('Demand type'),
-                ['Confirmed', 'Pipeline', 'Strategic', 'Internal', 'Backfill'].filter(
-                  (k) => k !== 'Backfill' || v.kind === 'backfill',
-                ),
-                { disabled: v.kind === 'backfill' },
+                ['Confirmed', 'Pipeline', 'Strategic', 'Internal'],
+                {onChange:e=>patch({demandType:e.target.value,commercialStatus:''})},
               )}
             </div>
+            <details className="forecastSettings">
+              <summary>{t('Điều kiện thương mại và đầu tư','Commercial and investment terms')}</summary>
+              <div className="jdFields">
+              {['Internal','Strategic'].includes(v.demandType)?<>
+                {field('costCenter','Cost Center')}{field('investmentOwner',t('Chủ ngân sách','Investment owner'))}
+                {field('investmentBudget',t('Ngân sách kỳ đầu tư (USD)','Investment budget (USD)'),'number',{min:1})}
+                {field('reviewDate',t('Ngày đánh giá lại','Review date'),'date')}
+              </>:<>
+                {field('commercialStatus',t('Trạng thái hợp đồng','Contract status'),[['',t('Theo loại nhu cầu','From demand type')],'Pipeline','Negotiating','Verbal Confirmation','Pending Signature','Signed','Lost'])}
+                {field('pricingModel',t('Mô hình thương mại','Pricing model'),['Time & Material','Fixed Price','Dedicated Team','Staff Augmentation','Hybrid'])}
+                {['Fixed Price','Dedicated Team','Hybrid'].includes(v.pricingModel) && field('contractValue',t('Tổng giá trị hợp đồng (USD)','Total contract value (USD)'),'number',{min:1})}
+              </>}
+              </div>
+            </details>
+            <details className="forecastSettings">
+              <summary>{t('Ngoại ngữ và chứng chỉ','Languages and certificates')}</summary>
+              <div className="jdFields">
+              {field('languageScale',t('Chuẩn ngoại ngữ','Language scale'),[['','—'],'CEFR','JLPT','TOPIK'],{onChange:e=>patch({languageScale:e.target.value,languageLevel:''})})}
+              {v.languageScale && field('languageLevel',t('Mức tối thiểu','Minimum proficiency'),['',...({CEFR:['A1','A2','B1','B2','C1','C2'],JLPT:['N5','N4','N3','N2','N1'],TOPIK:[1,2,3,4,5,6]})[v.languageScale]])}
+              {v.languageScale && field('languageUse',t('Tình huống sử dụng','Practical use'))}
+              {field('certificate',t('Chứng chỉ yêu cầu','Required certificate'))}
+              </div>
+            </details>
+            <details className="forecastSettings">
+              <summary>{t('Kinh nghiệm dự án cần xác minh','Project experience requirements')}</summary>
+              <div className="jdFields">
+                {field('domain',t('Lĩnh vực','Domain'),'text',{maxLength:100})}
+                {field('recencyMonths',t('Lần dùng kỹ năng gần nhất','Last used skills'),[
+                  ['',t('Không yêu cầu','No requirement')],
+                  ...[3,6,12,24,36].map(n=>[String(n),n+t(' tháng qua',' months ago or less')]),
+                ])}
+                <label><input type="checkbox" checked={!!v.similarProjects}
+                  onChange={e=>patch({similarProjects:e.target.checked})} />
+                  {t('Đánh giá dự án có kỹ năng tương tự','Assess projects using similar skills')}
+                </label>
+              </div>
+            </details>
             <div className="jdFields jdSkillInput">
               {field('skills', t('Kỹ năng bắt buộc', 'Required skills'), 'text', {
                 required: true,
@@ -859,9 +924,9 @@ export function Builder({ d, original }) {
                                     : x +
                                       ' – ' +
                                       [
-                                        t('Cơ bản', 'Basic'),
-                                        t('Có hướng dẫn', 'Assisted'),
-                                        t('Độc lập', 'Proficient'),
+                                        t('Cơ bản', 'Fundamental'),
+                                        t('Đang phát triển', 'Developing'),
+                                        t('Thành thạo', 'Proficient'),
                                         t('Nâng cao', 'Advanced'),
                                         t('Chuyên gia', 'Expert'),
                                       ][x - 1]}
@@ -920,7 +985,7 @@ export function Builder({ d, original }) {
               {d.rec &&
                 field(
                   'hmId',
-                  tr('Confirming hiring manager'),
+                  tr('Requesting hiring manager'),
                   managersList.map((u) => [u.id, tr(u.name)]),
                   { required: true },
                 )}
@@ -1108,7 +1173,7 @@ export function Builder({ d, original }) {
           </button>
         ) : (
           <button key="send" type="submit" className="primary" disabled={!ready}>
-            {tr(d.rec ? 'Request HM confirmation' : 'Send to TA Manager')}
+            {tr('Send to TA Manager')}
             <ArrowRight size={16} />
           </button>
         )}

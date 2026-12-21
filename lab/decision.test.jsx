@@ -20,7 +20,7 @@ it.each([
   expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toEqual(ceo ? ['Below margin target'] : []);
   expect(reasons({}, { ...j, selected: [], monthly: null })).toContain('Incomplete term data');
 });
-it('sends margins below 30% to CEO with a rationale, lets CPO approve at 30% or more', () => {
+it('sends margins below 30% to CEO with a rationale, routes higher margins to CEO as well', () => {
   const db = seed(),
     j = db.jobs[6],
     v = { cost: 3000, status: 'Budgeted', funded: 1 };
@@ -29,15 +29,15 @@ it('sends margins below 30% to CEO with a rationale, lets CPO approve at 30% or 
   transition(low, j.id, 'CPO', { ...v, cpoNote: 'Strategic account' });
   expect(low.jobs[6].gate).toBe('CEO');
   const next = structuredClone(db);
-  transition(next, j.id, 'CPO', { ...v, cost: 2700 });
+  transition(next, j.id, 'CPO', { ...v, cost: 2700,cpoNote:'Pilot' });
   assertWrite(db, next, policyFor(db, 'cpo'));
-  expect(next.jobs[6]).toMatchObject({ filled: 1, gate: 'Approved', qty: 1 });
-  expect(next.jobs.at(-1)).toMatchObject({ qty: 2, selected: [], gate: 'CPO' });
+  transition(next,j.id,'CEO',{reason:'Pilot'});expect(next.jobs[6]).toMatchObject({ filled: 1, gate: 'Approved', qty: 1 });
+  expect(next.jobs.at(-1)).toMatchObject({ qty: 2, selected: [], gate: 'TA Manager' });
 });
 it('lets CEO approve a subset with RBAC and keeps the remainder pending', () => {
   const db = seed(),
     next = structuredClone(db);
-  transition(next, 'j7', 'CEO', { funded: 1 });
+  transition(next, 'j7', 'CEO', { funded: 1,reason:'Risk' });
   assertWrite(db, next, policyFor(db, 'ceo'));
   expect(next.jobs[7].filled).toBe(1);
   expect(next.jobs.at(-1).qty).toBe(1);
@@ -59,14 +59,14 @@ it('both approvers see the same request with its cost, risk, rationale and staff
   await userEvent.click(panel.querySelectorAll('.finTabs button')[0]);
   await userEvent.clear(panel.querySelector('[name=cost-0]'));
   await userEvent.type(panel.querySelector('[name=cost-0]'), '2460');
-  await userEvent.click(panel.querySelector('[name=escalate]'));
+  await userEvent.click(panel.querySelector('[name=oppose]'));
   await userEvent.type(panel.querySelector('[name=cpoNote]'), 'Confirm AVIA pipeline');
   await userEvent.click(panel.querySelector('form button[type=submit]'));
   panel = open('ceo');
   for (const text of [
     'Liam Pham',
     'Confirm AVIA pipeline',
-    'CPO chủ động trình CEO',
+    'Không đồng ý',
     'Lãi gộp',
     '38,5%',
   ])
@@ -168,8 +168,8 @@ it.each([true, false])('checks Talent Pool fallback authority and reapproval (%s
   step('ta_manager', (n) => changeSource(n, j.id, 'TA Manager', { ...proposal, from: 'c18' }));
   if (!fallback) {
     expect(db.jobs[1].changeSource.gate).toBe('CPO');
-    // 2,520 a month on a 4,000 rate keeps 37%, so the CPO decides alone.
-    step('cpo', (n) => changeSource(n, j.id, 'CPO', {}));
+    step('cpo', (n) => changeSource(n,j.id,'CPO',{note:'Reason'}));
+    step('ceo',n=>changeSource(n,j.id,'CEO',{note:'Approved'}));
   }
   expect(sourceCapacity(db.jobs[1])).toBe(true);
   expect(db.jobs[1].qty).toBe(1);

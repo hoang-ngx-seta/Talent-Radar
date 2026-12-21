@@ -11,7 +11,7 @@ export function events(rows, range) {
     [c.offer, ...(c.versions || [])].some((o) => inside(o?.sent, range)),
   );
   const responses = answeredOffers(rows).filter((c) => inside(c.offer.responded, range));
-  const onboard = rows.filter((c) => inside(completed(c), range));
+  const onboard = [...new Map(rows.filter(c=>inside(completed(c),range)).map(c=>[c.workerId||c.person||c.id,c])).values()];
   return {
     apps,
     hires,

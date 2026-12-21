@@ -43,7 +43,7 @@ export function price(db, j, v) {
       : Number(entry?.high ?? ((type === 'pool' && j.poolPay?.[id]) || v.budget));
     const actual = internal ? db.people.find((p) => p.id === id)?.monthlyCost : null;
     const cost = internal
-      ? Number(entry?.cost ?? actual ?? v.internalCost)
+      ? Number(entry?.cost ?? actual ?? v.internalCost)*(j.requiredPct??100)/100
       : cents(high * (1 + overhead / 100));
     return { cost, high };
   });

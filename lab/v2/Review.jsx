@@ -1,3 +1,5 @@
+import { internalRanking } from './internalMatch.js';
+import { MatchList } from './JobSummary.jsx';
 import { usd } from './money.js';
 import { defaults, thresholds, roster } from './recruiting.js';
 import { Amendment } from './Amendment.jsx';
@@ -11,16 +13,33 @@ import React from 'react';
 import { useLanguage } from './i18n.js';
 import { PayLevel } from './CandidateReview.jsx';
 import { Action, Field } from './Planning.jsx';
-import { demandTypes, exceptions, marginOf, matches, outcome, policy, transition } from './workflow.js';
+import {
+  demandTypes,
+  exceptions,
+  marginOf,
+  matches,
+  outcome,
+  policy,
+  transition,
+} from './workflow.js';
 // Public holidays are typed as dd/mm/yyyy, one per line or separated by commas.
 const holidayList = (text) =>
-  [...new Set(String(text || '').split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean))].map((s) => {
-    const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    const iso = m && `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-    if (!iso || new Date(iso + 'T00:00Z').toISOString().slice(0, 10) !== iso)
-      throw Error('Enter each holiday as dd/mm/yyyy.');
-    return iso;
-  }).sort();
+  [
+    ...new Set(
+      String(text || '')
+        .split(/[\n,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ]
+    .map((s) => {
+      const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      const iso = m && `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      if (!iso || new Date(iso + 'T00:00Z').toISOString().slice(0, 10) !== iso)
+        throw Error('Enter each holiday as dd/mm/yyyy.');
+      return iso;
+    })
+    .sort();
 export function Rules({ d }) {
   const { tr, lang } = useLanguage(),
     rules = policy(d.db);
@@ -33,7 +52,8 @@ export function Rules({ d }) {
         run={(v, form) => {
           // Checked before saving, so the form can say what to fix.
           if (+v.taSubmit < +v.taAccept) throw Error('Submission must follow acceptance.');
-          if (v.margin !== '' && +v.margin < 30) throw Error('The minimum margin cannot go below 30%.');
+          if (v.margin !== '' && +v.margin < 30)
+            throw Error('The minimum margin cannot go below 30%.');
           const holidays = holidayList(v.holidays);
           return d.write(
             'Approval rules saved',
@@ -46,7 +66,9 @@ export function Rules({ d }) {
                 over: true,
                 margin: v.margin === '' ? null : +v.margin,
                 overhead: +v.overhead,
-                sla: +v.sla,
+                payrollLimit: +v.payrollLimit || null,
+                holdDays: +v.holdDays,
+                version: (db.rules?.version || 0) + 1,
                 types: form.getAll('types'),
                 fx: v.fx === '' ? null : +v.fx,
                 days: +v.days,
@@ -67,12 +89,12 @@ export function Rules({ d }) {
             defaultValue={rules.overhead ?? 20}
           />
           <Field
-            name="sla"
-            label="Review and hold (hours)"
+            name="holdDays"
+            label="Hold (working days)"
             type="number"
             min={1}
             max={720}
-            defaultValue={rules.sla || 48}
+            defaultValue={rules.holdDays || 3}
           />
         </div>
         <div className="workpair">
@@ -119,6 +141,18 @@ export function Rules({ d }) {
         </fieldset>
         <fieldset className="intake systemValues">
           <legend>{tr('System values')}</legend>
+          <Field
+            name="payrollLimit"
+            label={
+              lang === 'vi'
+                ? 'Hạn mức lương tuyển ngoài mỗi tháng (USD)'
+                : 'Monthly external payroll limit (USD)'
+            }
+            type="number"
+            min="1"
+            required={false}
+            defaultValue={rules.payrollLimit ?? ''}
+          />
           <div className="workpair">
             <Field
               name="fx"
@@ -149,11 +183,13 @@ export function Rules({ d }) {
             />
           </label>
         </fieldset>
-        <strong>{tr('Send to CEO if any condition applies')}</strong>
+        <strong>
+          {lang === 'vi' ? 'Mọi yêu cầu qua CPO và CEO' : 'Every request goes through CPO and CEO'}
+        </strong>
         <p>
           {lang === 'vi'
-            ? `Yêu cầu ngoài ngân sách hoặc có biên lợi nhuận dưới ${floor}% phải trình CEO.`
-            : `Unbudgeted requests and margins below ${floor}% need CEO approval.`}
+            ? `Gắn cờ khi ngoài ngân sách hoặc biên lợi nhuận dưới ${floor}%.`
+            : `Flag unbudgeted requests and margins below ${floor}%.`}
         </p>
         <Field
           label="Minimum gross margin (%, optional)"
@@ -165,7 +201,7 @@ export function Rules({ d }) {
           required={false}
         />
         <fieldset className="intake">
-          <legend>{tr('Demand types requiring CEO approval')}</legend>
+          <legend>{lang === 'vi' ? 'Loại nhu cầu cần lưu ý' : 'Demand types to flag'}</legend>
           <div className="row">
             {demandTypes.map((type) => (
               <label className="row" key={type}>
@@ -224,7 +260,7 @@ export function Review({ d, j }) {
   const own = d.canReview(role);
   const unpriced =
     role === 'CPO' && (!(draft.monthly > 0) || (f.outside > 0 && !(draft.budget > 0)));
-  const [decision, decide] = React.useState(role === 'TA Manager' ? 'decline' : 'return');
+  const [decision, decide] = React.useState(role === 'TA Manager' ? 'returnHM' : 'return');
   const decisionLabel =
     decision === 'decline'
       ? 'Decline request'
@@ -239,15 +275,29 @@ export function Review({ d, j }) {
   const reviewers = own ? delegates(d.db, j).filter((u) => u.id !== d.access.identity) : [];
   const submit = (v) =>
     d.write(
-      (db) => [outcome(j, db.jobs.find((x) => x.id === j.id)), j.title],
-      (db) => transition(db, j.id, role, { ...v, actor: d.access.user?.name }),
+      (db) => [
+        outcome(
+          j,
+          db.jobs.find((x) => x.id === j.id),
+        ),
+        j.title,
+      ],
+      (db) =>
+        transition(db, j.id, role, {
+          ...v,
+          actor: d.access.user?.name,
+          identity: d.access.identity,
+        }),
     );
   return (
     <section className="flow review">
       {j.submittedBy && (
         <p>
           {tr('Prepared by')} <b>{j.submittedName}</b>{' '}
-          {j.gate === 'Hiring Manager' && !j.hmConfirmed && tr('Awaiting HM confirmation')}
+          {j.gate === 'Hiring Manager' &&
+            !j.hmConfirmed &&
+            !j.reason &&
+            tr('Awaiting HM confirmation')}
         </p>
       )}
       {j.delegate && (
@@ -265,7 +315,13 @@ export function Review({ d, j }) {
                 const row = db.jobs.find((x) => x.id === j.id),
                   u = delegates(db, row).find((x) => x.id === v.reviewer);
                 if (!u) throw Error('Access denied.');
-                row.delegate = { id: u.id, name: u.name };
+                row.delegate = {
+                  id: u.id,
+                  name: u.name,
+                  by: d.access.identity,
+                  job: j.id,
+                  until: Date.now() + Number(v.days) * 86400000,
+                };
                 row.history = [
                   ...(row.history || []),
                   {
@@ -290,13 +346,14 @@ export function Review({ d, j }) {
                 ))}
               </select>
             </label>
-            <small>
-              {tr(
-                decision === 'decline'
-                  ? 'Declining ends this request.'
-                  : 'The recipient can edit and resubmit this request.',
-              )}
-            </small>
+            <label>
+              {locale === 'vi-VN' ? 'Thời hạn ủy quyền (ngày)' : 'Delegation period (days)'}
+              <select name="days" defaultValue="7">
+                {[1, 3, 7, 14, 30].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
             <Field name="reason" label="Reason" />
           </Action>
         </details>
@@ -372,6 +429,7 @@ export function Review({ d, j }) {
               'Selected people receive a full allocation from the requested date after approval.',
             )}
           </small>
+          <MatchList ranking={internalRanking(d.db, j)} />
           <Picks list={pool} ids={selected} set={set} max={j.qty - ids.length} />
           <strong>Talent Pool ({talent.length})</strong>
           <Picks list={talent} ids={ids} set={pick} max={external} />
@@ -432,11 +490,7 @@ export function Review({ d, j }) {
         </Action>
       )}
       {own && role === 'CPO' && (
-        <Action
-          label={flags.length ? 'Send to CEO' : 'Approve position'}
-          run={submit}
-          disabled={unpriced}
-        >
+        <Action label="Send to CEO" run={submit} disabled={unpriced}>
           <h2>{tr('Funding')}</h2>
           <div className="workpair">
             <label>
@@ -533,11 +587,11 @@ export function Review({ d, j }) {
             <label className="row">
               <input
                 type="checkbox"
-                name="escalate"
-                checked={values.escalate}
-                onChange={(e) => change({ ...values, escalate: e.target.checked })}
+                name="oppose"
+                checked={!!values.oppose}
+                onChange={(e) => change({ ...values, oppose: e.target.checked })}
               />
-              {tr('Requested by CPO')}
+              {locale === 'vi-VN' ? 'Không đồng ý và trình CEO' : 'Oppose and submit to CEO'}
             </label>
           )}
           {f.pool > 0 && (
@@ -550,7 +604,9 @@ export function Review({ d, j }) {
             name="cpoNote"
             label="CPO reason"
             defaultValue={j.cpoNote || ''}
-            required={values.escalate || f.margin == null || f.margin < 30}
+            required={
+              values.oppose || f.margin == null || f.margin < Math.max(35, d.db.rules?.margin || 0)
+            }
           />
           <strong role="status">
             {tr(values.cost ? f.verdict : 'Not assessed')}{' '}
@@ -564,12 +620,13 @@ export function Review({ d, j }) {
       )}
       {own && role === 'CEO' && (
         <Action label="Approve position" run={submit}>
+          <Field name="ceoReason" label="Reason" required={false} />
           <Field
             type="number"
             name="funded"
             label="Approved headcount"
             min={Math.max(1, j.selected.length)}
-            max={j.funded}
+            max={j.qty}
             {...value('funded')}
           />
           {values.funded < j.qty && (
@@ -579,7 +636,7 @@ export function Review({ d, j }) {
       )}
       {own && (
         <details>
-          <summary>{tr(role === 'TA Manager' ? 'Decline request' : 'Return or decline')}</summary>
+          <summary>{tr(role === 'TA Manager' ? 'Return to HM' : 'Return or decline')}</summary>
           <Action label={decisionLabel} run={submit} danger>
             <label>
               {tr('Decision')}
@@ -589,10 +646,8 @@ export function Review({ d, j }) {
                     {tr(role === 'CEO' ? 'Return to CPO' : 'Return to TA')}
                   </option>
                 )}
-                {role === 'CPO' && j.requesterId && (
-                  <option value="returnHM">{tr('Return to HM')}</option>
-                )}
-                <option value="decline">{tr('Decline')}</option>
+                {j.requesterId && <option value="returnHM">{tr('Return to HM')}</option>}
+                {role === 'CEO' && <option value="decline">{tr('Decline')}</option>}
               </select>
             </label>
             <small>

@@ -1,0 +1,84 @@
+# Luồng ứng viên
+
+Tài liệu này mô tả một hồ sơ ứng viên đi từ lúc được tạo tới lúc thành nhân viên trong V2. Quy tắc nằm trong [model.js](model.js), [candidateFlow.js](candidateFlow.js) và [hiringSteps.js](hiringSteps.js); màn hình nằm trong [HiringSteps.jsx](HiringSteps.jsx).
+
+## Nguyên tắc
+
+- Vị trí (JD) không bắt buộc cho tới bước Offer. Sàng lọc và phỏng vấn chạy được khi hồ sơ chưa có JD, hoặc gắn vào một JD chưa được duyệt.
+- Mỗi hồ sơ gắn tối đa một JD và đổi được trước Offer. Đổi JD không tạo hồ sơ mới.
+- Vào Offer phải chọn một JD đã duyệt còn chỗ trống và nhập mức offer.
+- Hồ sơ chỉ đi tới bước liền sau. Lùi một bước phải ghi lý do.
+
+## Sơ đồ
+
+```mermaid
+flowchart LR
+  new[Ứng viên mới, Nội bộ] --> A
+  pool[Talent Pool, Đã liên hệ] -- không chọn JD --> kept[Lưu riêng, chưa vào luồng]
+  kept -. tạo hồ sơ ứng tuyển, chọn JD .-> A
+
+  A[Mới] -- đồng ý xử lý dữ liệu --> B[Sàng lọc]
+  B -- đồng ý xử lý dữ liệu --> C[Phỏng vấn]
+  C -- chọn JD, nhập mức offer, đủ vòng và đủ phiếu --> D[Offer]
+  D -- offer được chấp nhận, lý lịch đạt --> E[Đã tuyển]
+
+  B -. lùi, ghi lý do .-> A
+  C -. lùi, ghi lý do .-> B
+  D -. lùi khi offer chưa gửi .-> C
+  D -. ứng viên từ chối, offer vị trí khác .-> C
+```
+
+## Năm bước
+
+| Bước | Ai làm | Chuyện gì xảy ra | Để sang bước sau |
+| --- | --- | --- | --- |
+| Mới | Recruiter | Kiểm tra trùng theo email hoặc số điện thoại. Có JD thì chấm điểm khớp CV với JD | Ứng viên ngoài đã đồng ý xử lý dữ liệu. Người nội bộ được miễn |
+| Sàng lọc | Recruiter | Lưu nhận xét, kỹ năng đã xác minh, ngày có thể đi làm, lương mong muốn, kết luận | Như trên. Hệ thống không bắt kết luận phải là đi tiếp |
+| Phỏng vấn | Recruiter, hội đồng | 1 đến 3 vòng theo JD, một vòng khi chưa có JD. Mỗi người trong hội đồng nộp phiếu | Chọn JD đã duyệt còn chỗ, nhập mức offer, đạt đủ số vòng của JD, đủ phiếu, vòng cuối có khuyến nghị tuyển |
+| Offer | Recruiter, CPO, CEO | Xem phần Offer bên dưới | Offer được chấp nhận. Nếu có kiểm tra lý lịch thì kết quả đạt hoặc được miễn. Chỗ còn trống |
+| Đã tuyển | Tuyển dụng, Hiring Manager, CPO | Vị trí giảm một chỗ. Bàn giao ba bước, rồi tiếp nhận năm việc | Hết luồng |
+
+Tên bước trong code là `Attached`, `Screening`, `Interview`, `Offer`, `Hired`. `Attached` hiển thị là "Mới".
+
+## Offer
+
+Vị trí và mức offer được nhập ngay lúc chuyển sang Offer (`startOffer`), nên hồ sơ vào bước này là đã có bản offer.
+
+| Mức lương trong offer | Ai quyết |
+| --- | --- |
+| Trong mức đã duyệt cho vị trí | Được duyệt luôn, Recruiter gửi |
+| Cao hơn mức đã duyệt, biên lợi nhuận từ 30% | CPO |
+| Cao hơn mức đã duyệt, biên lợi nhuận dưới 30% | CEO |
+
+- Offer đã gửi giữ một chỗ của vị trí. Người đến sau được báo hết chỗ lúc chọn vị trí (`canOffer`).
+- Giá bán cho khách đang chờ đổi thì offer đã duyệt chưa gửi được.
+- Ứng viên từ chối: Recruiter đưa hồ sơ về bước Phỏng vấn và gỡ JD để offer vị trí khác mà không phỏng vấn lại, hoặc đóng hồ sơ.
+
+## Khi hồ sơ rời luồng hoặc mất vị trí
+
+| Tình huống | Hồ sơ đi đâu |
+| --- | --- |
+| Recruiter loại, hoặc ứng viên rút | Ghi lý do, rồi chọn: Talent Pool, Đã liên hệ hoặc xóa dữ liệu cá nhân |
+| JD bị hủy, giảm số người hoặc đủ người | Hồ sơ giữ nguyên bước và bị gỡ JD (`detach`). Đang ở Offer thì offer bị hủy và hồ sơ về Phỏng vấn |
+| Hồ sơ đứng yên hơn 5 ngày | Nhắc Recruiter phụ trách |
+| Hồ sơ đứng yên hơn 10 ngày | Nhắc TA Manager |
+
+## Ai thấy gì
+
+- Hồ sơ chưa có JD: Recruiter, TA Manager và người trong hội đồng phỏng vấn của hồ sơ đó. Recruiter tạo hồ sơ là người phụ trách; TA Manager đổi được.
+- Hồ sơ có JD: theo quyền trên JD. Hiring Manager chỉ thấy hồ sơ gắn JD của mình.
+- Tiền: chỉ CPO và CEO thấy biên lợi nhuận. TA Manager và Recruiter thấy lương ứng viên và mức đánh giá.
+
+## Trên màn hình
+
+Thanh trạng thái ở đầu hồ sơ là nơi điều khiển. Bước kế tiếp và bước liền trước là nút trên thanh. Cạnh thanh có "Chọn vị trí" và "Loại". Bấm sang Offer mở form chọn vị trí và nhập mức offer ngay dưới thanh. Nút "Sửa hồ sơ" mở lại các trường đã nhập lúc tạo; đổi kỹ năng thì điểm khớp được chấm lại.
+
+## Chưa làm
+
+- Mở lại hồ sơ đã loại từ bước Mới mà giữ nguyên lịch sử.
+- Báo cáo phễu đếm cả hồ sơ chưa có JD.
+- Thông báo cho Hiring Manager khi có hồ sơ vào Offer ở JD của họ.
+- Thử việc sau khi nhận việc.
+- Người nội bộ: xác nhận điều chuyển của hai quản lý vẫn chạy khi hồ sơ có JD đã duyệt, chưa gắn riêng vào bước Offer.
+
+Test của luồng này nằm trong [lab/candidate-flow.test.jsx](../candidate-flow.test.jsx) và [lab/acceptance.test.jsx](../acceptance.test.jsx).

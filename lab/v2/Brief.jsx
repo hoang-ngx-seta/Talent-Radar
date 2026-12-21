@@ -250,7 +250,7 @@ export function Brief({ d, j, draft }) {
                   {tr('Monthly gap to 30% margin')} <b>{money(f.total - f.revenue * 0.7)}</b>
                 </p>
               )}
-              <strong>{tr(flags.length ? 'CEO approval required' : 'Within CPO authority')}</strong>
+              <strong>{tr('CEO approval required')}</strong>
               {flags.length > 0 && (
                 <ul>
                   {flags.map((k) => (

@@ -1,4 +1,5 @@
-import { returnedBy } from '../workflow.js';
+import { marketReference } from '../governance.js';
+import { returnedBy, seatOrder } from '../workflow.js';
 import { FinanceReview } from './FinanceReview.jsx';
 import { price } from '../approvalFinance.js';
 import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
@@ -56,6 +57,7 @@ export function Editor({
     ta = i === 1,
     cpo = i === 2;
   const finance = app && (cpo || i === 3);
+  const [days, setDays] = React.useState(7);
   const [page, changePage] = React.useState('finance');
   const [pane, setPane] = React.useState('request');
   const section = app?.financeSection || page;
@@ -86,7 +88,7 @@ export function Editor({
   const draft = cpo
     ? { ...proposal(j, values), fallback: values.fallback }
     : i === 3
-      ? { ...j, funded: Number(v.funded) }
+      ? { ...seatOrder(j, v.seatIds), funded: Number(v.funded) }
       : j;
   const pool = app ? app.talentMatches(j) : talent(db, j),
     staff = matches(db, j);
@@ -95,12 +97,16 @@ export function Editor({
     outside = f.outside;
   // A missing cost has to be filled in first; it is not a reason to involve the CEO.
   const needsCEO = flags.some((x) => x !== 'Incomplete term data');
-  const unpriced = cpo && (!(draft.monthly > 0) || (outside > 0 && !(draft.budget > 0)));
-  const reviewers = hm
-    ? []
-    : delegates(db, j).filter(
-        (u) => u.id !== (j.delegate?.id || ['hiring_manager', 'ta_manager', 'cpo', 'ceo'][i]),
-      );
+  const unpriced =
+    cpo &&
+    (!(draft.monthly > 0 || j.investmentBudget > 0 || j.contractValue > 0) ||
+      (outside > 0 && !(draft.budget > 0)));
+  const reviewers =
+    hm || (i === 3 && app)
+      ? []
+      : delegates(db, j).filter(
+          (u) => u.id !== (j.delegate?.id || ['hiring_manager', 'ta_manager', 'cpo', 'ceo'][i]),
+        );
 
   function check(k, label, opts = {}) {
     return (
@@ -207,7 +213,7 @@ export function Editor({
     ? t('Gửi TAM', 'Send to TAM')
     : ta
       ? t('Trình CPO', 'Submit to CPO')
-      : cpo && (finance ? needsCEO : flags.length)
+      : cpo
         ? t('Trình CEO', 'Submit to CEO')
         : t('Phê duyệt', 'Approve');
 
@@ -237,11 +243,13 @@ export function Editor({
           );
         const actor = app?.access.user?.name || app?.role || j.delegate?.name || j.gate;
         if (!action && ta && !v.reviewed)
-          throw Error(t('Cần kiểm tra nhân sự nội bộ trước.', 'Review internal availability first.'));
+          throw Error(
+            t('Cần kiểm tra nhân sự nội bộ trước.', 'Review internal availability first.'),
+          );
         if (action === 'approvePlan' || action === 'rejectPlan') {
           const n = Number(v.funded),
             min = Math.max(1, j.selected.length);
-          if (i !== 3 || !Number.isInteger(n) || n < min || n > j.funded || j.rejectedPlans?.[n])
+          if (i !== 3 || !Number.isInteger(n) || n < min || n > j.qty || j.rejectedPlans?.[n])
             throw Error('Outside funded headcount.');
           const reject = action === 'rejectPlan';
           x.history = [
@@ -260,8 +268,8 @@ export function Editor({
           ];
           if (reject) {
             x.rejectedPlans = { ...j.rejectedPlans, [n]: note.trim() };
-            if (Object.keys(x.rejectedPlans).length < j.funded - min + 1) {
-              let nextCount = j.funded;
+            if (Object.keys(x.rejectedPlans).length < j.qty - min + 1) {
+              let nextCount = j.qty;
               while (x.rejectedPlans[nextCount]) nextCount--;
               return nextCount;
             }
@@ -272,11 +280,29 @@ export function Editor({
                 .join(' / '),
               actor,
             });
-          } else transition(next, j.id, j.gate, { funded: n, actor });
+          } else
+            transition(next, j.id, j.gate, {
+              funded: n,
+              actor,
+              reserveMode: v.reserveMode,
+              reserveAmount: v.reserveAmount,
+              reserveSeats: v.reserveSeats,
+              seatIds: v.seatIds,
+              ceoReason: v.ceoReason,
+              remainder: v.remainder,
+              deferUntil: v.deferUntil,
+              partialReason: v.partialReason,
+            });
         } else if (action === 'assign') {
           const u = reviewers.find((u) => u.id === reviewer);
           if (!u) throw Error(t('Chọn người duyệt', 'Choose a reviewer'));
-          x.delegate = { id: u.id, name: u.name };
+          x.delegate = {
+            id: u.id,
+            name: u.name,
+            by: app?.access.identity || actor,
+            job: j.id,
+            until: Date.now() + days * 86400000,
+          };
           x.history = [
             ...(x.history || []),
             {
@@ -300,17 +326,27 @@ export function Editor({
             j.id,
             j.gate,
             action
-              ? { decision: action, reason: note, actor }
+              ? { decision: action, reason: note, actor, count: v.revisedCount, pct: v.revisedPct }
               : i === 3
-                ? { funded: Number(v.funded), actor }
-                : { ...values, actor },
+                ? {
+                    funded: Number(v.funded),
+                    actor,
+                    reserveMode: v.reserveMode,
+                    reserveAmount: v.reserveAmount,
+                    reserveSeats: v.reserveSeats,
+                    seatIds: v.seatIds,
+                    ceoReason: v.ceoReason,
+                    remainder: v.remainder,
+                    deferUntil: v.deferUntil,
+                    partialReason: v.partialReason,
+                  }
+                : { ...values, actor, identity: app?.access.identity },
           );
         }
+        if (ta && x.gate === 'CPO') x.marketReference = marketReference(next, x) || null;
         if ((cpo && !action) || x.gate === 'Approved') delete x.rejectedPlans;
         if (x.gate === 'Approved') {
-          const remainder = next.jobs.find(
-            (other) => other.parent === x.id && other.gate === 'CPO',
-          );
+          const remainder = next.jobs.find((other) => other.parent === x.id);
           if (remainder) delete remainder.rejectedPlans;
         }
       });
@@ -334,9 +370,15 @@ export function Editor({
               s.valueMissing
                 ? t(`Chưa nhập ${name}.`, `${name} is missing.`)
                 : s.rangeOverflow
-                  ? t(`${name} không được lớn hơn ${el.max}.`, `${name} cannot be more than ${el.max}.`)
+                  ? t(
+                      `${name} không được lớn hơn ${el.max}.`,
+                      `${name} cannot be more than ${el.max}.`,
+                    )
                   : s.rangeUnderflow
-                    ? t(`${name} không được nhỏ hơn ${el.min}.`, `${name} cannot be less than ${el.min}.`)
+                    ? t(
+                        `${name} không được nhỏ hơn ${el.min}.`,
+                        `${name} cannot be less than ${el.min}.`,
+                      )
                     : t(`Kiểm tra lại ${name}.`, `Check ${name}.`),
             );
             el.focus();
@@ -388,6 +430,114 @@ export function Editor({
       onSubmit={submit}
       noValidate={!!action}
     >
+      {j.holdUntil && j.holdUntil <= Date.now() && (
+        <p role="alert">
+          {t(
+            'Hết hạn giữ người. Cần TAM xác nhận lại.',
+            'Hold expired. TA must reconfirm availability.',
+          )}
+        </p>
+      )}
+      {hm && j.reason && (
+        <label>
+          {t('Đề nghị trình bất đồng lên CPO', 'Escalate disagreement to CPO')}
+          <textarea value={v.dispute || ''} onChange={(e) => patch({ dispute: e.target.value })} />
+        </label>
+      )}
+      {ta && j.dispute && <p className="notice">HM / {j.dispute}</p>}
+      {!action && i === 3 && (
+        <section className="widePanel">
+          <strong>
+            CPO / {j.recommendation?.opposed ? t('Không đồng ý', 'Opposed') : j.funded} /{' '}
+            {j.cpoNote}
+          </strong>
+          {j.seatPlan?.length > 1 && (
+            <fieldset>
+              <legend>{t('Suất được duyệt', 'Approved seats')}</legend>
+              {j.seatPlan.map((s, index) => {
+                const selected = v.seatIds || j.seatPlan.slice(0, +v.funded).map((x) => x.id);
+                return (
+                  <label className="pick" key={s.id}>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(s.id)}
+                      disabled={
+                        index < j.selected.length + (j.talentIds?.length || 0) ||
+                        (selected.length === 1 && selected.includes(s.id))
+                      }
+                      onChange={(e) => {
+                        const ids = e.target.checked
+                          ? [...selected, s.id]
+                          : selected.filter((x) => x !== s.id);
+                        patch({ seatIds: ids, funded: ids.length });
+                      }}
+                    />
+                    #{index + 1} {s.vacancy || t('Tuyển mới', 'New hire')}{' '}
+                    {j.costRows?.[index]?.high}
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
+          {!!j.selected.length && (
+            <details>
+              <summary>{t('Dự phòng khi điều chuyển thất bại', 'Transfer fallback')}</summary>
+              <label>
+                {t('Dự phòng', 'Contingency')}
+                <select
+                  onChange={(e) => patch({ reserveMode: e.target.value })}
+                  value={v.reserveMode || ''}
+                >
+                  <option value="">—</option>
+                  <option value="reserved">
+                    {t('Giữ ngân sách 30 ngày', 'Reserve for 30 days')}
+                  </option>
+                  <option value="conditional">
+                    {t('Có điều kiện 60 ngày', 'Conditional for 60 days')}
+                  </option>
+                </select>
+              </label>
+              {v.reserveMode && (
+                <>
+                  {field(
+                    'reserveAmount',
+                    t('Ngân sách dự phòng tháng (USD)', 'Monthly contingency (USD)'),
+                    'number',
+                    { min: 1 },
+                  )}
+                  {field('reserveSeats', t('Số suất dự phòng', 'Fallback seats'), 'number', {
+                    min: 1,
+                    max: j.selected.length,
+                  })}
+                </>
+              )}
+            </details>
+          )}
+          {field(
+            'ceoReason',
+            t('Giải trình của CEO khi có ngoại lệ', 'CEO rationale for exceptions'),
+            'area',
+            { required: false },
+          )}
+        </section>
+      )}
+      {!action &&
+        cpo &&
+        !finance &&
+        check('oppose', t('Không đồng ý và trình CEO', 'Oppose and submit to CEO'))}
+      {!action && (cpo || i === 3) && +v.funded < j.qty && (
+        <section className="widePanel">
+          {field('remainder', t('Xử lý phần dư', 'Remaining seats'), [
+            '',
+            'TA Manager',
+            'Hiring Manager',
+            'Deferred',
+            'Declined',
+          ])}
+          {v.remainder === 'Deferred' && field('deferUntil', t('Hoãn đến', 'Defer until'), 'date')}
+          {field('partialReason', t('Lý do duyệt một phần', 'Partial approval reason'))}
+        </section>
+      )}
       {finance ? (
         <FinanceReview common={{ ...common, staff, pool }} section={section} select={select} />
       ) : (
@@ -506,18 +656,28 @@ export function Editor({
                       <div className="pair">
                         {field('funded', t('Số người được duyệt', 'Approved headcount'), 'number', {
                           min: Math.max(1, f.internal),
-                          max: cpo ? j.qty : j.funded,
+                          max: j.qty,
                         })}
                         {cpo && (
                           <>
                             {outside > 0 && (
                               <>
-                                {field('approvedLow', t('Lương offer được duyệt – từ', 'Approved salary – min'), 'number', {
-                                  min: 1,
-                                })}
-                                {field('budget', t('Lương offer được duyệt – đến', 'Approved salary – max'), 'number', {
-                                  min: v.approvedLow,
-                                })}
+                                {field(
+                                  'approvedLow',
+                                  t('Lương offer được duyệt – từ', 'Approved salary – min'),
+                                  'number',
+                                  {
+                                    min: 1,
+                                  },
+                                )}
+                                {field(
+                                  'budget',
+                                  t('Lương offer được duyệt – đến', 'Approved salary – max'),
+                                  'number',
+                                  {
+                                    min: v.approvedLow,
+                                  },
+                                )}
                               </>
                             )}
                             {field(
@@ -530,7 +690,10 @@ export function Editor({
                               !!outside &&
                               field(
                                 'internalCost',
-                                t('Chi phí mỗi người nội bộ / tháng', 'Monthly cost per internal head'),
+                                t(
+                                  'Chi phí mỗi người nội bộ / tháng',
+                                  'Monthly cost per internal head',
+                                ),
                                 'number',
                                 { min: 1, required: false },
                               )}
@@ -540,18 +703,16 @@ export function Editor({
                               'number',
                               { min: 0, max: 365, required: false },
                             )}
-                            {field(
-                              'monthly',
-                              t('Giá bán cho khách', 'Client rate'),
-                              'number',
-                              {
-                                required: false,
-                                step: 'any',
-                                disabled: app && app.access.field('rate') !== 2,
-                                min: 0.01,
-                              },
-                            )}
-                            {field('status', t('Nguồn ngân sách', 'Budget source'), ['Budgeted', 'Unbudgeted'])}
+                            {field('monthly', t('Giá bán cho khách', 'Client rate'), 'number', {
+                              required: false,
+                              step: 'any',
+                              disabled: app && app.access.field('rate') !== 2,
+                              min: 0.01,
+                            })}
+                            {field('status', t('Nguồn ngân sách', 'Budget source'), [
+                              'Budgeted',
+                              'Unbudgeted',
+                            ])}
                           </>
                         )}
                       </div>
@@ -560,7 +721,6 @@ export function Editor({
                           {l.tr('Enter the client rate and salary before approving.')}
                         </div>
                       )}
-                      {cpo && !unpriced && check('escalate', t('Trình CEO duyệt', 'Send to the CEO'))}
                       {cpo &&
                         f.pool > 0 &&
                         check(
@@ -569,7 +729,7 @@ export function Editor({
                         )}
                       {cpo &&
                         field('cpoNote', t('Lý do của CPO', 'CPO reason'), 'area', {
-                          required: v.escalate || f.margin == null || f.margin < 30,
+                          required: v.oppose || f.margin == null || f.margin < 35,
                         })}
                     </section>
                   )}
@@ -592,11 +752,13 @@ export function Editor({
                     v.funded +
                     t(' vị trí', ' seats') +
                     (Object.keys(j.rejectedPlans || {}).length ===
-                    j.funded - Math.max(1, j.selected?.length || 0)
+                    j.qty - Math.max(1, j.selected?.length || 0)
                       ? t(' / Sẽ từ chối toàn bộ yêu cầu', ' / This declines the entire request')
                       : ''),
+                  reshape: t('Đề xuất cùng FTE', 'Propose same FTE'),
                   returnHM: t('Trả về HM', 'Return to HM'),
                   return: t('Trả về', 'Return to') + ' ' + (cpo ? 'TAM' : 'CPO'),
+                  returnTA: 'TAM',
                   decline: t('Từ chối', 'Decline'),
                   assign: t('Giao người khác duyệt', 'Assign review'),
                 }[action]
@@ -615,6 +777,30 @@ export function Editor({
                   </option>
                 ))}
               </select>
+            )}
+            {action === 'assign' && (
+              <label>
+                {t('Thời hạn ủy quyền (ngày)', 'Delegation period (days)')}
+                <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                  {[1, 3, 7, 14, 30].map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {ta && action === 'reshape' && (
+              <div className="pair">
+                {field('revisedCount', t('Số người đề xuất', 'Proposed headcount'), 'number', {
+                  min: 1,
+                })}
+                {field(
+                  'revisedPct',
+                  t('Phân bổ mỗi người (%)', 'Effort per person (%)'),
+                  'number',
+                  { min: 1, max: 100 },
+                )}
+                <small>{(j.qty * (j.requiredPct ?? 100)) / 100} FTE</small>
+              </div>
             )}
             {ta && action === 'returnHM' && (
               <span>
@@ -658,7 +844,7 @@ export function Editor({
           </>
         ) : (
           <>
-            {!hm && (finance || i !== 3) && (
+            {i === 3 && finance && (
               <button type="button" className="reject" onClick={() => act('decline')}>
                 {t('Từ chối', 'Decline')}
               </button>
@@ -670,7 +856,7 @@ export function Editor({
                     {t('Giao người khác duyệt', 'Assign review')}
                   </button>
                 )}
-                {cpo && j.requesterId ? (
+                {j.requesterId ? (
                   <select
                     aria-label={t('Trả về', 'Return to')}
                     value=""
@@ -680,7 +866,8 @@ export function Editor({
                       {t('Trả về', 'Return to')}
                     </option>
                     <option value="returnHM">HM</option>
-                    <option value="return">TAM</option>
+                    {!cpo && <option value="returnTA">TAM</option>}
+                    <option value="return">{cpo ? 'TAM' : 'CPO'}</option>
                   </select>
                 ) : (
                   <button type="button" onClick={() => act('return')}>
@@ -723,6 +910,11 @@ export function Editor({
                   </button>
                 )}
                 {ta && app && <DraftButton {...common} />}
+                {ta && j.requesterId && (
+                  <button type="button" onClick={() => act('reshape')}>
+                    {t('Đề xuất cùng FTE', 'Propose same FTE')}
+                  </button>
+                )}
                 {(cpo || ta) && j.requesterId && (
                   <button type="button" onClick={() => act('returnHM')}>
                     {t('Trả về HM', 'Return to HM')}
@@ -755,9 +947,7 @@ export function Editor({
                         ? 'Send to TA Manager'
                         : ta
                           ? 'Send to CPO'
-                          : (finance ? needsCEO : flags.length)
-                            ? 'Send to CEO'
-                            : 'Approve position'
+                          : 'Send to CEO'
                     : undefined
                 }
               >

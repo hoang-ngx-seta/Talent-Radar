@@ -89,10 +89,10 @@ it('TC3 margins below 30% require CEO approval', () => {
   expect(panel.textContent).toContain('Dưới 30%, cần CEO duyệt');
   expect(panel.querySelector('[name=escalate]')).toBeNull();
   expect(panel.querySelector('[name=cpoNote]').required).toBe(true);
-  // The suggested salary brings the request back within CPO authority.
+  // The suggestion resolves the margin warning, not the CEO step.
   fireEvent.click(panel.querySelector('.decHint button'));
   expect(panel.textContent).not.toContain('cần CEO duyệt');
-  expect(panel.querySelector('[name=escalate]')).toBeTruthy();
+  expect(panel.querySelector('[name=oppose]')).toBeTruthy();
 });
 
 it('TC7 request tab pairs short facts two to a row and gives long text the whole row', () => {
@@ -151,7 +151,7 @@ it('TC10 a salary set per person inside the table moves cost, profit and margin 
 
 it('TC11 the CEO reads the same table without salary inputs', () => {
   const panel = open();
-  fireEvent.click(panel.querySelector('[name=escalate]'));
+  fireEvent.click(panel.querySelector('[name=oppose]'));
   fireEvent.change(panel.querySelector('[name=cpoNote]'), { target: { value: 'Xin ý kiến' } });
   fireEvent.click(panel.querySelector('form button[type=submit]'));
   const saved = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
@@ -174,7 +174,7 @@ it('TC3b headcount is typed in the money table and there is no separate terms ta
   expect(cells(ledger.querySelector('[data-row=rate]'))[2]).toBe('$8,000');
   expect(ledger.querySelector('[data-row=cost]').textContent).toContain('$3,860');
   expect(ledger.querySelector('[data-row=margin]').textContent).toContain('51,8%');
-  expect(ledger.querySelector('[data-row=rate]').textContent).toContain('1 người còn lại quay về CPO duyệt sau');
+  expect(ledger.querySelector('[data-row=rate]').textContent).toContain('1 suất còn lại cần phương án xử lý');
   const source = panel.querySelector('.finActions [name=status]');
   fireEvent.change(source, { target: { value: 'Unbudgeted' } });
   expect(panel.querySelector('.finActions').textContent).toContain('Cần CEO duyệt');

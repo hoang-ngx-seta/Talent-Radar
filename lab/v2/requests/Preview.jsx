@@ -43,7 +43,7 @@ export function sample(role) {
   Object.assign(j, {
     gate: gates[Math.min(2, roles.indexOf(role))],
     ...(['hm', 'tam'].includes(role) ? { owner: null, low: null, high: null } : {}),
-    project: j.client,
+    staffing:'Flexible', project: j.client,
     city: 'Hà Nội',
     grade: 'Senior',
     purpose: 'Bổ sung đội backend cho giai đoạn tích hợp thanh toán của Aeris.',
@@ -216,7 +216,7 @@ export function Preview() {
     write('');
     bump((x) => x + 1);
   }
-  const remaining = db.jobs.find((other) => other.parent === j.id && other.gate === 'CPO');
+  const remaining = db.jobs.find((other) => other.parent === j.id);
   return (
     <div className="app">
       <header>

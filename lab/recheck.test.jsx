@@ -62,7 +62,7 @@ it.each([1, 2])('uses the new cost and offer ceiling on exactly one seat for %s'
       'Recruiter',
     );
     expect(c.offer.overLimit).toBe(seat !== 1);
-    if (seat === 2) expect(() => offerDecision(db, c.id, 'Approved', {}, 'CPO')).toThrow();
+    if (seat === 2) expect(() => offerDecision(db, c.id, 'Approved', {}, 'CEO')).toThrow();
   }
 });
 it('keeps open and named sources independent on hire, withdrawal and reapplication', () => {
@@ -108,7 +108,7 @@ it('repairs missing requester ids, splits the unapproved remainder and clears du
     gate: 'Hiring Manager',
     requesterId: 'hiring_manager',
   });
-  transition(db, 'j7', 'CEO', { funded: 1 });
+  transition(db, 'j7', 'CEO', { funded: 1,reason:'Risk' });
   const rest = db.jobs.at(-1);
   expect(rest.hmInternal).toEqual([]);
   expect(rest.history.some((x) => x.gate === 'Approved')).toBe(false);
@@ -179,8 +179,8 @@ it('holds internal capacity until return and ignores the removed spend cap', () 
   transition(db, j.id, 'CPO', { decision: 'return', reason: 'Revisit' });
   transition(db, j.id, 'TA Manager', { ...proposal, selected: [p], talentIds: [] });
   expect(matches(db, { ...j, id: 'other' }).some((x) => x.id === p)).toBe(false);
-  transition(db, j.id, 'CPO', { funded: 1, cost: 2000, status: 'Budgeted', envelope: 1750 });
-  expect(j.gate).toBe('Approved');
+  transition(db, j.id, 'CPO', { funded: 1, cost: 2000, status: 'Budgeted', partialReason:'One funded seat',envelope: 1750 });
+  expect(j.gate).toBe('CEO');transition(db,j.id,'CEO',{reason:'Confirmed'});expect(j.gate).toBe('Approved');
   expect(j.envelope).toBeNull();
 });
 it('retains the approved JD and rate until authorized and hides financial history from TA', () => {
@@ -297,7 +297,7 @@ it('calculates internal costs and preserves only the approved budget when CEO cu
     alternative: 7500,
   });
   const before = structuredClone(db);
-  transition(db, j.id, 'CEO', { funded: 1 });
+  transition(db, j.id, 'CEO', { funded: 1,reason:'Risk' });
   assertWrite(before, db, policyFor(before, 'ceo'));
   expect(scenario(j).total).toBe(1600);
   expect(j.budget).toBeNull();
@@ -354,6 +354,7 @@ it('walks one mixed request through five views and the recruiter inbox without m
   await userEvent.selectOptions(field('client'), 'Aeris');
   await userEvent.selectOptions(field('city'), 'Hà Nội');
   await enter({ title: 'Mixed test', qty: '2', skills: 'Figma', monthly: '4000', months: '6' });
+  await userEvent.selectOptions(field('staffing'),'Flexible');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
   await userEvent.click(dialog.querySelector('#part-tab-2'));
   await userEvent.click(
@@ -373,7 +374,6 @@ it('walks one mixed request through five views and the recruiter inbox without m
   expect(saved().jobs.at(-1).gate).toBe('CPO');
   dialog = review('cpo');
   await userEvent.click(within(dialog).getByRole('tab',{name:'Decision'}));
-  await userEvent.click(field('escalate'));
   // Per-person salaries are set inside the revenue, cost and profit table.
   await userEvent.click(within(dialog).getByRole('button', { name: 'Set per person' }));
   await enter({ 'high-0':'2000','high-1':'2200', cpoNote:'Review allocation' });

@@ -20,6 +20,9 @@ export function FinanceReview({ common, section, select }) {
     <>
       <div className="finHeader">
         <h2>{j.title}</h2>
+        {j.dispute && <p>HM / {j.dispute}</p>}
+        {j.marketReference && <small>{j.marketReference.source} / P50 {j.marketReference.median} USD / {j.marketReference.survey}</small>}
+        {j.investmentBudget>0 && <small>{j.costCenter} / {j.investmentOwner} / {j.investmentBudget} USD / {j.reviewDate}</small>}
         {app.discardEdit && (
           <button type="button" onClick={app.discardEdit}>
             {t('Bỏ thay đổi', 'Discard edits')}
@@ -196,7 +199,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   const minimum = Math.max(1, j.selected.length);
   const plans = cpo
     ? []
-    : Array.from({ length: Math.max(0, j.funded - minimum + 1) }, (_, i) => j.funded - i).filter(
+    : Array.from({ length: Math.max(0, j.qty - minimum + 1) }, (_, i) => j.qty - i).filter(
         (n) => !j.rejectedPlans?.[n],
       );
   // Headcount is decided where it multiplies: in the People column of the sheet.
@@ -207,7 +210,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
       name="funded"
       aria-label={l.tr('Approved headcount')}
       value={Number(v.funded)}
-      onChange={(e) => patch({ funded: Number(e.target.value) })}
+      onChange={(e) => patch({ funded: Number(e.target.value),seatIds:undefined })}
     >
       {plans.map((n) => (
         <option key={n} value={n}>
@@ -224,8 +227,8 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
       : j.qty > count && count > 0
       ? note(
           t(
-            `${j.qty - count} người còn lại quay về CPO duyệt sau`,
-            `${j.qty - count} remaining return to the CPO later`,
+            `${j.qty - count} suất còn lại cần phương án xử lý`,
+            `${j.qty - count} remaining seats need a decision`,
           ),
         )
       : j.partial &&
@@ -643,7 +646,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
 
       {cpo && (
         <div className="finActions">
-          {!unpriced && !below && check('escalate', t('Vẫn trình CEO duyệt', 'Send to the CEO anyway'))}
+          {check('oppose', t('Không đồng ý và trình CEO', 'Oppose and submit to CEO'))}
           {f.pool > 0 &&
             check('fallback', l.tr('Allow external sourcing if Talent Pool falls through'))}
           <div className="finSource">
@@ -658,7 +661,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
               ? t('Lý do trình CEO (bắt buộc)', 'Reason for the CEO (required)')
               : t('Ghi chú', 'Note'),
             'area',
-            { required: needsCEO },
+            { required: v.oppose || needsCEO || (gm!=null && gm<35) },
           )}
         </div>
       )}

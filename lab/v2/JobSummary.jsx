@@ -1,4 +1,5 @@
 import { ScoreHint } from './ScoreHint.jsx';
+import { Facts, Metrics } from './ProfileUI.jsx';
 import React from 'react';
 import { useLanguage } from './i18n.js';
 import { gap } from './model.js';
@@ -89,7 +90,83 @@ export function Fit({ person, job }) {
   );
 }
 
-export function JobSummary({ j, d, review = false, reviewFields = [], funded, section }) {
+function bandName(t, band) {
+  return {
+    ready: t('Đáp ứng ngay', 'Ready'),
+    potential: t('Tiềm năng', 'Potential'),
+    unmet: t('Chưa đáp ứng', 'Below requirements'),
+  }[band];
+}
+export function MatchDetails({ person }) {
+  const { lang, fullDate } = useLanguage();
+  const t = (vi,en) => lang === 'vi' ? vi : en;
+  const m = person.match;
+  const labels = {
+    required:t('Kỹ năng bắt buộc','Required skills'), experience:t('Kinh nghiệm','Experience'),
+    projects:t('Dự án tương tự','Similar projects'), domain:t('Lĩnh vực','Domain'),
+    grade:t('Cấp bậc','Grade'), preferred:t('Kỹ năng ưu tiên','Preferred skills'),
+    recency:t('Độ gần đây','Recency'),
+  };
+  const reasons = {
+    skills:t('Thiếu kỹ năng hoặc cấp độ','Missing skills or level') + ' · ' + m.missing.join(', '),
+    evidence:t('Cần xác minh','Verify') + ' · ' + m.verify.join(', '),
+    capacity:t('Cần xem lại lịch phân bổ','Review allocation dates'),
+    hold:t('Đang được giữ chỗ cho vị trí khác','Reserved for another position'),
+    score:t('Điểm dưới ngưỡng đáp ứng ngay','Below the ready threshold'),
+    grade:t('Chưa đạt cấp bậc yêu cầu','Grade requirement not met'),
+    requirements:t('Cần bổ sung tiêu chí','Review requirements'),
+  };
+  return (
+    <details data-band={m.band}>
+      <summary>
+        <strong>{person.name} · {m.score}%</strong> · {bandName(t,m.band)}
+        <span> · {t('Rảnh','Free')} {m.free}%</span>
+        {m.required.filter(x=>x.freshness==='review').map(x=><span key={x.skill}> · {x.skill} {t('cần rà soát','needs review')}</span>)}
+      </summary>
+      <div className="radarDetail">
+        <p>{fullDate(m.start)} – {m.end === '9999-12-31' ? t('Chưa có ngày kết thúc','Open end') : fullDate(m.end)}
+          {' · '}{t('Cần','Requires')} {m.requiredPct}%</p>
+        {m.reasons.map(k=><p key={k}>{reasons[k]}</p>)}
+        <strong>{m.band === 'ready' ? t('Có thể đề xuất bố trí','Available for proposal')
+          : m.band === 'potential' ? t('Xem xét lịch và điều kiện còn thiếu','Review schedule and outstanding conditions')
+          : t('Tìm người khác cho vị trí này','Consider another person for this position')}</strong>
+        <p>{t('Điểm theo tiêu chí','Points by criterion')}</p>
+        {m.breakdown.map(x=><div key={x.key} className="radarLine">
+          <span>{labels[x.key]}</span>
+          <b>{+x.points.toFixed(1)} / {+x.weight.toFixed(1)}</b>
+        </div>)}
+        {[...m.required,...m.preferred].map(x=><p key={x.skill}>
+          {x.skill} · {t('Cấp','Level')} {x.level ?? '—'} / {x.requiredLevel}
+          {x.years > 0 && ' · ' + x.days + t(' ngày đã xác minh, cần ',' verified days, requires ') + x.years + t(' năm',' years')}
+          {x.last && ' · ' + t('Gần nhất ','Last used ') + fullDate(x.last)}
+        </p>)}
+        <strong>{t('Dự án đã xác minh','Verified projects')}</strong>
+        {!m.projects.length && <p>{t('Chưa có căn cứ dự án liên quan','No relevant project evidence')}</p>}
+        {m.projects.map(e=><p key={e.id}>{e.project} · {e.role} · {e.domain}
+          <br/>{fullDate(e.start)} – {fullDate(e.end)} · {e.overlap.join(', ')}
+          <br/>{e.evidence}</p>)}
+      </div>
+    </details>
+  );
+}
+
+export function MatchList({ ranking }) {
+  const { lang } = useLanguage();
+  const t = (vi,en) => lang === 'vi' ? vi : en;
+  const groups = ['ready','potential','unmet'].map(band => ({
+    band, rows: ranking.filter(p=>p.match.band===band),
+  }));
+  return <details className="forecastSettings" data-matches="internal">
+    <summary>{t('Đánh giá nội bộ','Internal assessment')} · {groups[0].rows.length} {t('đáp ứng ngay','ready')}
+      {' · '}{groups[1].rows.length} {t('tiềm năng','potential')}</summary>
+    {groups.map(({band,rows})=>rows.length > 0 && <details key={band} open={band!=='unmet'}>
+      <summary>{bandName(t,band)} ({rows.length})</summary>
+      {rows.map(p=><MatchDetails key={p.id} person={p}/>)}
+    </details>)}
+  </details>;
+}
+
+export function JobSummary({ j, d, review = false, reviewFields = [], funded, section, staffing = false }) {
   const { tr, lang, locale, fullDate } = useLanguage();
   const t = (v, e) => (lang === 'vi' ? v : e);
   const fmt = (x) => (x ? fullDate(x) : '—');
@@ -114,13 +191,16 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
           tr({ recruiter: 'Recruiter', ta_manager: 'TA Manager' }[j.submittedBy] || j.submittedBy)),
     ],
     [tr('Project'), j.client],
+    [t('Đề nghị ban đầu','Originally requested'),j.originalQty],
+    [t('Phân bổ','Effort'),j.requiredPct && (j.requiredPct+'% × '+j.qty+' = '+(j.requiredPct*j.qty/100)+' FTE')],
+    ['CEO',j.ceoMessage?.reason],
     [
       t('Giá bán cho khách / tháng', 'Client rate / month'),
       !review && j.gate !== 'Approved' && can('rate') && (j.monthly || j.hmRate) > 0 &&
         usd(j.monthly || j.hmRate),
     ],
-    [tr('Required by'), fmt(j.due)],
-    [
+    [staffing ? t('Hạn cần nhân sự', 'Required by') : tr('Required by'), fmt(j.due)],
+    !staffing && [
       t('Số người cần', 'Headcount'),
       gap(j) === j.qty
         ? t(`${j.qty} người`, String(j.qty))
@@ -129,7 +209,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
           : t(`${j.qty} người, đã đủ`, `${j.qty}, all filled`),
     ],
     [tr('Seniority'), j.grade],
-  ].filter(([, x]) => x);
+  ].filter((row) => row && row[1]);
   const place = [tr(j.city), j.region && tr(j.region)].filter(Boolean).join(', ');
   const groups = [
     [
@@ -363,6 +443,16 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
   }));
   return (
     <div className="jobSummary">
+      {staffing && <>
+        <Metrics rows={[
+          [t('Cần tuyển', 'Required'), number(j.qty)],
+          [t('Đã đáp ứng', 'Filled'), number(j.filled)],
+          [t('Còn thiếu', 'Open'), number(gap(j))],
+        ]}/>
+        <div className="jobTable">
+          <Facts rows={sheet.flatMap(([, rows]) => rows)} />
+        </div>
+      </>}
       {(section === 'history' || (!section && history.length > 0)) && (
         <LogContainer open={section ? undefined : true} className="approvalLog">
           {!section && <summary>{t('Lịch sử duyệt', 'Approval history')}</summary>}
@@ -455,7 +545,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
           </table>
         </LogContainer>
       )}
-      {(!section || section === 'summary') && (
+      {!staffing && (!section || section === 'summary') && (
         <>
           <table className="decTable jobTable" aria-label={t('Yêu cầu', 'Request')}>
             {sheet.map(([name, rows]) => (
@@ -492,7 +582,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
                   <th>{t('Nguồn', 'Source')}</th>
                   <th>{t('HM yêu cầu', 'HM request')}</th>
                   <th>{t('TAM đề xuất', 'TAM proposal')}</th>
-                  {approved && <th>{t('CPO duyệt', 'CPO approval')}</th>}
+                  {approved && <th>{t('CEO duyệt', 'CEO approval')}</th>}
                 </tr>
               </thead>
               <tbody>

@@ -46,7 +46,7 @@ it('shows the interview round as V1 to V3', () => {
   const vi = language('vi').tr,
     en = language('en').tr;
   expect(vi('Interview V2')).toBe('Phỏng vấn vòng 2');
-  expect(vi('Attached')).toBe('Đã gắn vị trí');
+  expect(vi('Attached')).toBe('Mới');
   expect(vi('OfferDeclined')).toBe('Từ chối offer');
   expect(vi('Withdrawn')).toBe('Ứng viên rút hồ sơ');
   expect(vi('Rejected')).toBe('Đã loại');

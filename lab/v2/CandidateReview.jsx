@@ -1,7 +1,9 @@
+import { matchable } from './candidateFlow.js';
 import React, { useId, useRef, useState } from 'react';
 import { useLanguage } from './i18n.js';
+import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
 import {
-  completeHandoff,
+  completeHandoff, commercialDate,
   handoffOwners,
   confirmTransfer,
   declineToPool,
@@ -10,7 +12,7 @@ import {
   salaryCheck,
   scoreFit,
 } from './candidateFlow.js';
-import { outcomes, stageKey } from './model.js';
+import { date,outcomes, stageKey } from './model.js';
 
 const useT = () => {
   const { lang } = useLanguage();
@@ -30,8 +32,10 @@ export function CandidateTabs({ panes, initial }) {
   const t = useT();
   const names = {
     info: t('Thông tin', 'Information'),
+    interviews: t('Phỏng vấn', 'Interviews'),
     history: t('Lịch sử', 'History'),
     offer: t('Offer', 'Offer'),
+    notes: t('Đánh giá và ghi chú', 'Rating and notes'),
   };
   const shown = panes.filter(([, body]) => body);
   const [tab, set] = useState(initial || shown[0]?.[0]);
@@ -45,11 +49,26 @@ export function CandidateTabs({ panes, initial }) {
               type="button"
               key={id}
               role="tab"
+              aria-label={names[id]}
               aria-selected={id === current}
               tabIndex={id === current ? 0 : -1}
+              onKeyDown={(e) => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+                e.preventDefault();
+                const i = shown.findIndex(([key]) => key === id);
+                const n =
+                  e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? shown.length - 1
+                      : (i + (e.key === 'ArrowLeft' ? -1 : 1) + shown.length) % shown.length;
+                set(shown[n][0]);
+                e.currentTarget.parentElement.children[n].focus();
+              }}
               onClick={() => set(id)}
             >
-              {names[id]}
+              {id === 'notes' ? <><span className="fullNotesLabel">{names[id]}</span>
+                <span className="shortNotesLabel">{t('Ghi chú','Notes')}</span></> : names[id]}
             </button>
           ))}
         </div>
@@ -100,15 +119,15 @@ function FitHint() {
   );
 }
 
-const marks = { match: '✓', partial: '~', missing: '✗' };
-// AI review of the CV against this application's JD.
-export function FitReview({ c, j }) {
-  const t = useT(),
-    { tr } = useLanguage();
-  const fit = c.fit?.job === j.id ? c.fit : scoreFit(c, j),
-    // Ceiling numbers exist only in finance roles' data; others get the saved level only.
-    pay = salaryCheck(c, j),
-    check = c.payCheck?.screening;
+export function FitReview({ c, j, rating, meta, showPay, showBudget }) {
+  const t = useT();
+  const { fullDate, locale } = useLanguage();
+  const fit = !matchable(c)?null:c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
+  if(!fit) return <p>{t('Chưa có quyền chấm hồ sơ','Scoring unavailable without consent')}</p>;
+  const check = c.payCheck?.screening, pay = salaryCheck(c,j);
+  const total = fit.items.reduce((sum,x)=>sum+x.weight,0);
+  const points = n => n.toLocaleString(locale,{maximumFractionDigits:1});
+  const unknown = t('Chưa xác minh','Unverified');
   const label = {
     required: t('Kỹ năng bắt buộc', 'Required skills'),
     preferred: t('Kỹ năng ưu tiên', 'Preferred skills'),
@@ -116,78 +135,83 @@ export function FitReview({ c, j }) {
     language: t('Ngôn ngữ', 'Language'),
     availability: t('Ngày có thể đi làm', 'Available from'),
   };
-  const state = {
-    match: t('Khớp', 'Match'),
-    partial: t('Một phần', 'Partial'),
-    missing: t('Thiếu', 'Missing'),
-  };
-  const say = (x) => t(x.vi, x.en);
-  return (
-    <section className="fitReview" aria-label={t('AI chấm CV so với JD', 'AI CV review')}>
-      <header>
-        <h3>{t('AI chấm CV so với JD', 'AI CV review')}</h3>
-        <span className={fit.low ? 'fitScore big low' : 'fitScore big'}>{fit.score}%</span>
-        <FitHint />
-        {fit.low && <span className="tag pending">{t('Ít khớp', 'Weak match')}</span>}
-        {fit.previous != null && fit.previous !== fit.score && (
-          <span className="tag scheduled">
-            {t('Điểm đã cập nhật theo JD mới', 'Score updated for the new JD')} {fit.previous}% → {fit.score}%
-          </span>
-        )}
-      </header>
-      {check && (
-        <p className="payLevelRow">
-          <span>{t('Lương mong muốn', 'Expected salary')}</span>
-          <PayLevel level={check.level} />
-          {j.budget && pay.want ? (
-            <span className="payFigures">
-              {pay.want} USD, {t('tối đa', 'ceiling')} {pay.cap} USD
-            </span>
-          ) : null}
-        </p>
-      )}
-      <table className="fitTable">
-        <thead>
-          <tr>
-            <th>{t('Tiêu chí', 'Criterion')}</th>
-            <th>{t('Kết quả', 'Result')}</th>
-            <th>{t('Căn cứ trong CV', 'CV evidence')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {fit.items.map((x) => (
-            <tr key={x.key}>
-              <td>{label[x.key]}</td>
-              <td className={`nowrap fitMark ${x.state}`}>
-                <span aria-hidden="true">{marks[x.state]}</span> {state[x.state]}
-              </td>
-              <td>{x.quote ? <q>{x.quote}</q> : x.detail.length ? x.detail.join(', ') : '—'}</td>
-            </tr>
-          ))}
-        </tbody>
+  const say = x => t(x.vi,x.en);
+  const level = n => n ? t('Cấp ','Level ') + n : unknown;
+  const rows = fit.items.flatMap(item => {
+    const part = item.weight * 100 / total;
+    if (item.rows) return item.rows.map(x => {
+      const why = !x.found ? t('Chưa thấy trong hồ sơ','Not listed in the profile')
+        : !x.min ? t('JD không yêu cầu cấp độ','No level required')
+        : !x.level ? t('Chưa có căn cứ về cấp độ','No level evidence')
+        : x.ratio === 1 ? t('Đạt mức yêu cầu','Meets required level')
+        : t('Thấp hơn yêu cầu','Below required level');
+      return {name:x.skill, group:label[item.key], target:x.min ? level(x.min) : t('Có kỹ năng','Listed'),
+        actual:!x.found ? '—' : !x.min && !x.level ? t('Có trong hồ sơ','Listed in profile') : level(x.level), why, quote:x.quote, ratio:x.ratio, max:part/item.rows.length};
+    });
+    const available = item.key === 'availability';
+    const grade = item.key === 'level';
+    const show = x => Array.isArray(x) ? x.join(', ') : x;
+    const target = available ? fullDate(j.startDate || j.due) : grade ? j.grade || j.seniority : show(j.languages);
+    const actual = available ? c.available && fullDate(c.available) : grade ? c.seniority : show(c.languages);
+    const why = !actual || item.confirmed === false ? t('Thiếu thông tin trong hồ sơ','Missing from profile')
+      : item.ratio === 1 ? t('Đạt yêu cầu','Meets requirement')
+      : available ? (item.ratio ? t('Trễ tối đa 14 ngày','Up to 14 days late') : t('Trễ hơn 14 ngày','Over 14 days late'))
+      : grade ? t('Thấp hơn cấp bậc yêu cầu','Below requested grade') : t('Chưa đủ ngôn ngữ yêu cầu','Missing requested languages');
+    return {name:label[item.key],target,actual:actual || unknown,why,quote:available ? '' : item.quote,
+      ratio:item.ratio,max:part};
+  });
+  const required = fit.items.find(item => item.key === 'required')?.rows || [];
+  const quotes = rows.filter(r => r.quote);
+  return <section className="fitReview" aria-label={t('AI chấm CV so với JD','AI CV review')}>
+    <Metrics lead rows={[
+      [t('Mức phù hợp với JD','JD match'), <span className="profileScore">{fit.score}<em> / 100</em></span>],
+      [t('Phỏng vấn','Interview'),rating],
+      [t('Kỹ năng đạt','Skills met'),required.length > 0 &&
+        required.filter(r=>r.ratio===1).length + t(' trong ',' of ') + required.length],
+    ]}/>
+    <RangeAxis value={fit.score}/>
+    <Metrics rows={meta}/>
+    <div className="reviewTitle"><h3>{t('AI đánh giá CV theo JD','AI CV review')}</h3><FitHint /></div>
+    <div className="profileScroll">
+      <table className="reviewGrid scoreGrid">
+        <thead><tr>
+          <th>{t('Tiêu chí','Criterion')}</th><th>JD</th><th>{t('Hồ sơ','Profile')}</th>
+          <th>{t('Căn cứ','Evidence')}</th><th>{t('Điểm','Score')}</th>
+        </tr></thead>
+        <tbody>{rows.map((r,i)=><tr key={i}>
+          <th scope="row">{r.name}</th><td>{r.target}</td><td>{r.actual}</td>
+          <td data-label={t('Căn cứ','Evidence')}>{r.why}</td>
+          <td><b className={r.ratio===1?'met':'gapScore'}>{points(100*r.ratio)}</b></td>
+        </tr>)}</tbody>
+        <tfoot><tr className="scoreTotal"><th colSpan="4">{t('Tổng điểm trên thang 100','Total out of 100')}</th>
+          <td>{fit.score}</td></tr></tfoot>
       </table>
-      <div className="fitNotes">
-        {[
-          [t('Điểm mạnh', 'Strengths'), fit.strengths],
-          [t('Điểm yếu', 'Gaps'), fit.gaps],
-          [t('Câu hỏi gợi ý khi phỏng vấn', 'Suggested interview questions'), fit.questions],
-        ].map(([title, rows]) => (
-          <div key={title}>
-            <h4>{title}</h4>
-            {rows.length ? (
-              <ul>
-                {rows.map((x) => (
-                  <li key={x.en}>{say(x)}</li>
-                ))}
-              </ul>
-            ) : (
-              <p>{t('Chưa có', 'Nothing noted')}</p>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
-  );
+    </div>
+    <details className="profileBreakdown">
+      <summary>{t('Căn cứ và cách tính điểm','Evidence and scoring')}</summary>
+      <Records columns={[t('Tiêu chí','Criterion'),t('Nhóm','Group'),t('Trọng số','Weight')]}
+        rows={rows.map(r=>[r.name,r.group || r.name,points(r.max)+'%'])}/>
+      <Facts rows={[
+        [t('Điểm kỹ năng','Skill score'), t('Cấp độ có được chia cho mức yêu cầu, tối đa 100 điểm','Achieved level divided by required level, capped at 100 points')],
+        [t('Chưa xác minh','Unverified'),t('Tạm tính 0 điểm','Provisionally scored as zero')],
+        [t('Điểm tổng','Total'),t('Trung bình có trọng số, làm tròn đến số nguyên','Weighted average rounded to the nearest integer')],
+        [t('Điểm trước đó','Previous score'),fit.previous != null && fit.previous !== fit.score && fit.previous+' / 100'],
+        [t('Mức phù hợp','Match'),fit.low && t('Ít khớp','Weak match')],
+      ]}/>
+      {quotes.length>0 && <Facts title={t('Trích dẫn CV','CV excerpts')} rows={quotes.map(r=>[r.name,r.quote])}/>}
+    </details>
+    <Facts title={t('Nhận xét và câu hỏi','Review and questions')} className="reviewNotes"
+      rows={[[t('Điểm mạnh','Strengths'),fit.strengths],
+        [t('Cần cải thiện hoặc xác minh','Improve or verify'),fit.gaps],
+        [t('Câu hỏi gợi ý','Suggested questions'),fit.questions]].map(([title,items])=>
+          [title,items.length ? items.map((x,i)=><div key={i}>{say(x).replace(/\.$/,'')}</div>) :
+            t('Chưa ghi nhận','None noted')])}/>
+    {check && showPay && <Facts rows={[
+      [t('Đánh giá lương','Salary assessment'),<PayLevel level={check.level}/>],
+      [t('Lương mong muốn','Expected salary'),pay.want && pay.want+' USD'],
+      [t('Trần lương','Salary ceiling'),showBudget && pay.cap && pay.cap+' USD'],
+    ]}/>}
+  </section>;
 }
 
 // Internal transfer, declined offer and the HR, PM, Finance handover after a hire.
@@ -195,7 +219,12 @@ export function AfterHire({ d, c, j, write, manage }) {
   const t = useT(),
     { fmt } = useLanguage();
   const done = (x) => (x ? fmt(x) : t('Chưa xong', 'Not done'));
-  const run = (msg, fn) => write(msg, (n) => fn(n), () => {});
+  const run = (msg, fn) =>
+    write(
+      msg,
+      (n) => fn(n),
+      () => {},
+    );
   const steps = {
     hr: t('tiếp nhận nhân viên', 'onboarding'),
     pm: t('phân bổ vào dự án', 'project allocation'),
@@ -203,11 +232,13 @@ export function AfterHire({ d, c, j, write, manage }) {
   };
   const nextStep = c.handoff && handoffSteps.find((k) => !c.handoff[k]);
   const step = nextStep || 'hr';
+  const [effective,setEffective]=useState(date());
+  const [reason,setReason]=useState('');
   const mine = handoffOwners[step].filter((r) => d.access.has(r));
   const owners = {
-    hr: t('TAM hoặc Recruiter', 'TAM or the Recruiter'),
+    hr:'HR Operations',
     pm: t('Hiring Manager', 'the Hiring Manager'),
-    finance: 'CPO',
+    finance:'Finance',
   };
   return (
     <>
@@ -224,20 +255,10 @@ export function AfterHire({ d, c, j, write, manage }) {
               <dd>{done(c.transfer?.releasing)}</dd>
             </div>
           </dl>
-          {manage && j.gate === 'Approved' && (
-            <div className="row">
-              {!c.transfer?.receiving && (
-                <button type="button" onClick={() => run('Receiving PM confirmed', (n) => confirmTransfer(n, c.id, 'receiving'))}>
-                  {t('PM bên nhận xác nhận', 'Receiving PM confirms')}
-                </button>
-              )}
-              {!c.transfer?.releasing && (
-                <button type="button" onClick={() => run('Releasing PM confirmed', (n) => confirmTransfer(n, c.id, 'releasing'))}>
-                  {t('PM bên giao xác nhận', 'Releasing PM confirms')}
-                </button>
-              )}
-            </div>
-          )}
+          {manage && j.gate==='Approved' && !c.moveId && <select aria-label="Employee ID" value="" onChange={e=>{const id=e.target.value;run('Internal mobility',n=>confirmTransfer(n,c.id,id));}}>
+            <option value="" disabled>Employee ID</option>
+            {d.db.people.map(p=><option key={p.id} value={p.id}>{p.name} · {p.id}</option>)}
+          </select>}
         </section>
       )}
       {c.offer?.state === 'Declined' && c.stage === 'Offer' && manage && (
@@ -251,6 +272,18 @@ export function AfterHire({ d, c, j, write, manage }) {
       {c.stage === 'Hired' && (
         <section className="afterHire">
           <h3>{t('Bàn giao sau khi nhận việc', 'Handover after hire')}</h3>
+          {c.onboarding?.status==='Completed' && d.access.can('onboard') && <label>{t('Kết quả thử việc','Probation outcome')}
+            <select value={c.onboarding.probation||''} disabled={!!c.onboarding.probation} onChange={e=>{
+              const value=e.target.value;
+              run('Probation',n=>{
+                const x=n.candidates.find(r=>r.id===c.id);
+                if(x.onboarding.probation || !['Passed','Exit','Failed'].includes(value))throw Error('Access denied.');
+                Object.assign(x.onboarding,{probation:value,probationAt:date(),probationBy:d.access.identity});
+                x.events.unshift('Probation / '+value);
+              });
+            }}>
+            <option value="" disabled>{t('Chờ đánh giá','Pending')}</option>
+            <option value="Passed">{t('Đạt','Passed')}</option><option value="Failed">{t('Không đạt','Failed')}</option><option value="Exit">{t('Nghỉ thử việc','Probation exit')}</option></select></label>}
           <dl className="jobFacts factGrid">
             {handoffSteps.map((k) => (
               <div key={k}>
@@ -259,14 +292,20 @@ export function AfterHire({ d, c, j, write, manage }) {
               </div>
             ))}
           </dl>
+          {nextStep && (mine.length || (step==='finance' && d.access.can('commercial'))) &&
+            <label>{step==='pm'?t('Ngày bắt đầu thực tế','Actual start'):t('Ngày bắt đầu tính phí','Billing start')}
+              <input type="date" min={c.onboarding?.start} value={effective} onChange={e=>setEffective(e.target.value)}/>
+            </label>}
+          {step==='finance' && d.access.can('commercial') && <div className="row">
+            <input value={reason} placeholder={t('Lý do','Reason')} onChange={e=>setReason(e.target.value)}/>
+            <button type="button" onClick={()=>run('AM',db=>commercialDate(db,c.id,d.access,effective,reason))}>{t('Xác nhận ngày điều chỉnh','Confirm new billing date')}</button>
+          </div>}
           {(c.handoff ? nextStep : true) &&
-            (mine.length ? (
+            (mine.length && step!=='hr' ? (
               <button
                 type="button"
                 className="primary"
-                onClick={() =>
-                  run(steps[step], (n) => completeHandoff(n, c.id, step, mine))
-                }
+                onClick={() => run(steps[step], (n) => completeHandoff(n, c.id, step, mine,d.access.identity,effective))}
               >
                 {t('Xác nhận', 'Confirm')} {steps[step]}
               </button>
@@ -314,7 +353,7 @@ export function JobPipeline({ d, j }) {
           onChange={(e) => setStatus(e.target.value)}
         >
           <option value="">
-            {tr('Status')}: {t('Đang xử lý', 'In progress')} ({active})
+            {t('Đang xử lý', 'In progress')} ({active})
           </option>
           {order.map((k) => (
             <option key={k} value={k} disabled={!count(k)}>
@@ -328,14 +367,14 @@ export function JobPipeline({ d, j }) {
           <tr>
             <th>{t('Ứng viên', 'Candidate')}</th>
             <th>{t('Nguồn', 'Source')}</th>
-            <th>{t('Điểm AI', 'AI score')}</th>
+            <th>{t('Điểm AI', 'AI score')} / 100</th>
             <th>{t('Trạng thái', 'Status')}</th>
             <th>{t('Ở bước từ', 'In stage since')}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((c) => {
-            const fit = c.fit?.job === j.id ? c.fit : scoreFit(c, j);
+            const fit = !matchable(c)?null:c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
             return (
               <tr key={c.id}>
                 <td>
@@ -349,12 +388,10 @@ export function JobPipeline({ d, j }) {
                 </td>
                 <td>{tr(c.origin || c.source)}</td>
                 <td className="nowrap">
-                  <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
+                  <span className={fit?.low ? 'fitScore low' : 'fitScore'}>{fit?.score??'—'}</span>
                 </td>
                 <td className="nowrap">
-                  <span className={`tag ${c.stage.toLowerCase()}`}>
-                    {tr(stageKey(c))}
-                  </span>
+                  <span className={`tag ${c.stage.toLowerCase()}`}>{tr(stageKey(c))}</span>
                 </td>
                 <td className="nowrap">{c.since ? fmt(c.since) : '—'}</td>
               </tr>

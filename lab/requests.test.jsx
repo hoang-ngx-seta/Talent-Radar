@@ -118,10 +118,12 @@ it('lets the CEO approve fewer people, or decline the whole request, and keeps t
   localStorage.clear();
   panel = open('ceo', 'j7');
   fireEvent.change(panel.getByLabelText('Số người được duyệt'), { target: { value: '1' } });
+  fireEvent.change(panel.getByLabelText('Xử lý phần dư'),{target:{value:'TA Manager'}});
+  fireEvent.change(panel.getByLabelText('Lý do duyệt một phần'),{target:{value:'Ưu tiên nội bộ'}});
   fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 người' }));
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.find((x) => x.id === 'j7')).toMatchObject({ gate: 'Approved', qty: 1 });
-  expect(saved.jobs.find((x) => x.parent === 'j7')).toMatchObject({ gate: 'CPO', qty: 1 });
+  expect(saved.jobs.find((x) => x.parent === 'j7')).toMatchObject({ gate: 'TA Manager', qty: 1 });
 });
 it('stores the original JD and the extracted fields across a real HM to TAM reload', async () => {
   localStorage.clear();

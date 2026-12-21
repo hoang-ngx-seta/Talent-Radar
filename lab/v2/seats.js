@@ -39,7 +39,7 @@ export function applicationSeats(j, c = {}) {
 }
 export function terms(j, seat) {
   const change = j.sourceChanges?.find((v) => v.seat === seat);
-  const high = change?.high ?? j.costRows?.[seat-1]?.high ?? j.budget;
+  const high = j.raisedCaps?.[seat] ?? change?.high ?? j.costRows?.[seat-1]?.high ?? j.budget;
   // A lower client rate also lowers the limit of every seat approved before it.
   const capped = j.rateChange && j.salaryCeiling > 0 && !(change?.approvedAt > j.rateChange.at);
   return {

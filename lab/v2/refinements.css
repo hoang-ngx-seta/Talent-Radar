@@ -1253,3 +1253,225 @@ table.catalogTable td.rowActions button {
   border-radius: 8px;
   font-size: 13px;
 }
+
+/* candidate stage bar as the place to move the application */
+.inside .handoff ol.stepTrack li[data-move] {
+  padding: 0;
+}
+.inside .handoff ol.stepTrack li button {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 10px 5px 8px;
+  border: 0;
+  border-radius: 0 0 8px 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: inherit;
+  justify-items: inherit;
+  white-space: normal;
+  cursor: pointer;
+}
+.inside .handoff ol.stepTrack li button small {
+  color: var(--accent);
+  font-weight: 600;
+}
+.inside .handoff ol.stepTrack li[data-move='next'] {
+  border-color: #a5bafa;
+}
+.inside .handoff ol.stepTrack li[data-move='next'] button {
+  background: #edf3fd;
+}
+.inside .handoff ol.stepTrack li[data-move='back'] button small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.inside .handoff ol.stepTrack li button:hover,
+.inside .handoff ol.stepTrack li button[aria-expanded='true'] {
+  background: #dfe9fc;
+}
+.inside .handoff ol.stepTrack li button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.journey .journeyBar {
+  align-items: center;
+}
+.journey .journeyJob {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.journey .journeyActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.journey .journeyActions button {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.journey .journeyActions button[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.journey .journeyActions .dangerText {
+  color: var(--danger, #963934);
+}
+.journey > form {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+.inside details.profileEdit {
+  margin-top: 4px;
+}
+.inside details.profileEdit > summary {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  font-size: 14px;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.inside details.profileEdit > summary::-webkit-details-marker {
+  display: none;
+}
+.inside details.profileEdit[open] > summary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.inside details.profileEdit > form {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+
+/* filter chooser: which filter types a list shows */
+.filterChooserEnd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+.filterChooserEnd button.link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.candidateTabs dl.candidateFacts {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));
+  gap:12px 16px; margin:0; padding:14px 0;
+}
+.candidateTabs .candidateFacts dd {font-size:14px;font-weight:500;overflow-wrap:anywhere}
+.candidateTabs .candidateFacts dt {font-size:12px;margin-bottom:3px}
+.candidateTabs .fitReview {border:0;border-radius:0;padding:16px 0;margin:0;gap:10px}
+.candidateTabs .fitReview header {padding:0;margin:0;gap:8px}
+.fitBrief {display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 12px;font-size:14px}
+.fitBrief span {color:#10644d;font-weight:500}
+.fitBrief div {width:100%;color:var(--secondary)}
+.fitReview summary {cursor:pointer;font-size:14px;font-weight:500;padding:6px 0}
+.fitReview details {min-width:0;overflow-wrap:anywhere}
+.fitReview .fitTable td {white-space:normal}
+.fitReview .fitMark.unknown {color:var(--secondary)}
+.tools.radarTools {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:4px}
+.radarTools>.switcher button {min-width:0;padding-inline:10px}
+.radarTools>.search {flex:1 1 160px;min-width:140px}
+.tools.radarTools>select {flex:0 1 175px;min-width:120px}
+.radarAdvanced summary {cursor:pointer;display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:8px;height:36px;padding:0 12px;font-size:14px;font-weight:500}
+.radarAdvanced[open] {flex-basis:100%;order:4}
+.radarAdvanced[open] summary {border:none;padding:0}
+.radarOptions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;padding-bottom:12px}
+.tools .radarOptions select {width:100%;max-width:none;min-width:0}
+.radarOptions form,.radarChips {display:flex;gap:6px;min-width:0}
+.radarOptions input {min-width:0}
+.radarChips {flex-basis:100%;flex-wrap:wrap}
+.radarChips button:not(.link) {background:#f1f4f7;border:0;min-height:28px;height:auto;font-size:13px;overflow-wrap:anywhere}
+@media(max-width:680px){.tools.radarTools>.search {order:-1;flex-basis:100%}.radarTools>.switcher {flex-basis:100%}}
+.tools.radarTools>button[title] {min-width:36px;width:36px;padding:0;flex:none}
+.candidateTabs .candidateFacts>div:first-child {grid-column:auto}
+@media(max-width:680px){.tools.radarTools>select {flex:1 1 120px}}
+.radarDesk {padding:20px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.radarDesk :is(p,h2,h3){margin:0}
+.radarLine {display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.radarLine h2 {margin-right:auto;font-size:18px}
+.radarLine :is(select,input,button){max-width:100%;width:auto;min-width:0}
+.radarNav {margin-bottom:14px}
+.radarNav button[aria-pressed=true]{background:#222b37;color:white;border-color:#222b37}
+.radarScroll {overflow:auto;max-height:62vh}
+.radarScroll th {position:sticky;top:0;z-index:1;background:#f5f7fa}
+.radarScroll th,.radarScroll td {font-size:13px;padding:12px;text-align:left}
+.radarScroll tbody tr:hover {background:#f5f7fa;cursor:pointer}
+.radarDetail {background:#f7f9fb;padding:14px;border-radius:8px;overflow-wrap:anywhere}
+.radarEntry {padding:10px;line-height:1.7;border-bottom:1px solid var(--line)}
+.radarEntry[aria-current=true]{background:#e6eef6}
+@media(max-width:600px){.radarDesk {padding:12px}.radarLine select{flex:1 1 130px}}
+.radarMetrics {display:flex;flex-wrap:wrap;gap:12px 36px;padding-block:16px;border-block:1px solid var(--line);font-size:13px;color:var(--secondary)}
+.radarMetrics strong{display:block;font-size:22px;color:#242d3a;font-variant-numeric:tabular-nums}
+.radarDesk .radarRisk{color:#914417;background:#fff5e8;font-weight:600}
+.radarDesk .radarLine label {display:grid;gap:6px;font-size:13px;min-width:0;flex:1 1 150px}
+.radarDesk .radarLine input[type=number]{width:100%;max-width:220px}
+.radarDesk summary {cursor:pointer;font-weight:500}
+.radarDesk .link[aria-pressed=true] {background:#e6eef6}
+.radarDesk .radarScroll table {min-width:560px;width:100%}
+
+/* Application details */
+.candidateTabs .fitReview {grid-template-columns:minmax(0,1fr);min-width:0}
+.reviewTitle,.offerHeadline {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.reviewTitle h3 {margin:0}
+table.reviewGrid {width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
+table.reviewGrid :is(th,td) {padding:10px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;border:1px solid #dfe5ec;color:var(--secondary)}
+table.reviewGrid th {font-size:13px;font-weight:600;background:#f7f9fb}
+table.reviewGrid tbody th {color:#29374a}
+table.reviewGrid small,.reviewGrid q,.offerVersions a {display:block;margin-top:3px;font-size:12px;font-weight:400;color:var(--muted)}
+.offerVersions a {color:var(--primary)}
+.scoreGrid thead tr:last-child th:first-child {width:23%}
+.scoreGrid thead tr:last-child th:nth-child(2) {width:19%}
+.scoreGrid thead tr:last-child th:nth-child(3) {width:38%}
+table.scoreGrid {table-layout:auto}
+table.scoreGrid tr > :last-child {text-align:right;white-space:nowrap}
+table.scoreGrid .scoreTotal > * {background:#f0f5fa;vertical-align:middle;color:#24354a;font-size:15px}
+.scoreTotal .tag {margin-inline-start:10px}
+.reviewNotes th {width:31%}
+.reviewNotes td div+div {margin-top:5px}
+.offerSummary {display:grid;gap:12px;min-width:0}
+.offerHeadline {justify-content:space-between;padding:14px 16px;background:#f3f6fa;border-radius:8px}
+.offerHeadline > div {display:grid;gap:4px;justify-items:start}
+.offerHeadline strong {font-size:16px}
+.offerHeadline > div:first-child strong {font-size:20px;color:#20364c}
+.offerFacts,.candidateTabs dl.candidateFacts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:0;border-top:1px solid var(--line);border-left:1px solid var(--line);padding:0}
+.offerFacts > div,.candidateTabs dl.candidateFacts > div {border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:10px 12px;overflow-wrap:anywhere}
+.offerFacts dt,.offerHeadline small {font-size:12px;color:var(--muted)}
+.offerFacts dd {margin:3px 0 0;font-size:14px;font-weight:500}
+.offerFacts > div:last-child:nth-child(odd),.candidateTabs dl.candidateFacts > div:last-child:nth-child(odd) {grid-column:1/-1}
+.offerVersions caption {font-weight:600;font-size:15px;text-align:left;padding-bottom:8px}
+.offerVersions th:first-child {width:14%}
+.offerVersions thead th:nth-child(3) {width:36%}
+@media(max-width:600px){
+  table.reviewGrid :is(th,td) {font-size:12px;padding:7px 5px}
+  table.scoreGrid tr > :last-child {white-space:normal}
+  table.scoreGrid {table-layout:fixed}
+  .app .candidateTabs .jobTabs {flex-wrap:wrap;gap:0 14px;position:static}
+  .candidateTabs .jobTabs button {padding-block:7px}
+  table.scoreGrid .scoreTotal td {width:25%}
+  .scoreGrid td small {line-height:1.35}
+  .scoreGrid .scoreTotal .fitScore {font-size:17px}
+  .offerHeadline {padding:10px}
+  .offerFacts > div,.candidateTabs dl.candidateFacts > div {padding:8px}
+}

@@ -41,7 +41,7 @@ it('requires a bench decision and blocks CPO approval until a client rate is ent
   expect(() => step('CPO', { ...budget, escalate: true })).toThrow('Enter the client rate');
   step('CPO', { ...budget, monthly: 3000 });
   expect(j.gate).toBe('CEO');
-  step('CEO', {});
+  step('CEO', {reason:'Confirmed risk'});
   expect(j.gate).toBe('Approved');
 });
 it('routes exceptions to CEO and saves only funded seats, preserving the remainder', () => {
@@ -51,9 +51,9 @@ it('routes exceptions to CEO and saves only funded seats, preserving the remaind
   expect(j.gate).toBe('CEO');
   expect(scoped(db, 'Hiring Manager').jobs[0].monthly).toBeUndefined();
   expect(scoped(db, 'TA Manager').jobs[0].monthly).toBeUndefined();
-  step('CEO', {});
+  step('CEO', {reason:'Confirmed risk'});
   expect(j.qty).toBe(1);
-  expect(db.jobs.at(-1)).toMatchObject({ qty: 1, gate: 'CPO', parent: j.id });
+  expect(db.jobs.at(-1)).toMatchObject({ qty: 1, gate: 'TA Manager', parent: j.id, partial:{asked:2,approved:1} });
 });
 it('assigns internal candidates once, before opening remaining vacancies', () => {
   const { db, j, step } = setup();
@@ -61,7 +61,7 @@ it('assigns internal candidates once, before opening remaining vacancies', () =>
   step('TA Manager', { ...proposal, selected: [person.id] });
   step('CPO', { ...budget, monthly: 3000 });
   expect(j.filled).toBe(0);
-  step('CEO', {});
+  step('CEO', {reason:'Confirmed risk'});
   expect(j.filled).toBe(1);
   expect(person.assignments.some((a) => a.job === j.id)).toBe(true);
   expect(() => step('CPO', budget)).toThrow();

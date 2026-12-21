@@ -4,6 +4,7 @@ import { MD_PER_MM, workdays, fitProfile } from './requests/matching.js';
 import { reviseMonth } from './model.js';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
+import { useFilterTypes } from './filters.jsx';
 import { date, gap, matchedSkills } from './model.js';
 import { workday, capacityWindow, forecastCapacity, holdsFor, indefinite, plus } from './capacity.js';
 import { freeSources } from './seats.js';
@@ -438,11 +439,26 @@ export function Resources({ d }) {
       }
     : names;
   const days = Array.from({ length: 6 }, (_, i) => monthStart(start, i));
+  const drop = (k) => () => d.route[k] && d.filt(k, null);
+  const bar = useFilterTypes(d.page, d.role, [
+    { key: 'skill', label: 'Skills', clear: drop('skill') },
+    ...(bench
+      ? [
+          { key: 'status', label: 'Availability', clear: () => filter('') },
+          { key: 'horizon', label: 'Forecast horizon', clear: () => span(30) },
+        ]
+      : []),
+    { key: 'level', label: 'Seniority', on: false, clear: drop('level') },
+    { key: 'project', label: 'Project', on: false, clear: drop('project') },
+  ]);
+  const pick = (get) => [...new Set(d.people.map(get).filter(Boolean))].sort();
   const everyone = d.people
     .filter(
       (p) =>
         d.search(p.name, p.title, p.skills, p.project) &&
-        (!d.route.skill || p.skills.includes(d.route.skill)),
+        (!d.route.skill || p.skills.includes(d.route.skill)) &&
+        (!d.route.level || p.grade === d.route.level) &&
+        (!d.route.project || p.project === d.route.project),
     )
     .map((p) => {
       const holds = holdsFor(d.jobs, p.id);
@@ -499,8 +515,11 @@ export function Resources({ d }) {
     <section className="panel tablepanel resourceView">
       <div className="tools">
         {d.query('Name, skill or project')}
-        {d.select('skill', 'All skills', [...new Set(d.people.flatMap((p) => p.skills))].sort())}
-        {bench && <select
+        {bar.has('skill') &&
+          d.select('skill', 'All skills', [...new Set(d.people.flatMap((p) => p.skills))].sort())}
+        {bar.has('level') && d.select('level', 'All levels', pick((p) => p.grade))}
+        {bar.has('project') && d.select('project', 'All projects', pick((p) => p.project))}
+        {bar.has('status') && <select
           aria-label={t('Lọc tình trạng', 'Availability filter')}
           value={status}
           onChange={(e) => filter(e.target.value)}
@@ -512,7 +531,7 @@ export function Resources({ d }) {
             </option>
           ))}
         </select>}
-        {bench && (
+        {bar.has('horizon') && (
           <select
             aria-label={tr('Forecast horizon')}
             value={horizon}
@@ -534,11 +553,12 @@ export function Resources({ d }) {
             change(date());
             show(null);
             price('');
-            d.go({ skill: null, q: null }, true);
+            d.go({ skill: null, q: null, level: null, project: null }, true);
           }}
         >
           {tr('Reset')}
         </button>
+        {bar.chooser}
         <small>
           {list.length} {tr('people')}
         </small>

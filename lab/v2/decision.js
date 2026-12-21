@@ -1,3 +1,6 @@
+import {fallbackAllowed,portfolio,approvedPayroll} from './commitments.js';
+import { matchable } from './candidateFlow.js';
+import { internalProfiles } from './internalMatch.js';
 import { assign, roster } from './recruiting.js';
 import { limits, targetGM } from './approvalFinance.js';
 import { rank, ranked } from './evaluation.js';
@@ -9,8 +12,7 @@ export const talent = (db, j) =>
     db.candidates.filter(
       (c) =>
         c.pool &&
-        c.consent === 'Granted' &&
-        (!c.retainUntil || c.retainUntil >= date()) &&
+        matchable(c) &&
         j.skills.length &&
         j.skills.every((s) => c.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
     ),
@@ -22,8 +24,7 @@ export const nearTalent = (db, j) =>
     .filter(
       (c) =>
         c.pool &&
-        c.consent === 'Granted' &&
-        (!c.retainUntil || c.retainUntil >= date()) &&
+        matchable(c) &&
         j.skills.some((s) => c.skills?.some((x) => x.toLowerCase() === s.toLowerCase())) &&
         !j.skills.every((s) => c.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
     )
@@ -31,35 +32,19 @@ export const nearTalent = (db, j) =>
 // Everyone worth reading for a request: full matches, people free too late, and people or
 // pool profiles that cover only part of the skills. TAM picks from it; approvers read it.
 export function shortlist(db, j, staff, pool) {
-  const later = ranked(
-    db.people.filter(
-      (p) =>
-        !staff.some((x) => x.id === p.id) &&
-        p.free &&
-        p.free > j.due &&
-        j.skills.length &&
-        j.skills.every((s) => p.skills.includes(s)),
-    ),
-    j,
-  ).map((p) => ({ ...p, late: true }));
-  const listed = new Set([...staff, ...later].map((p) => p.id));
-  const near = db.people
-    .filter(
-      (p) =>
-        !p.inactive &&
-        !listed.has(p.id) &&
-        j.skills.some((s) => p.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
-    )
-    .map((p) => ({ ...p, fit: rank(p, j), partial: true }));
+  const near = internalProfiles(db,j)
+    .filter(p => p.match.band !== 'ready' && p.match.required.some(x => x.levelFit > 0))
+    .filter(p => p.match.missing.length || p.match.free < p.match.requiredPct)
+    .map(p => ({ ...p, partial:true, late: !!p.free && p.free > j.due && p.match.free === 0 }));
   const nearPool = nearTalent(db, j).filter((c) => !pool.some((x) => x.id === c.id));
-  return { staff: [...staff, ...later, ...near], pool: [...pool, ...nearPool] };
+  return { staff: [...staff, ...near], pool: [...pool, ...nearPool] };
 }
 export function scenario(j) {
   const count = Number(j.sources ? j.qty : j.funded || j.qty),
     internal = j.selected?.length || 0;
   const outside = Math.max(0, count - internal),
     pool = Math.min(outside, j.talentIds?.length || 0);
-  const rate = Number(j.monthly),
+  const rate = Number(j.monthly)*(j.requiredPct??100)/100,
     upper = Number(j.budget || j.high),
     lower = Number(j.approvedLow || j.low);
   const active = Object.keys(j.sources || {})
@@ -94,7 +79,7 @@ export function scenario(j) {
     verdict:
       margin == null
         ? 'Not assessed'
-        : margin >= 30
+        : margin >= (j.targetGM??30)
           ? 'Meets target'
           : 'Below target',
   };
@@ -109,8 +94,9 @@ export function reasons(db, j) {
   if ((outside || j.costRows) && margin == null) flags.push('Incomplete term data');
   if (j.status === 'Unbudgeted') flags.push('Unbudgeted');
   if (db.rules?.types?.includes(j.demandType)) flags.push('Demand type');
-  if (margin != null && margin + 1e-9 < projection.targetGM)
+  if (margin != null && margin < projection.targetGM)
     flags.push('Below margin target');
+  if(j.costRows?.slice(0,f.count).some(row=>row.cost>f.revenue/f.count) && f.revenue) flags.push('Negative individual margin');
   if (j.escalate) flags.push('Requested by CPO');
   return flags;
 }
@@ -141,6 +127,7 @@ export const band = (j, high, rules) =>
     internalCost: null,
     high,
     budget: null,
+    targetGM:targetGM({rules}),
     cost: Number(high) * (1 + Number(rules?.overhead ?? 20) / 100),
   }).verdict;
 export function validPool(db, j, ids) {
@@ -157,9 +144,9 @@ export function sourceCapacity(j) {
 export const sourceCost = (db, change) =>
   Math.round(change.high * (100 + Number(db.rules?.overhead ?? 20))) / 100;
 export function sourceNeedsCEO(db, j, cost) {
-  const rate = Number(j.monthly);
+  const rate = Number(j.monthly)*(j.requiredPct??100)/100;
   const margin = rate > 0 ? (100 * (rate - cost)) / rate : null;
-  return margin == null || margin + 1e-9 < targetGM(db) || j.status !== 'Budgeted';
+  return margin == null || margin < targetGM(db) || j.status !== 'Budgeted';
 }
 export function changeSource(db, id, role, v) {
   const j = db.jobs.find((j) => j.id === id);
@@ -198,12 +185,17 @@ export function changeSource(db, id, role, v) {
       fromPool &&
       j.fallback &&
       j.monthly > 0 &&
-      (100 * (j.monthly - j.cost)) / j.monthly >= Math.max(30, db.rules?.margin || 0) &&
+      (100 * (j.monthly - j.cost)) / j.monthly >= targetGM(db) &&
       +v.high <= j.budget &&
       +v.low >= j.approvedLow &&
       margin != null &&
-      margin >= Math.max(30, db.rules?.margin || 0) &&
+      margin >= targetGM(db) &&
       j.status === 'Budgeted';
+    const alternate=fallbackAllowed(j,{...v,seat},date());
+    if(alternate && j.contingency.mode==='conditional'){
+      const {free}=portfolio(db,date());
+      if(free==null || free<+v.high) throw Error('Check the budget.');
+    }
     j.changeSource = {
       seat,
       from: v.from,
@@ -211,12 +203,12 @@ export function changeSource(db, id, role, v) {
       high: +v.high,
       owner: v.owner,
       reason: v.reason.trim(),
-      gate: covered ? 'Approved' : 'CPO',
+      gate: covered || alternate ? 'Approved' : 'CPO',alternate,
     };
   } else {
     if (!request || request.gate !== role || !['CPO', 'CEO'].includes(role))
       throw Error('Access denied.');
-    if (v.reject) {
+    if (v.reject && role==='CEO') {
       if (!v.note?.trim()) throw Error('Reason required');
       request.gate = 'Declined';
     } else if (role === 'CPO') {
@@ -224,7 +216,7 @@ export function changeSource(db, id, role, v) {
       if (!(cost >= request.high && Number.isFinite(cost))) throw Error('Check the budget.');
       request.cost = cost;
       request.note = v.note?.trim() || '';
-      request.gate = sourceNeedsCEO(db, j, cost) || v.escalate ? 'CEO' : 'Approved';
+      request.opposed=!!v.reject; request.gate='CEO';
       if (request.gate === 'CEO' && !request.note) throw Error('Reason required');
     } else request.gate = 'Approved';
   }
@@ -243,6 +235,7 @@ export function changeSource(db, id, role, v) {
     if (current.from === 'internal') {
       if (!plan.released) throw Error('Outside funded headcount.');
       plan.released--;
+      if(current.alternate){j.contingency.remaining-=current.high;j.contingency.slots--;}
     } else {
       if (!j.talentIds.includes(current.from)) throw Error('Review the Talent Pool shortlist.');
       j.talentIds = j.talentIds.filter((x) => x !== current.from);
@@ -253,6 +246,7 @@ export function changeSource(db, id, role, v) {
     plan.open++;
     assign(db, j, current.owner, role);
     j.sourceChanges = [...(j.sourceChanges || []), current];
+    j.salaryLimit=approvedPayroll(j);
   }
   if (['Approved', 'Declined'].includes(current.gate)) delete j.changeSource;
 }
@@ -264,8 +258,7 @@ export function startPool(db, id, origin) {
     j?.gate !== 'Approved' ||
     j.filled >= j.qty ||
     !c?.pool ||
-    c.consent !== 'Granted' ||
-    (c.retainUntil && c.retainUntil < date())
+    !matchable(c)
   )
     throw Error('Review the Talent Pool shortlist.');
   const seat = freeSources(j, j.talentIds?.includes(origin) ? origin : 'open')[0];
@@ -303,7 +296,7 @@ export function startPool(db, id, origin) {
     'cv',
     'person',
     'consent',
-    'consentLog',
+    'consentLog', 'rights',
     'retainUntil',
   ])
     if (c[key] != null) candidate[key] = structuredClone(c[key]);

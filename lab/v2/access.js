@@ -1,9 +1,12 @@
+import { answerQuestion } from './workflow.js';
+import { matchingError } from './matchingRules.js';
+import { recordProject, scopedHistory } from './projectHistory.js';
 import { transfers } from './ta.js';
 import { defaultTargets } from './recruiting.js';
 import { jobFields } from './amendments.js';
 import { scenario, talent } from './decision.js';
 import { freeSources, terms } from './seats.js';
-import { rateChangePending } from './candidateFlow.js';
+import { pendingContract, matchable, rejectTo, rateChangePending } from './candidateFlow.js';
 import { gap, roles, scoped } from './model.js';
 export const ids = [
   'ceo',
@@ -36,9 +39,13 @@ export const verbs = {
   schedule: 'Schedule interview',
   feedback: 'Interview feedback',
   verify: 'Verify skills',
+  verifyProject: 'Verify project history',
   approveOffer: 'Approve offer',
   onboard: 'Complete onboarding',
   endorse: 'Endorse transfer',
+  delivery: 'Resolve delivery conflict',
+  commercial: 'Confirm commercial change',
+  reconcile: 'Reconcile billing',
   transfer: 'Approve transfer',
   ta: 'Review staffing request',
   budget: 'Review budget',
@@ -64,14 +71,13 @@ export const scopes = {
   self: 'Self only',
 };
 const standard = (id, i) => {
-  const admin = id === 'super_admin',
-    member = id === 'member',
+  const member = id === 'member',
     hm = id === 'hiring_manager',
     rec = id === 'recruiter',
     ta = id === 'ta_manager',
     hr = id === 'cpo',
     ceo = id === 'ceo';
-  const recruit = ta || rec || admin;
+  const recruit = ta || rec;
   const pages = Object.keys(areas).filter((p) =>
     member
       ? ['candidates', 'interviews', 'skills', 'allocation', 'mobility'].includes(p)
@@ -81,14 +87,15 @@ const standard = (id, i) => {
   );
   const actions = {
     create: recruit || hr || hm,
-    plan: ta || hr || admin || rec,
-    assign: ta || hr || admin,
+    plan: ta || hr || rec,
+    assign: ta || hr,
     manage: recruit,
     schedule: recruit,
     feedback: member || recruit || hm,
-    verify: hr || admin,
+    verify: hr,
+    verifyProject: hm,
     approveOffer: hr || ceo,
-    onboard: hr || admin || ta,
+    onboard: hr || ta,
     endorse: hm,
     transfer: hr,
     ta,
@@ -113,10 +120,23 @@ const standard = (id, i) => {
     },
   };
 };
+const specialRoles = [
+  ['coo', 'COO', ['mobility', 'positions', 'allocation', 'delivery']],
+  ['am', 'AM', ['positions', 'allocation', 'candidates', 'commercial']],
+  [
+    'resource_manager',
+    'Resource Manager',
+    ['bench', 'allocation', 'assign', 'mobility', 'positions'],
+  ],
+  ['interviewer', 'Interviewer', ['interviews', 'feedback']],
+  ['hr_operations', 'HR Operations', ['onboarding', 'onboard', 'candidates', 'mobility']],
+  ['finance', 'Finance', ['allocation', 'onboarding', 'candidates', 'reconcile']],
+].map(([id, name, permissions]) => ({ id, name, permissions, builtin: true, fields: {} }));
 export function roleList(db) {
   const custom = db.accessRoles || [];
   return [
     ...ids.map((id, i) => custom.find((r) => r.id === id) || standard(id, i)),
+    ...specialRoles.filter((r) => !custom.some((x) => x.id === r.id)),
     ...custom.filter((r) => !ids.includes(r.id)),
   ];
 }
@@ -181,7 +201,7 @@ export function changeAccess(db, actor, op) {
     return {
       id: r.id,
       name: r.name.trim(),
-      builtin: ids.includes(r.id),
+      builtin: ids.includes(r.id) || specialRoles.some((x) => x.id === r.id),
       permissions: [...new Set(r.permissions)],
       fields: { ...r.fields },
     };
@@ -234,6 +254,7 @@ export function changeAccess(db, actor, op) {
       name,
       email: clean(op.email),
       roles: [...new Set(op.roles)],
+      roleProjects: structuredClone(op.roleProjects || {}),
       role: list.find((r) => r.id === op.roles[0]).name,
       scope: op.scope,
       values: op.values || [],
@@ -304,6 +325,9 @@ export function policyFor(db, identity) {
     'mobility',
     'allocation',
   ];
+  // A recruiter keeps seeing a request they sent in until it is approved.
+  const submittedOpen = (j) =>
+    j.submittedBy === identity && ['Hiring Manager', 'TA Manager', 'CPO', 'CEO'].includes(j.gate);
   const roleCovers = (r, j) => {
     if (r.id === 'hiring_manager')
       return (
@@ -312,8 +336,11 @@ export function policyFor(db, identity) {
     if (r.id === 'recruiter')
       return (
         j.owner === (user?.name || 'Linh Pham') ||
-        (j.gate === 'Hiring Manager' && j.submittedBy === identity)
+        (Array.isArray(j.support) && j.support.includes(user?.name || 'Linh Pham')) ||
+        db.candidates.some((c) => c.job === j.id && c.owner === (user?.name || 'Linh Pham')) ||
+        submittedOpen(j)
       );
+    if (r.id === 'interviewer') return db.candidates.some((c) => c.job === j.id && panel(c));
     if (r.id === 'member')
       return (
         db.candidates.some((c) => c.job === j.id && panel(c)) ||
@@ -321,11 +348,27 @@ export function policyFor(db, identity) {
       );
     return true;
   };
+  // An action and its field grants must come from assignments valid on this project.
+  const projectRoles = (j) =>
+    assigned.filter((r) => {
+      const projects = user?.roleProjects?.[r.id];
+      return !projects?.length || projects.includes(j?.project || j?.client);
+    });
+  const forJob = (j) => {
+    if (!Object.keys(user?.roleProjects || {}).length) return { can, field, has };
+    const grants = projectRoles(j);
+    return {
+      has: (id) => grants.some((r) => r.id === id),
+      can: (key) => grants.some((r) => r.permissions.includes(key)),
+      field: (key) => Math.max(0, ...grants.map((r) => r.fields[key] || 0)),
+    };
+  };
   const includesJob = (j) => {
+    if (!projectRoles(j).some((r) => jobAreas.some((k) => r.permissions.includes(k)))) return false;
     if (!assigned.length) return false;
     if (assigned.length === 1 && has('recruiter')) {
-      if (j.gate === 'Hiring Manager' && j.submittedBy === identity) return true;
-      if (j.owner !== (user?.name || 'Linh Pham')) return false;
+      if (submittedOpen(j)) return true;
+      if (!roleCovers(assigned[0], j)) return false;
     }
     if (scope === 'all') return true;
     if (scope === 'account') return values.includes(j.client);
@@ -336,7 +379,7 @@ export function policyFor(db, identity) {
       return j.owner === user.name || j.requesterId === identity || j.am === user.name;
     if (scope === 'self')
       return j.requesterId === identity || db.candidates.some((c) => c.job === j.id && panel(c));
-    return activeRoles.some(
+    return projectRoles(j).some(
       (r) => jobAreas.some((k) => r.permissions.includes(k)) && roleCovers(r, j),
     );
   };
@@ -355,6 +398,7 @@ export function policyFor(db, identity) {
       : [];
   const member = activeRoles.length === 1 && activeRoles[0].id === 'member';
   const panelOnly =
+    (activeRoles.length === 1 && has('interviewer')) ||
     member ||
     scope === 'self' ||
     (scope === 'default' &&
@@ -400,6 +444,22 @@ export function policyFor(db, identity) {
       : null;
   const jobs = structuredClone(rawJobs);
   for (const j of jobs) {
+    const { can, field, has } = forJob(j);
+    if (!can('budget') && !can('exception'))
+      strip(j, [
+        'pipelineApproval',
+        'policySnapshot',
+        'finalDecision',
+        'recommendation',
+        'salaryLimit',
+        'contingency',
+        'raisedCaps',
+        'marketSnapshot',
+        'marketReference',
+        'investmentBudget',
+      ]);
+    if (!can('budget') && !can('exception') && j.conditionalApproval)
+      j.conditionalApproval = { respondBy: j.conditionalApproval.respondBy };
     if (!can('ta') || !can('approvals') || !field('offer')) strip(j, ['taDraft', 'taAccepted']);
     if (!field('offer') || (!can('ta') && !can('budget') && !can('exception'))) delete j.poolPay;
     if (
@@ -439,15 +499,18 @@ export function policyFor(db, identity) {
             freeSources(j, c.id).length &&
             !db.candidates.some(
               (x) =>
-                x.job === j.id && x.poolOrigin === c.id && !x.pool && !['Rejected', 'Withdrawn', 'OfferDeclined'].includes(x.stage),
+                x.job === j.id &&
+                x.poolOrigin === c.id &&
+                !x.pool &&
+                !['Rejected', 'Withdrawn', 'OfferDeclined'].includes(x.stage),
             ),
         )
         .map(({ id, name, skills }) => ({ id, name, skills }));
     }
     if (!field('margin') || !field('rate') || !field('budget') || !field('offer')) {
       for (const e of j.history || []) delete e.changes;
-      strip(j, ['internalCost', 'envelope','costRows','overhead','targetGM']);
-      for(const h of j.history||[]) if(h.financeNote)delete h.financeNote;
+      strip(j, ['internalCost', 'envelope', 'costRows', 'overhead', 'targetGM']);
+      for (const h of j.history || []) if (h.financeNote) delete h.financeNote;
     }
     if (!field('margin') || !field('rate')) {
       if (j.amendment) j.amendment = { gate: j.amendment.gate, rate: rateChangePending(j) };
@@ -504,17 +567,27 @@ export function policyFor(db, identity) {
     ),
   );
   const canReadCandidate = (c) =>
-    scope !== 'default' ||
-    hiringRoles.some((r) => {
-      if (r.id === 'member') return panel(c);
-      const j = rawJobs.find((item) => item.id === c.job);
-      return j && roleCovers(r, j);
-    });
+    projectRoles(rawJobs.find((j) => j.id === c.job)).some((r) => hiringRoles.includes(r)) &&
+    (scope !== 'default' ||
+      hiringRoles.some((r) => {
+        if (['interviewer', 'member'].includes(r.id)) return panel(c);
+        const j = rawJobs.find((item) => item.id === c.job);
+        if (
+          r.id === 'recruiter' &&
+          j &&
+          j.owner !== (user?.name || 'Linh Pham') &&
+          !j.support?.includes(user?.name || 'Linh Pham')
+        )
+          return c.owner === (user?.name || 'Linh Pham');
+        return j && projectRoles(j).includes(r) && roleCovers(r, j);
+      }));
   const candidates = structuredClone(
     db.candidates.filter(
       (c) =>
-        hasJob(c.job) &&
-        canReadCandidate(c) &&
+        // No position yet: recruiting works the profile, and interviewers see who they meet.
+        (c.job
+          ? hasJob(c.job) && canReadCandidate(c)
+          : (can('manage') && (can('candidates') || (can('talent') && c.pool))) || panel(c)) &&
         (can('candidates') ||
           (can('interviews') && c.meeting) ||
           (can('talent') && c.pool) ||
@@ -525,6 +598,17 @@ export function policyFor(db, identity) {
     ),
   );
   for (const c of candidates) {
+    const { field, can } = forJob(rawJobs.find((j) => j.id === c.job));
+    if (!matchable(c)) strip(c, ['fit', 'cvText', 'cv']);
+    if (!field('contact')) delete c.cvText;
+    if (
+      !can('onboard') &&
+      !can('reconcile') &&
+      !can('commercial') &&
+      !can('endorse') &&
+      !can('manage')
+    )
+      delete c.handoff;
     if (!can('manage') || !can('candidates')) delete c.screen;
     if (!field('contact'))
       strip(c, [
@@ -556,7 +640,7 @@ export function policyFor(db, identity) {
       ]);
     if (!field('offer'))
       for (const offer of [c.offer, ...(c.versions || [])])
-        if (offer) strip(offer, ['salary', 'letter', 'counter']);
+        if (offer) strip(offer, ['salary', 'bonus', 'letter', 'counter']);
     if (!field('margin') || !field('budget'))
       for (const offer of [c.offer, ...(c.versions || [])])
         if (offer) strip(offer, ['margin', 'cap', 'limit']);
@@ -588,19 +672,36 @@ export function policyFor(db, identity) {
             (scope !== 'self' &&
               (hasJob(p.job) ||
                 p.assignments?.some((a) => hasJob(a.job)) ||
+                (can('verifyProject') &&
+                  [...(p.assignments || []), ...(p.allocationHistory || [])].some((a) =>
+                    a.job ? hasJob(a.job) : jobs.some((j) => (j.project || j.client) === a.project),
+                  )) ||
                 jobs.some((j) => j.client === p.project)))),
     ),
   );
+  const fullHistory =
+    scope === 'all' ||
+    (scope === 'default' && ['ta_manager', 'super_admin', 'cpo', 'ceo'].some(has));
   for (const p of people) {
-    if (!field('salary')) strip(p, ['salary', 'currentSalary','monthlyCost']);
+    const self = p.id === person && (member || !!user?.person);
+    if (p.projectEvents)
+      p.projectEvents = scopedHistory(p, jobs, fullHistory || self).projectEvents;
+    const allowedJobs = rawJobs.filter(
+      (j) => j.id === p.job || p.assignments?.some((a) => a.job === j.id),
+    );
+    const restricted = Object.keys(user?.roleProjects || {}).length;
+    if (restricted && !allowedJobs.some((j) => forJob(j).field('contact')))
+      strip(p, ['email', 'phone', 'work_email']);
+    if (!field('salary') || (restricted && !allowedJobs.some((j) => forJob(j).field('salary'))))
+      strip(p, ['salary', 'currentSalary', 'monthlyCost']);
     if (!field('contact')) strip(p, ['email', 'phone', 'work_email']);
-    if (!['all', 'default'].includes(scope)) {
+    if (!self && !['all', 'default'].includes(scope)) {
       p.allocationHistory = p.allocationHistory?.filter((a) =>
-        a.job ? hasJob(a.job) : jobs.some((j) => j.client === a.project),
+        a.job ? hasJob(a.job) : jobs.some((j) => (j.project || j.client) === a.project),
       );
       const all = p.assignments || [];
       p.assignments = p.assignments?.filter(
-        (a) => hasJob(a.job) || jobs.some((j) => j.client === a.project),
+        (a) => hasJob(a.job) || jobs.some((j) => (j.project || j.client) === a.project),
       );
       p.otherLoad = all
         .filter((a) => !p.assignments.includes(a))
@@ -609,11 +710,21 @@ export function policyFor(db, identity) {
     }
   }
   const moves = structuredClone(
-    (db.moves || []).filter((m) => hasJob(m.job) && people.some((p) => p.id === m.pid)),
+    (db.moves || []).filter((m) => {
+      const current = m.releaseManagers?.includes(identity);
+      if (
+        current &&
+        m.receiver !== identity &&
+        ['Receiving review', 'Member confirmation'].includes(m.state)
+      )
+        return false;
+      return hasJob(m.job) && people.some((p) => p.id === m.pid);
+    }),
   );
   return {
     role,
     identity,
+    fullHistory,
     user,
     assigned,
     member,
@@ -621,9 +732,14 @@ export function policyFor(db, identity) {
     can,
     field,
     includesJob,
+    forJob,
     person,
     openings,
     data: {
+      market: (db.market || []).filter(
+        (r) =>
+          can('budget') || has('hr_operations') || can('ta') || (can('exception') && r.publishedBy),
+      ),
       jobs,
       people,
       candidates,
@@ -651,6 +767,39 @@ export function assertWrite(db, next, a) {
     'catalog',
   ])
     if (changed(db[key], next[key])) check(a.can('settings'));
+  if (changed(db.marketSources, next.marketSources)) check(a.can('budget'));
+  if (changed(db.market, next.market)) {
+    const old = db.market || [],
+      rows = next.market || [];
+    if (rows.length === old.length + 1) {
+      const r = rows.at(-1);
+      check(
+        (a.can('ta') || a.has('hr_operations')) &&
+          !changed(old, rows.slice(0, -1)) &&
+          r.by === a.identity &&
+          !r.publishedBy &&
+          db.marketSources?.includes(r.source) &&
+          r.n >= 3 &&
+          r.low > 0 &&
+          r.low <= r.median &&
+          r.median <= r.high,
+      );
+    } else {
+      check(a.has('hr_operations') && rows.length === old.length);
+      rows.forEach((r, i) => {
+        const prior = old[i];
+        if (changed(r, prior))
+          check(
+            !prior.publishedBy &&
+              prior.by !== a.identity &&
+              r.publishedBy === a.identity &&
+              !changed(r, { ...prior, publishedBy: a.identity, publishedAt: r.publishedAt }),
+          );
+      });
+    }
+  }
+  if (changed(db.matchingRules, next.matchingRules))
+    check(a.can('settings') && !matchingError(next.matchingRules));
   if (changed(db.targets, next.targets)) {
     check(a.can('ta') && a.can('approvals'));
     for (const [month, team] of Object.entries(next.targets || {})) {
@@ -704,7 +853,16 @@ export function assertWrite(db, next, a) {
       });
     }
   }
-  const writable = (key) => a.field(key) === 2;
+  const confirmed = db.jobs.find(
+    (j) =>
+      j.conditionalApproval &&
+      j.gate === 'Hiring Manager' &&
+      j.requesterId === a.identity &&
+      next.jobs.some(
+        (r) => r.id === j.id && r.gate === 'Approved' && r.deliveryConfirmed?.by === a.identity,
+      ),
+  );
+  const base = a;
   for (const kind of ['jobs', 'candidates', 'people', 'moves']) {
     const prior = new Map(db[kind].map((x) => [x.id, x]));
     const retained = new Set(next[kind].map((row) => row.id));
@@ -712,12 +870,23 @@ export function assertWrite(db, next, a) {
     for (const row of next[kind]) {
       const old = prior.get(row.id);
       if (!changed(old, row)) continue;
+      const job =
+        kind === 'jobs' ? old || row : db.jobs.find((j) => j.id === (old?.job || row.job));
+      const a = kind === 'people' ? base : { ...base, ...base.forJob(job) };
+      const writable = (key) => a.field(key) === 2;
       if (old) check(a.data[kind].some((x) => x.id === row.id));
       const diff = (...keys) => keys.some((k) => changed(old?.[k], row[k]));
       if (kind === 'jobs') {
         if (!old) {
           check(
-            row.parent ? a.can('budget') || a.can('exception') : a.can('create') && a.can('demand'),
+            row.parent
+              ? a.can('budget') ||
+                  a.can('exception') ||
+                  (confirmed &&
+                    row.parent === confirmed.id &&
+                    row.qty === confirmed.qty - confirmed.proposedCount &&
+                    row.gate === confirmed.conditionalApproval.destination)
+              : a.can('create') && a.can('demand'),
           );
           if (!row.parent) {
             if (row.monthly != null) check(a.has('hiring_manager') || writable('rate'));
@@ -737,20 +906,35 @@ export function assertWrite(db, next, a) {
                 requestedBy: 'Hiring Manager',
                 submittedBy: a.identity,
                 submittedName: a.user?.name || 'Linh Pham',
-                gate: 'Hiring Manager',
                 owner: null,
-                history: [
-                  {
-                    time: Date.now(),
-                    role: a.role,
-                    actor: a.user?.name || 'Linh Pham',
-                    gate: 'Hiring Manager',
-                  },
-                ],
               });
+              // Sent on the Hiring Manager's behalf, it goes straight to the TA Manager.
+              check(row.gate === 'TA Manager');
             } else row.requesterId = a.identity;
             check(a.includesJob(row));
           }
+          continue;
+        }
+        if (old === confirmed) {
+          check(
+            a.can('endorse') &&
+              row.qty === old.proposedCount &&
+              row.deliveryConfirmed?.reason?.trim() &&
+              !changed(row.finalDecision, old.conditionalApproval.decision) &&
+              !diff(
+                'client',
+                'monthly',
+                'title',
+                'skills',
+                'grade',
+                'owner',
+                'selected',
+                'status',
+                'minimum',
+              ) &&
+              (row.budget === old.budget || row.budget === null) &&
+              row.cost <= Math.max(old.internalCost || 0, old.cost || 0),
+          );
           continue;
         }
         if (diff('taDraft', 'taAccepted', 'poolPay', 'scout', 'targetDate', 'targetEnd'))
@@ -760,6 +944,13 @@ export function assertWrite(db, next, a) {
               old.gate === 'TA Manager' &&
               (!diff('poolPay', 'taDraft') || writable('offer')),
           );
+        if (diff('contentReview')) {
+          if (!old.contentReview)
+            check(a.can('plan') && row.contentReview.gate === 'Hiring Manager');
+          else if (old.contentReview.gate === 'Hiring Manager')
+            check(a.can('endorse') && a.identity === (old.requesterId || 'hiring_manager'));
+          else check(a.can('ta'));
+        }
         if (diff('amendment')) {
           if (old.amendment?.gate === 'CEO') {
             check(a.can('exception') && a.can('approvals') && !row.amendment);
@@ -780,7 +971,10 @@ export function assertWrite(db, next, a) {
               );
             check(equal(approved) || equal(old));
             if (rate && changed(old.budget, row.budget))
-              check(Number(row.budget) <= Number(old.budget) && Number(row.budget) === row.salaryCeiling);
+              check(
+                Number(row.budget) <= Number(old.budget) &&
+                  Number(row.budget) === row.salaryCeiling,
+              );
             continue;
           }
           if (old.amendment || row.amendment?.gate === 'CEO')
@@ -811,7 +1005,9 @@ export function assertWrite(db, next, a) {
               ((old.monthly ?? null) === (old.hmRate ?? null) && row.monthly === row.hmRate)) &&
               !diff(
                 'budget',
-                'costRows', 'overhead', 'targetGM',
+                'costRows',
+                'overhead',
+                'targetGM',
                 'cost',
                 'selected',
                 'high',
@@ -825,6 +1021,22 @@ export function assertWrite(db, next, a) {
           );
           continue;
         }
+        const closesVacancies =
+          a.can('endorse') &&
+          a.identity === (old.requesterId || 'hiring_manager') &&
+          row.qty <= old.funded &&
+          row.qty >= Math.ceil(old.filled) &&
+          !diff(
+            'title',
+            'client',
+            'skills',
+            'description',
+            'due',
+            'plans',
+            'minimum',
+            'rounds',
+            'criteria',
+          );
         const decidesSource =
           (old.changeSource?.gate === 'CEO' && a.can('exception')) ||
           (old.changeSource?.gate === 'CPO' && a.can('budget'));
@@ -868,11 +1080,12 @@ export function assertWrite(db, next, a) {
         )
           check(
             a.can('plan') ||
+              closesVacancies ||
               sourceTransfer ||
               (old.gate === 'CEO' &&
                 row.gate === 'Approved' &&
                 a.can('exception') &&
-                row.qty <= old.funded &&
+                row.qty <= old.qty &&
                 !diff(
                   'title',
                   'client',
@@ -892,9 +1105,24 @@ export function assertWrite(db, next, a) {
           row.cost === (old.internalCost || old.cost) &&
           row.budget === null &&
           row.approvedLow === null;
-        if(diff('costRows','targetGM','overhead')) check(writable('budget') ||
-         (a.can('ta')&&!row.costRows&&row.targetGM==null&&row.overhead==null)||
-         (old.gate==='CEO'&&row.gate==='Approved'&&a.can('exception')&&row.targetGM===old.targetGM&&row.overhead===old.overhead&&JSON.stringify(row.costRows)===JSON.stringify(old.costRows?.slice(0,row.qty))));
+        if (diff('costRows', 'targetGM', 'overhead'))
+          check(
+            writable('budget') ||
+              (a.can('ta') && !row.costRows && row.targetGM == null && row.overhead == null) ||
+              (old.gate === 'CEO' &&
+                row.gate === 'Approved' &&
+                a.can('exception') &&
+                row.targetGM === old.targetGM &&
+                row.overhead === old.overhead &&
+                JSON.stringify(row.costRows) ===
+                  JSON.stringify(
+                    row.seatPlan && old.costRows
+                      ? row.seatPlan.map(
+                          (s) => old.costRows[old.seatPlan.findIndex((x) => x.id === s.id)],
+                        )
+                      : old.costRows?.slice(0, row.qty),
+                  )),
+          );
         if (diff('approvedLow')) check(internalOnly || writable('budget') || a.can('ta'));
         if (diff('internalCost', 'envelope', 'cpoNote', 'escalate'))
           check(writable('budget') || a.can('ta'));
@@ -912,13 +1140,9 @@ export function assertWrite(db, next, a) {
                   !old.receivedAt,
           );
         }
-        if (diff('support')) check(!row.support);
+        if (diff('support')) check(a.can('ta') || !row.support);
         if (diff('owner'))
-          check(
-            a.can('ta') ||
-              (decidesSource &&
-                row.owner === old.changeSource.owner),
-          );
+          check(a.can('ta') || (decidesSource && row.owner === old.changeSource.owner));
         if (diff('talentIds') && old.workflow)
           check(a.can('ta') || a.can('budget') || a.can('exception'));
         if (diff('low', 'high')) check(a.can('ta') && writable('offer'));
@@ -949,18 +1173,99 @@ export function assertWrite(db, next, a) {
           check(
             a.can('approvals') &&
               a.can({ 'TA Manager': 'ta', CPO: 'budget', CEO: 'exception' }[old.gate]) &&
+              row.delegate.job === old.id &&
+              row.delegate.by === a.identity &&
+              Number.isFinite(row.delegate.until) &&
+              row.delegate.until > Date.now() &&
               delegates(db, old).some((u) => u.id === row.delegate.id),
           );
+        if (diff('pipelineApproval') && !a.can('exception')) {
+          const sent = next.candidates.filter(
+            (c) =>
+              c.job === row.id &&
+              c.offer?.state === 'Sent' &&
+              !db.candidates.some((x) => x.id === c.id && x.offer?.state === 'Sent'),
+          );
+          const o = sent[0]?.offer,
+            risk = old.pipelineApproval;
+          check(
+            a.can('manage') &&
+              sent.length === 1 &&
+              risk?.by === 'CEO' &&
+              !changed(row.pipelineApproval, {
+                ...risk,
+                seats: risk.seats - 1,
+                amount: risk.amount - o.salary - (o.bonus || 0),
+              }),
+          );
+        }
+        if (
+          diff('salaryLimit', 'raisedCaps') &&
+          !a.can('exception') &&
+          !a.can('budget') &&
+          !a.can('ta')
+        ) {
+          const sent = next.candidates.find(
+            (c) =>
+              c.job === row.id &&
+              c.offer?.state === 'Sent' &&
+              db.candidates.some(
+                (x) =>
+                  x.id === c.id &&
+                  x.offer?.state === 'Approved' &&
+                  x.offer.approver === 'CEO' &&
+                  x.offer.salary === c.offer.salary,
+              ),
+          );
+          check(
+            sent &&
+              a.can('offers') &&
+              row.salaryLimit ===
+                old.salaryLimit + sent.offer.salary - terms(old, sent.seat).high &&
+              !changed(row.raisedCaps, { ...old.raisedCaps, [sent.seat]: sent.offer.salary }),
+          );
+        }
+        if (diff('questions') && !a.can('exception')) {
+          const checkJob = structuredClone(old);
+          for (const q of row.questions || []) {
+            const prior = old.questions?.find((x) => q.id === x.id);
+            if (!prior?.answer && q.answer) {
+              answerQuestion(checkJob, q.id, a, q.answer.text);
+              checkJob.questions.find((x) => x.id === q.id).answer.at = q.answer.at;
+            }
+          }
+          check(!changed(row.questions, checkJob.questions));
+        }
+        if (diff('finalDecision') && row.finalDecision) check(a.can('exception'));
+        if (diff('internalAudit')) check(a.can('ta'));
+        if (diff('commercialStatus') && old.gate !== 'Hiring Manager') check(a.can('commercial'));
+        if (diff('reviewHold', 'ceoMessage')) check(a.can('exception'));
+        if (diff('holdExtension') && row.holdExtension) check(a.has('resource_manager'));
+        if (diff('resubmitted')) check(a.can('budget'));
+        if (['TA Manager', 'CPO'].includes(old.gate) && ['Declined', 'Approved'].includes(row.gate))
+          check(false);
+        if (diff('pipelineApproval') && row.pipelineApproval) check(false);
+        if (old.delegate?.id === a.identity && diff('gate'))
+          check(old.delegate.job === row.id && old.delegate.until > Date.now());
         if (old.gate === 'Hiring Manager' && diff('gate')) check(false);
         if (diff('gate')) {
           const step = { 'TA Manager': 'ta', CPO: 'budget', CEO: 'exception' }[old.gate];
-          check(step ? a.can('approvals') && a.can(step) : a.can('plan'));
+          if (step) check(a.can('approvals') && a.can(step));
+          else if (old.gate === 'Cancellation Pending') check(a.can('budget'));
+          else if (['Cancelled', 'Cancellation Pending'].includes(row.gate))
+            check(a.can('endorse') && (!old.requesterId || old.requesterId === a.identity));
+          else check(a.can('ta') || a.can('endorse'));
         } else if (diff('qty', 'plans', 'rounds', 'description', 'criteria'))
-          check(a.can('plan') || sourceTransfer);
+          check(a.can('plan') || closesVacancies || sourceTransfer);
       } else if (kind === 'candidates') {
         if (!old) {
+          if (row.pool)
+            check(
+              row.consent === 'Granted' &&
+                (row.origin === 'Contacted' ? row.rights?.contact : matchable(row)),
+            );
           const destination = next.jobs.find((j) => j.id === row.job);
-          if (row.stage === 'Attached') {
+          if (row.stage === 'Attached' && row.job) {
             check(destination?.gate === 'Approved' && gap(destination) >= 1);
             if (destination.sources) {
               const source = destination.talentIds?.includes(row.poolOrigin)
@@ -973,20 +1278,34 @@ export function assertWrite(db, next, a) {
           check(
             a.can('manage') &&
               a.can('candidates') &&
-              ((!row.job && row.pool) || a.data.jobs.some((j) => j.id === row.job)) &&
+              ((!row.job && (row.pool || row.stage === 'Attached')) ||
+                a.data.jobs.some((j) => j.id === row.job)) &&
               writable('contact'),
+          );
+          continue;
+        }
+        if (!old.erased && row.erased) {
+          check(a.can('manage') && writable('contact'));
+          const replay = structuredClone(db);
+          rejectTo(replay, row.id, 'Erase', 'Erase data');
+          const expected = replay.candidates.find((x) => x.id === row.id);
+          check(
+            !changed({ ...expected, updatedAt: row.updatedAt, activityAt: row.activityAt }, row),
           );
           continue;
         }
         if (diff('owner'))
           check(
-            row.owner === next.jobs.find((j) => j.id === row.job)?.owner &&
+            // With a position the owner follows it; without one the TA Manager assigns it.
+            (row.job ? row.owner === next.jobs.find((j) => j.id === row.job)?.owner : true) &&
               (a.can('ta') || a.can('budget') || a.can('exception')),
           );
         if (diff('name', 'rating', 'consent', 'source', 'applied', 'skills'))
           check(a.can('manage') && a.can('candidates'));
         if (diff('screen'))
-          check(a.can('manage') && a.can('candidates') && ['Attached', 'Screening'].includes(old.stage));
+          check(
+            a.can('manage') && a.can('candidates') && ['Attached', 'Screening'].includes(old.stage),
+          );
         if (diff('onboarding') && old.stage === 'Hired')
           check(a.can('onboard') && a.can('onboarding'));
         if (diff('notes')) check(a.can('manage') || a.has('hiring_manager'));
@@ -994,9 +1313,20 @@ export function assertWrite(db, next, a) {
         if (diff('email', 'phone', 'contacts', 'cv')) check(writable('contact'));
         if (diff('meeting', 'link', 'roomId')) check(a.can('schedule') && a.can('interviews'));
         if (diff('feedback', 'cards')) check(a.can('feedback') || a.can('schedule'));
+        if (diff('reviewVersion') && !row.reviewVersion) check(a.can('ta') || a.can('endorse'));
+        if (diff('waivers', 'decisions')) {
+          const job = db.jobs.find((j) => j.id === old.job);
+          check(
+            a.can('endorse') &&
+              a.identity === (job?.decisionOwner || job?.requesterId || 'hiring_manager'),
+          );
+        }
+        if (diff('handoff') && old.stage === 'Hired')
+          check(a.can('onboard') || a.can('endorse') || a.can('reconcile'));
         if (diff('stage'))
           check(
             a.can('manage') ||
+              a.can('onboard') ||
               a.can('assign') ||
               a.can('budget') ||
               a.can('exception') ||
@@ -1007,8 +1337,7 @@ export function assertWrite(db, next, a) {
         if (diff('offer') && row.offer?.salary !== old.offer?.salary)
           check(writable('offer') && a.can('offers'));
         // An offer within the approved salary is approved on creation; no approver is involved.
-        const auto =
-          row.offer?.route === 'recruiter' && row.offer.version !== old.offer?.version;
+        const auto = row.offer?.route === 'recruiter' && row.offer.version !== old.offer?.version;
         // The author may take back their own undecided offer; nobody else's, and never a decided one.
         const recalled =
           row.offer?.state === 'Returned' &&
@@ -1016,8 +1345,37 @@ export function assertWrite(db, next, a) {
           old.offer.authorId === a.identity &&
           row.offer.salary === old.offer.salary &&
           row.offer.reason === 'Withdrawn by the author';
+        if (diff('offer') && row.offer?.state === 'Sent' && old.offer?.state !== 'Sent') {
+          check(
+            a.can('offers') &&
+              !pendingContract(job) &&
+              old.offer?.state === 'Approved' &&
+              old.offer.salary === row.offer.salary &&
+              old.offer.bonus === row.offer.bonus,
+          );
+        }
+        if (diff('offer') && row.offer?.recommendation && !old.offer?.recommendation)
+          check(
+            a.can('budget') &&
+              a.can('approveOffer') &&
+              old.offer?.state === 'Draft' &&
+              row.offer.state === 'Draft' &&
+              old.offer.authorId !== a.identity,
+          );
+        if (
+          diff('offer') &&
+          !auto &&
+          row.offer?.state === 'Approved' &&
+          old.offer?.state === 'Draft'
+        )
+          check(a.can('exception') && old.offer.recommendation);
         if (recalled) check(writable('offer') && a.can('offers'));
-        if (diff('offer') && ['Approved', 'Returned'].includes(row.offer?.state) && !auto && !recalled)
+        if (
+          diff('offer') &&
+          ['Approved', 'Returned'].includes(row.offer?.state) &&
+          !auto &&
+          !recalled
+        )
           check(
             a.can('approveOffer') &&
               a.can('approvals') &&
@@ -1029,24 +1387,71 @@ export function assertWrite(db, next, a) {
         check(a.can('mobility') || a.can('schedule') || a.can('feedback') || a.can('plan'));
         if (!old)
           check(
-            a.member &&
-              row.pid === a.person &&
-              (a.openings || a.data.jobs).some((j) => j.id === row.job),
+            a.can('manage') ||
+              (a.member &&
+                row.pid === a.person &&
+                (a.openings || a.data.jobs).some((j) => j.id === row.job)),
           );
         if (old && diff('state') && !['Cancelled', 'Withdrawn'].includes(row.state))
-          check(a.can('endorse'));
+          check(
+            (a.can('delivery') &&
+              old.state === 'Delivery review' &&
+              row.state === 'Release review') ||
+              (a.can('endorse') &&
+                a.identity ===
+                  (old.state === 'Release review'
+                    ? old.releaseManagers?.[0]
+                    : old.receiver || 'hiring_manager')) ||
+              (a.member && old.state === 'Member confirmation' && old.pid === a.person) ||
+              (old.state === 'Policy review' && a.can('budget')),
+          );
       } else if (kind === 'people') {
         if (!old) check(a.can('onboarding') && a.can('onboard'));
-        if (diff('currentSalary')) check(writable('salary'));
+        if (diff('projectEvents')) {
+          check(old && !diff('assignments', 'allocationHistory', 'joinDate'));
+          const copy = structuredClone(old);
+          recordProject(copy, a, row.projectEvents?.at(-1) || {});
+          check(!changed(copy.projectEvents, row.projectEvents));
+        }
+        if (diff('currentSalary'))
+          check(
+            writable('salary') &&
+              (!Object.keys(a.user?.roleProjects || {}).length ||
+                db.jobs.some(
+                  (j) =>
+                    (old?.job === j.id || old?.assignments?.some((x) => x.job === j.id)) &&
+                    a.forJob(j).field('salary') === 2,
+                )),
+          );
         if (old && diff('skills', 'levels')) check(a.can('verify') && a.can('skills'));
+        if (
+          old &&
+          diff('assignments', 'allocationHistory') &&
+          (a.can('reconcile') || a.can('commercial')) &&
+          !a.can('assign')
+        ) {
+          const stripApprovals = (assignments) =>
+            assignments.map((record) => {
+              const x = { ...record };
+              if (a.can('reconcile')) delete x.billing;
+              if (a.can('commercial')) delete x.commercialApproval;
+              return x;
+            });
+          check(
+            !diff('allocationHistory') &&
+              !changed(stripApprovals(old.assignments), stripApprovals(row.assignments)),
+          );
+        }
         if (old && diff('assignments', 'allocationHistory'))
           check(
             a.can('assign') ||
+              a.can('reconcile') ||
+              a.can('commercial') ||
               a.can('budget') ||
               a.can('exception') ||
               a.can('transfer') ||
               a.can('endorse') ||
-              a.can('onboarding'),
+              a.can('onboard'),
           );
       }
     }
@@ -1058,11 +1463,12 @@ export function delegates(db, j) {
   if (!step) return [];
   return users(db).filter((u) => {
     if (u.disabled || u.id === j.requesterId) return false;
-    const a = policyFor(db, u.id);
+    const policy = policyFor(db, u.id);
+    const a = policy.forJob(j);
     return (
       a.can(step) &&
       a.can('approvals') &&
-      a.includesJob(j) &&
+      policy.includesJob(j) &&
       (step !== 'ta' || a.field('offer') === 2) &&
       (step !== 'budget' || a.field('budget') === 2)
     );

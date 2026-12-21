@@ -67,8 +67,9 @@ it('distinguishes offer acceptance, reserved seats, actual onboarding, and dupli
   expect(() => advance(db, c.id, 'Hired')).toThrow();
   offerDecision(db, c.id, 'Draft', { start: date(), expires: date(), salary: 2500 }, 'Recruiter');
   // 2500 USD is above the approved 2200 and leaves a 25% margin, so only CEO can approve.
-  expect(() => offerDecision(db, c.id, 'Approved', {}, 'CPO')).toThrow('CEO approval required');
-  offerDecision(db, c.id, 'Approved', {}, 'CEO');
+  expect(() => offerDecision(db,c.id,'Approved',{},'CEO')).toThrow();
+  offerDecision(db,c.id,'Approved',{},'CPO');
+  offerDecision(db,c.id,'Approved',{reason:'Exception'},'CEO');
   offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   expect(db.people).toHaveLength(n);
@@ -126,7 +127,8 @@ it('records a sent offer and starts the onboarding queue without creating a work
     await userEvent.click(screen.getByRole('button', { name }));
   }
   expect(screen.getByLabelText('Documents verified')).toBeTruthy();
-  expect(screen.getByText('Complete all tasks on or after the start date.')).toBeTruthy();
+  expect(screen.getByLabelText('Confirm arrival').disabled).toBe(true);
+  expect(screen.getByText('Verify documents and arrival on or after the start date.')).toBeTruthy();
 });
 it('lets the author withdraw an offer that is still waiting for approval', async () => {
   history.replaceState({}, '', '/offers?modal=candidate&id=c2&lang=en');
@@ -210,7 +212,8 @@ it('allows early checklist progress but no premature staff record', async () => 
   const db = seed(),
     c = db.candidates[2];
   offerDecision(db, c.id, 'Draft', { salary: 2500, start: date(7), expires: date(7) }, 'Recruiter');
-  offerDecision(db, c.id, 'Approved', {}, 'CEO');
+  offerDecision(db,c.id,'Approved',{},'CPO');
+  offerDecision(db,c.id,'Approved',{reason:'Exception'},'CEO');
   offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));

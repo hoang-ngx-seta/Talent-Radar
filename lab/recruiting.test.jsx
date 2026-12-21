@@ -19,7 +19,7 @@ beforeEach(() => {
   window.alert = vi.fn();
 });
 const click = (name) => userEvent.click(screen.getByRole('button', { name }));
-it('moves a position and its active candidates from Linh to the manager and keeps sourcing attribution', async () => {
+it('moves primary ownership while preserving application owners and keeps sourcing attribution', async () => {
   const db = seed();
   db.candidates[0].finder = 'Origin';
   localStorage.setItem(key, JSON.stringify(db));
@@ -30,13 +30,13 @@ it('moves a position and its active candidates from Linh to the manager and keep
   await userEvent.selectOptions(form.elements.owner, 'TA Manager');
   await userEvent.click(form.querySelector('[type=submit]'));
   expect(read().jobs[0].owner).toBe('TA Manager');
-  expect(read().candidates[0]).toMatchObject({ owner: 'TA Manager', finder: 'Origin' });
+  expect(read().candidates[0]).toMatchObject({ owner: 'Linh Pham', finder: 'Origin' });
   await click('My work');
   expect(view.querySelector('.hiringGrid').textContent).toContain('Platform Engineer');
   expect(view.querySelector('.hiringGrid').textContent).not.toContain('Product Designer');
   const rec = visit('recruiter');
-  expect(rec.textContent).not.toContain('Platform Engineer');
-  expect(rec.textContent).not.toContain('Alex Le');
+  expect(rec.textContent).toContain('Platform Engineer');
+  expect(rec.textContent).toContain('Alex Le');
   expect(rec.querySelector('.pagehead').textContent).toContain('Add candidate');
   expect(rec.querySelector('.hiringGrid').textContent).not.toContain('USD');
   expect(rec.textContent).not.toContain('Gross margin');
@@ -118,7 +118,7 @@ it('persists alert settings and uses the same thresholds for the bell and the de
   await click('Notifications');
   expect(within(screen.getByRole('dialog')).getByText('No CV received')).toBeTruthy();
 });
-it('blocks secondary access and bypassing confirmation even when a recruiter can edit JDs', () => {
+it('blocks secondary access and moving a request past TA even when a recruiter can edit JDs', () => {
   const db = seed();
   db.jobs[0].support = 'Mai Tran';
   upgrade(db);
@@ -135,7 +135,14 @@ it('blocks secondary access and bypassing confirmation even when a recruiter can
     gate: 'TA Manager',
   });
   assertWrite(db, draft, policyFor(db, 'recruiter'));
+  // Sent on the Hiring Manager's behalf: it waits at the TA Manager, unassigned.
+  expect(draft.jobs.at(-1)).toMatchObject({
+    gate: 'TA Manager',
+    owner: null,
+    requesterId: 'hiring_manager',
+    submittedBy: 'recruiter',
+  });
   const backdoor = structuredClone(draft);
-  backdoor.jobs.at(-1).gate = 'TA Manager';
+  backdoor.jobs.at(-1).gate = 'CPO';
   expect(() => assertWrite(draft, backdoor, policyFor(draft, 'recruiter'))).toThrow();
 });

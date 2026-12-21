@@ -47,9 +47,10 @@ export function Schedule({ d }) {
     live
       ? c.active && c.stage !== 'Offer'
       : c.consent !== 'Pending' &&
-        (c.internal ? pendingMove(c) : ['Attached', 'Screening', 'Interview'].includes(c.stage)) &&
-        position(c).gate === 'Approved' &&
-        gap(position(c)) >= 1,
+        // Interviews do not wait for a position; an internal move still needs its open one.
+        (c.internal
+          ? pendingMove(c) && position(c).gate === 'Approved' && gap(position(c)) >= 1
+          : !c.pool && ['Attached', 'Screening', 'Interview'].includes(c.stage)),
   );
   const [id, pick] = useState(route.id || options[0]?.id);
   const [providers, setProviders] = useState(live ? null : ['meet', 'teams', 'onsite']);
@@ -210,12 +211,14 @@ export function Schedule({ d }) {
         (db) => {
           const x = (c.internal ? db.moves : db.candidates).find((a) => a.id === id);
           x.previousMeetings ??= [];
-          // A booking that still has no outcome is being moved, not followed by a new round.
-          const moved = (!x.status || x.status === 'Scheduled') && !x.result && !x.recommendation;
+          // In the application tab, rescheduling has its own action. Booking always adds a round.
+          const moved = !d.returnToRounds && (!x.status || x.status === 'Scheduled') &&
+            !x.result && !x.recommendation;
           if (x.meeting && !moved)
             x.previousMeetings.push({
               id: crypto.randomUUID(),
               roomId: x.roomId,
+              scheduledBy: x.scheduledBy,
               location: x.location,
               invitation: x.invitation || null,
               cardVersion: x.cardVersion,
@@ -255,12 +258,13 @@ export function Schedule({ d }) {
               notifyPanel: form.has('notifyPanel'),
             },
             round,
-            criteria: [...j.criteria],
-            cardVersion: j.cardVersion,
+            criteria: j.criteria?.length ? [...j.criteria] : x.skills?.length ? [...x.skills] : ['Overall'],
+            cardVersion: j.cardVersion || 1,
             cards: moved ? x.cards || {} : {},
             recommendation: null,
             reminder: Number(form.get('reminder')),
             meeting: start,
+            scheduledBy: d.access?.user?.name || d.role,
             roomId,
             duration,
             provider,
@@ -272,7 +276,7 @@ export function Schedule({ d }) {
           });
           x.events.unshift('Interview scheduled');
         },
-        () =>
+        () => d.returnToRounds ? d.returnToRounds(id) :
           d.nav('interviews', {
             view: route.view,
             day: start.slice(0, 10),
@@ -324,6 +328,7 @@ export function Schedule({ d }) {
         <select
           required
           value={id}
+          disabled={!!d.returnToRounds}
           onChange={(e) => {
             const next = options.find((a) => a.id === e.target.value);
             pick(next.id);
@@ -406,8 +411,11 @@ export function Schedule({ d }) {
         <div className="workpair">
           <label>
             {tr('Round')}
-            <select key={c.id} name="round" defaultValue={nextRound(c, position(c)) || c.round}>
-              {position(c).rounds.map((k) => (
+            <select key={c.id} name="round" defaultValue={
+              d.meetings.find(m => d.returnToRounds && m.id === route.appointment &&
+                (m.app || m.id) === c.id && ['Cancelled','NoShow'].includes(m.status))?.round ||
+              nextRound(c, position(c)) || c.round}>
+              {(position(c).rounds || ['Technical']).map((k) => (
                 <option key={k} value={k}>
                   {tr(k)}
                 </option>

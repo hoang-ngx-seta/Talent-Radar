@@ -13,22 +13,22 @@ it('proposes, funds, approves', () => {
   fireEvent.click(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ'));
   proposal('2300');
   click('Trình CPO');
-  fireEvent.click(screen.getByLabelText('Trình CEO duyệt'));
+  expect(screen.queryByLabelText('Trình CEO duyệt')).toBeNull();
   change('Lý do của CPO', 'Khách hàng chiến lược');
   for (const label of ['Trình CEO', 'Duyệt 3 vị trí', 'Xác nhận']) click(label);
   expect(screen.getByText('Đã phê duyệt')).toBeTruthy();
 });
-it('returns to CPO with a reason, then declines', () => {
+it('returns to CPO with a reason and prevents CPO from declining', () => {
   render(<Preview />);
   fireEvent.click(screen.getByRole('button', { name: 'CEO' }));
-  for (const label of ['Trả về CPO', 'Từ chối']) {
+  for (const label of ['Trả về CPO']) {
     fireEvent.click(screen.getByText(label));
     fireEvent.change(screen.getByPlaceholderText('Nhập lý do'), {
       target: { value: 'Kiểm tra lại ngân sách' },
     });
     fireEvent.click(screen.getByText('Xác nhận'));
   }
-  expect(screen.getByText('Đã từ chối')).toBeTruthy();
+  expect(screen.queryByText('Từ chối')).toBeNull();
 });
 function proposal(high = '2350') {
   for (const [name, value] of Object.entries({ owner: 'Linh Pham', low: '1800', high })) {
@@ -39,6 +39,10 @@ function proposal(high = '2350') {
 }
 const click = (text) => fireEvent.click(screen.getByRole('button', { name: text }));
 const change = (key, value) => fireEvent.change(screen.getByLabelText(key), { target: { value } });
+const chooseRemainder = () => {
+  change('Xử lý phần dư', 'TA Manager');
+  change('Lý do duyệt một phần', 'Rà soát nhu cầu');
+};
 it('imports and preserves a JD between roles', async () => {
   render(<Preview />);
   const file = new File(
@@ -55,7 +59,7 @@ it('imports and preserves a JD between roles', async () => {
   expect(screen.getByDisplayValue('QA Lead')).toBeTruthy();
   click('Gửi TAM');
   expect(screen.getByText('qa.txt')).toBeTruthy();
-  expect(screen.getAllByText('Review tests').some(el=>!el.closest('.approvalLog'))).toBe(true);
+  expect(screen.getAllByText('Review tests').some((el) => !el.closest('.approvalLog'))).toBe(true);
   expect(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ').checked).toBe(false);
 });
 it('uses TA cap and internal cost on partial approval', () => {
@@ -63,10 +67,13 @@ it('uses TA cap and internal cost on partial approval', () => {
   click('CPO');
   expect(screen.getByLabelText('Lương offer được duyệt – đến').value).toBe('2050');
   change('Số người được duyệt', '1');
+  chooseRemainder();
   expect(screen.getByText('40%')).toBeTruthy();
-  click('Phê duyệt');
+  click('Trình CEO');
+  click('Duyệt 1 vị trí');
+  click('Xác nhận');
   click('Xem 2 vị trí còn lại');
-  expect(screen.getByText('Thẩm định ngân sách')).toBeTruthy();
+  expect(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ')).toBeTruthy();
 });
 it('returns to HM and preserves reason', () => {
   render(<Preview />);
@@ -99,21 +106,23 @@ it('delegates with a reason and preserves the budget draft', () => {
   expect(screen.getByText(/Người duyệt Bình/)).toBeTruthy();
   expect(screen.getByLabelText('Lương offer được duyệt – đến').value).toBe('2150');
 });
-it('routes two remaining seats back to CPO after partial CEO approval', () => {
+it('routes two remaining seats back to TAM after partial CEO approval', () => {
   render(<Preview />);
   click('CEO');
   click('Xem 1 vị trí');
   expect(screen.getByText('40%')).toBeTruthy();
+  chooseRemainder();
   click('Duyệt 1 vị trí');
   click('Xác nhận');
   click('Xem 2 vị trí còn lại');
-  expect(screen.getByLabelText('Số người được duyệt').value).toBe('2');
+  expect(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ')).toBeTruthy();
 });
-it('accepts a voluntary escalation with a rationale and returns to TAM', () => {
+it('accepts a negative recommendation with a rationale and returns to TAM', () => {
   render(<Preview />);
   click('CPO');
   change('Số người được duyệt', '1');
-  fireEvent.click(screen.getByLabelText('Trình CEO duyệt'));
+  chooseRemainder();
+  fireEvent.click(screen.getByLabelText('Không đồng ý và trình CEO'));
   change('Lý do của CPO', 'Duyệt ngoại lệ');
   click('Trình CEO');
   expect(screen.getByText('Duyệt đề xuất')).toBeTruthy();
@@ -200,6 +209,7 @@ it('rejecting a plan does not reject other plans', () => {
   click('Xác nhận');
   expect(screen.getByText('Vượt hạn mức')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Duyệt 3 vị trí' })).toBeNull();
+  chooseRemainder();
   click('Duyệt 2 vị trí');
   click('Xác nhận');
   expect(screen.getByText('Đã phê duyệt')).toBeTruthy();

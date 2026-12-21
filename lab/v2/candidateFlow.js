@@ -1,6 +1,8 @@
 // Candidate flow rules: simulated AI CV-vs-JD scoring, offer routing, rejection
 // destinations, stuck alerts and internal transfers. Pure functions on the sandbox db.
-import { date, gap, samePerson, split, openStages } from './model.js';
+import { applyMove, date, samePerson, split, openStages } from './model.js';
+import { financials } from './evaluation.js';
+import { targetGM } from './approvalFinance.js';
 import { terms } from './seats.js';
 
 export const candidateSources = ['Internal', 'Talent Pool', 'Contacted', 'New candidate'];
@@ -27,60 +29,181 @@ function quote(cv, words) {
 
 // Simulated AI review of one CV against one JD. Advisory only: it never blocks a move.
 // Salary is excluded from the score and reported separately.
+export function permitted(c, purpose = 'application') {
+  if (!c || c.erased || c.consent !== 'Granted' || (c.retainUntil && c.retainUntil < date()))
+    return false;
+  if (purpose === 'future' && c.origin === 'Contacted') return false;
+  if (c.rights) return c.rights[purpose] === true && (purpose === 'application' || !!c.retainUntil);
+  return purpose === 'application' || (purpose === 'future' && c.pool && !!c.retainUntil);
+}
+export const matchable = (c) => permitted(c, c.pool ? 'future' : 'application');
 export function scoreFit(c, j) {
+  if (!matchable(c)) return null;
   const skills = list(c.skills),
-    cv = c.cvText || [c.skills && `Skills: ${skills.join(', ')}`, c.seniority && `Level: ${c.seniority}`, c.years && `Experience: ${c.years} years`, c.languages && `Languages: ${c.languages}`].filter(Boolean).join('\n');
+    cv =
+      c.cvText ||
+      [
+        c.skills && `Skills: ${skills.join(', ')}`,
+        c.seniority && `Level: ${c.seniority}`,
+        c.years && `Experience: ${c.years} years`,
+        c.languages && `Languages: ${c.languages}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
   const required = list(j.skills),
-    preferred = list(j.preferred || j.niceToHave);
+    preferred = list(j.bonus?.length ? j.bonus : j.preferred || j.niceToHave);
   const items = [];
-  const share = (want) => (want.length ? want.filter((s) => has(skills, s)).length / want.length : null);
-  const state = (r) => (r == null ? null : r >= 1 ? 'match' : r > 0 ? 'partial' : 'missing');
-  const req = share(required);
-  if (req != null)
-    items.push({ key: 'required', weight: 45, ratio: req, state: state(req), quote: quote(cv, required), detail: required.filter((s) => !has(skills, s)) });
-  const pref = share(preferred);
-  if (pref != null)
-    items.push({ key: 'preferred', weight: 15, ratio: pref, state: state(pref), quote: quote(cv, preferred), detail: preferred.filter((s) => !has(skills, s)) });
+  const state = (r) => (r >= 1 ? 'match' : r > 0 ? 'partial' : 'missing');
+  function skillGroup(key, names, weight) {
+    if (!names.length) return [];
+    const rows = names.map((skill) => {
+      const found = skills.find((x) => lower(x) === lower(skill));
+      const min =
+        Number(key === 'required' ? j.minimum?.[skill] : j.bonusCriteria?.[skill]?.level) || null;
+      const level = (found && Number(c.levels?.[found])) || null;
+      const ratio = !found || (min && level == null) ? null : !min ? 1 : Math.min(1, level / min);
+      return {
+        skill,
+        min,
+        level,
+        found: !!found,
+        ratio,
+        quote: found ? quote(c.cvText, [skill]) : '',
+      };
+    });
+    const rated = rows.filter((x) => x.ratio !== null);
+    const ratio = rated.length ? rated.reduce((n, x) => n + x.ratio, 0) / rated.length : 0;
+    items.push({
+      key,
+      weight,
+      ratio,
+      state: rated.length === rows.length ? state(ratio) : 'unverified',
+      coverage: rated.length / rows.length,
+      quote: quote(cv, names),
+      rows,
+      detail: rows.filter((x) => x.ratio < 1).map((x) => x.skill),
+    });
+    return rows;
+  }
+  const mandatory = skillGroup('required', required, 45);
+  const extras = skillGroup('preferred', preferred, 15);
   const want = levels.indexOf(j.grade || j.seniority),
     got = levels.indexOf(c.seniority);
   if (want >= 0) {
     const r = got < 0 ? 0 : got >= want ? 1 : got === want - 1 ? 0.5 : 0;
-    items.push({ key: 'level', weight: 20, ratio: r, state: got < 0 ? 'missing' : state(r), quote: quote(cv, [c.seniority, 'level', 'years']), detail: [] });
+    items.push({
+      key: 'level',
+      confirmed: got >= 0,
+      weight: 20,
+      ratio: r,
+      state: got < 0 ? 'missing' : state(r),
+      quote: quote(cv, [c.seniority, 'level', 'years']),
+      detail: [],
+    });
   }
-  if (j.languages) {
+  if (list(j.languages).length) {
     const langs = list(c.languages);
     const ok = list(j.languages).filter((l) => has(langs, l)).length / list(j.languages).length;
-    items.push({ key: 'language', weight: 10, ratio: ok, state: state(ok), quote: quote(cv, list(j.languages)), detail: [] });
+    items.push({
+      key: 'language',
+      weight: 10,
+      ratio: ok,
+      state: state(ok),
+      quote: quote(cv, list(j.languages)),
+      detail: [],
+    });
   }
   const start = j.startDate || j.due;
   if (start) {
-    const r = !c.available ? 0 : c.available <= start ? 1 : days(start, c.available) <= 14 ? 0.5 : 0;
-    items.push({ key: 'availability', weight: 10, ratio: r, state: c.available ? state(r) : 'missing', quote: c.available ? `${c.available}` : '', detail: [] });
+    const r = !c.available
+      ? 0
+      : c.available <= start
+        ? 1
+        : days(start, c.available) <= 14
+          ? 0.5
+          : 0;
+    items.push({
+      key: 'availability',
+      confirmed: !!c.available,
+      weight: 10,
+      ratio: r,
+      state: c.available ? state(r) : 'missing',
+      quote: c.available ? `${c.available}` : '',
+      detail: [],
+    });
   }
   const total = items.reduce((s, i) => s + i.weight, 0);
-  const score = total ? Math.round(items.reduce((s, i) => s + i.weight * i.ratio, 0) * (100 / total)) : 0;
-  const matched = required.filter((s) => has(skills, s)),
-    missing = required.filter((s) => !has(skills, s));
+  const score = total
+    ? Math.round(items.reduce((s, i) => s + i.weight * i.ratio, 0) * (100 / total))
+    : 0;
+  const matched = mandatory.filter((x) => x.ratio === 1).map((x) => x.skill);
+  const missing = mandatory.filter((x) => !x.found).map((x) => x.skill);
+  const below = [...mandatory, ...extras].filter((x) => x.found && x.ratio < 1);
   const strengths = [
     ...matched.map((s) => ({ vi: `Có ${s}`, en: `Has ${s}` })),
-    ...(got >= want && want >= 0 ? [{ vi: `Cấp bậc ${c.seniority} đạt yêu cầu`, en: `${c.seniority} level meets the request` }] : []),
-    ...preferred.filter((s) => has(skills, s)).map((s) => ({ vi: `Có thêm ${s}`, en: `Also has ${s}` })),
+    ...(got >= want && want >= 0
+      ? [{ vi: `Cấp bậc ${c.seniority} đạt yêu cầu`, en: `${c.seniority} level meets the request` }]
+      : []),
+    ...extras
+      .filter((x) => x.ratio === 1)
+      .map(({ skill: s }) => ({ vi: `Có thêm ${s}`, en: `Also has ${s}` })),
   ].slice(0, 3);
   const gaps = [
-    ...missing.map((s) => ({ vi: `Chưa thấy ${s} trong CV`, en: `${s} not found in the CV` })),
-    ...(want >= 0 && got < want ? [{ vi: `Cấp bậc thấp hơn ${j.grade || j.seniority}`, en: `Below ${j.grade || j.seniority}` }] : []),
-    ...(!c.available ? [{ vi: 'Chưa rõ ngày có thể đi làm', en: 'Start date unknown' }] : []),
+    ...below.map((x) => ({
+      vi: x.level
+        ? `${x.skill} cần nâng từ mức ${x.level} lên ${x.min}`
+        : `Cần xác minh cấp độ ${x.skill}`,
+      en: x.level
+        ? `Improve ${x.skill} from level ${x.level} to ${x.min}`
+        : `Verify ${x.skill} level`,
+    })),
+    ...(missing.length
+      ? [{ vi: `Cần xác minh — ${missing.join(', ')}`, en: `Verify — ${missing.join(', ')}` }]
+      : []),
+    ...(got >= 0 && want >= 0 && got < want
+      ? [
+          {
+            vi: `Cấp bậc thấp hơn ${j.grade || j.seniority}`,
+            en: `Below ${j.grade || j.seniority}`,
+          },
+        ]
+      : []),
+    ...(start && !c.available
+      ? [{ vi: 'Chưa rõ ngày có thể đi làm', en: 'Start date unknown' }]
+      : []),
   ].slice(0, 3);
   const questions = [
-    ...missing.map((s) => ({ vi: `Kể một dự án bạn đã dùng ${s}.`, en: `Describe a project where you used ${s}.` })),
-    ...(want >= 0 && got < want ? [{ vi: 'Bạn đã tự dẫn dắt phần việc nào?', en: 'Which work have you led on your own?' }] : []),
-    ...(!c.available ? [{ vi: 'Khi nào bạn có thể bắt đầu?', en: 'When can you start?' }] : []),
+    ...below.map((x) => ({
+      vi: `Bạn đã tự xử lý việc gì với ${x.skill}?`,
+      en: `What have you delivered independently using ${x.skill}?`,
+    })),
+    ...missing.map((s) => ({
+      vi: `Kể một dự án bạn đã dùng ${s}.`,
+      en: `Describe a project where you used ${s}.`,
+    })),
+    ...(want >= 0 && got < want
+      ? [{ vi: 'Bạn đã tự dẫn dắt phần việc nào?', en: 'Which work have you led on your own?' }]
+      : []),
+    ...(start && !c.available
+      ? [{ vi: 'Khi nào bạn có thể bắt đầu?', en: 'When can you start?' }]
+      : []),
   ].slice(0, 3);
-  return { job: j.id, score, low: score < FIT_THRESHOLD, items, strengths, gaps, questions, at: date() };
+  return {
+    version: 2,
+    job: j.id,
+    score,
+    low: score < FIT_THRESHOLD,
+    items,
+    strengths,
+    gaps,
+    questions,
+    at: date(),
+  };
 }
 
-// Highest salary the CPO approved for this job; offers above it need approval.
-export const salaryCeiling = (j) => (Number(j.budget || j.high) > 0 ? Number(j.budget || j.high) : null);
+// The approved salary ceiling is specific to each seat.
+export const salaryCeiling = (j) =>
+  Number(j.budget || j.high) > 0 ? Number(j.budget || j.high) : null;
 const amount = (v) => Number(String(v ?? '').replace(/[^\d.]/g, '')) || null;
 export function salaryCheck(c, j) {
   const want = amount(c.expected),
@@ -89,23 +212,34 @@ export function salaryCheck(c, j) {
 }
 
 export function marginAt(db, j, salary) {
-  const rate = Number(j.monthly);
+  const rate = (Number(j.monthly) * (j.requiredPct ?? 100)) / 100;
   if (!(rate > 0) || !(salary > 0)) return null;
   const overhead = Number(db.rules?.overhead ?? 20);
-  return Math.round(((rate - salary * (1 + overhead / 100)) / rate) * 1000) / 10;
+  const cost = salary * (1 + overhead / 100);
+  const term = financials(j, { count: 1, total: cost, revenue: rate });
+  return term.margin ?? (100 * (rate - cost)) / rate;
 }
 
-// Who must approve an offer: within the approved salary the recruiter sends it,
-// above it CPO approves while margin stays at or above 30%, below that CEO approves.
-export function offerRoute(db, j, salary, cap = salaryCeiling(j)) {
-  const margin = marginAt(db, j, salary);
-  if (cap && salary <= cap) return { route: 'recruiter', margin, cap };
-  if (margin == null) return { route: 'blocked', margin, cap };
-  return { route: margin >= MARGIN_FLOOR ? 'cpo' : 'ceo', margin, cap };
+// Uncovered changes require a recommendation before the final decision.
+export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0) {
+  const months = financials(j, {}).costDuration || 1;
+  const gross = +salary + bonus / months / (1 + Number(db.rules?.overhead ?? 20) / 100);
+  const margin = marginAt(db, j, gross);
+  if (!bonus && cap && salary <= cap) return { route: 'recruiter', margin, cap };
+  if (margin == null && !(j.investmentBudget > 0 || j.contractValue > 0))
+    return { route: 'blocked', margin, cap };
+  return {
+    route: 'cpo',
+    margin,
+    cap,
+  };
 }
 
-// CPO decides an offer above the approved salary while margin holds; otherwise the CEO does.
-export const offerNeedsCEO = (o) => (o?.route ? ['ceo', 'blocked'].includes(o.route) : !!o?.overLimit);
+export const offerNeedsCEO = (o) => !!o?.recommendation;
+export const pendingContract = (j) =>
+  j?.commercialStatus
+    ? !['Signed', 'Not applicable'].includes(j.commercialStatus)
+    : ['Pipeline', 'Backfill'].includes(j?.demandType);
 export const rateChangePending = (j) =>
   !!(j?.amendment && (j.amendment.rate || Object.hasOwn(j.amendment.changes || {}, 'monthly')));
 
@@ -119,21 +253,30 @@ export function rescoreJob(db, jobId) {
   if (!j) return;
   for (const c of db.candidates.filter((x) => x.job === jobId && x.fit)) {
     const next = scoreFit(c, j);
+    if (!next) {
+      delete c.fit;
+      continue;
+    }
     if (next.score !== c.fit.score) next.previous = c.fit.score;
     c.fit = next;
   }
 }
 
 export function suggestJobs(c, jobs, n = 3) {
+  if (!matchable(c) || c.origin === 'Contacted') return [];
   return jobs
-    .filter((j) => !['Closed', 'Cancelled', 'Filled'].includes(j.status))
+    .filter(
+      (j) =>
+        (!j.gate || j.gate === 'Approved') && !['Closed', 'Cancelled', 'Filled'].includes(j.status),
+    )
     .map((j) => ({ j, fit: scoreFit(c, j) }))
     .sort((a, b) => b.fit.score - a.fit.score)
     .slice(0, n);
 }
 
 export const duplicateOf = (db, v) =>
-  (v.email || v.phone) && db.candidates.find((c) => samePerson(c, { ...v, birthday: undefined, name: v.name || '' }));
+  (v.email || v.phone) &&
+  db.candidates.find((c) => samePerson(c, { ...v, birthday: undefined, name: v.name || '' }));
 
 // Reject with a mandatory reason and destination. Erase drops the personal data.
 // outcome: Rejected (company decision), Withdrawn (candidate pulled out) or OfferDeclined.
@@ -142,6 +285,14 @@ export function rejectTo(db, id, reason, destination, outcome = 'Rejected') {
   if (!c) throw Error('This application is no longer open.');
   if (!reason?.trim()) throw Error('Enter a reason.');
   if (!rejectDestinations.includes(destination)) throw Error('Choose where the profile goes.');
+  if (
+    destination !== 'Erase data' &&
+    !permitted(c, destination === 'Contacted' ? 'contact' : 'future')
+  )
+    throw Error('Consent required for this purpose.');
+  if (c.pool || c.stage === 'Hired' || ['Sent', 'Accepted'].includes(c.offer?.state))
+    throw Error('Close the offer first.');
+  resumeSiblings(db, id);
   c.rejectedAt = c.stage;
   for (const m of [c, ...(c.previousMeetings || [])])
     if (m.meeting && (!m.status || m.status === 'Scheduled')) m.status = 'Cancelled';
@@ -152,8 +303,13 @@ export function rejectTo(db, id, reason, destination, outcome = 'Rejected') {
   c.since = date();
   c.events.unshift(c.stage);
   if (destination === 'Erase data') {
-    for (const k of ['email', 'phone', 'birthday', 'cv', 'cvText', 'contacts', 'expected', 'gender', 'city'])
-      delete c[k];
+    const copies = db.candidates.filter((x) => x !== c && personKey(x) === personKey(c));
+    for (const x of copies) x.erasureReview = { requested: date(), owner: 'HR Operations' };
+    for (const k of Object.keys(c))
+      if (!['id', 'stage', 'job', 'rejectedAt', 'since', 'destination'].includes(k)) delete c[k];
+    c.skills = [];
+    c.notes = [];
+    c.consent = 'Withdrawn';
     c.name = '—';
     c.erased = date();
     c.events = ['Data erased'];
@@ -173,11 +329,15 @@ export function rejectTo(db, id, reason, destination, outcome = 'Rejected') {
     cv: c.cv,
     source: c.source,
     origin: destination,
-    consent: 'Granted',
+    consent: c.consent,
+    rights: structuredClone(c.rights),
+    consentLog: structuredClone(c.consentLog),
     pool: true,
     applied: date(),
     since: date(),
-    retainUntil: destination === 'Contacted' ? date(183) : c.retainUntil,
+    retainUntil: [date(destination === 'Contacted' ? 183 : 365), c.retainUntil]
+      .filter(Boolean)
+      .sort()[0],
     notes: [],
     events: [destination === 'Contacted' ? 'Kept as contacted' : 'Kept in Talent Pool'],
   };
@@ -188,9 +348,11 @@ export function rejectTo(db, id, reason, destination, outcome = 'Rejected') {
 export function pauseSiblings(db, id) {
   const c = db.candidates.find((x) => x.id === id);
   for (const x of applicationsOf(db, c))
-    if (x !== c && ['Attached', 'Screening', 'Interview'].includes(x.stage)) {
+    if (x !== c && ['Attached', 'Screening', 'Interview', 'Offer'].includes(x.stage)) {
       x.pausedFrom = x.stage;
       x.pausedBy = c.job;
+      x.pauseOffer = c.id;
+      x.reviewBy = date(7);
       x.stage = 'Paused';
       x.events.unshift('Paused for another offer');
     }
@@ -198,7 +360,10 @@ export function pauseSiblings(db, id) {
 export function resumeSiblings(db, id) {
   const c = db.candidates.find((x) => x.id === id);
   for (const x of applicationsOf(db, c))
-    if (x.stage === 'Paused' && x.pausedBy === c.job) {
+    if (x.stage === 'Paused' && x.pausedBy === c.job && (!x.pauseOffer || x.pauseOffer === id)) {
+      delete x.pauseOffer;
+      delete x.reviewBy;
+      x.reconfirm = true;
       x.stage = x.pausedFrom;
       delete x.pausedFrom;
       delete x.pausedBy;
@@ -206,63 +371,128 @@ export function resumeSiblings(db, id) {
     }
 }
 
-// Declined offer: the person returns to Talent Pool and the opening stays free.
+// Declined offer: the person goes back to the passed interview stage without a position,
+// so another position can make an offer without interviewing again.
 export function declineToPool(db, id, reason) {
-  const c = db.candidates.find((x) => x.id === id);
-  resumeSiblings(db, id);
-  rejectTo(db, id, reason || 'Declined offer', 'Talent Pool', 'OfferDeclined');
-  c.declined = true;
-}
-
-// Internal transfer needs both the receiving and releasing PM.
-export function confirmTransfer(db, id, side) {
   const c = db.candidates.find((x) => x.id === id),
     j = db.jobs.find((x) => x.id === c?.job);
-  if (!c || c.origin !== 'Internal' || !j || j.gate !== 'Approved' || gap(j) < 1)
+  if (!c || c.stage !== 'Offer' || ['Sent', 'Accepted'].includes(c.offer?.state))
     throw Error('This application is no longer open.');
-  if (!['receiving', 'releasing'].includes(side)) throw Error('Access denied.');
-  c.transfer = { ...(c.transfer || {}), [side]: date() };
-  c.events.unshift(side === 'receiving' ? 'Receiving PM confirmed' : 'Releasing PM confirmed');
-  if (c.transfer.receiving && c.transfer.releasing) {
-    j.filled += 1;
-    c.stage = 'Hired';
-    c.since = date();
-    c.onboarding = { start: date(), status: 'Pending' };
-    c.handoff = { hr: null, pm: null, finance: null };
-    c.events.unshift('Transfer completed');
-  }
+  resumeSiblings(db, id);
+  c.versions ??= [];
+  if (c.offer) c.versions.push({ ...c.offer, state: 'Declined', reason: reason || c.offer.reason });
+  delete c.offer;
+  c.declined = true;
+  c.detached = {
+    title: j?.title || c.position,
+    reason: reason || 'Declined offer',
+    at: date(),
+    declined: true,
+  };
+  for (const k of ['job', 'seat', 'position', 'fit']) delete c[k];
+  c.history ??= [{ stage: 'Offer', at: c.since }];
+  c.history.push({ stage: 'Interview', at: date(), reason: reason || 'Declined offer' });
+  c.stage = 'Interview';
+  c.since = date();
+  c.events.unshift('Offer declined');
 }
 
-// After hire: HR onboarding, then PM allocation, then Finance billing, in order.
-export const handoffSteps = ['hr', 'pm', 'finance'];
-// Who signs each step off: recruiting does onboarding, the receiving manager confirms the
-// allocation, and the CPO starts billing.
-export const handoffOwners = {
-  hr: ['ta_manager', 'recruiter'],
-  pm: ['hiring_manager'],
-  finance: ['cpo'],
-};
-export function completeHandoff(db, id, step, roles) {
+// A legacy internal application links to the employee mobility workflow.
+export function confirmTransfer(db, id, pid) {
   const c = db.candidates.find((x) => x.id === id);
-  if (roles && !handoffOwners[step]?.some((r) => roles.includes(r))) throw Error('Access denied.');
-  if (c?.stage !== 'Hired') throw Error('This application is no longer open.');
-  c.handoff ??= { hr: null, pm: null, finance: null };
-  const i = handoffSteps.indexOf(step);
-  if (i < 0 || c.handoff[step] || handoffSteps.slice(0, i).some((k) => !c.handoff[k]))
-    throw Error('Finish the previous step first.');
-  c.handoff[step] = date();
+  if (c?.origin !== 'Internal' || !pid || c.moveId || (c.employeeId && c.employeeId !== pid))
+    throw Error('Choose an employee.');
+  const employee = db.people.find((p) => p.id === pid);
+  if (
+    !employee ||
+    (c.email &&
+      employee.email &&
+      employee.email.trim().toLowerCase() !== c.email.trim().toLowerCase())
+  )
+    throw Error('Choose an employee.');
+  const move = applyMove(db, c.job, pid, 'Internal application');
+  c.employeeId = pid;
+  c.moveId = move.id;
+  return move;
+}
+
+export const handoffSteps = ['hr', 'pm', 'finance'];
+export const handoffOwners = {
+  hr: ['hr_operations'],
+  pm: ['hiring_manager'],
+  finance: ['finance'],
+};
+export function commercialDate(db, id, access, day, reason) {
+  const c = db.candidates.find((c) => c.id === id);
+  const j = db.jobs.find((j) => j.id === c?.job);
+  const a = db.people
+    .find((p) => p.id === c?.workerId)
+    ?.assignments.find((a) => a.job === j?.id && a.seat === c.seat);
+  if (
+    !access.can('commercial') ||
+    !a?.actual ||
+    a.billing ||
+    !access.includesJob(j) ||
+    !reason?.trim() ||
+    !(day >= a.actualStart && day <= a.end)
+  )
+    throw Error('Access denied.');
+  a.commercialApproval = { date: day, actor: access.identity, reason, at: Date.now() };
+}
+export function completeHandoff(db, id, step, roles, actor, day = date()) {
+  const c = db.candidates.find((x) => x.id === id);
+  const j = db.jobs.find((x) => x.id === c?.job);
+  const a = db.people
+    .find((p) => p.id === c?.workerId)
+    ?.assignments.find((a) => a.job === j?.id && a.seat === c.seat);
+  if (
+    !a ||
+    c.onboarding?.status !== 'Completed' ||
+    !actor ||
+    !handoffOwners[step]?.some((r) => roles?.includes(r)) ||
+    c.handoff?.[step] ||
+    !day ||
+    day < a.start ||
+    day > date() ||
+    day > a.end
+  )
+    throw Error('Access denied.');
+  if (step === 'pm' && actor === (j.requesterId || 'hiring_manager')) {
+    a.actual = true;
+    a.actualStart = day;
+    a.confirmedBy = actor;
+    a.confirmedPct = a.pct;
+  } else if (
+    step === 'finance' &&
+    a.actual &&
+    day >= a.actualStart &&
+    (!j.billingStart || day === j.billingStart || a.commercialApproval?.date === day)
+  ) {
+    a.billing = { start: day, by: actor, reconciled: date() };
+  } else throw Error('Check allocation and billing dates.');
+  c.handoff[step] = day;
 }
 
 // Applications standing still: recruiter after 5 days, TA Manager after 10.
 export function stuck(db, today = date()) {
   return db.candidates
-    .filter((c) => openStages.includes(c.stage) && c.since)
+    .filter(
+      (c) =>
+        openStages.includes(c.stage) &&
+        c.since &&
+        !c.standby &&
+        !(c.screen?.follow > today || c.meeting?.slice(0, 10) > today),
+    )
     .map((c) => ({ c, days: days(c.since, today) }))
-    .filter((x) => x.days > STUCK_RECRUITER)
-    .map((x) => ({ ...x, to: x.days > STUCK_TA ? 'TA Manager' : 'Recruiter' }));
+    .filter((x) => x.days > (db.rules?.recruitment?.stage ?? STUCK_RECRUITER))
+    .map((x) => ({
+      ...x,
+      to: x.days > (db.rules?.recruitment?.escalation ?? STUCK_TA) ? 'TA Manager' : 'Recruiter',
+    }));
 }
 
-export const roundNames = (n) => Array.from({ length: Math.min(3, Math.max(1, Number(n) || 1)) }, (_, i) => `Round ${i + 1}`);
+export const roundNames = (n) =>
+  Array.from({ length: Math.min(3, Math.max(1, Number(n) || 1)) }, (_, i) => `Round ${i + 1}`);
 
 // Three-level pay assessment. TAM and Recruiter see only the level, never the ceiling,
 // rate or margin behind it. Within: at or under the approved ceiling. Review: above it
@@ -280,7 +510,7 @@ export function payLevel(db, j, salary) {
   if (cap && pay <= cap) return 'Within';
   const margin = marginAt(db, j, pay);
   if (margin == null) return null;
-  if (margin < MARGIN_FLOOR) return 'Over';
+  if (margin < targetGM(db)) return 'Over';
   return cap ? 'Review' : 'Within';
 }
 // The offer form shows the level while the salary is typed; what gets logged (who, when,
@@ -303,7 +533,7 @@ export function applyRateChange(db, j, previous, by) {
   if (j.gate !== 'Approved' || !(Number(j.monthly) > 0) || Number(previous) === Number(j.monthly))
     return;
   const overhead = Number(db.rules?.overhead ?? 20);
-  const max = Math.floor((Number(j.monthly) * (1 - MARGIN_FLOOR / 100)) / (1 + overhead / 100));
+  const max = Math.floor((Number(j.monthly) * (1 - targetGM(db) / 100)) / (1 + overhead / 100));
   j.salaryCeiling = max;
   if (Number(j.budget) > max) j.budget = max;
   if (j.approvedLow && Number(j.approvedLow) > Number(j.budget)) j.approvedLow = j.budget;
@@ -311,12 +541,20 @@ export function applyRateChange(db, j, previous, by) {
   for (const c of db.candidates.filter((x) => x.job === j.id && x.offer)) {
     const o = c.offer;
     if (!['Draft', 'Returned', 'Approved'].includes(o.state)) continue;
-    const { route, margin } = offerRoute(db, j, o.salary, terms(j, c.seat).high || undefined);
+    const { route, margin } = offerRoute(
+      db,
+      j,
+      o.salary,
+      terms(j, c.seat).high || undefined,
+      o.bonus || 0,
+    );
     o.margin = margin;
-    if (route === 'recruiter') Object.assign(o, { route, state: 'Approved', approver: 'Within approved salary' });
+    if (route === 'recruiter')
+      Object.assign(o, { route, state: 'Approved', approver: 'Within approved salary' });
     else {
       o.route = route;
-      if (o.state === 'Approved' && o.approver === 'Within approved salary') {
+      delete o.recommendation;
+      if (o.state === 'Approved') {
         o.state = 'Draft';
         // Shown to the approver, so the returning offer explains itself.
         o.recheck = 'rate';

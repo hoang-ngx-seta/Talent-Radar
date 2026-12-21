@@ -140,7 +140,7 @@ it('shows the appointment once with date and duration, and identifies missing sk
   history.replaceState({}, '', '/candidates?lang=vi&modal=candidate&id=c0');
   const app = render(React.createElement(App));
   const dialog = app.container.querySelector('dialog');
-  expect(dialog.textContent).toContain('Kỹ năng thiếu');
+  expect(dialog.textContent).toContain('Cần xác minh — Kubernetes, Go');
   expect(dialog.textContent).toContain('60 phút');
   expect(dialog.textContent.match(/10:30/g)).toHaveLength(1);
 });
@@ -148,6 +148,13 @@ it('localizes the recruitment plan owner and due date', () => {
   history.replaceState({}, '', '/positions?lang=vi&modal=job&id=j0');
   const app = render(React.createElement(App));
   expect(app.container.querySelector('dialog').textContent).not.toContain('Owner');
+  const request = app.container.querySelector('.staffingDetail');
+  expect([...request.querySelectorAll('.profileMetrics dd')].map(el => el.textContent)).toEqual(['5', '2', '3']);
+  const recruiter = [...request.querySelectorAll('.profileFacts th')].find(el => el.textContent === 'Chuyên viên tuyển dụng');
+  expect(recruiter.parentElement.children).toHaveLength(2);
+  expect(recruiter.nextElementSibling.textContent).toBe('Linh Pham');
+  fireEvent.keyDown(request.querySelector('[role=tab]'), { key: 'ArrowRight' });
+  expect(request.querySelector('[aria-selected=true]').textContent).toBe('Nhân sự');
   expect(app.container.querySelector('dialog').textContent).not.toMatch(/\d{4}-\d\d-\d\d/);
 });
 

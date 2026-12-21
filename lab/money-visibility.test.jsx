@@ -163,7 +163,7 @@ it('recomputes the ceiling on a rate change and re-routes unsent offers only', (
   expect(j.rateChange.at).toBeGreaterThan(0);
   expect(a.offer.state).toBe('Draft');
   // 2000 at a 3000 rate leaves 20% margin: back to Draft and CEO approval.
-  expect(a.offer.route).toBe('ceo');
+  expect(a.offer.route).toBe('cpo');
   expect(a.payCheck.offer.level).toBe('Over');
   expect(b.offer).toMatchObject({ state: 'Sent', salary: 2000 });
   // CPO is told; TAM and Recruiter never see the change marker.

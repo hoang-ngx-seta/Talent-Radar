@@ -222,7 +222,7 @@ function visit(role, page, lang) {
 it.each(roles)(
   'checks navigation, match selection and monthly actions for %s in both languages',
   (role) => {
-    const edit = ['ta_manager', 'cpo', 'super_admin'].includes(role);
+    const edit = ['ta_manager', 'cpo'].includes(role);
     for (const lang of ['vi', 'en']) {
       const viLang = lang === 'vi';
       const overview = visit(role, 'overview', lang);

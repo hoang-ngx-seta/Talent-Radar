@@ -434,7 +434,11 @@ export function ApplicantActions({ d, c }) {
 }
 export function InterviewActions({ d, m }) {
   const { tr } = useLanguage();
-  const [op, set] = useState(d.live ? 'complete' : 'reschedule');
+  const [op, set] = useState(() => {
+    const requested = d.route.roundAction;
+    return ['reschedule','cancel','no-show'].includes(requested) ? requested :
+      d.live ? 'complete' : 'reschedule';
+  });
   if (
     (m.status && m.status !== 'Scheduled') ||
     !(d.live ? d.permit('hiring.candidate.manage') : d.manage)
@@ -483,7 +487,7 @@ export function InterviewActions({ d, m }) {
                   reason: op === 'complete' ? null : v.note,
                 });
             },
-            scheduled
+            d.returnToRounds ? () => d.returnToRounds() : scheduled
               ? () =>
                   d.nav('interviews', {
                     day: v.start.slice(0, 10),
@@ -512,6 +516,7 @@ export function InterviewActions({ d, m }) {
           ...(scheduled ? { workforce: true } : {}),
           input,
         });
+        if (d.returnToRounds) return d.saved();
         d.saved('interviews', {
           view: d.route.view,
           day: scheduled ? v.start.slice(0, 10) : d.route.day,

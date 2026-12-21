@@ -1,8 +1,8 @@
 import { date, gap, readyForOffer } from './model.js';
-import { offerNeedsCEO, recordPay } from './candidateFlow.js';
+import { permitted, offerNeedsCEO, recordPay } from './candidateFlow.js';
 export const deadlineFor = (j) => j.targetDate || j.due;
 export function nextRound(c, j) {
-  return (j.rounds || ['Technical']).find(
+  return (j?.rounds || ['Technical']).find(
     (round) =>
       ![...(c.previousMeetings || []), c].some(
         (m) => m.round === round && m.status === 'Completed' && m.result === 'pass',
@@ -12,11 +12,15 @@ export function nextRound(c, j) {
 export function nextStep(c, j) {
   const o = c.offer;
   if (['Rejected', 'Withdrawn', 'OfferDeclined'].includes(c.stage)) return 'View history';
+  if(c.standby) return 'Standby';
+  if(c.reconfirm) return 'Confirm continued interest';
   if (c.stage === 'Paused') return 'Paused for another offer';
   if (c.pool) return 'Review fit';
   if (c.stage === 'Hired')
     return c.onboarding?.status === 'Completed' ? 'View hire' : 'Review onboarding';
-  if (!j || j.gate !== 'Approved' || gap(j) < 1) return 'Recruitment on hold';
+  // Only the offer and the hire depend on the position being approved and open.
+  if (['Offer', 'Hired'].includes(c.stage) && (!j || j.gate !== 'Approved' || gap(j) < 1))
+    return 'Recruitment on hold';
   if (c.stage === 'Attached') return 'Review CV';
   if (c.stage === 'Screening') {
     if (c.screen?.decision === 'Proceed') return 'Arrange interview';
@@ -68,11 +72,11 @@ export function acknowledge(db, id, owner) {
 export function saveScreen(db, id, v, actor) {
   const c = db.candidates.find((x) => x.id === id);
   const j = db.jobs.find((x) => x.id === c?.job);
-  if (!j || j.gate !== 'Approved' || gap(j) < 1 || !['Attached', 'Screening'].includes(c.stage))
+  if (!c || c.pool || !permitted(c) || c.standby || c.reconfirm || !['Attached', 'Screening'].includes(c.stage))
     throw Error('This application is no longer open.');
   if (!v.summary?.trim() || !['Proceed', 'Verify', 'Hold'].includes(v.decision))
     throw Error('Reason required');
-  const skills = j.skills.filter((s, i) => v['verified' + i]);
+  const skills = (j?.skills || c.skills || []).filter((s, i) => v['verified' + i]);
   c.screen = {
     decision: v.decision,
     skills,

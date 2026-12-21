@@ -13,6 +13,8 @@ import {
 } from './access.js';
 import { useLanguage } from './i18n.js';
 import { Action, Field } from './Planning.jsx';
+import { split } from './model.js';
+import { scoreFit } from './candidateFlow.js';
 
 const sections = ['Users', 'Roles', 'Permission matrix', 'Data access', 'Access history'];
 const levels = ['Hidden', 'View', 'Edit'];
@@ -39,6 +41,7 @@ function UserEditor({ db, user, list, save, close }) {
           email: v.email,
           person: v.person,
           roles: f.getAll('roles'),
+          roleProjects:Object.fromEntries(f.getAll('roles').map(id=>[id,f.getAll('project-'+id)]).filter(([,values])=>values.length)),
           scope,
           values: f.getAll('values'),
           disabled: !!v.disabled,
@@ -72,6 +75,14 @@ function UserEditor({ db, user, list, save, close }) {
           ))}
         </div>
       </fieldset>
+      <details><summary>{tr('Limit projects per role')}</summary>
+        <p>{tr('Leave blank to inherit the account scope.')}</p>
+        {list.filter(r=>r.id!=='super_admin').map(r=><label key={r.id}>{tr('Project')} / {tr(r.name)}
+          <select multiple name={'project-'+r.id} defaultValue={user?.roleProjects?.[r.id]||[]}>
+            {unique(db.jobs.map(j=>j.project||j.client)).map(project=><option key={project}>{project}</option>)}
+          </select>
+        </label>)}
+      </details>
       <div className="workpair">
         <label>
           {tr('Data scope')}
@@ -130,7 +141,7 @@ function UserEditor({ db, user, list, save, close }) {
   );
 }
 function Matrix({ list, save, financial }) {
-  const { tr } = useLanguage();
+  const { tr, lang } = useLanguage();
   const [rows, set] = useState(list),
     [reason, explain] = useState('');
   const sensitive = rows.some((r) =>
@@ -180,7 +191,9 @@ function Matrix({ list, save, financial }) {
                     <th colSpan={rows.length + 1}>{tr(group)}</th>
                   </tr>
                 )}
-                {Object.entries(entries).map(([k, label]) => (
+                {Object.entries(entries).map(([k, raw]) => {
+                  const label = k === "verifyProject" && lang === "vi" ? "Xác minh lịch sử dự án" : raw;
+                  return (
                   <tr key={k}>
                     <th scope="row">{tr(label)}</th>
                     {rows.map((r) => {
@@ -211,7 +224,7 @@ function Matrix({ list, save, financial }) {
                       );
                     })}
                   </tr>
-                ))}
+                );})}
               </React.Fragment>
             ))}
           </tbody>
@@ -568,7 +581,7 @@ export function PrivateFields({ d, candidate, person }) {
     record = person || candidate;
   const editable = person
     ? a.field('salary') === 2
-    : a.can('manage') && (a.field('contact') === 2 || a.field('expected') === 2);
+    : a.can('manage') && a.can('candidates') && !candidate.erased;
   if (!editable && (!person || !a.field('salary'))) return null;
   return (
     <>
@@ -587,8 +600,8 @@ export function PrivateFields({ d, candidate, person }) {
         </dl>
       )}
       {editable && (
-        <details>
-          <summary>{tr(person ? 'Edit current salary' : 'Edit private details')}</summary>
+        <details className={person ? undefined : 'profileEdit'}>
+          <summary>{tr(person ? 'Edit current salary' : 'Edit profile')}</summary>
           <Action
             label="Save details"
             run={(v) =>
@@ -602,7 +615,15 @@ export function PrivateFields({ d, candidate, person }) {
                   (record.email || record.phone)
                 )
                   throw Error('Enter email or phone.');
-                Object.assign(target, v);
+                if (person) return Object.assign(target, v);
+                // Only what changed is written, so each change meets its own permission.
+                const next = { ...v, name: v.name.trim(), skills: split(v.skills || '') };
+                for (const [k, value] of Object.entries(next))
+                  if (JSON.stringify(value) !== JSON.stringify(target[k] ?? (k === 'skills' ? [] : '')))
+                    target[k] = value;
+                const j = db.jobs.find((x) => x.id === target.job);
+                if (j && target.fit) target.fit = scoreFit(target, j);
+                target.events.unshift('Profile updated');
               })
             }
           >
@@ -616,8 +637,9 @@ export function PrivateFields({ d, candidate, person }) {
               />
             ) : (
               <>
+                <Field label="Candidate name" name="name" defaultValue={record.name} />
                 {a.field('contact') === 2 && (
-                  <>
+                  <div className="workpair">
                     <Field
                       label="Email"
                       name="email"
@@ -631,8 +653,45 @@ export function PrivateFields({ d, candidate, person }) {
                       defaultValue={record.phone}
                       required={false}
                     />
-                  </>
+                  </div>
                 )}
+                <Field
+                  label="Skills"
+                  name="skills"
+                  defaultValue={(record.skills || []).join(', ')}
+                  required={false}
+                />
+                <div className="workpair">
+                  <Field
+                    label="Seniority"
+                    name="seniority"
+                    defaultValue={record.seniority}
+                    required={false}
+                  />
+                  <Field
+                    label="Years of experience"
+                    name="years"
+                    type="number"
+                    min="0"
+                    defaultValue={record.years}
+                    required={false}
+                  />
+                </div>
+                <div className="workpair">
+                  <Field
+                    label="Languages"
+                    name="languages"
+                    defaultValue={record.languages}
+                    required={false}
+                  />
+                  <Field
+                    label="Available from"
+                    name="available"
+                    type="date"
+                    defaultValue={record.available}
+                    required={false}
+                  />
+                </div>
                 {a.field('expected') === 2 && (
                   <Field
                     label="Expected salary"
@@ -641,6 +700,20 @@ export function PrivateFields({ d, candidate, person }) {
                     required={false}
                   />
                 )}
+                {a.can('ta') && !record.job && (
+                  <Field
+                    label="Assigned recruiter"
+                    name="owner"
+                    defaultValue={record.owner}
+                    required={false}
+                  />
+                )}
+                <Field
+                  label="Additional notes"
+                  name="extraNote"
+                  defaultValue={record.extraNote}
+                  required={false}
+                />
               </>
             )}
           </Action>

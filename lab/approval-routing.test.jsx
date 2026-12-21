@@ -37,6 +37,7 @@ function approved() {
     reason: 'Timing',
   });
   transition(db, j.id, 'CPO', { funded: 1, cost: 3000, status: 'Budgeted' });
+  expect(j.gate).toBe('CEO');transition(db,j.id,'CEO',{});
   return { db, j };
 }
 function offer(db, j, salary) {
@@ -70,27 +71,29 @@ const pick = (name) =>
   );
 const pane = () => document.querySelector('.reviewSplit > .decPane');
 
-it('a missing contract term does not force CEO approval', () => {
+it('every request passes CEO review', () => {
   expect(approved().j.gate).toBe('Approved');
 });
 
-it('the CPO approves an offer above the limit at 30% margin or more, and only the CEO below it', () => {
+it('requires CPO recommendation and CEO approval on either side of the floor', () => {
   let { db, j } = approved();
   let c = offer(db, j, 2800);
   expect(c.offer).toMatchObject({ overLimit: true, route: 'cpo' });
   offerDecision(db, c.id, 'Approved', {}, 'CPO');
+  expect(c.offer.state).toBe('Draft');offerDecision(db,c.id,'Approved',{reason:'Exception'},'CEO');
   expect(c.offer.state).toBe('Approved');
   ({ db, j } = approved());
   c = offer(db, j, 3000);
-  expect(c.offer.route).toBe('ceo');
-  expect(() => offerDecision(db, c.id, 'Approved', {}, 'CPO')).toThrow();
-  offerDecision(db, c.id, 'Approved', {}, 'CEO');
+  expect(c.offer.route).toBe('cpo');
+  expect(() => offerDecision(db, c.id, 'Approved', {}, 'CEO')).toThrow();
+  offerDecision(db,c.id,'Approved',{},'CPO');
+  offerDecision(db, c.id, 'Approved', {reason:'Exception'}, 'CEO');
   expect(c.offer.state).toBe('Approved');
 });
 
 it('a source change follows the 30% rule and records the new recruiter', () => {
   for (const [high, gate] of [
-    [2700, 'Approved'],
+    [2700, 'CEO'],
     [3200, 'CEO'],
   ]) {
     const { db, j } = approved();
@@ -106,7 +109,7 @@ it('a source change follows the 30% rule and records the new recruiter', () => {
     changeSource(db, j.id, 'CPO', { note: 'Client needs it' });
     assertWrite(before, db, policyFor(before, 'cpo'));
     expect(!!j.changeSource).toBe(gate === 'CEO');
-    if (gate === 'Approved') expect(j.owner).toBe('Mai Tran');
+    changeSource(db,j.id,'CEO',{note:'OK'}); expect(j.owner).toBe('Mai Tran');
   }
 });
 
@@ -114,6 +117,7 @@ it('an offer cannot be sent while a client rate change is pending, and the recru
   const { db, j } = approved();
   const c = offer(db, j, 2400);
   offerDecision(db, c.id, 'Approved', {}, 'CPO');
+  expect(c.offer.state).toBe('Approved');
   proposeEdit(j, { description: 'New scope' }, 'Hiring Manager');
   reviewEdit(j, 'CPO', { monthly: 4123, reason: 'Client asked' }, db);
   expect(() => offerDecision(db, c.id, 'Sent', {}, 'Recruiter')).toThrow(/rate change/);
@@ -138,8 +142,8 @@ it('offers and rate changes are decided from the same approval inbox', () => {
   open(db, 'cpo');
   pick('An Nguyen');
   expect(pane().textContent).toContain('Vượt mức đã duyệt $300');
-  fireEvent.click(within(pane()).getByRole('button', { name: 'Duyệt offer' }));
-  expect(read().candidates.find((c) => c.id === 'off1').offer.state).toBe('Approved');
+  fireEvent.click(within(pane()).getByRole('button', { name: 'Trình CEO' }));
+  expect(read().candidates.find((c) => c.id === 'off1').offer.route).toBe('ceo');
   expect(document.querySelector('.reviewRows').textContent).not.toContain('An Nguyen');
 });
 

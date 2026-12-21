@@ -22,6 +22,7 @@ export function initialValues(d, j) {
   if (j.gate === 'CEO') while (funded > 1 && j.rejectedPlans?.[funded]) funded--;
   return {
     ...j,
+    requiredPct:j.requiredPct??100, staffing:j.staffing||(+j.qty>1?'Flexible':''),
     skills: j.skills.join(', '),
     bonus: (j.bonus || []).join(', '),
     levels: {
@@ -89,10 +90,10 @@ export function saveIntake(db, row, v, t, d, creating) {
     'city',
     'priority',
     'kind',
-    'vacancy',
+    'dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','reviewDate','pricingModel','contractValue',
     'title',
     'grade',
-    'qty',
+    'qty','staffing','requiredPct','minPeople',
     'due',
     'demandType',
     'contract',
@@ -171,5 +172,5 @@ export function saveIntake(db, row, v, t, d, creating) {
     ...(row.history || []),
     historyEntry(row, { ...row, ...updated }, d.role, actor),
   ];
-  Object.assign(row, updated);
+  Object.assign(row,updated,{conditionalApproval:null,deliveryConfirmed:null,proposedCount:null});
 }

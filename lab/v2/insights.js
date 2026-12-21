@@ -67,7 +67,8 @@ export function metrics(apps, jobs) {
     };
   });
   const closed = apps.filter((c) => {
-    const j = job(c);
+    // Someone freed from a closed position still belongs to that position's retrospective.
+    const j = job(c) || jobs.find((x) => x.id === c.detached?.job);
     return j && (j.gate === 'Cancelled' || j.filled >= j.qty);
   });
   const rounds = group(

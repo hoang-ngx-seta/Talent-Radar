@@ -19,6 +19,7 @@ export function holdsFor(jobs, id, exclude) {
       end: j.endDate || indefinite,
       project: j.client,
       until: j.holdUntil,
+      pct: j.requiredPct ?? 100,
     }));
 }
 function intervals(p) {
@@ -31,13 +32,17 @@ export function dayCapacity(p, day, holds = []) {
   const assignments = [...intervals(p)].filter((a) => a.start <= day && a.end >= day);
   const load = assignments.reduce((s, a) => s + a.pct, 0);
   const ready = !!p.ready && p.ready <= day && !p.inactive;
-  const held = holds.some((a) => a.start <= day && a.end >= day);
+  const reserved = holds
+    .filter((a) => a.start <= day && a.end >= day)
+    .reduce((n, a) => n + (a.pct ?? 100), 0);
+  const held = reserved > 0;
   return {
     day,
     load,
+    reserved,
     held,
     ready,
-    free: ready && !held ? Math.max(0, 100 - load) : 0,
+    free: ready ? Math.max(0, 100 - load - reserved) : 0,
     assignments,
   };
 }
@@ -80,7 +85,21 @@ export function forecastCapacity(p, start, count, holds = []) {
 export const workday = (day, holidays = []) => {
   const d = new Date(day + 'T12:00');
   const key = () =>
-    [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+      .map((n) => String(n).padStart(2, '0'))
+      .join('-');
   while ([0, 6].includes(d.getDay()) || holidays.includes(key())) d.setDate(d.getDate() + 1);
   return key();
 };
+
+export function holdDeadline(holidays = [], start = Date.now(), days = 3) {
+  const d = new Date(start);
+  while (days > 0) {
+    d.setDate(d.getDate() + 1);
+    const key = [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+      .map((n) => String(n).padStart(2, '0'))
+      .join('-');
+    if (workday(key, holidays) === key) days--;
+  }
+  return d.getTime();
+}
