@@ -90,17 +90,17 @@ export function seed() {
     ['Minh Do', 'Data Engineer', 'SQL, Python'],
     ['Khoa Phan', 'QA Engineer', 'Playwright, TypeScript'],
     ['Ivy Tran', 'Scrum Master', 'Agile, Delivery'],
-    ['Liam Pham', 'Backend Engineer', 'Java, Spring'],
+    ['Liam Pham', 'Backend Engineer', 'Java, Spring', 'Senior'],
     ['Khanh Ho', 'Cloud Engineer', 'Azure, Terraform'],
     ['Anna Le', 'Developer', 'Swift, iOS'],
     ['Van Bui', 'Product Designer', 'Figma'],
     ['Robin Ha', 'Data Analyst', 'SQL, Research'],
-  ].map(([name, title, skills], i) => ({
+  ].map(([name, title, skills, grade], i) => ({
     id: `p${i}`,
     name,
     title,
     skills: split(skills),
-    grade: ['Senior', 'Middle', 'Lead', 'Junior'][i % 4],
+    grade: grade || ['Senior', 'Middle', 'Lead', 'Junior'][i % 4],
     // Sample monthly cost by grade, so an internal pick arrives with its cost filled in.
     monthlyCost: [2900, 2100, 3600, 1400][i % 4],
     experience: Object.fromEntries(split(skills).map((s, k) => [s, Math.max(1, 6 - (i % 4) - k)])),
@@ -186,7 +186,17 @@ export function seed() {
       events: ['Application received'],
     };
   });
-  return upgrade({ jobs, people, candidates, log: [], version: 1 });
+  const db = upgrade({ jobs, people, candidates, log: [], version: 1 });
+  // The two sample requests already waiting for review have prior decisions.
+  db.decisions = jobs.filter(j=>['j6','j7'].includes(j.id)).flatMap(j=>{
+    const internal=j.selected.length;
+    const base={job:j.id,project:j.client,title:j.title,kind:'request',count:j.qty,
+      internal,pool:0,open:j.qty-internal,due:j.due};
+    const submitted={...base,id:'sample-ta-'+j.id,role:'TA Manager',actor:'TA Manager',gate:'CPO',time:Date.now()-86400000};
+    return j.gate==='CEO'?[submitted,{...base,id:'sample-cpo-'+j.id,role:'CPO',actor:'CPO',gate:'CEO',time:Date.now()-3600000,
+      total:j.cost*j.qty,revenue:j.monthly*j.qty,margin:100*(1-j.cost/j.monthly)}]:[submitted];
+  });
+  return db;
 }
 export function scoped(db, role) {
   const member = role === 'Member',

@@ -1,3 +1,5 @@
+import { internalRanking } from './internalMatch.js';
+import { MatchList } from './JobSummary.jsx';
 import { accepted, gateLabel } from './workflow.js';
 import React, { useState } from 'react';
 import { timing, saveTA, transfers, staffing } from './ta.js';
@@ -318,6 +320,7 @@ export function Team({ db, j, t, patch, v }) {
   const name = t('Chuyên viên tuyển dụng', 'Recruiter');
   return (
     <div className="taTeam">
+      <MatchList ranking={internalRanking(db,j)} />
       <h3>{name}</h3>
       {/* Keeps the choice a required form value now that it is picked from the table. */}
       <input

@@ -1,3 +1,5 @@
+import { internalRanking } from './internalMatch.js';
+import { MatchList } from './JobSummary.jsx';
 import { usd } from './money.js';
 import { defaults, thresholds, roster } from './recruiting.js';
 import { Amendment } from './Amendment.jsx';
@@ -372,6 +374,7 @@ export function Review({ d, j }) {
               'Selected people receive a full allocation from the requested date after approval.',
             )}
           </small>
+          <MatchList ranking={internalRanking(d.db,j)} />
           <Picks list={pool} ids={selected} set={set} max={j.qty - ids.length} />
           <strong>Talent Pool ({talent.length})</strong>
           <Picks list={talent} ids={ids} set={pick} max={external} />

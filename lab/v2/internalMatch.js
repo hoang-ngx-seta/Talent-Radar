@@ -104,3 +104,20 @@ export function internalRanking(db, job, today = date()) {
     .map(p => ({ ...p, match:internalMatch(p,job,db,today) }))
     .sort((a,b) => order[a.match.band] - order[b.match.band] || b.match.score - a.match.score);
 }
+
+export function internalProfiles(db, j) {
+  return internalRanking(db, j).map(p => {
+    const fit = p.match;
+    const ready = fit.band === 'ready';
+    return {
+      ...p,
+      free: ready && j.due && (!p.free || p.free > j.due) ? fit.start : p.free,
+      fit: {
+        ...fit,
+        matched: fit.required.filter(x => x.levelFit === 1).map(x => x.skill),
+        bonus: fit.preferred.filter(x => x.levelFit === 1 && (x.experienceFit ?? 1) === 1)
+          .map(x => x.skill),
+      },
+    };
+  });
+}

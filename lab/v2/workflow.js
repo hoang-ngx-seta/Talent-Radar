@@ -2,10 +2,11 @@ import { recordPay, rescoreJob } from './candidateFlow.js';
 import { price, limits } from './approvalFinance.js';
 import { transfers } from './ta.js';
 import { roster } from './recruiting.js';
-import { ranked, different, historyEntry } from './evaluation.js';
+import { internalProfiles } from './internalMatch.js';
+import { different, historyEntry } from './evaluation.js';
 import { initSeats } from './seats.js';
 import { proposal, reasons, scenario, validPool, band } from './decision.js';
-import { allocate, date, eligible } from './model.js';
+import { allocate, date } from './model.js';
 export const demandTypes = ['Confirmed', 'Pipeline', 'Strategic', 'Internal', 'Backfill'];
 export const finance = (role) => ['CPO', 'CEO'].includes(role);
 export const policy = (db) => ({
@@ -18,13 +19,7 @@ export const policy = (db) => ({
   holidays: [],
   ...db.rules,
 });
-export const matches = (db, j) =>
-  ranked(
-    db.people
-      .filter((p) => eligible(p, j, db.jobs))
-      .map((p) => (j.due && (!p.free || p.free > j.due) ? { ...p, free: j.due } : p)),
-    j,
-  );
+export const matches = (db, j) => internalProfiles(db, j).filter(p => p.match.band === 'ready');
 export const marginOf = (j) => scenario(j).margin;
 export const exceptions = reasons;
 export function transition(db, id, role, v) {

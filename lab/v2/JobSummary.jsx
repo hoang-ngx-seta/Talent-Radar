@@ -89,6 +89,81 @@ export function Fit({ person, job }) {
   );
 }
 
+function bandName(t, band) {
+  return {
+    ready: t('Đáp ứng ngay', 'Ready'),
+    potential: t('Tiềm năng', 'Potential'),
+    unmet: t('Chưa đáp ứng', 'Below requirements'),
+  }[band];
+}
+export function MatchDetails({ person }) {
+  const { lang, fullDate } = useLanguage();
+  const t = (vi,en) => lang === 'vi' ? vi : en;
+  const m = person.match;
+  const labels = {
+    required:t('Kỹ năng bắt buộc','Required skills'), experience:t('Kinh nghiệm','Experience'),
+    projects:t('Dự án tương tự','Similar projects'), domain:t('Lĩnh vực','Domain'),
+    grade:t('Cấp bậc','Grade'), preferred:t('Kỹ năng ưu tiên','Preferred skills'),
+    recency:t('Độ gần đây','Recency'),
+  };
+  const reasons = {
+    skills:t('Thiếu kỹ năng hoặc cấp độ','Missing skills or level') + ' · ' + m.missing.join(', '),
+    evidence:t('Cần xác minh','Verify') + ' · ' + m.verify.join(', '),
+    capacity:t('Cần xem lại lịch phân bổ','Review allocation dates'),
+    hold:t('Đang được giữ chỗ cho vị trí khác','Reserved for another position'),
+    score:t('Điểm dưới ngưỡng đáp ứng ngay','Below the ready threshold'),
+    grade:t('Chưa đạt cấp bậc yêu cầu','Grade requirement not met'),
+    requirements:t('Cần bổ sung tiêu chí','Review requirements'),
+  };
+  return (
+    <details data-band={m.band}>
+      <summary>
+        <strong>{person.name} · {m.score}%</strong> · {bandName(t,m.band)}
+        <span> · {t('Rảnh','Free')} {m.free}%</span>
+      </summary>
+      <div className="radarDetail">
+        <p>{fullDate(m.start)} – {m.end === '9999-12-31' ? t('Chưa có ngày kết thúc','Open end') : fullDate(m.end)}
+          {' · '}{t('Cần','Requires')} {m.requiredPct}%</p>
+        {m.reasons.map(k=><p key={k}>{reasons[k]}</p>)}
+        <strong>{m.band === 'ready' ? t('Có thể đề xuất bố trí','Available for proposal')
+          : m.band === 'potential' ? t('Xem xét lịch và điều kiện còn thiếu','Review schedule and outstanding conditions')
+          : t('Tìm người khác cho vị trí này','Consider another person for this position')}</strong>
+        <p>{t('Điểm theo tiêu chí','Points by criterion')}</p>
+        {m.breakdown.map(x=><div key={x.key} className="radarLine">
+          <span>{labels[x.key]}</span>
+          <b>{+x.points.toFixed(1)} / {+x.weight.toFixed(1)}</b>
+        </div>)}
+        {[...m.required,...m.preferred].map(x=><p key={x.skill}>
+          {x.skill} · {t('Cấp','Level')} {x.level ?? '—'} / {x.requiredLevel}
+          {x.years > 0 && ' · ' + x.days + t(' ngày đã xác minh, cần ',' verified days, requires ') + x.years + t(' năm',' years')}
+          {x.last && ' · ' + t('Gần nhất ','Last used ') + fullDate(x.last)}
+        </p>)}
+        <strong>{t('Dự án đã xác minh','Verified projects')}</strong>
+        {!m.projects.length && <p>{t('Chưa có căn cứ dự án liên quan','No relevant project evidence')}</p>}
+        {m.projects.map(e=><p key={e.id}>{e.project} · {e.role} · {e.domain}
+          <br/>{fullDate(e.start)} – {fullDate(e.end)} · {e.overlap.join(', ')}
+          <br/>{e.evidence}</p>)}
+      </div>
+    </details>
+  );
+}
+
+export function MatchList({ ranking }) {
+  const { lang } = useLanguage();
+  const t = (vi,en) => lang === 'vi' ? vi : en;
+  const groups = ['ready','potential','unmet'].map(band => ({
+    band, rows: ranking.filter(p=>p.match.band===band),
+  }));
+  return <details className="forecastSettings" data-matches="internal">
+    <summary>{t('Đánh giá nội bộ','Internal assessment')} · {groups[0].rows.length} {t('đáp ứng ngay','ready')}
+      {' · '}{groups[1].rows.length} {t('tiềm năng','potential')}</summary>
+    {groups.map(({band,rows})=>rows.length > 0 && <details key={band} open={band!=='unmet'}>
+      <summary>{bandName(t,band)} ({rows.length})</summary>
+      {rows.map(p=><MatchDetails key={p.id} person={p}/>)}
+    </details>)}
+  </details>;
+}
+
 export function JobSummary({ j, d, review = false, reviewFields = [], funded, section }) {
   const { tr, lang, locale, fullDate } = useLanguage();
   const t = (v, e) => (lang === 'vi' ? v : e);

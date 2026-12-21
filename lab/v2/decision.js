@@ -1,3 +1,4 @@
+import { internalProfiles } from './internalMatch.js';
 import { assign, roster } from './recruiting.js';
 import { limits, targetGM } from './approvalFinance.js';
 import { rank, ranked } from './evaluation.js';
@@ -31,28 +32,12 @@ export const nearTalent = (db, j) =>
 // Everyone worth reading for a request: full matches, people free too late, and people or
 // pool profiles that cover only part of the skills. TAM picks from it; approvers read it.
 export function shortlist(db, j, staff, pool) {
-  const later = ranked(
-    db.people.filter(
-      (p) =>
-        !staff.some((x) => x.id === p.id) &&
-        p.free &&
-        p.free > j.due &&
-        j.skills.length &&
-        j.skills.every((s) => p.skills.includes(s)),
-    ),
-    j,
-  ).map((p) => ({ ...p, late: true }));
-  const listed = new Set([...staff, ...later].map((p) => p.id));
-  const near = db.people
-    .filter(
-      (p) =>
-        !p.inactive &&
-        !listed.has(p.id) &&
-        j.skills.some((s) => p.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
-    )
-    .map((p) => ({ ...p, fit: rank(p, j), partial: true }));
+  const near = internalProfiles(db,j)
+    .filter(p => p.match.band !== 'ready' && p.match.required.some(x => x.levelFit > 0))
+    .filter(p => p.match.missing.length || p.match.free < p.match.requiredPct)
+    .map(p => ({ ...p, partial:true, late: !!p.free && p.free > j.due && p.match.free === 0 }));
   const nearPool = nearTalent(db, j).filter((c) => !pool.some((x) => x.id === c.id));
-  return { staff: [...staff, ...later, ...near], pool: [...pool, ...nearPool] };
+  return { staff: [...staff, ...near], pool: [...pool, ...nearPool] };
 }
 export function scenario(j) {
   const count = Number(j.sources ? j.qty : j.funded || j.qty),

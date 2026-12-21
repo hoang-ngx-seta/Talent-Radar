@@ -317,3 +317,32 @@ it('TC9 keeps the score at 85 with only half the required capacity, and applies 
     score:85,band:'potential',held:true,free:0,
   });
 });
+
+import { matches } from './v2/workflow.js';
+
+it('TC10 reconciles planning, capabilities, comparison and TAM without booking a person', () => {
+  const db=seed(), j=db.jobs[6], p=db.people[7];
+  Object.assign(j,{gate:'TA Manager',taAccepted:Date.now(),selected:[],holdUntil:null});
+  db.people.push({...p,id:'busy',name:'Busy teammate',
+    assignments:[{id:'overlap',start:j.due,end:date(60),pct:50,project:'Other'}]});
+  const key='seta-workforce-sandbox-v2';
+  localStorage.setItem(key,JSON.stringify(db));
+  expect(matches(db,j).map(x=>x.id)).toEqual([p.id]);
+  for(const url of ['demand?section=plan&job=j6','demand?section=talents&job=j6',
+    'demand?section=options&job=j6','approvals?modal=job&id=j6']){
+    history.replaceState({},'', '/'+url+'&role=ta_manager&lang=en');
+    const view=render(<App/>);
+    if(url.includes('plan')) fireEvent.change(screen.getByLabelText('Scenario'),{target:{value:'max'}});
+    const list=document.querySelector('[data-matches]');
+    expect(list,url).toBeTruthy();
+    expect(list.textContent).toContain('1 ready');
+    expect(list.querySelector('[data-band="ready"]').textContent).toContain('Liam Pham · 100%');
+    const potential=list.querySelector('[data-band="potential"]').textContent;
+    expect(potential).toContain('Busy teammate · 100%');
+    expect(potential).toContain('Free 50%');
+    expect(potential).toContain('Review allocation dates');
+    expect(list.textContent).not.toContain('$');
+    view.unmount();
+  }
+  expect(JSON.parse(localStorage.getItem(key)).people).toEqual(JSON.parse(JSON.stringify(db.people)));
+});

@@ -4,15 +4,30 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Plus, Copy, Trash2, ArrowRight, X } from 'lucide-react';
 import { useLanguage } from '../i18n.js';
 import { date, split } from '../model.js';
-import { choices, regions, managers, jdLabels } from '../Intake.jsx';
+import { choices, managers, jdLabels } from '../Intake.jsx';
 import { initialValues, saveIntake } from './submission.js';
-import { UploadJD } from './IntakePanel.jsx';
-import { Shortlist, profiles } from './Shortlist.jsx';
+import { internalProfiles } from '../internalMatch.js';
+import { UploadJD, criteria } from './IntakePanel.jsx';
+import { Shortlist, profiles as legacyProfiles } from './Shortlist.jsx';
 import { grades, term, MD_PER_MM } from './matching.js';
 import './builder.css';
 const uid = () => crypto.randomUUID();
 const projectDefaults = ['client', 'am', 'projectStart', 'projectEnd', 'hmId'];
+const historyFields = ['domain','similarProjects','recencyMonths'];
+function profiles(d, v) {
+  const job = { ...criteria(v), domain:v.domain, similarProjects:v.similarProjects,
+    recencyMonths:v.recencyMonths };
+  const staff = new Map(internalProfiles(d.db,job).map(p=>[p.id,p]));
+  const rows = legacyProfiles(d,v);
+  return rows.map(row => {
+    if (!row.internal) return row;
+    const p = staff.get(row.p.id);
+    if (!p) return { ...row, ready:false };
+    return { ...row, p, fit:p.fit, ready:p.match.band==='ready', free:p.free };
+  }).sort((a,b)=> b.fit.score-a.fit.score || Number(b.ready)-Number(a.ready));
+}
 const matchFields = [
+  ...historyFields,
   'title',
   'skills',
   'bonus',
@@ -30,6 +45,7 @@ const matchFields = [
   'pending',
 ];
 const copyable = [
+  ...historyFields,
   'title',
   'client',
   'city',
@@ -509,6 +525,9 @@ export function Builder({ d, original }) {
           )
             throw Error('Record changed or unavailable. Refresh and review.');
           saveIntake(db, row, x, t, d, !original);
+          row.domain = x.domain?.trim() || '';
+          row.similarProjects = !!x.similarProjects;
+          row.recencyMonths = Number(x.recencyMonths) || 0;
           row.requestGroup = batch;
           if (!original) db.jobs.push(row);
         }
@@ -738,7 +757,7 @@ export function Builder({ d, original }) {
               {field(
                 'city',
                 tr('Work location'),
-                [['', t('Chọn địa điểm', 'Choose location')], ...Object.keys(regions).sort()],
+                [['', t('Chọn địa điểm', 'Choose location')], ...new Set([...choices(d.db,'Work location'),v.city].filter(Boolean).sort())],
                 { required: true },
               )}
               {field('priority', tr('Priority'), ['High', 'Medium', 'Low'])}
@@ -775,6 +794,20 @@ export function Builder({ d, original }) {
                 { disabled: v.kind === 'backfill' },
               )}
             </div>
+            <details className="forecastSettings">
+              <summary>{t('Kinh nghiệm dự án cần xác minh','Project experience requirements')}</summary>
+              <div className="jdFields">
+                {field('domain',t('Lĩnh vực','Domain'),'text',{maxLength:100})}
+                {field('recencyMonths',t('Lần dùng kỹ năng gần nhất','Last used skills'),[
+                  ['',t('Không yêu cầu','No requirement')],
+                  ...[3,6,12,24,36].map(n=>[String(n),n+t(' tháng qua',' months ago or less')]),
+                ])}
+                <label><input type="checkbox" checked={!!v.similarProjects}
+                  onChange={e=>patch({similarProjects:e.target.checked})} />
+                  {t('Đánh giá dự án có kỹ năng tương tự','Assess projects using similar skills')}
+                </label>
+              </div>
+            </details>
             <div className="jdFields jdSkillInput">
               {field('skills', t('Kỹ năng bắt buộc', 'Required skills'), 'text', {
                 required: true,

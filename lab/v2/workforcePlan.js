@@ -14,6 +14,12 @@ export function qualified(p, j, jobs, rules) {
   return internalMatch(p, j, { jobs, matchingRules:rules }).band === 'ready';
 }
 
+export function timelyOffers(candidates, job, start) {
+  const offers = candidates.filter(c => c.job === job.id && c.stage === 'Offer' &&
+    c.offer?.state === 'Accepted' && c.offer.start && c.offer.start <= start);
+  return Math.min(gap(job), new Set(offers.map(c => c.id ?? c)).size);
+}
+
 // One full-time suggestion per person across the horizon. Reserve confirmed demand first.
 // A weighted pipeline gap is a forecast, never a fractional assignment.
 export function workforce(d, horizon, mode, lead, from = date()) {
@@ -40,15 +46,7 @@ export function workforce(d, horizon, mode, lead, from = date()) {
         mode === 'expected' && j.gate !== 'Approved'
           ? Math.max(0, Math.min(100, Number(j.chance ?? 100))) / 100
           : 1;
-      const offers = d.candidates.filter(
-        (c) =>
-          c.job === j.id &&
-          c.stage === 'Offer' &&
-          c.offer?.state === 'Accepted' &&
-          c.offer.start &&
-          c.offer.start <= start,
-      );
-      const accepted = Math.min(gap(j), new Set(offers.map(c => c.id ?? c)).size);
+      const accepted = timelyOffers(d.candidates, j, start);
       const need = roundFte(Math.max(0, gap(j) - accepted) * probability);
       const ranking = internalRanking({
         people: d.people, jobs: d.jobs, matchingRules: d.db?.matchingRules ?? d.matchingRules,

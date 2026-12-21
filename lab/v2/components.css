@@ -762,3 +762,32 @@
 .skillLevel meter { width:44px; accent-color:#287668 }
 .skillLevel meter::-webkit-meter-optimum-value { background:#287668 }
 .radarDesk tr.bestOption td { background:#edf7f3 }
+
+[data-matches] summary, [data-band] summary { cursor:pointer; overflow-wrap:anywhere }
+[data-matches] details { margin:8px 0 8px 12px }
+[data-band] .radarDetail { display:grid; gap:7px; overflow-wrap:anywhere; font-size:13px }
+[data-band] .radarDetail > .radarLine { justify-content:space-between; max-width:380px }
+[data-band="ready"] > summary strong { color:#146858 }
+.radarDesk .forecastSettings { margin:0 }
+.radarDesk .coverageBand { padding-block:6px }
+@media (min-width:681px) and (max-width:1180px) {
+  .radarDesk .radarScroll :is(td,th) { padding:9px 6px; white-space:normal }
+  .radarDesk .radarScroll td .link { white-space:normal; text-align:left; height:auto; min-width:0 }
+}
+@media (max-width:620px) {
+  .workspace > header:has(.languages + .icon:not(.bell)) {
+    grid-template-columns:36px minmax(0,1fr) minmax(42px,1fr) 36px 36px;
+  }
+  .workspace > header:has(.languages + .icon:not(.bell)) .bell {grid-column:4}
+  .workspace > header:has(.languages + .icon:not(.bell)) .cmd {grid-column:5}
+  .workspace > header:has(.languages + .icon:not(.bell)) select.roles {
+    grid-column:3 / 6; width:100%; max-width:100%; min-width:0
+  }
+  .workspace > header .languages + .icon:not(.bell) {justify-self:end}
+}
+
+@media (max-width:620px) {
+  .workspace > header:has(.languages + .icon:not(.bell)) select.roles:has(+ .icon) {grid-column:3 / 5}
+  .app .settingsTabs {flex-wrap:wrap;gap:4px 12px}
+  .app .settingsTabs button {font-size:12px;white-space:normal;height:auto;padding-block:8px}
+}

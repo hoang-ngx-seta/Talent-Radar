@@ -1,11 +1,13 @@
+import { MatchList, MatchDetails } from './JobSummary.jsx';
+import { internalRanking } from './internalMatch.js';
 import { talent } from './decision.js';
 import { RadarTable } from './RadarTable.jsx';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
 import { date, gap } from './model.js';
-import { horizons, coverageTotals, workforce, roundFte, qualified } from './workforcePlan.js';
+import { timelyOffers, horizons, coverageTotals, workforce, roundFte, qualified } from './workforcePlan.js';
 import { plus, dayCapacity, holdsFor } from './capacity.js';
-import { fitProfile } from './requests/matching.js';
+
 import { usd } from './money.js';
 const useText = () => {
   const l = useLanguage();
@@ -52,6 +54,7 @@ export function WorkforceDesk({ d, children }) {
 }
 function Plan({ d }) {
   const { t, tr, fmt } = useText();
+  const [inspected, inspect] = useState(d.route.job);
   const [horizon, set] = useState(90),
     [mode, change] = useState('confirmed'),
     [lead, edit] = useState(72),
@@ -60,6 +63,7 @@ function Plan({ d }) {
   const skills = [...new Set(rows.flatMap((j) => j.skills))];
   const selected = skills.includes(skill) ? skill : '';
   const filtered = rows.filter((j) => !selected || j.skills.includes(selected));
+  const detail = filtered.find(j => j.id === inspected);
   const { need, filled } = coverageTotals(filtered);
   const percent = need ? Math.round(100 * filled / need) : 0;
   const unit = mode === 'expected' || filtered.some(j => !Number.isInteger(j.need)) ? 'FTE' : t('người','people');
@@ -162,7 +166,13 @@ function Plan({ d }) {
                   )}
                 </td>
                 <td>{j.need}{j.accepted > 0 && <small> · {t('Đã trừ ', 'Excludes ')}{j.accepted} offer</small>}</td>
-                <td>{j.options.map((p) => p.name).join(', ') || '—'}</td>
+                <td>
+                  <button className="link" aria-expanded={detail?.id===j.id}
+                    onClick={()=>inspect(detail?.id===j.id ? '' : j.id)}>
+                    {j.options.map(p => p.name + ' · ' + p.match.score + '%').join(', ') ||
+                      t('Xem đánh giá','View assessment')}
+                  </button>
+                </td>
                 <td>{j.missing}</td>
                 <td><div className="radarLine">
                   <button className="link" onClick={()=>d.nav('demand',{section:'talents',job:j.id})}>{t('Tìm người','Find people')}</button>
@@ -173,6 +183,10 @@ function Plan({ d }) {
           </tbody>
         </RadarTable>
       </div>
+      {detail && <div className="radarDetail">
+        <strong>{detail.title} · {detail.client}</strong>
+        <MatchList key={detail.id} ranking={detail.ranking} />
+      </div>}
       {!rows.length && <p>{t('Không có nhu cầu trong kỳ', 'No demand in this period')}</p>}
       <h3>{t('Kỹ năng còn thiếu theo thời điểm cần người', 'Skill gaps by start date')}</h3>
       <small>
@@ -243,8 +257,9 @@ function Capabilities({ d }) {
   const target = d.jobs.find(j=>j.id===d.route.job);
   const [q, search] = useState(''),
     [level, set] = useState(1),
-    [day, on] = useState(target?.due || date()),
+    [capacityDate, on] = useState(date()),
     [id, select] = useState('');
+  const day = target?.due || capacityDate;
   const skills = [...new Set(d.people.flatMap((p) => p.skills))].sort();
   const terms = q
     .toLowerCase()
@@ -253,7 +268,7 @@ function Capabilities({ d }) {
     .filter(Boolean);
   const match = (p, s) =>
     p.skills.find((k) => k.toLowerCase().includes(s) && p.levels?.[k] >= level);
-  const people = d.people.filter(
+  const people = (target ? internalRanking(d.db,target) : d.people).filter(
     (p) => !p.inactive && terms.every((s) => p.name.toLowerCase().includes(s) || match(p, s)),
   );
   const rare = skills.filter(
@@ -266,8 +281,13 @@ function Capabilities({ d }) {
   return (
     <>
       <div className="radarLine">
-        {target && <button onClick={()=>d.nav('demand',{section:'talents'})}>{target.title}, {target.client} ×</button>}
+
         <h2>{t('Tra cứu năng lực', 'Capability search')}</h2>
+        <select aria-label={tr('Position')} value={target?.id || ''}
+          onChange={e=>{select('');d.go({job:e.target.value || null},true)}}>
+          <option value="">{t('Tất cả vị trí','All positions')}</option>
+          {d.jobs.filter(j=>gap(j)>0 && j.due).map(j=><option key={j.id} value={j.id}>{j.title}, {j.client}</option>)}
+        </select>
         <input
           type="search"
           value={q}
@@ -287,13 +307,14 @@ function Capabilities({ d }) {
             </option>
           ))}
         </select>
-        <input
+        {!target && <input
           type="date"
           aria-label={t('Ngày kiểm tra', 'Capacity date')}
           value={day}
           onChange={(e) => e.target.value && on(e.target.value)}
-        />
+        />}
       </div>
+      {target && <MatchList key={target.id} ranking={people} />}
       {rare.length > 0 && (
         <details>
           <summary>
@@ -324,6 +345,7 @@ function Capabilities({ d }) {
                   .join(' — ')
               : t('Chưa có thông tin xác minh', 'No verification record')}
           </p>
+          {current.match && <MatchDetails person={current} />}
           {current.skills.map((s) => (
             <div key={s}>
               {s} — {current.levels?.[s] || '—'}/5{' '}
@@ -358,7 +380,7 @@ function Capabilities({ d }) {
                     due: day,
                     endDate: plus(day, 29),
                   },
-                  d.jobs,
+                  d.jobs, d.db.matchingRules,
                 ),
             )
             .map((p) => p.name)
@@ -382,10 +404,10 @@ function Capabilities({ d }) {
                   <button className="link" onClick={() => select(p.id)}>
                     {p.name}
                   </button>
-                  <div>{p.grade}</div>
+                  <div>{p.grade}{p.match && ' · ' + p.match.score + '%'}</div>
                 </td>
                 {matrix.map(s=><td key={s}>{p.levels?.[s]?<span className="skillLevel"><meter min="0" max="5" value={p.levels[s]}/>{p.levels[s]}/5</span>:'—'}</td>)}
-                <td>{dayCapacity(p, day, holdsFor(d.jobs, p.id)).free}%</td>
+                <td>{p.match?.free ?? dayCapacity(p, day, holdsFor(d.jobs, p.id)).free}%</td>
                 <td>
                   {!p.assessed
                     ? t('Chưa rõ', 'Unknown')
@@ -417,10 +439,10 @@ function Options({ d }) {
   const finance = ['rate', 'salary', 'budget', 'margin'].every((k) => d.access.field(k) > 0);
   const start = plus(j.due, delay);
   const job = { ...j, due: start };
-  const count = Math.floor(gap(j));
-  const available = d.people
-    .filter((p) => qualified(p, job, d.jobs))
-    .sort((a, b) => (a.monthlyCost || Infinity) - (b.monthlyCost || Infinity));
+  const accepted = timelyOffers(d.candidates,j,start < date() ? date() : start);
+  const count = Math.floor(gap(j) - accepted);
+  const ranking = internalRanking(d.db,job);
+  const available = ranking.filter(p => p.match.band === 'ready');
   const internal = available.slice(0, count);
   const pool = d.allowed('talent') ? talent(d.db, job) : [];
   const overlaps = internal
@@ -434,20 +456,12 @@ function Options({ d }) {
           other.due &&
           other.due <= (job.endDate || '9999-12-31') &&
           (other.endDate || '9999-12-31') >= start &&
-          qualified(p, other, d.jobs),
+          qualified(p, other, d.jobs, d.db.matchingRules),
       ),
     }))
     .filter((x) => x.jobs.length);
-  const train = d.people.filter((p) => {
-    const f = fitProfile(p, j);
-    return (
-      !p.inactive &&
-      f.matched.length > 0 &&
-      f.missing.length === 1 &&
-      !f.verify.length &&
-      dayCapacity(p, start, holdsFor(d.jobs, p.id)).free === 100
-    );
-  });
+  const train = ranking.filter(p => p.match.missing.length === 1 &&
+    p.match.required.some(x => x.levelFit === 1) && !p.match.verify.length && p.match.free === 100);
   const revenue = j.monthly * count * (1 + raise / 100);
   const unit = j.cost || (j.budget || j.high) * (1 + Number(d.db.rules?.overhead ?? 20) / 100);
   const variants = [
@@ -464,7 +478,7 @@ function Options({ d }) {
         ]
       : []),
     ...(finance ? [[t('Thuê ngoài', 'Vendor'), 0, 0, count]] : []),
-  ].map(([name, n, h, v]) => {
+  ].filter(() => count > 0).map(([name, n, h, v]) => {
     const team = internal.slice(0, n);
     const enough = team.length === n;
     const cost =
@@ -524,9 +538,12 @@ function Options({ d }) {
         </select>
       </div>
       <p>
+        {accepted > 0 && <span>{t('Đã trừ ', 'Excludes ')}{accepted} offer · </span>}
         {count} {t('chỗ toàn thời gian, cần từ', 'full-time openings, needed from')} {fmt(start)}.{' '}
         {t('Mô phỏng không thay đổi phân bổ.', 'Simulation leaves allocations unchanged.')}
       </p>
+      <MatchList key={j.id} ranking={ranking} />
+      {!count && <p>{t('Không còn chỗ toàn thời gian cần bổ sung','No remaining full-time openings')}</p>}
       {best && (
         <p>
           {t(
@@ -556,7 +573,7 @@ function Options({ d }) {
             {variants.map((x) => (
               <tr key={x.name} className={x===best?"bestOption":undefined}>
                 <td>{x.name}</td>
-                <td>{x.n}</td>
+                <td>{x.team.length < x.n ? x.team.length + ' / ' + x.n : x.n}</td>
                 <td>{x.h}</td>
                 {finance && (
                   <>
@@ -625,7 +642,7 @@ function Options({ d }) {
       {train.length
         ? train.map((p) => (
             <div key={p.id}>
-              {p.name} — {fitProfile(p, j).missing.join(', ')}
+              {p.name} — {p.match.missing.join(', ')}
             </div>
           ))
         : '—'}
