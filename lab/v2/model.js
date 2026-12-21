@@ -186,17 +186,7 @@ export function seed() {
       events: ['Application received'],
     };
   });
-  const db = upgrade({ jobs, people, candidates, log: [], version: 1 });
-  // The two sample requests already waiting for review have prior decisions.
-  db.decisions = jobs.filter(j=>['j6','j7'].includes(j.id)).flatMap(j=>{
-    const internal=j.selected.length;
-    const base={job:j.id,project:j.client,title:j.title,kind:'request',count:j.qty,
-      internal,pool:0,open:j.qty-internal,due:j.due};
-    const submitted={...base,id:'sample-ta-'+j.id,role:'TA Manager',actor:'TA Manager',gate:'CPO',time:Date.now()-86400000};
-    return j.gate==='CEO'?[submitted,{...base,id:'sample-cpo-'+j.id,role:'CPO',actor:'CPO',gate:'CEO',time:Date.now()-3600000,
-      total:j.cost*j.qty,revenue:j.monthly*j.qty,margin:100*(1-j.cost/j.monthly)}]:[submitted];
-  });
-  return db;
+  return upgrade({ jobs, people, candidates, log: [], version: 1 });
 }
 export function scoped(db, role) {
   const member = role === 'Member',

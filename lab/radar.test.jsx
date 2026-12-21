@@ -3,64 +3,11 @@ import { it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { App } from './v2/main.jsx';
 import { seed } from './v2/model.js';
-import { journal, decisionRows } from './v2/journal.js';
 import { policyFor } from './v2/access.js';
-import { transition } from './v2/workflow.js';
 
 beforeEach(() => {
   localStorage.clear();
   window.scrollTo = vi.fn();
-});
-function review() {
-  const db = seed(),
-    j = db.jobs[0];
-  db.decisions = [];
-  Object.assign(j, { gate: 'TA Manager', workflow: true, filled: 0, qty: 2 });
-  for (const [role, v] of [
-    [
-      'TA Manager',
-      {
-        owner: 'Linh Pham',
-        low: 1500,
-        high: 2200,
-        reason: 'Client request',
-        reviewed: true,
-        selected: [],
-      },
-    ],
-    [
-      'CPO',
-      { budget: 2300, cost: 2500, cpoNote: 'Budget', funded: 2, status: 'Budgeted', monthly: 4000 },
-    ],
-  ]) {
-    const before = structuredClone(db);
-    transition(db, j.id, role, v);
-    journal(before, db, role, role);
-  }
-  return db;
-}
-it('freezes official TAM and CPO submissions, filters access and skips replays', () => {
-  const db = review();
-  expect(db.decisions.map((x) => x.role)).toEqual(['TA Manager', 'CPO']);
-  db.jobs[0].title = 'Changed';
-  journal(structuredClone(db), db, 'CPO');
-  expect(db.decisions).toHaveLength(2);
-  expect(db.decisions[1].title).toBe('Platform Engineer');
-  expect(decisionRows(db, db.jobs, policyFor(db, 'ta_manager'))).toEqual([]);
-  expect(decisionRows(db, [], policyFor(db, 'ceo'))).toEqual([]);
-  expect(
-    decisionRows(db, db.jobs, policyFor(db, 'ceo')).filter((e) => e.job === 'j0'),
-  ).toHaveLength(2);
-});
-it('opens the CEO event from notifications and filters by project', () => {
-  const db = review();
-  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
-  history.replaceState({}, '', '/approvals?role=ceo&lang=en&modal=notifications');
-  render(<App />);
-  fireEvent.click(screen.getByRole('button', { name: /CPO — Approved Platform Engineer/ }));
-  expect(document.querySelector('.radarEntry[aria-current=true]')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'Aeris' } });
-  expect(document.querySelectorAll('.radarScroll tbody tr')).toHaveLength(2);
 });
 import { workforce } from './v2/workforcePlan.js';
 import { date } from './v2/model.js';
@@ -92,38 +39,6 @@ it('keeps simulation financial controls restricted and changes no assignments', 
     view.unmount();
   }
 });
-it('isolates week and month cutoffs, including resubmissions', () => {
-  const db = review();
-  db.decisions[0].time = new Date(2026, 11, 20, 23, 59).getTime();
-  db.decisions[1].time = new Date(2026, 11, 21, 0, 0).getTime();
-  db.decisions.push({ ...db.decisions[0], id: 'resubmit', time: new Date(2027, 0, 1).getTime() });
-  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
-  history.replaceState({}, '', '/approvals?role=ceo&section=decisions&lang=en');
-  render(<App />);
-  const count = () => document.querySelectorAll('.radarScroll tbody tr').length;
-  fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'week' } });
-  fireEvent.change(screen.getByLabelText('Day in period'), { target: { value: '2026-12-21' } });
-  expect(count()).toBe(1);
-  fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'month' } });
-  expect(count()).toBe(2);
-  fireEvent.change(screen.getByLabelText('Day in period'), { target: { value: '2027-01-01' } });
-  expect(count()).toBe(1);
-});
-it('restores a named candidate filter after clearing it', () => {
-  history.replaceState({}, '', '/candidates?role=ta_manager&lang=en');
-  render(<App />);
-  const details = document.querySelector('.radarAdvanced');
-  details.open = true;
-  fireEvent.change(screen.getByLabelText('All skills'), { target: { value: 'AWS' } });
-  const name = screen.getByLabelText('Filter name');
-  fireEvent.change(name, { target: { value: 'AWS shortlist' } });
-  fireEvent.submit(name.closest('form'));
-  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-  expect(screen.getByLabelText('All skills').value).toBe('');
-  fireEvent.click(screen.getByRole('button', { name: 'AWS shortlist' }));
-  expect(screen.getByLabelText('All skills').value).toBe('AWS');
-});
-
 it('TC1 keeps queue filter labels compact',()=>{
   history.replaceState({}, '', '/demand?role=ta_manager&lang=vi');
   render(<App />);

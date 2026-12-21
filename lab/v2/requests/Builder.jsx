@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Plus, Copy, Trash2, ArrowRight, X } from 'lucide-react';
 import { useLanguage } from '../i18n.js';
 import { date, split } from '../model.js';
-import { choices, managers, jdLabels } from '../Intake.jsx';
+import { choices, regions, managers, jdLabels } from '../Intake.jsx';
 import { initialValues, saveIntake } from './submission.js';
 import { internalProfiles } from '../internalMatch.js';
 import { UploadJD, criteria } from './IntakePanel.jsx';
@@ -757,7 +757,7 @@ export function Builder({ d, original }) {
               {field(
                 'city',
                 tr('Work location'),
-                [['', t('Chọn địa điểm', 'Choose location')], ...new Set([...choices(d.db,'Work location'),v.city].filter(Boolean).sort())],
+                [['', t('Chọn địa điểm', 'Choose location')], ...Object.keys(regions).sort()],
                 { required: true },
               )}
               {field('priority', tr('Priority'), ['High', 'Medium', 'Low'])}
