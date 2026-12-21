@@ -69,7 +69,8 @@ it('keeps the interview panel in scope and isolates role-specific controls', asy
   await role('recruiter');
   await click('Candidates');
   await click(/Alex Le/);
-  expect(screen.getByDisplayValue('Follow up on AWS')).toBeTruthy();
+  await openInterviews();
+  expect(screen.getByText('Follow up on AWS')).toBeVisible();
   await click('Close');
   await role('hiring_manager');
   await click('Candidates');
@@ -381,4 +382,93 @@ it('TC3 shows individual scores on 100 and waits for every card before averaging
   expect(screen.getByText('90 / 100')).toBeTruthy();
   await userEvent.click(screen.getAllByText('View comments')[0]);
   expect(screen.getByText('Example')).toBeVisible();
+});
+
+const openInterviews = async () => userEvent.click(screen.getByRole('tab',{name:'Interviews'}));
+function candidateRounds(db, as = 'ta_manager') {
+  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
+  history.replaceState({}, '', '/candidates?lang=en&modal=candidate&id=c0&role='+as);
+  return render(<App/>);
+}
+const savedCandidate = () => JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates[0];
+it('TC4 returns to the selected application after moving, cancelling and rebooking a round', async () => {
+  const db = seed();
+  const view = candidateRounds(db);
+  await openInterviews();
+  await click('Options Technical');
+  await click('Reschedule');
+  const start = screen.getByLabelText('Local time');
+  await userEvent.clear(start);
+  await userEvent.type(start, date(10)+'T12:00');
+  await click('Save outcome');
+  expect(button(/Technical.*12:00/)).toHaveAttribute('aria-expanded','true');
+  await click('Options Technical');
+  await click('Cancel interview');
+  await userEvent.type(screen.getByLabelText('Reason'),'Unavailable');
+  await click('Save outcome');
+  expect(button(/Technical.*Cancelled/)).toHaveAttribute('aria-expanded','true');
+  await click('Options Technical');
+  await click('Book again');
+  expect(screen.getByLabelText('Application')).toBeDisabled();
+  await click('Save sample interview');
+  expect(screen.getByRole('tab',{name:'Interviews'})).toHaveAttribute('aria-selected','true');
+  expect(savedCandidate().previousMeetings.at(-1).status).toBe('Cancelled');
+  expect(savedCandidate().scheduledBy).toBeTruthy();
+  view.unmount();
+  candidateRounds(db,'hiring_manager');
+  await openInterviews();
+  expect(screen.queryByRole('button',{name:'Options Technical'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'+ Schedule interview'})).toBeNull();
+});
+it('TC5 saves feedback and a 100-point scorecard to the selected earlier round only', async () => {
+  const db = seed(), c = db.candidates[0];
+  c.notes = ['Keep this note'];
+  c.feedback = 'Current round';
+  c.previousMeetings = [{id:'earlier', round:'First round', status:'Scheduled',
+    meeting:date(-5)+'T09:00', panel:c.panel, criteria:['React']}];
+  candidateRounds(db);
+  await openInterviews();
+  await click(/^First round/);
+  await click('Panel feedback');
+  await userEvent.type(screen.getByLabelText('Panel feedback'),'Earlier feedback');
+  await click('Save feedback');
+  expect(button(/^First round/)).toHaveAttribute('aria-expanded','true');
+  expect(screen.getByText('Earlier feedback')).toBeVisible();
+  await click('Review scorecards');
+  const rating = screen.getByLabelText('Overall rating');
+  expect(rating.textContent).toContain('80');
+  await userEvent.selectOptions(rating,'4');
+  await userEvent.selectOptions(screen.getByLabelText('React'),'4');
+  await userEvent.type(screen.getByLabelText('Evidence'),'Shared components');
+  await userEvent.selectOptions(screen.getByLabelText('Result'),'pass');
+  await userEvent.selectOptions(screen.getByLabelText('Recommendation'),'Hire');
+  await click('Submit scorecard');
+  expect(button(/^First round/)).toHaveAttribute('aria-expanded','true');
+  expect(screen.getAllByText('80 / 100')).toHaveLength(2);
+  const result = savedCandidate();
+  expect(result.feedback).toBe('Current round');
+  expect(result.notes).toEqual(c.notes);
+  expect(result.previousMeetings[0].cards.p0.rating).toBe(4);
+  expect(result.cards?.p0).toBeUndefined();
+  await click('Complete round');
+  await click('Complete round');
+  expect(savedCandidate().previousMeetings[0].status).toBe('Completed');
+  expect(savedCandidate().feedback).toBe('Current round');
+  expect(button(/^First round/)).toHaveAttribute('aria-expanded','true');
+});
+it('TC4 adding a new interview preserves a scheduled round and its feedback', async () => {
+  const db = seed(), c = db.candidates[0];
+  c.meeting = date(8)+'T09:00';
+  c.feedback = 'Existing round';
+  candidateRounds(db);
+  await openInterviews();
+  await click('+ Schedule interview');
+  await click('Save sample interview');
+  const saved = savedCandidate();
+  expect(saved.previousMeetings.at(-1)).toMatchObject({
+    meeting:c.meeting, roomId:c.roomId, feedback:c.feedback, status:'Scheduled',
+  });
+  expect(saved.feedback).toBeNull();
+  expect(saved.roomId).not.toBe(c.roomId);
+  expect(screen.getByRole('tab',{name:'Interviews'})).toHaveAttribute('aria-selected','true');
 });

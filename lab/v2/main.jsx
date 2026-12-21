@@ -456,7 +456,10 @@ function App() {
     document.title = `${pageTitle} | Talent Radar`;
   }, [lang, pageTitle]);
   const go = (change, replace = false) => {
-    const data = { ...route, lang, ...change },
+    const changingPanel = 'modal' in change || ('id' in change && change.id !== route.id);
+    const data = { ...route, lang,
+        ...(changingPanel ? { roundAction: null, focusRound: null } : {}),
+        ...change },
       p = data.page;
     delete data.page;
     const q = new URLSearchParams(Object.entries(data).filter(([, v]) => v != null && v !== ''));
@@ -508,7 +511,10 @@ function App() {
         platform: null,
         appointment: null,
       }),
-    close = () =>
+    returnToRounds = (focusRound = route.appointment || route.id) =>
+      go({ modal: 'candidate', id: route.id, appointment: null, focusRound }, true),
+    close = () => route.roundAction && ['interview','schedule'].includes(route.modal)
+      ? returnToRounds() :
       go({ modal: null, id: null, raMonth: null, allocationJob: null, matchId: null, effort: null, appointment: null }, true);
   useEffect(() => {
     const pop = () => R(initial()),
@@ -609,6 +615,8 @@ function App() {
         title: m.requisition_title,
         meeting: m.scheduled_at,
         status: m.status,
+        scheduledBy: m.scheduled_by_name,
+        round: m.round,
         version: m.version,
         result: m.result,
         panel: m.panel,
@@ -623,7 +631,11 @@ function App() {
     : [...candidates, ...internal]
         .flatMap((c) => [
           ...(c.meeting ? [c] : []),
-          ...(c.previousMeetings || []).map((m) => ({ ...c, ...m, app: c.id })),
+          ...(c.previousMeetings || []).map((m) => ({
+            ...c, cards: null, feedback: null, scheduledBy: null, roomId: null, link: null,
+            status: 'Scheduled', duration: 60, invitation: null,
+            result: null, recommendation: null, reason: null, ...m, app: c.id,
+          })),
         ])
         .filter((m) => !member || m.internal || m.panel?.some((p) => p.user_id === access.person))
         .map((m) =>
@@ -778,8 +790,10 @@ function App() {
       M('Saved');
     },
     canBook,
+    returnToRounds: route.roundAction ? returnToRounds : null,
     scheduled: (start, booked) => {
-      nav('interviews', {
+      if (route.roundAction) returnToRounds(booked);
+      else nav('interviews', {
         view: route.view,
         day: start.slice(0, 10),
         booked,
@@ -2804,8 +2818,8 @@ function Panel(d) {
               </div>
             ))}
         </dl>
-        <Room roleId={route.role} detail m={selected} />
-        {selected.invitation && (
+        {!route.roundAction && <Room roleId={route.role} detail m={selected} />}
+        {!route.roundAction && selected.invitation && (
           <>
             {manage && d.canBook && (
               <small>
@@ -2823,8 +2837,10 @@ function Panel(d) {
             )}
           </>
         )}
-        {!live && !applicant && <Cards d={interview} m={selected} />}
-        {!applicant && <InterviewActions d={interview} m={selected} />}
+        {!live && !applicant && (!route.roundAction || route.roundAction === 'score') &&
+          <Cards d={interview} m={selected} />}
+        {!applicant && route.roundAction !== 'score' && route.roundAction !== 'feedback' &&
+          <InterviewActions key={selected.id} d={interview} m={selected} />}
         {selected.result && <strong>{tr(selected.result)}</strong>}
         {selected.reason && (
           <p>
@@ -2835,12 +2851,13 @@ function Panel(d) {
         <Feedback meeting={selected} hasCards={!live && !applicant} />
         {!live &&
           !applicant &&
-          (member || hm) &&
+          (!route.roundAction || route.roundAction === 'feedback') &&
+          (member || hm || (manage && route.roundAction === 'feedback')) &&
           d.access.can('feedback') &&
           (!selected.status || selected.status === 'Scheduled') &&
           (
             // Kept folded so the scorecard stays the one main action of this drawer.
-            <details className="sideForm">
+            <details className="sideForm" open={route.roundAction === 'feedback' || undefined}>
               <summary>{tr('Panel feedback')}</summary>
               {form(
                 'Save feedback',
@@ -3290,7 +3307,6 @@ function Panel(d) {
   }
   if ((m === 'candidate' || m === 'interview') && candidate) {
     const c = candidate,
-      panelAccess = !member || live || c.panel?.some((p) => p.user_id === d.access?.person),
       j = position(c),
       matched = matchedSkills(c, j),
       missing = j.skills.filter((skill) => !matched.includes(skill)),
@@ -3301,6 +3317,13 @@ function Panel(d) {
       idx = list.findIndex((x) => x.id === c.id),
       // A position is only needed for the offer, so an open application can always be worked.
       movable = manage && !closed(c) && (!live || (j.gate === 'Approved' && gap(j) >= 1));
+    const selectedRound = appointments.find(i => i.id === route.focusRound);
+    const canSchedule = d.canBook && (live ? c.active && c.stage !== 'Offer' :
+      movable && !c.pool && c.consent !== 'Pending' && ['Attached','Screening','Interview'].includes(c.stage));
+    const openRound = (i, roundAction) => go({
+      modal: roundAction === 'book' ? 'schedule' : 'interview',
+      id: c.id, appointment: i?.id || null, roundAction, slot: null, platform: null,
+    });
     const showJourney = !live && manage && d.allowed('candidates') && !c.pool && !outcomes.includes(c.stage);
     const move = (s) => write(`${c.name} moved to ${s}`, (n) => advance(n, c.id, s));
     const t = (vi, en) => (lang === 'vi' ? vi : en),
@@ -3389,7 +3412,7 @@ function Panel(d) {
         )}
         <CandidateTabs
           key={c.id}
-          initial={['Offer', 'Hired'].includes(c.stage) ? 'offer' : 'info'}
+          initial={route.focusRound ? 'interviews' : ['Offer', 'Hired'].includes(c.stage) ? 'offer' : 'info'}
           panes={[
             [
               'info',
@@ -3590,25 +3613,16 @@ function Panel(d) {
             [
               'interviews',
               allowed('interviews') && (
-                <InterviewRounds appointments={appointments} role={route.role}
-                  booking={!live && movable && d.canBook && c.consent !== 'Pending' &&
-                    ['Attached', 'Screening', 'Interview'].includes(c.stage) &&
-                    <button type="button" onClick={() => open('schedule', c.id)}>
-                      {tr('Schedule interview')}
-                    </button>}
-                  actions={(i) => <>
-                    <button className="link" type="button"
-                      onClick={() => d.go({ modal: 'interview', appointment: i.id, id: c.id })}>
-                      {tr('View interview')}
-                    </button>
-                    {!live && !i.app && panelAccess && d.access.can('feedback') &&
-                      (!i.status || i.status === 'Scheduled') && (member || hm || manage) &&
-                      form('Save feedback',
-                        (v) => edit(c, 'Feedback recorded', (x) => (x.feedback = v.feedback)),
-                        <label>{tr('Panel feedback')}
-                          <textarea name="feedback" defaultValue={c.feedback} required />
-                        </label>)}
-                  </>}
+                <InterviewRounds appointments={appointments} role={route.role} initial={selectedRound?.id}
+                  booking={(round) => canSchedule && <button type="button" onClick={() => openRound(round,'book')}>
+                    {t('+ Đặt lịch', '+ Schedule interview')}
+                  </button>}
+                  canBook={canSchedule}
+                  canManage={live ? d.permit('hiring.candidate.manage') : manage}
+                  canFeedback={!live && d.access.can('feedback') && (member || hm || manage)}
+                  canScore={(i) => !live && d.access.can('feedback') &&
+                    i.panel?.some(p => manage || p.user_id === d.access.person)}
+                  live={live} openRound={openRound}
                 />
         )],
         ['history', <>

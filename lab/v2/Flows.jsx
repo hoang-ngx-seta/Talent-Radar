@@ -1,3 +1,4 @@
+import {List as ListIcon, Kanban} from 'lucide-react';
 import { DecisionBar } from './requests/DecisionParts.jsx';
 import { usd } from './money.js';
 import { Notifications } from './Notifications.jsx';
@@ -307,6 +308,8 @@ export function Cards({ d, m }) {
   const grades = vi
     ? ['Yếu', 'Dưới yêu cầu', 'Đạt yêu cầu', 'Tốt', 'Xuất sắc']
     : ['Poor', 'Below the bar', 'Meets the bar', 'Strong', 'Outstanding'];
+  const hundred = d.route?.roundAction === 'score';
+  const mark = n => hundred ? n * 20 + '/100' : n + '/5';
   const open = !m.status || m.status === 'Scheduled';
   const future = Date.parse(m.meeting) > Date.now();
   const save = (label, fn) =>
@@ -314,7 +317,7 @@ export function Cards({ d, m }) {
       d.candidate,
       label,
       (c) => fn(m.app ? c.previousMeetings.find((x) => x.id === m.id) : c),
-      stay,
+      d.returnToRounds ? () => d.returnToRounds() : stay,
     );
   const missing = m.panel?.filter((p) => !m.cards?.[p.user_id]) || [];
   return (
@@ -331,11 +334,11 @@ export function Cards({ d, m }) {
             {tr(label)}
             <select name={name} required defaultValue={value ?? ''}>
               <option value="" disabled>
-                {vi ? 'Chọn điểm 1 đến 5' : 'Pick 1 to 5'}
+                {hundred ? (vi ? 'Chọn điểm' : 'Select score') : vi ? 'Chọn điểm 1 đến 5' : 'Pick 1 to 5'}
               </option>
               {grades.map((text, i) => (
                 <option key={i} value={i + 1}>
-                  {i + 1 + ' – ' + text}
+                  {(hundred ? (i+1)*20 : i+1) + ' – ' + text}
                 </option>
               ))}
             </select>
@@ -401,12 +404,12 @@ export function Cards({ d, m }) {
             {card ? (
               <>
                 <p>
-                  {tr(card.recommendation)} ({card.rating}/5)
+                  {tr(card.recommendation)} ({mark(card.rating)})
                 </p>
                 {card.scores.map((s) => (
                   <p key={s.criterion}>
                     <strong>
-                      {s.criterion} {s.rating}/5
+                      {s.criterion} {mark(s.rating)}
                     </strong>
                     <br />
                     {s.evidence}
@@ -438,15 +441,15 @@ export function Cards({ d, m }) {
 export function Layout({ d }) {
   const { tr } = useLanguage();
   return (
-    <div className="switcher">
+    <div className="switcher viewMode">
       {['List', 'Board'].map((label) => (
         <button
-          key={label}
+          title={tr(label)} aria-label={tr(label)} key={label}
           type="button"
           aria-pressed={(d.route.layout === 'board') === (label === 'Board')}
           onClick={() => d.filt('layout', label === 'Board' ? 'board' : null)}
         >
-          {tr(label)}
+          {label==='List'?<ListIcon size={16}/>:<Kanban size={16}/>}<span>{tr(label)}</span>
         </button>
       ))}
     </div>
@@ -1043,7 +1046,7 @@ export function Attention({ d, access = false }) {
     d.notifyUpdate();
   };
   const mark = (items) =>
-    save({ read: [...new Set([...state.read, ...items.map((n) => n.id)])].slice(-500) });
+    save({ read: [...new Set([...state.read, ...items.map((n) => n.id)])] });
   if (!access) return <Notifications {...{ d, list, state, save, mark }} />;
   return (
     <section className="panel flow">

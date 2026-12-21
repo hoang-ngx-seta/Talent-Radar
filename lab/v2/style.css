@@ -2329,6 +2329,14 @@ dialog.wide {
 .irHead { color:var(--small-text); background:var(--canvas); font-size:12px; font-weight:500; border-radius:10px 10px 0 0; }
 .irHead span:first-child { padding-left:22px; }
 .irRound { position:relative; border-top:1px solid var(--line); }
+.ir .irGrid { padding-right:46px; }
+.irMenu { position:absolute; top:8px; right:6px; }
+.irChoices { position:absolute; right:0; top:100%; z-index:4; min-width:150px; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:4px; box-shadow:0 6px 20px #1420391a; }
+.irChoices button { width:100%; justify-content:flex-start; border:0; }
+.ir .irTools { margin:0; flex-wrap:wrap; justify-content:flex-start; }
+.irCouncil td:first-child { min-width:0; }
+.irCouncil th { position:static; }
+.irBody .roomActions .join:hover { text-decoration:underline; }
 .ir button.irToggle { width:100%; min-height:52px; font-weight:400; font-size:13px; border:0; border-radius:0; white-space:normal; background:transparent; box-shadow:none; }
 .irToggle strong { display:flex; align-items:center; gap:6px; overflow-wrap:anywhere; }
 .irToggle svg { flex:none; }
@@ -2356,7 +2364,7 @@ dialog.wide {
 .irCouncil p { white-space:pre-wrap; }
 @container (max-width:520px) {
   .irHead { display:none; }
-  .ir button.irToggle { grid-template-columns:1fr 1fr; padding:10px; }
+  .ir button.irToggle { grid-template-columns:1fr 1fr; padding:10px 42px 10px 8px; }
   .irStatus { grid-row:1; grid-column:2; }
   .irToggle span:nth-child(2) { padding-left:22px; }
   .irBody dl { grid-template-columns:1fr 1fr; }
