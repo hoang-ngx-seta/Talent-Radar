@@ -1,0 +1,10 @@
+.projectLog, .projectLog form, .projectLog label { display:grid; gap:12px; min-width:0 }
+.projectLog { overflow-wrap:anywhere; padding-block:8px; line-height:1.5 }
+.projectLog h3, .projectLog p { margin:0 }
+.projectLog label { gap:5px; font-weight:600 }
+.projectLog section { display:grid; gap:6px; padding:12px 0; border-top:1px solid #dce2eb }
+.projectLog section > button { justify-self:start }
+.projectLog small, .projectLog p { color:#536379 }
+.projectLog summary { cursor:pointer; color:#365f94 }
+.projectLog input, .projectLog select { width:100%; min-width:0; font-weight:400 }
+.projectDates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:12px }

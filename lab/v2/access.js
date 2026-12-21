@@ -1,3 +1,4 @@
+import { recordProject, scopedHistory } from './projectHistory.js';
 import { transfers } from './ta.js';
 import { defaultTargets } from './recruiting.js';
 import { jobFields } from './amendments.js';
@@ -36,6 +37,7 @@ export const verbs = {
   schedule: 'Schedule interview',
   feedback: 'Interview feedback',
   verify: 'Verify skills',
+  verifyProject: 'Verify project history',
   approveOffer: 'Approve offer',
   onboard: 'Complete onboarding',
   endorse: 'Endorse transfer',
@@ -87,6 +89,7 @@ const standard = (id, i) => {
     schedule: recruit,
     feedback: member || recruit || hm,
     verify: hr || admin,
+    verifyProject: hm || admin,
     approveOffer: hr || ceo,
     onboard: hr || admin || ta,
     endorse: hm,
@@ -593,19 +596,25 @@ export function policyFor(db, identity) {
             (scope !== 'self' &&
               (hasJob(p.job) ||
                 p.assignments?.some((a) => hasJob(a.job)) ||
+                (can('verifyProject') && [...(p.assignments || []), ...(p.allocationHistory || [])]
+                  .some(a => a.job ? hasJob(a.job) : jobs.some(j => (j.project || j.client) === a.project))) ||
                 jobs.some((j) => j.client === p.project)))),
     ),
   );
+  const fullHistory = scope === 'all' || (scope === 'default' &&
+    ['ta_manager','super_admin','cpo','ceo'].some(has));
   for (const p of people) {
+    const self = p.id === person && (member || !!user?.person);
+    if (p.projectEvents) p.projectEvents = scopedHistory(p,jobs,fullHistory || self).projectEvents;
     if (!field('salary')) strip(p, ['salary', 'currentSalary','monthlyCost']);
     if (!field('contact')) strip(p, ['email', 'phone', 'work_email']);
-    if (!['all', 'default'].includes(scope)) {
+    if (!self && !['all', 'default'].includes(scope)) {
       p.allocationHistory = p.allocationHistory?.filter((a) =>
-        a.job ? hasJob(a.job) : jobs.some((j) => j.client === a.project),
+        a.job ? hasJob(a.job) : jobs.some((j) => (j.project || j.client) === a.project),
       );
       const all = p.assignments || [];
       p.assignments = p.assignments?.filter(
-        (a) => hasJob(a.job) || jobs.some((j) => j.client === a.project),
+        (a) => hasJob(a.job) || jobs.some((j) => (j.project || j.client) === a.project),
       );
       p.otherLoad = all
         .filter((a) => !p.assignments.includes(a))
@@ -619,6 +628,7 @@ export function policyFor(db, identity) {
   return {
     role,
     identity,
+    fullHistory,
     user,
     assigned,
     member,
@@ -1037,6 +1047,12 @@ export function assertWrite(db, next, a) {
           check(a.can('endorse'));
       } else if (kind === 'people') {
         if (!old) check(a.can('onboarding') && a.can('onboard'));
+        if (diff('projectEvents')) {
+          check(old && !diff('assignments','allocationHistory','joinDate'));
+          const copy = structuredClone(old);
+          recordProject(copy,a,row.projectEvents?.at(-1) || {});
+          check(!changed(copy.projectEvents,row.projectEvents));
+        }
         if (diff('currentSalary')) check(writable('salary'));
         if (old && diff('skills', 'levels')) check(a.can('verify') && a.can('skills'));
         if (old && diff('assignments', 'allocationHistory'))

@@ -168,3 +168,68 @@ it('TC4 reserves one person once across approved projects and reconciles the gap
   expect(filled).toBe(1);
   expect(rows.reduce((sum,j) => sum+j.missing,0)).toBe(need-filled);
 });
+
+import { entries, experience, periodsFor, recordProject } from './v2/projectHistory.js';
+import { assertWrite } from './v2/access.js';
+
+const pastWork = {id:'entry',state:'pending',project:'Previous',start:'2021-01-01',end:'2021-01-31',
+  pct:80,role:'Developer',work:'Implemented search',domain:'Retail',skills:['Java'],evidence:'Ticket 42'};
+function projectDb() {
+  const db = seed(), p = db.people[0];
+  const job = db.jobs.find(j=>j.client==='Aeris');
+  p.project = job.client;
+  const base = {job:job.id,project:job.client,start:pastWork.start,end:pastWork.end,pct:60};
+  p.assignments = [{...base,id:'a'},{...base,id:'future',start:date(1),end:date(30)}];
+  p.allocationHistory = [{...base,id:'b',released:'2021-01-25'}, {...base,id:'void',released:base.start}];
+  db.directory = ['Aeris','Other'].map((name,i)=>({id:'pm'+i,name,roles:['hiring_manager'],
+    scope:'project',values:[i?name:job.project || job.client]}));
+  return db;
+}
+function projectStep(db,actor,input) {
+  const next = structuredClone(db), access = policyFor(db,actor);
+  recordProject(next.people[0],access,input);
+  assertWrite(db,next,access);
+  return next;
+}
+it('TC5 unions verified calendar days, caps load and excludes cancelled and future work',()=>{
+  let db = projectDb();
+  expect(periodsFor(db.people[0]).map(x=>x.id)).toEqual(['a','b']);
+  for(const source of ['a','b']) {
+    const id = 'work-'+source;
+    db=projectStep(db,'member',{...pastWork,id,source,end:source==='a'?pastWork.end:'2021-01-24'});
+    db=projectStep(db,'pm0',{id,state:'verified'});
+  }
+  const [skill] = experience(db.people[0]);
+  expect(skill).toMatchObject({months:1,calendarDays:31,effortDays:28.2,last:pastWork.end});
+  expect(skill.projects.map(x=>x.source)).toEqual(['a','b']);
+});
+it('TC6 enforces project and author scope, preserves returned revisions and rejects forged events',()=>{
+  let db=projectStep(projectDb(),'member',{...pastWork,sponsor:'a'});
+  const verify={id:pastWork.id,state:'verified'};
+  expect(()=>projectStep(db,'member',verify)).toThrow();
+  expect(()=>projectStep(db,'pm1',verify)).toThrow();
+  const forged=structuredClone(db);
+  forged.people[0].projectEvents[0].state='verified';
+  expect(()=>assertWrite(db,forged,policyFor(db,'member'))).toThrow();
+  db=projectStep(db,'pm0',{...verify,state:'returned',reason:'Add reference'});
+  db=projectStep(db,'member',{...pastWork,sponsor:'a',evidence:'Ticket 43'});
+  expect(experience(db.people[0])).toEqual([]);
+  db=projectStep(db,'pm0',verify);
+  expect(entries(db.people[0])[0]).toMatchObject({actor:'pm0',day:date(),evidence:'Ticket 43'});
+  expect(entries(db.people[0])[0].revisions).toHaveLength(4);
+  expect(experience(db.people[0])).toHaveLength(1);
+});
+it('opens the member project form without unlocking the skills page',()=>{
+  history.replaceState({}, '', '/interviews?role=member&lang=vi');
+  render(<App/>);
+  fireEvent.click(screen.getByRole('button',{name:'Lịch sử dự án'}));
+  fireEvent.click(screen.getByRole('button',{name:'Thêm dự án trước khi gia nhập'}));
+  expect(screen.getByLabelText('Tên dự án')).toBeTruthy();
+});
+
+it('keeps own assignments available to a self-scoped employee and blocks self-review',()=>{
+  const db=projectDb();
+  db.directory.push({id:'linked',name:'Linked',person:'p0',roles:['member','hiring_manager'],scope:'self'});
+  const next=projectStep(db,'linked',{...pastWork,source:'a'});
+  expect(()=>projectStep(next,'linked',{id:pastWork.id,state:'verified'})).toThrow();
+});

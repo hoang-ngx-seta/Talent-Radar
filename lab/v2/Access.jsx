@@ -132,7 +132,7 @@ function UserEditor({ db, user, list, save, close }) {
   );
 }
 function Matrix({ list, save, financial }) {
-  const { tr } = useLanguage();
+  const { tr, lang } = useLanguage();
   const [rows, set] = useState(list),
     [reason, explain] = useState('');
   const sensitive = rows.some((r) =>
@@ -182,7 +182,9 @@ function Matrix({ list, save, financial }) {
                     <th colSpan={rows.length + 1}>{tr(group)}</th>
                   </tr>
                 )}
-                {Object.entries(entries).map(([k, label]) => (
+                {Object.entries(entries).map(([k, raw]) => {
+                  const label = k === "verifyProject" && lang === "vi" ? "Xác minh lịch sử dự án" : raw;
+                  return (
                   <tr key={k}>
                     <th scope="row">{tr(label)}</th>
                     {rows.map((r) => {
@@ -213,7 +215,7 @@ function Matrix({ list, save, financial }) {
                       );
                     })}
                   </tr>
-                ))}
+                );})}
               </React.Fragment>
             ))}
           </tbody>

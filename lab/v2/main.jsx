@@ -1,3 +1,4 @@
+import { ProjectHistory, historyPeople } from './ProjectHistory.jsx';
 import { WorkforceDesk } from './WorkforceDesk.jsx';
 import { Decisions } from './Decisions.jsx';
 import { journal, decisionRows } from './journal.js';
@@ -1009,6 +1010,12 @@ function App() {
             </button>
             <span className="crumb">{tr(titleOf(page))}</span>
             <LanguagePicker />
+            {!live && historyPeople(access).length > 0 && (
+              <button className="icon" type="button" aria-haspopup="dialog"
+                title={lang === 'vi' ? 'Lịch sử dự án' : 'Project history'}
+                aria-label={lang === 'vi' ? 'Lịch sử dự án' : 'Project history'}
+                onClick={() => open('projects')}><BriefcaseBusiness /></button>
+            )}
             {!live && (
               <button
                 type="button"
@@ -2743,6 +2750,8 @@ function Panel(d) {
       }[m])
   )
     return panel('Unavailable', <p>{tr('Access denied.')}</p>);
+  if (m === 'projects' && !live && historyPeople(d.access).length)
+    return panel(lang === 'vi' ? 'Lịch sử dự án' : 'Project history', <ProjectHistory d={d} />);
   if (m === 'notifications' && !live) return <Attention d={d} />;
   if (m === 'access' && !live && (hm || role === 'CPO'))
     return panel('Account access', <Attention d={d} access />);
