@@ -1,3 +1,6 @@
+import { WorkforceDesk } from './WorkforceDesk.jsx';
+import { Decisions } from './Decisions.jsx';
+import { journal, decisionRows } from './journal.js';
 import { usd } from './money.js';
 import { gateLabel } from './workflow.js';
 import { ConfirmHost, ask } from './Confirm.jsx';
@@ -102,7 +105,7 @@ import {
   RotateCcw,
   Search,
   Settings2,
-  SlidersHorizontal,
+  Columns3, SlidersHorizontal,
   Target,
   UserCheck,
   UserRoundSearch,
@@ -465,7 +468,7 @@ function App() {
   const nav = (page, opts = {}) => {
     go({
       page: lockedPages.has(page) ? home : page,
-      raMonth: null, allocationJob: null, matchId: null,
+      event:null, raMonth: null, allocationJob: null, matchId: null,
       effort: null,
       appointment: null,
       sort: null,
@@ -496,7 +499,7 @@ function App() {
       go({
         modal,
         id,
-        raMonth: null, allocationJob: null, matchId: null,
+        event:null, raMonth: null, allocationJob: null, matchId: null,
         effort: null,
         slot: null,
         platform: null,
@@ -665,6 +668,7 @@ function App() {
           c.updatedAt = Date.now();
       if (msg !== 'Sample restored' || !admin) assertWrite(db, next, access);
 
+      if(msg !== 'Sample restored') journal(db,next,role,access.user?.name);
       upgrade(next);
       next.revision = (db.revision || 0) + 1;
       next.log.unshift({
@@ -837,7 +841,7 @@ function App() {
     payLevelOf: (id, salary) =>
       live ? null : payLevel(db, db.jobs.find((x) => x.id === id), salary),
     changeRole: (v) => changeRole(v),
-    db: live ? db : { ...db, ...visible },
+    db: live ? db : { ...db, ...visible, decisions: decisionRows(db,visible.jobs,access) },
     live,
     server,
     member,
@@ -1777,6 +1781,14 @@ function CandidateRows(d) {
     { key: 'applied', label: 'Applied', on: false, clear: drop('applied') },
   ]);
 
+  const keys = ['q','stage','job','source','skill','owner','level','applied','candidateLocation','candidateProject','candidateAction'];
+  const active = keys.filter(k => route[k]);
+  const storage = 'radar-views-' + page + '-' + (d.access?.identity || d.role);
+  const [version, refresh] = useState(0);
+  const views = JSON.parse(localStorage.getItem(storage) || '[]');
+  const saveViews = next => {localStorage.setItem(storage, JSON.stringify(next)); refresh(version+1)};
+  const { lang } = useLanguage();
+  const txt = (vi,en) => lang === 'vi' ? vi : en;
   const sort = route.sort === 'name',
     U = (v) => filt('sort', v ? 'name' : null);
   const rows = sort ? [...filtered].sort((a, b) => a.name.localeCompare(b.name)) : filtered;
@@ -1796,7 +1808,7 @@ function CandidateRows(d) {
           <small>{tr('Includes rejected applications')}</small>
         </div>
       )}
-      <div className="tools">
+      <div className="tools radarTools">
         {page === 'candidates' && <Layout d={d} />}
         {page === 'talent' && (
           <div className="switcher">
@@ -1816,6 +1828,10 @@ function CandidateRows(d) {
           </div>
         )}
         {query('Name, position or skill')}
+        {bar.has('job') && select('job', 'All positions', jobs)}
+        <details className="radarAdvanced">
+          <summary><SlidersHorizontal size={16}/>{tr('Filters')}{active.length ? ' — '+active.length : ''}</summary>
+          <div className="radarOptions">
         {bar.has('stage') && (
           <select
             className="filterSelect"
@@ -1830,9 +1846,7 @@ function CandidateRows(d) {
               return (
                 <option key={t} value={t} disabled={t !== 'All' && !n && route.stage !== t}>
                   {t === 'All'
-                    ? tr('Status') +
-                      ': ' +
-                      tr(page === 'candidates' && route.filter !== 'includingRejected' ? 'Not rejected' : 'All')
+                    ? tr(page === 'candidates' && route.filter !== 'includingRejected' ? 'Not rejected' : 'All')
                     : tr(t)}{' '}
                   ({n})
                 </option>
@@ -1840,7 +1854,6 @@ function CandidateRows(d) {
             })}
           </select>
         )}
-        {bar.has('job') && select('job', 'All positions', jobs)}
         {bar.has('source') &&
           select('source', 'All sources', [...new Set(pool.map((c) => c.source))])}
         {bar.has('skill') &&
@@ -1859,11 +1872,30 @@ function CandidateRows(d) {
             <option value="30">{tr('Applied in the last 30 days')}</option>
           </select>
         )}
-        {reset}
-        {bar.chooser}
-        <button type="button" onClick={() => B(true)}>
-          <SlidersHorizontal />
-          {tr('Columns')}
+        {select('candidateProject',txt('Mọi dự án','All projects'),values(c=>position(c).client))}
+        {select('candidateLocation',txt('Mọi địa điểm','All locations'),values(c=>c.city))}
+        <select aria-label={tr('Next action')} value={route.candidateAction||''} onChange={e=>filt('candidateAction',e.target.value)}>
+          <option value="">{tr('Next action')}</option>
+          <option value="feedback">{tr('Feedback due')}</option>
+          <option value="schedule">{tr('Arrange interview')}</option>
+          <option value="unassigned">{txt('Chưa có vị trí','No position')}</option>
+        </select>
+        {React.cloneElement(bar.chooser,{customize:true})}
+        {views.map((v,i)=><div key={i} className="row">
+          <button type="button" onClick={()=>d.go(v.values,true)}>{v.name}</button>
+          <button type="button" aria-label={tr('Delete')+' '+v.name} onClick={()=>saveViews(views.filter(x=>x!==v))}><X size={14}/></button>
+        </div>)}
+        {!!active.length && <form onSubmit={e=>{
+          e.preventDefault();
+          const name=e.currentTarget.elements.viewName.value.trim();
+          if(name) saveViews([...views.filter(v=>v.name!==name),{name,values:Object.fromEntries(keys.map(k=>[k,route[k]||null]))}]);
+          e.currentTarget.reset();
+        }}><input name="viewName" required maxLength={40} placeholder={txt('Tên bộ lọc','Filter name')} aria-label={txt('Tên bộ lọc','Filter name')}/><button>{tr('Save')}</button></form>}
+        <button type="button" className="primary" onClick={e=>e.currentTarget.closest('details').open=false}>{txt('Áp dụng','Apply')}</button>
+          </div>
+        </details>
+        <button type="button" title={tr('Columns')} aria-label={tr('Columns')} onClick={() => B(true)}>
+          <Columns3 />
         </button>
         {columns && (
           <Modal title="Table columns" close={() => B(false)}>
@@ -1889,6 +1921,11 @@ function CandidateRows(d) {
             </button>
           </Modal>
         )}
+        {(active.length>0 || route.filter || route.mine) && <div className="radarChips">
+          {active.map(k=><button type="button" key={k} onClick={()=>filt(k,null)}>
+            {k==='candidateAction'?({feedback:tr('Feedback due'),schedule:tr('Arrange interview'),unassigned:txt('Chưa có vị trí','No position')})[route[k]]:k==='job'?jobs.find(j=>j.id===route.job)?.title || route.job:k==='applied'?route[k]+txt(' ngày',' days'):tr(route[k])} <X size={13}/>
+          </button>)}{reset}
+        </div>}
       </div>
       <div className="result">
         <small>
@@ -1908,7 +1945,7 @@ function CandidateRows(d) {
               route.source ||
               route.owner ||
               route.level ||
-              route.applied ||
+              active.length ||
               route.filter ||
               route.period
               ? 'No matching applications. Try a different search or clear the filters.'
@@ -1971,7 +2008,7 @@ function DueSelect({ d }) {
       value={d.route.dueIn || ''}
       onChange={(e) => d.filt('dueIn', e.target.value)}
     >
-      <option value="">{tr('Due: All')}</option>
+      <option value="">{tr('All deadlines')}</option>
       <option value="overdue">{tr('Overdue')}</option>
       <option value="7">{tr('Within 7 days')}</option>
       <option value="30">{tr('Within 30 days')}</option>
@@ -2083,6 +2120,11 @@ function matchesCandidate(c, { route: r, search, position }) {
     (!r.job || r.job === c.job) &&
     (!r.skill || c.skills.includes(r.skill)) &&
     (!r.source || r.source === c.source) &&
+    (!r.candidateLocation || c.city === r.candidateLocation) &&
+    (!r.candidateProject || position(c).client === r.candidateProject) &&
+    (r.candidateAction!=='feedback'||(c.stage==='Interview'&&c.meeting&&!c.feedback&&due(c))) &&
+    (r.candidateAction!=='schedule'||(c.stage==='Interview'&&!c.meeting)) &&
+    (r.candidateAction!=='unassigned'||!c.job) &&
     (!r.owner || candidateOwner(c, position) === r.owner) &&
     (!r.level || candidateLevel(c) === r.level) &&
     (!r.applied || inPeriod(c, r.applied)) &&
@@ -2165,11 +2207,16 @@ function Content(d) {
     );
 
   if (page === 'approvals' && !live && ['CPO', 'CEO'].includes(role))
-    return (
+    return <>
+      <div className="radarLine radarNav">
+        {[[null,tr('Approvals')],['decisions',lang==='vi'?'Giám sát tuyển dụng':'Decision history']].map(([id,name])=>
+          <button key={name} aria-pressed={(route.section||null)===id} onClick={()=>nav('approvals',{section:id})}>{name}</button>)}
+      </div>
+      {route.section==='decisions'?<Decisions key={route.event || d.access.identity} d={d}/>:
       <ReviewInbox key={d.access.identity} d={d}>
         <ApprovalList d={d} Table={Table} l={l} />
-      </ReviewInbox>
-    );
+      </ReviewInbox>}
+    </>;
   if (page === 'mobility' && !live) return <Mobility d={d} />;
   if (page === 'onboarding') return <Onboarding d={d} />;
   if (page === 'overview') {
@@ -2301,6 +2348,8 @@ function Content(d) {
       </>
     );
   }
+  if (page === 'demand' && !live && ['CEO','CPO','TA Manager'].includes(role))
+    return <WorkforceDesk key={d.access.identity} d={d}><TAQueue d={d} /></WorkforceDesk>;
   if (page === 'demand' && !live)
     return (
       <>
@@ -3238,6 +3287,7 @@ function Panel(d) {
       idx = list.findIndex((x) => x.id === c.id),
       // A position is only needed for the offer, so an open application can always be worked.
       movable = manage && !closed(c) && (!live || (j.gate === 'Approved' && gap(j) >= 1));
+    const showJourney = !live && manage && d.allowed('candidates') && !c.pool && !outcomes.includes(c.stage);
     const move = (s) => write(`${c.name} moved to ${s}`, (n) => advance(n, c.id, s));
     const t = (vi, en) => (lang === 'vi' ? vi : en),
       stuckAlert = !live && manage ? stuck(d.db).find((x) => x.c.id === c.id) : null;
@@ -3330,7 +3380,7 @@ function Panel(d) {
             [
               'info',
               <>
-        {!live && manage && d.allowed('candidates') && !c.pool && !outcomes.includes(c.stage) && (
+        {showJourney && (
           <Journey key={c.id} d={d} c={c} j={j} rejectForm={rejectForm} />
         )}
         <dl className="jobFacts factGrid candidateFacts">
@@ -3352,7 +3402,7 @@ function Panel(d) {
           {[
             [
               tr('Position'),
-              j.id && (
+              !showJourney && j.id && (
                 <button type="button" className="link" onClick={() => open('job', j.id)}>
                   {[j.title, j.client].filter(Boolean).join(', ')}
                 </button>
@@ -3394,37 +3444,13 @@ function Panel(d) {
               </div>
             ))}
         </dl>
-        {(c.skills.length > 0 || j.skills.length > 0) && (
-          <section className="candidateSkills">
-            <strong>
-              {tr(j.skills.length ? 'Skill fit' : 'Skills')}{' '}
-              {j.skills.length > 0 && matched.length + '/' + j.skills.length}
-            </strong>
-            <div className="chips">
-              {c.skills.map((s) => (
-                <span
-                  key={s}
-                  className={
-                    matched.some((skill) => skill.toLowerCase() === s.toLowerCase())
-                      ? 'matchedSkill'
-                      : ''
-                  }
-                >
-                  {matched.some((skill) => skill.toLowerCase() === s.toLowerCase()) && (
-                    <Check size={13} aria-hidden="true" />
-                  )}
-                  {s}
-                </span>
-              ))}
-            </div>
-            {missing.length > 0 && (
-              <p className="notice">
-                {tr('Skills to verify')}: {missing.join(', ')}
-              </p>
-            )}
+        {c.job && j.skills.length ? (
+          <FitReview c={c} j={j} matched={matched} missing={missing} />
+        ) : c.skills.length > 0 && (
+          <section className="candidateSkills"><strong>{tr('Skills')}</strong>
+            <div className="chips">{c.skills.map(s => <span key={s}>{s}</span>)}</div>
           </section>
         )}
-                {c.job && j.skills.length > 0 && <FitReview c={c} j={j} />}
         {c.rejection && (
           <dl className="jobFacts factGrid candidateFacts">
             {[
@@ -3548,9 +3574,8 @@ function Panel(d) {
               </>,
             ],
             [
-              'history',
-              <>
-        {allowed('interviews') && (
+              'interviews',
+              allowed('interviews') && (
           <section>
             <Title>{tr('Interviews & feedback')}</Title>
             {!appointments.length && <p>{tr('No interviews scheduled.')}</p>}
@@ -3605,7 +3630,8 @@ function Panel(d) {
               </>
             )}
           </section>
-        )}
+        )],
+        ['history', <>
         <Title>{tr('Activity')}</Title>
         {profile?.error && <p>{tr('Profile unavailable.')}</p>}
         {[

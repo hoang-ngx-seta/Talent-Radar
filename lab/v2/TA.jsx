@@ -104,7 +104,7 @@ export function TAQueue({ d }) {
           <select aria-label={tr('Status')} value={tab} onChange={(e) => set(e.target.value)}>
             {Object.entries(tabs).map(([k, text]) => (
               <option key={k} value={k} disabled={k !== 'all' && !count(k)}>
-                {(k === 'all' ? tr('Status') + ': ' : '') + text} ({count(k)})
+                {k === 'all' ? t('Tất cả trạng thái', 'All statuses') : text}
               </option>
             ))}
           </select>
@@ -132,7 +132,7 @@ export function TAQueue({ d }) {
             if (e.target.value !== 'custom') filter({ ...filters, due: '' });
           }}
         >
-          <option value="">{t('Thời hạn: Tất cả', 'Due: All')}</option>
+          <option value="">{tr('All deadlines')}</option>
           <option value="overdue">{tr('Overdue')}</option>
           <option value="7">{t('Trong 7 ngày', 'Within 7 days')}</option>
           <option value="30">{t('Trong 30 ngày', 'Within 30 days')}</option>

@@ -340,7 +340,7 @@ const vi = {
   'All rounds': 'Mọi vòng',
   Availability: 'Tình trạng',
   'All projects': 'Mọi dự án',
-  'Due: All': 'Thời hạn: Tất cả',
+  'All deadlines': 'Tất cả thời hạn',
   'Within 7 days': 'Trong 7 ngày',
   'Within 30 days': 'Trong 30 ngày',
   Requester: 'Người yêu cầu',

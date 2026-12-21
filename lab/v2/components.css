@@ -701,3 +701,64 @@
     table-layout: fixed;
   }
 }
+.app main .tools.radarTools > button[title]:not(.link):not(.primary) {
+  width: var(--control-height);
+  min-width: var(--control-height);
+  padding: 0;
+}
+.app main .tools.radarTools > .switcher button { min-width:0; flex:1; }
+.app main .tools.radarTools > .switcher {justify-content:stretch}
+.app main .tools.radarTools .radarAdvanced summary {height:var(--control-height)}
+.inside .candidateNext {background:#f4f6f9;border-radius:8px;padding:12px;align-items:center;gap:10px;flex-wrap:wrap}
+.inside .candidateNext small {display:block;margin-top:4px;color:var(--secondary)}
+.inside .candidateNext button.link {color:white;background:#273141;padding:8px 12px;border-radius:7px;text-decoration:none;min-height:36px}
+@media(max-width:680px){
+ .app main .tools.radarTools > select {flex:1 1 116px;min-width:0;width:0}
+ .radarNav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .radarNav button {white-space:normal;width:100%;height:auto}
+ .radarDesk .radarLine h2 {flex-basis:100%}
+ .radarDesk .radarLine select[aria-label="Vị trí"],.radarDesk .radarLine select[aria-label="Position"]{flex-basis:100%}
+}
+@media(max-width:680px){
+ .radarDesk .radarScroll table {min-width:0;display:block}
+ .radarDesk .radarScroll thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .radarDesk .radarScroll tbody {display:block}
+ .radarDesk .radarScroll tr {display:block;padding-block:10px;border-bottom:1px solid var(--line)}
+ .radarDesk .radarScroll td {display:flex;justify-content:space-between;gap:10px;border:0;padding:5px 0;text-align:right;white-space:normal;overflow-wrap:anywhere;width:100%}
+ .radarDesk .radarScroll td::before {content:attr(data-column);color:var(--secondary);text-align:left;flex:0 0 38%}
+ .radarDesk .radarScroll td:first-child {font-weight:600}
+ .radarDesk .radarScroll td button {white-space:normal;text-align:right;min-width:0;height:auto}
+ .radarDesk .radarScroll td.radarRisk {padding-inline:5px}
+}
+.candidateTabs .jobTabs {position:sticky;top:0;z-index:2;background:white;overflow-x:auto}
+.candidateTabs .jobTabs button {white-space:nowrap}
+.radarLine button[aria-pressed=true]{background:#273141;color:white}
+.app main .tools.radarTools > .viewMode button {white-space:nowrap;flex:auto}
+.app main .tools.radarTools > .viewMode svg {display:none}
+@media(min-width:801px) and (max-width:1199px){
+  .app main .tools.radarTools > .viewMode button {padding-inline:8px}
+  .app main .tools.radarTools > .viewMode svg {display:block}
+  .app main .tools.radarTools > .viewMode span {display:none}
+  .app main .tools.radarTools > .search {flex:1 1 170px;min-width:150px}
+  .app main .tools.radarTools > select {flex:0 1 164px;min-width:120px}
+}
+@media(min-width:801px){
+  .app main .tablepanel:has(.radarTools) > .scroll {overflow:auto}
+  .app main .tablepanel:has(.radarTools) > .scroll > table.dataTable {table-layout:auto;min-width:100%}
+  .app main .tablepanel:has(.radarTools) table.dataTable th[data-col] {width:auto;white-space:nowrap}
+  .app main .tablepanel:has(.radarTools) table.dataTable td {overflow-wrap:normal}
+  .app main .tablepanel:has(.radarTools) table.dataTable td .tag {max-width:none}
+}
+
+.coverageBand { padding:20px 0 12px; font-variant-numeric:tabular-nums }
+.coverageBand > div { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.coverageBand strong { font-size:18px }
+.coverageBand > div:first-child b { color:#166758 }
+.coverageTrack { background:#f4dbb4; border-radius:5px; height:10px; overflow:hidden; margin:14px 0 }
+.coverageTrack i { background:#268375 }
+.forecastSettings { margin:8px 0 20px; color:#536379 }
+.forecastSettings summary { cursor:pointer; font-weight:600; margin-bottom:10px }
+.skillLevel { display:inline-flex; align-items:center; gap:6px; white-space:nowrap }
+.skillLevel meter { width:44px; accent-color:#287668 }
+.skillLevel meter::-webkit-meter-optimum-value { background:#287668 }
+.radarDesk tr.bestOption td { background:#edf7f3 }
