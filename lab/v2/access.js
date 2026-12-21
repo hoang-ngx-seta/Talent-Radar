@@ -1,3 +1,4 @@
+import { matchingError } from './matchingRules.js';
 import { recordProject, scopedHistory } from './projectHistory.js';
 import { transfers } from './ta.js';
 import { defaultTargets } from './recruiting.js';
@@ -666,6 +667,8 @@ export function assertWrite(db, next, a) {
     'catalog',
   ])
     if (changed(db[key], next[key])) check(a.can('settings'));
+  if (changed(db.matchingRules, next.matchingRules))
+    check(a.can('settings') && !matchingError(next.matchingRules));
   if (changed(db.targets, next.targets)) {
     check(a.can('ta') && a.can('approvals'));
     for (const [month, team] of Object.entries(next.targets || {})) {

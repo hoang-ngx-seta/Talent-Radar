@@ -1,3 +1,4 @@
+import { MatchingRules } from './MatchingRules.jsx';
 import { ProjectHistory, historyPeople } from './ProjectHistory.jsx';
 import { WorkforceDesk } from './WorkforceDesk.jsx';
 import { Decisions } from './Decisions.jsx';
@@ -2567,6 +2568,7 @@ function Content(d) {
             {[
               ['access', lang === 'vi' ? 'Người dùng và phân quyền' : 'Users and access'],
               ['rules', lang === 'vi' ? 'Quy tắc phê duyệt' : 'Approval rules'],
+              ['matching', lang === 'vi' ? 'Đánh giá nhân sự' : 'Internal matching'],
               ['catalog', lang === 'vi' ? 'Danh mục' : 'Catalogues'],
               ['log', tr('Activity log')],
             ].map(([id, label]) => (
@@ -2583,6 +2585,7 @@ function Content(d) {
           </div>
           {(route.tab || 'access') === 'access' && <Access d={d} />}
           {route.tab === 'rules' && <Rules d={d} />}
+          {route.tab === 'matching' && <MatchingRules d={d} />}
           {route.tab === 'catalog' && <IntakeSettings d={d} />}
           {route.tab === 'log' && (
             <>
@@ -2965,6 +2968,7 @@ function Panel(d) {
                   delete n[k];
                 Object.assign(n, seed());
                 delete n.rules;
+                delete n.matchingRules;
                 delete n.targets;
               },
               () => {

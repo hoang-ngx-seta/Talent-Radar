@@ -233,3 +233,47 @@ it('keeps own assignments available to a self-scoped employee and blocks self-re
   const next=projectStep(db,'linked',{...pastWork,source:'a'});
   expect(()=>projectStep(next,'linked',{id:pastWork.id,state:'verified'})).toThrow();
 });
+
+import { defaultMatching, matchingRules } from './v2/matchingRules.js';
+
+it('TC7 validates matching policy on writes independently of approval rules', () => {
+  const db = seed();
+  const admin = policyFor(db, 'super_admin');
+  expect(matchingRules(db)).toEqual({
+    ready:85, potential:65, required:30, experience:20, projects:20,
+    domain:10, grade:10, preferred:5, recency:5,
+  });
+  const update = changes => ({ ...db, matchingRules: { ...defaultMatching, ...changes } });
+  for (const changes of [{ready:64}, {ready:65}, {ready:101}, {required:31},
+    {required:-1,experience:51}, {potential:''}, {ready:85.5}]) {
+    expect(() => assertWrite(db, update(changes), admin)).toThrow();
+  }
+  expect(() => assertWrite(db, update({ready:90}), policyFor(db,'cpo'))).toThrow();
+  expect(() => assertWrite(db, update({ready:90}), admin)).not.toThrow();
+});
+
+it('TC7 persists valid weights and thresholds after a reload and leaves approvals intact', () => {
+  const key = 'seta-workforce-sandbox-v2', db = seed();
+  db.rules = { margin: 38, sla: 48 };
+  localStorage.setItem(key, JSON.stringify(db));
+  history.replaceState({}, '', '/settings?role=super_admin&lang=vi&tab=matching');
+  const view = render(<App />);
+  const change = (label,value) => fireEvent.change(screen.getByLabelText(label),{target:{value}});
+  const save = screen.getByRole('button',{name:'Lưu quy tắc đánh giá'});
+  change('Kỹ năng bắt buộc (%)','35');
+  expect(save.disabled).toBe(true);
+  change('Kinh nghiệm (%)','15');
+  change('Đáp ứng ngay từ (%)','60');
+  expect(save.disabled).toBe(true);
+  change('Đáp ứng ngay từ (%)','90');
+  expect(save.disabled).toBe(false);
+  fireEvent.click(save);
+  expect(JSON.parse(localStorage.getItem(key)).rules).toEqual(db.rules);
+  view.unmount();
+  render(<App />);
+  expect(screen.getByLabelText('Đáp ứng ngay từ (%)').value).toBe('90');
+  expect(screen.getByLabelText('Kỹ năng bắt buộc (%)').value).toBe('35');
+  fireEvent.click(screen.getByRole('button',{name:'Khôi phục mặc định'}));
+  expect(screen.getByLabelText('Kỹ năng bắt buộc (%)').value).toBe('30');
+  expect(JSON.parse(localStorage.getItem(key)).matchingRules.required).toBe(35);
+});
