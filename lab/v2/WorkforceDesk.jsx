@@ -3,7 +3,7 @@ import { RadarTable } from './RadarTable.jsx';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
 import { date, gap } from './model.js';
-import { workforce, roundFte, qualified } from './workforcePlan.js';
+import { horizons, coverageTotals, workforce, roundFte, qualified } from './workforcePlan.js';
 import { plus, dayCapacity, holdsFor } from './capacity.js';
 import { fitProfile } from './requests/matching.js';
 import { usd } from './money.js';
@@ -56,12 +56,17 @@ function Plan({ d }) {
     [mode, change] = useState('confirmed'),
     [lead, edit] = useState(72),
     [skill, focus] = useState('');
-  const { rows, need, filled, releases } = workforce(d, horizon, mode, Number(lead));
+  const { rows, releases } = workforce(d, horizon, mode, Number(lead));
   const skills = [...new Set(rows.flatMap((j) => j.skills))];
   const selected = skills.includes(skill) ? skill : '';
-  const percent = need ? Math.round(100*filled/need) : 0;
-  const unit = rows.some(j=>!Number.isInteger(j.need)) ? 'FTE' : t('người','people');
   const filtered = rows.filter((j) => !selected || j.skills.includes(selected));
+  const { need, filled } = coverageTotals(filtered);
+  const percent = need ? Math.round(100 * filled / need) : 0;
+  const unit = mode === 'expected' || filtered.some(j => !Number.isInteger(j.need)) ? 'FTE' : t('người','people');
+  const periods = horizons.filter(n => n <= horizon).map(n => ({
+    start: date(n - 15), end: date(n - 1),
+  }));
+  if (rows.some(j => j.overdue)) periods.unshift({ start: '', end: date(-1) });
   return (
     <>
       <div className="radarLine">
@@ -71,7 +76,7 @@ function Plan({ d }) {
           value={horizon}
           onChange={(e) => set(+e.target.value)}
         >
-          {[30, 60, 90].map((v) => (
+          {horizons.map((v) => (
             <option value={v} key={v}>
               {v} {t('ngày', 'days')}
             </option>
@@ -86,6 +91,12 @@ function Plan({ d }) {
           <option value="expected">{t('Theo xác suất', 'Weighted')}</option>
           <option value="max">{t('Tối đa', 'Maximum')}</option>
         </select>
+      </div>
+      <div className="radarLine">
+        <small>{t('Đến hết ', 'Through ')}{fmt(date(horizon - 1))}
+          {filtered.some(j => j.overdue) && t(' · Gồm yêu cầu quá hạn', ' · Includes overdue requests')}
+        </small>
+        {selected && <button onClick={() => focus('')}>{selected} ×</button>}
       </div>
       <section className="coverageBand">
         <div><strong>{t('Cần bổ sung','Staffing need')} {need} {unit}</strong>
@@ -124,6 +135,7 @@ function Plan({ d }) {
                 tr('Position'),
                 t('Ngày cần', 'Needed'),
                 t('Mở tuyển trước', 'Recruit by'),
+                t('Cần bổ sung', 'Need') + ' (' + unit + ')',
                 tr('Internal'),
                 t('Thiếu', 'Gap'), t('Phương án','Actions'),
               ].map((k) => (
@@ -139,7 +151,7 @@ function Plan({ d }) {
                     {j.title}, {j.client}
                   </button>
                 </td>
-                <td>{fmt(j.due)}</td>
+                <td>{fmt(j.due)} {j.overdue && <span className="radarRisk">{tr('Overdue')}</span>}</td>
                 <td>
                   {j.missing ? (
                     <span className={j.begin < date() ? 'radarRisk' : ''}>
@@ -149,6 +161,7 @@ function Plan({ d }) {
                     '—'
                   )}
                 </td>
+                <td>{j.need}{j.accepted > 0 && <small> · {t('Đã trừ ', 'Excludes ')}{j.accepted} offer</small>}</td>
                 <td>{j.options.map((p) => p.name).join(', ') || '—'}</td>
                 <td>{j.missing}</td>
                 <td><div className="radarLine">
@@ -173,11 +186,9 @@ function Plan({ d }) {
           <thead>
             <tr>
               <th>{tr('Skills')}</th>
-              {[0, 30, 60]
-                .filter((n) => n < horizon)
-                .map((n) => (
-                  <th key={n}>
-                    {fmt(date(n))} – {fmt(date(n + 29))}
+              {periods.map(({start, end}) => (
+                  <th key={end}>
+                    {start ? fmt(start) + ' – ' + fmt(end) : tr('Overdue')}
                   </th>
                 ))}
             </tr>
@@ -194,21 +205,18 @@ function Plan({ d }) {
                     {s}
                   </button>
                 </td>
-                {[0, 30, 60]
-                  .filter((n) => n < horizon)
-                  .map((n) => {
+                {periods.map(({start, end}) => {
                     const v = roundFte(
                       rows
                         .filter(
                           (j) =>
                             j.skills.includes(s) &&
-                            (!n || j.due >= date(n)) &&
-                            j.due <= date(n + 29),
+                            j.due >= start && j.due <= end,
                         )
                         .reduce((sum, j) => sum + j.missing, 0),
                     );
                     return (
-                      <td key={n} className={v ? 'radarRisk' : ''}>
+                      <td key={end} className={v ? 'radarRisk' : ''}>
                         {v}
                       </td>
                     );

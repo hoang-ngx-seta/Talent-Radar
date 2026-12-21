@@ -145,3 +145,26 @@ it('TC2 keeps the second position across views',()=>{
   expect(screen.getByLabelText('Position').value).toBe(id);
   expect(screen.queryByText('Margin')).toBeNull();
 });
+
+it('TC3 counts today as day one and deducts each timely accepted offer once', () => {
+  const job = { ...seed().jobs[0], qty: 2, filled: 0, endDate: date(100), gate: 'Approved' };
+  const jobs = [-1,14,15,29,30,44,45,59,60,74,75,89,90].map(n => ({
+    ...job, id: String(n), due: date(n),
+  }));
+  const offer = { id: 'one', job: '14', stage: 'Offer', offer: { state: 'Accepted', start: date(14) } };
+  const candidates = [offer, {...offer}, {...offer, id:'late', offer:{...offer.offer, start:date(15)}}];
+  for (const days of [15,30,45,60,75,90]) {
+    const {rows,need} = workforce({people:[],jobs,candidates}, days, 'confirmed', 5);
+    expect(rows.map(j => j.id)).toEqual(jobs.filter(j => +j.id < days).map(j => j.id));
+    expect(rows.filter(j => j.overdue).map(j => j.id)).toEqual(['-1']);
+    expect(need).toBe(rows.length * 2 - 1);
+  }
+});
+it('TC4 reserves one person once across approved projects and reconciles the gap', () => {
+  const db = seed(), job = {...db.jobs[0], qty:1, filled:0, due:date(3)};
+  const jobs = [job, {...job, id:'second', client:'Second', due:date(4)}];
+  const {rows,need,filled} = workforce({jobs, people:[db.people[0]], candidates:[]},15,'confirmed',5);
+  expect(rows.flatMap(j => j.options).map(p => p.id)).toEqual([db.people[0].id]);
+  expect(filled).toBe(1);
+  expect(rows.reduce((sum,j) => sum+j.missing,0)).toBe(need-filled);
+});
