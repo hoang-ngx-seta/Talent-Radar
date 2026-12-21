@@ -1979,7 +1979,7 @@ function CandidateRows(d) {
               ),
               Stage: <Tag>{stageKey(c)}</Tag>,
               'AI score': (() => {
-                const fit = c.fit?.job === j.id ? c.fit : j.skills.length ? scoreFit(c, j) : null;
+                const fit = c.fit?.version === 2 && c.fit.job === j.id ? c.fit : j.skills.length ? scoreFit(c, j) : null;
                 return fit ? (
                   <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
                 ) : (

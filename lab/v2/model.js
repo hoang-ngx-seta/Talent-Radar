@@ -1168,7 +1168,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     if (!approve || o?.state !== 'Draft' || role === o.author) throw Error('Access denied.');
     if (state === 'Approved' && offerNeedsCEO(o) && role !== 'CEO') throw Error('CEO approval required');
     if (state === 'Returned' && !data.reason?.trim()) throw Error('Reason');
-    Object.assign(o, { state, approver: role, reason: data.reason });
+    Object.assign(o, { state, approver: role, decided: date(), reason: data.reason });
   } else if (!manage) throw Error('Access denied.');
   else if (state === 'Withdrawn') {
     // The author takes back an offer nobody has decided on yet, to correct it.
@@ -1194,6 +1194,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     c.offer = {
       state,
       version: (c.versions?.length || 0) + 1,
+      submitted: date(),
       author: role,
       salary: Number(data.salary),
       overLimit: !!(j.workflow && limit && +data.salary > limit),

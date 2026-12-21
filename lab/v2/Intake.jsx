@@ -1305,6 +1305,7 @@ export function RecordFields({ data, labels }) {
 
 const contacts = ['LinkedIn', 'Github', 'Facebook', 'Email', 'HR contact', 'Zalo', 'Other'];
 const catalogs = {
+  'Work location': Object.keys(regions),
   Project: Object.keys(managers),
   Source: sources,
   Seniority: levels,

@@ -1,3 +1,4 @@
+import { outcomeLabel } from './Decisions.jsx';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { stageKey } from './model.js';
 import {
@@ -39,6 +40,19 @@ const icons = {
   onboarding: BriefcaseBusiness,
 };
 function describe(n, d, l, t) {
+  if (n.decision)
+    return {
+      ...n,
+      group: 3,
+      order: -n.decision.time,
+      Icon: ClipboardCheck,
+      label:
+        (n.decision.role === 'TA Manager' ? 'TAM' : 'CPO') + ' — ' + outcomeLabel(n.decision, l),
+      caption: new Date(n.decision.time).toLocaleString(l.locale, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      }),
+    };
   const c =
     n.opts.modal === 'candidate' || n.opts.modal === 'onboard' || n.opts.modal === 'interview'
       ? d.candidates.find((x) => x.id === n.opts.id)

@@ -140,7 +140,7 @@ it('shows the appointment once with date and duration, and identifies missing sk
   history.replaceState({}, '', '/candidates?lang=vi&modal=candidate&id=c0');
   const app = render(React.createElement(App));
   const dialog = app.container.querySelector('dialog');
-  expect(dialog.textContent).toContain('Kỹ năng thiếu');
+  expect(dialog.textContent).toContain('Cần xác minh — Kubernetes, Go');
   expect(dialog.textContent).toContain('60 phút');
   expect(dialog.textContent.match(/10:30/g)).toHaveLength(1);
 });

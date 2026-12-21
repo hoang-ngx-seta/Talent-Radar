@@ -346,3 +346,53 @@ it('TC10 reconciles planning, capabilities, comparison and TAM without booking a
   }
   expect(JSON.parse(localStorage.getItem(key)).people).toEqual(JSON.parse(JSON.stringify(db.people)));
 });
+
+import { scoreFit } from './v2/candidateFlow.js';
+it('uses one outcome select for CPO decisions, including reset', () => {
+  const db=review();
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(db));
+  history.replaceState({}, '', '/approvals?role=ceo&section=decisions&lang=vi');
+  render(<App/>);
+  const select=screen.getByLabelText('Kết quả xử lý');
+  const rows=()=>document.querySelectorAll('.radarScroll tbody tr').length;
+  const initial=rows();
+  expect(screen.queryByText(/yêu cầu — TAM/)).toBeNull();
+  expect(screen.queryByRole('button',{name:/CPO duyệt/})).toBeNull();
+  fireEvent.change(select,{target:{value:'CPO|Approved'}});
+  expect(rows()).toBe(1);
+  fireEvent.click(screen.getByRole('button',{name:'Đặt lại'}));
+  expect(rows()).toBe(initial);
+  expect(select.value).toBe('');
+});
+it('shows level evidence and reconciles the CV score with the JD',()=>{
+  const j={id:'test',skills:['Go','AWS'],minimum:{Go:4,AWS:3}};
+  const fit=scoreFit({skills:['Go','AWS'],levels:{Go:2}},j);
+  expect(fit.score).toBe(25);
+  expect(fit.items[0].rows[1]).toMatchObject({level:null,ratio:0});
+  const db=seed();
+  Object.assign(db.jobs[0],{minimum:{AWS:4}});
+  Object.assign(db.candidates[0],{levels:{AWS:3}});
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(db));
+  history.replaceState({}, '', '/candidates?modal=candidate&id=c0&lang=vi&role=ta_manager');
+  render(<App/>);
+  const grid=document.querySelector('.scoreGrid');
+  expect(grid.textContent).toContain('Cấp 3/5');
+  expect(grid.textContent).toContain('Cấp 4/5');
+  expect(grid.textContent).toContain('Thấp hơn yêu cầu');
+  expect(document.querySelector('.reviewNotes').textContent).toContain('Điểm mạnh');
+});
+it('shows offer terms and history without disclosing the client rate to TAM',()=>{
+  const db=seed();
+  db.candidates[2].offer={state:'Approved',salary:1976,author:'TA Manager',approver:'CPO',
+    expires:date(3),start:date(7),location:'Hà Nội',schedule:'Hybrid',contract:'Full time'};
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(db));
+  for(const role of ['ceo','ta_manager']){
+    history.replaceState({}, '', '/candidates?modal=candidate&id=c2&lang=vi&role='+role);
+    const view=render(<App/>);
+    const offer=document.querySelector('.offerSummary');
+    expect(offer.textContent).toContain('Hà Nội');
+    expect(offer.textContent.includes('$4,000')).toBe(role==='ceo');
+    expect(document.querySelector('.offerVersions').textContent).toContain('CPO');
+    view.unmount();
+  }
+});

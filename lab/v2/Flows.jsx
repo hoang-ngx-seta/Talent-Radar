@@ -844,6 +844,11 @@ export function attention(d) {
     const id = JSON.stringify([label, name, page, opts, stamp]);
     a.push({ label, name, page, opts, id, task, read: state.read.includes(id) });
   };
+  if(d.role==='CEO' && d.allowed('approvals')) for(const e of d.db.decisions||[]){
+    const id='decision-'+e.id;
+    a.push({id,decision:e,label:e.gate,name:[e.title,e.project].filter(Boolean).join(' — '),
+      page:'approvals',opts:{section:'decisions',event:e.id},task:false,read:state.read.includes(id)});
+  }
   // CPO and CEO work from one inbox, so their notifications select the item there.
   const finance = ['CPO', 'CEO'].includes(d.role);
   const at = (id) => (finance ? { item: id } : { modal: 'job', id });

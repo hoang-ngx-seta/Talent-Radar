@@ -30,24 +30,32 @@ function quote(cv, words) {
 export function scoreFit(c, j) {
   const skills = list(c.skills),
     cv = c.cvText || [c.skills && `Skills: ${skills.join(', ')}`, c.seniority && `Level: ${c.seniority}`, c.years && `Experience: ${c.years} years`, c.languages && `Languages: ${c.languages}`].filter(Boolean).join('\n');
-  const required = list(j.skills),
-    preferred = list(j.preferred || j.niceToHave);
+  const required = list(j.skills), preferred = list(j.bonus?.length ? j.bonus : j.preferred || j.niceToHave);
   const items = [];
-  const share = (want) => (want.length ? want.filter((s) => has(skills, s)).length / want.length : null);
-  const state = (r) => (r == null ? null : r >= 1 ? 'match' : r > 0 ? 'partial' : 'missing');
-  const req = share(required);
-  if (req != null)
-    items.push({ key: 'required', weight: 45, ratio: req, state: state(req), quote: quote(cv, required), detail: required.filter((s) => !has(skills, s)) });
-  const pref = share(preferred);
-  if (pref != null)
-    items.push({ key: 'preferred', weight: 15, ratio: pref, state: state(pref), quote: quote(cv, preferred), detail: preferred.filter((s) => !has(skills, s)) });
+  const state = r => r >= 1 ? 'match' : r > 0 ? 'partial' : 'missing';
+  function skillGroup(key, names, weight) {
+    if (!names.length) return [];
+    const rows = names.map(skill => {
+      const found = skills.find(x => lower(x) === lower(skill));
+      const min = Number(key === 'required' ? j.minimum?.[skill] : j.bonusCriteria?.[skill]?.level) || null;
+      const level = found && Number(c.levels?.[found]) || null;
+      const ratio = !found ? 0 : !min ? 1 : Math.min(1, (level || 0) / min);
+      return { skill, min, level, found:!!found, ratio, quote:found ? quote(c.cvText,[skill]) : '' };
+    });
+    const ratio = rows.reduce((n,x)=>n+x.ratio,0) / rows.length;
+    items.push({ key, weight, ratio, state:state(ratio), quote:quote(cv,names), rows,
+      detail:rows.filter(x=>x.ratio<1).map(x=>x.skill) });
+    return rows;
+  }
+  const mandatory = skillGroup('required',required,45);
+  const extras = skillGroup('preferred',preferred,15);
   const want = levels.indexOf(j.grade || j.seniority),
     got = levels.indexOf(c.seniority);
   if (want >= 0) {
     const r = got < 0 ? 0 : got >= want ? 1 : got === want - 1 ? 0.5 : 0;
-    items.push({ key: 'level', weight: 20, ratio: r, state: got < 0 ? 'missing' : state(r), quote: quote(cv, [c.seniority, 'level', 'years']), detail: [] });
+    items.push({ key: 'level', confirmed: got >= 0, weight: 20, ratio: r, state: got < 0 ? 'missing' : state(r), quote: quote(cv, [c.seniority, 'level', 'years']), detail: [] });
   }
-  if (j.languages) {
+  if (list(j.languages).length) {
     const langs = list(c.languages);
     const ok = list(j.languages).filter((l) => has(langs, l)).length / list(j.languages).length;
     items.push({ key: 'language', weight: 10, ratio: ok, state: state(ok), quote: quote(cv, list(j.languages)), detail: [] });
@@ -55,28 +63,32 @@ export function scoreFit(c, j) {
   const start = j.startDate || j.due;
   if (start) {
     const r = !c.available ? 0 : c.available <= start ? 1 : days(start, c.available) <= 14 ? 0.5 : 0;
-    items.push({ key: 'availability', weight: 10, ratio: r, state: c.available ? state(r) : 'missing', quote: c.available ? `${c.available}` : '', detail: [] });
+    items.push({ key: 'availability', confirmed: !!c.available, weight: 10, ratio: r, state: c.available ? state(r) : 'missing', quote: c.available ? `${c.available}` : '', detail: [] });
   }
   const total = items.reduce((s, i) => s + i.weight, 0);
   const score = total ? Math.round(items.reduce((s, i) => s + i.weight * i.ratio, 0) * (100 / total)) : 0;
-  const matched = required.filter((s) => has(skills, s)),
-    missing = required.filter((s) => !has(skills, s));
+  const matched = mandatory.filter(x=>x.ratio===1).map(x=>x.skill);
+  const missing = mandatory.filter(x=>!x.found).map(x=>x.skill);
+  const below = [...mandatory,...extras].filter(x=>x.found && x.ratio<1);
   const strengths = [
     ...matched.map((s) => ({ vi: `Có ${s}`, en: `Has ${s}` })),
     ...(got >= want && want >= 0 ? [{ vi: `Cấp bậc ${c.seniority} đạt yêu cầu`, en: `${c.seniority} level meets the request` }] : []),
-    ...preferred.filter((s) => has(skills, s)).map((s) => ({ vi: `Có thêm ${s}`, en: `Also has ${s}` })),
+    ...extras.filter(x=>x.ratio===1).map(({skill:s}) => ({ vi: `Có thêm ${s}`, en: `Also has ${s}` })),
   ].slice(0, 3);
   const gaps = [
-    ...missing.map((s) => ({ vi: `Chưa thấy ${s} trong CV`, en: `${s} not found in the CV` })),
-    ...(want >= 0 && got < want ? [{ vi: `Cấp bậc thấp hơn ${j.grade || j.seniority}`, en: `Below ${j.grade || j.seniority}` }] : []),
-    ...(!c.available ? [{ vi: 'Chưa rõ ngày có thể đi làm', en: 'Start date unknown' }] : []),
+    ...below.map(x=>({vi:x.level ? `${x.skill} cần nâng từ mức ${x.level} lên ${x.min}` : `Cần xác minh cấp độ ${x.skill}`,
+      en:x.level ? `Improve ${x.skill} from level ${x.level} to ${x.min}` : `Verify ${x.skill} level`})),
+    ...(missing.length ? [{ vi: `Cần xác minh — ${missing.join(', ')}`, en: `Verify — ${missing.join(', ')}` }] : []),
+    ...(got >= 0 && want >= 0 && got < want ? [{ vi: `Cấp bậc thấp hơn ${j.grade || j.seniority}`, en: `Below ${j.grade || j.seniority}` }] : []),
+    ...(start && !c.available ? [{ vi: 'Chưa rõ ngày có thể đi làm', en: 'Start date unknown' }] : []),
   ].slice(0, 3);
   const questions = [
+    ...below.map(x=>({vi:`Bạn đã tự xử lý việc gì với ${x.skill}?`,en:`What have you delivered independently using ${x.skill}?`})),
     ...missing.map((s) => ({ vi: `Kể một dự án bạn đã dùng ${s}.`, en: `Describe a project where you used ${s}.` })),
     ...(want >= 0 && got < want ? [{ vi: 'Bạn đã tự dẫn dắt phần việc nào?', en: 'Which work have you led on your own?' }] : []),
-    ...(!c.available ? [{ vi: 'Khi nào bạn có thể bắt đầu?', en: 'When can you start?' }] : []),
+    ...(start && !c.available ? [{ vi: 'Khi nào bạn có thể bắt đầu?', en: 'When can you start?' }] : []),
   ].slice(0, 3);
-  return { job: j.id, score, low: score < FIT_THRESHOLD, items, strengths, gaps, questions, at: date() };
+  return { version:2, job: j.id, score, low: score < FIT_THRESHOLD, items, strengths, gaps, questions, at: date() };
 }
 
 // Highest salary the CPO approved for this job; offers above it need approval.

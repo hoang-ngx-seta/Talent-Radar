@@ -744,6 +744,56 @@ export function Levels({ d, p }) {
     </section>
   );
 }
+function OfferSummary({ d, c }) {
+  const { tr, lang, fullDate } = useLanguage();
+  const t = (vi,en) => lang === 'vi' ? vi : en;
+  const o = c.offer, j = d.position(c);
+  const can = k => d.access.field(k) > 0;
+  const plan = j.plans?.[lang] || j.plans?.vi || {};
+  const term = (key, fallback) => {
+    if (o[key]) return o[key];
+    const value = plan[key] || j[key] || fallback;
+    return value ? <>{value} <small>({t('Theo vị trí','From position')})</small></> :
+      <small>{t('Chưa ghi trên offer','Not specified')}</small>;
+  };
+  const dates = [
+    [t('Ngày trình','Submitted'),o.submitted],
+    [t('Ngày quyết định','Decision date'),o.decided],
+    [t('Ngày gửi ứng viên','Sent to candidate'),o.sent],
+    [t('Ngày phản hồi','Response date'),o.responded],
+  ];
+  const facts = [
+    [tr('Position'), [j.title,j.client].filter(Boolean).join(' · ')],
+    [tr('Assigned recruiter'), c.owner || j.owner],
+    [t('Người đề xuất','Submitted by'),o.author && tr(o.author)],
+    [tr('Approved by'),o.approver && o.state !== 'Returned' && tr(o.approver)],
+    [tr('Valid until'),o.expires && fullDate(o.expires)],
+    [tr('Start date'),o.start && fullDate(o.start)],
+    ...dates.map(([label,day])=>[label,day && fullDate(day)]),
+    [tr('Contract type'),term('contract')],
+    [tr('Work location'),term('location',j.city)],
+    [tr('Work schedule'),term('schedule')],
+    [tr('Benefits'),term('benefits')],
+    [t('Kiểm tra tham chiếu','Reference check'),o.check ? tr(o.check) :
+      o.checks ? tr('Checks pending') : o.checks === false ? t('Không yêu cầu','Not required') : null],
+    [t('Lương mong muốn','Expected salary'),can('expected') && c.expected],
+    [t('Giá bán / tháng','Monthly client rate'),can('rate') && j.monthly > 0 && usd(j.monthly)],
+    [t('Biên lợi nhuận','Margin'),can('margin') && o.margin != null && o.margin+'%'],
+    [tr('Reason'),o.reason],
+  ].filter(([,v])=>v);
+  return <div className="offerSummary">
+    <div className="offerHeadline">
+      <div><small>{t('Lương offer đề xuất / tháng','Proposed salary / month')}</small>
+        <strong>{usd(o.salary)}</strong></div>
+      <div><small>{tr('Status')}</small><strong>{tr(o.state)}</strong></div>
+      {c.payCheck?.offer && <div><small>{t('Mức lương offer','Offer pay level')}</small>
+        <PayLevel level={c.payCheck.offer.level}/></div>}
+    </div>
+    <dl className="offerFacts">{facts.map(([label,value])=>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </div>;
+}
+
 export function Offer({ d, c }) {
   const { tr, fmt, lang } = useLanguage(),
     t = (vi, en) => (lang === 'vi' ? vi : en),
@@ -783,31 +833,7 @@ export function Offer({ d, c }) {
             {t('Lương offer được duyệt', 'Approved salary')}: {usd(b.low)} – {usd(b.high)}
           </p>
         ))}
-      {o && (
-        <>
-          <dl className="jobFacts factGrid candidateFacts">
-            {[
-              [t('Trạng thái', 'Status'), tr(o.state)],
-              [t('Lương offer đề xuất / tháng', 'Proposed salary / month'), usd(o.salary)],
-              [tr('Valid until'), fmt(o.expires)],
-              [tr('Start date'), fmt(o.start)],
-              [tr('Contract type'), o.contract],
-              [tr('Work location'), o.location],
-              [tr('Work schedule'), o.schedule],
-              [tr('Benefits'), o.benefits],
-              [tr('Reason'), o.reason],
-              [tr('Approved by'), o.approver && tr(o.approver)],
-            ]
-              .filter(([, value]) => value)
-              .map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-          </dl>
-        </>
-      )}
+      {o && <OfferSummary d={d} c={c} />}
       {d.manage &&
         d.access.field('offer') === 2 &&
         (!o || ['Counter', 'Expired', 'Returned', 'Declined'].includes(o.state)) && (
@@ -870,12 +896,6 @@ export function Offer({ d, c }) {
             </label>
           </Action>
         )}
-      {o && c.payCheck?.offer && (
-        <p className="payLevelRow">
-          <span>{t('Mức lương offer', 'Offer pay level')}</span>
-          <PayLevel level={c.payCheck.offer.level} />
-        </p>
-      )}
       {o?.state === 'Draft' && (o.overLimit || o.route) && (
         <p className="notice">
           {o.margin == null
@@ -991,31 +1011,20 @@ export function Offer({ d, c }) {
           <Field label="Reason" name="reason" />
         </Action>
       )}
-      {[...(c.versions || []), o].filter(Boolean).map((v, i) => (
-        <details key={v.version || i}>
-          <summary>
-            {lang === 'vi' ? 'Lần ' : 'Version '}
-            {v.version || 1}, {tr(v.state)} <span className="metaValue">{usd(v.salary)}</span>
-          </summary>
-          <p>
-            {v.reason && (
-              <>
-                {v.reason}
-                <br />
-              </>
-            )}
-            {[v.author, v.approver].filter(Boolean).map(tr).join(' → ')}
-          </p>
-          {v.letter && (
-            <a
-              download={`offer-v${v.version}.txt`}
-              href={`data:text/plain;charset=utf-8,${encodeURIComponent(v.letter)}`}
-            >
-              {tr('Offer letter')}
-            </a>
-          )}
-        </details>
-      ))}
+      {(o || c.versions?.length > 0) && <table className="reviewGrid offerVersions">
+        <caption>{t('Lịch sử offer','Offer history')}</caption>
+        <thead><tr><th>{t('Lần','Version')}</th><th>{t('Lương tháng','Monthly pay')}</th>
+          <th>{t('Người trình → xử lý','Submitter → reviewer')}</th><th>{tr('Status')}</th></tr></thead>
+        <tbody>{[...(c.versions || []),o].filter(Boolean).map((v,i)=>
+          <tr key={v.version || i}><th scope="row">{v.version || i+1}</th>
+            <td>{usd(v.salary)}</td>
+            <td>{[v.author,v.approver].filter(Boolean).map(tr).join(' → ') || '—'}
+              {(v.decided || v.submitted) && <small>{fmt(v.decided || v.submitted)}</small>}</td>
+            <td>{tr(v.state)}{v.reason && <small>{v.reason}</small>}
+              {v.letter && <a download={`offer-v${v.version || i+1}.txt`}
+                href={`data:text/plain;charset=utf-8,${encodeURIComponent(v.letter)}`}>{tr('Offer letter')}</a>}</td>
+          </tr>)}</tbody>
+      </table>}
     </section>
   );
 }
