@@ -66,6 +66,7 @@ import {
 import { Review, Rules } from './Review.jsx';
 import { Lobby, Room } from './Rooms.jsx';
 import { InterviewRounds } from './InterviewRounds.jsx';
+import { Facts, Records } from './ProfileUI.jsx';
 import { dayOf, due, Schedule, Views } from './Schedule.jsx';
 import { Calendar } from './Week.jsx';
 
@@ -258,6 +259,20 @@ function JobTabs({ panes }) {
               aria-selected={id === current}
               tabIndex={id === current ? 0 : -1}
               onClick={() => set(id)}
+              onKeyDown={(event) => {
+                const tabs = [...event.currentTarget.parentElement.children];
+                const index = tabs.indexOf(event.currentTarget);
+                const next = {
+                  ArrowLeft: (index + tabs.length - 1) % tabs.length,
+                  ArrowRight: (index + 1) % tabs.length,
+                  Home: 0,
+                  End: tabs.length - 1,
+                }[event.key];
+                if (next == null) return;
+                event.preventDefault();
+                set(shown[next][0]);
+                tabs[next].focus();
+              }}
             >
               {names[id]}
             </button>
@@ -265,7 +280,7 @@ function JobTabs({ panes }) {
         </div>
       )}
       {shown.map(([id, body]) => (
-        <div key={id} role="tabpanel" aria-label={names[id]} hidden={id !== current}>
+        <div key={id} role="tabpanel" data-pane={id} aria-label={names[id]} hidden={id !== current}>
           {body}
         </div>
       ))}
@@ -2642,24 +2657,17 @@ function Feedback({ meeting, hasCards = false }) {
   }
   return <span>{meeting.feedback}</span>;
 }
-function legacyNote(s, tr) {
-  const role = roles.find((r) => s.startsWith(`${r} \u00b7 `));
-  return role ? (
-    <>
-      <strong>{tr(role)}</strong>
-      <br />
-      {s.slice(role.length + 3)}
-    </>
-  ) : (
-    s
-  );
+function noteRow(note, tr) {
+  if (typeof note !== 'string') return [tr(note.author), note.text];
+  const role = roles.find(r => note.startsWith(r + ' \u00b7 '));
+  return role ? [tr(role), note.slice(role.length + 3)] : ['—', note];
 }
 function occurrence(items, index) {
   const text = items[index];
   return JSON.stringify([text, items.slice(0, index).filter((x) => x === text).length]);
 }
 function Panel(d) {
-  const { tr, fmt, locale, event, lang, dateTime } = useLanguage();
+  const { tr, fmt, fullDate, locale, event, lang, dateTime } = useLanguage();
   const {
     role,
     live,
@@ -3075,16 +3083,14 @@ function Panel(d) {
       });
     return panel(
       'Staffing request',
-      <>
-        <div>
-          <h2>{j.title}</h2>
-        </div>
+      <div className="staffingDetail">
+        <h2>{j.title}</h2>
         <JobTabs
           panes={[
             [
               'request',
               <>
-                <JobSummary j={j} d={d} />
+                <JobSummary j={j} d={d} staffing />
                 {!live && <Handoff d={d} j={j} />}
                 {j.reason && (
                   <p>
@@ -3220,11 +3226,11 @@ function Panel(d) {
             ],
             [
               'pipeline',
-              !live && !member && candidates.some((c) => c.job === j.id) && <JobPipeline d={d} j={j} />,
+              !live && !member && candidates.some((c) => c.job === j.id && !c.pool) && <JobPipeline d={d} j={j} />,
             ],
           ]}
         />
-      </>,
+      </div>,
     );
   }
   if (m === 'worker' && worker) {
@@ -3308,8 +3314,7 @@ function Panel(d) {
   if ((m === 'candidate' || m === 'interview') && candidate) {
     const c = candidate,
       j = position(c),
-      matched = matchedSkills(c, j),
-      missing = j.skills.filter((skill) => !matched.includes(skill)),
+      hasJD = c.job && j.skills.length > 0,
       appointments = d.meetings.filter((i) => (i.app || i.id) === c.id),
       list = filterCandidates(d).sort((a, b) =>
         route.sort === 'name' ? a.name.localeCompare(b.name) : 0,
@@ -3317,6 +3322,17 @@ function Panel(d) {
       idx = list.findIndex((x) => x.id === c.id),
       // A position is only needed for the offer, so an open application can always be worked.
       movable = manage && !closed(c) && (!live || (j.gate === 'Approved' && gap(j) >= 1));
+    const t = (vi, en) => (lang === 'vi' ? vi : en);
+    const rating = cardScore(c) ?? c.rating;
+    const interviewRating = !member && (rating == null ? tr('Unrated') : Math.round(rating*20)+' / 100');
+    const meta = [
+      [t('Phụ trách','Recruiter'), !member && c.owner],
+      [tr('Applied'), fullDate(c.applied)],
+      [tr('In stage since'), fullDate(c.since)],
+    ];
+    const canRead = field => !live && d.access.field(field) > 0;
+    const notes = [...(c.notes || []), ...(profile?.applications || [])
+      .filter(a => a.application_id === c.id && a.note).map(a => a.note)];
     const selectedRound = appointments.find(i => i.id === route.focusRound);
     const canSchedule = d.canBook && (live ? c.active && c.stage !== 'Offer' :
       movable && !c.pool && c.consent !== 'Pending' && ['Attached','Screening','Interview'].includes(c.stage));
@@ -3326,8 +3342,7 @@ function Panel(d) {
     });
     const showJourney = !live && manage && d.allowed('candidates') && !c.pool && !outcomes.includes(c.stage);
     const move = (s) => write(`${c.name} moved to ${s}`, (n) => advance(n, c.id, s));
-    const t = (vi, en) => (lang === 'vi' ? vi : en),
-      stuckAlert = !live && manage ? stuck(d.db).find((x) => x.c.id === c.id) : null;
+    const stuckAlert = !live && manage ? stuck(d.db).find((x) => x.c.id === c.id) : null;
     const rejectForm = (
                 <Action
                   label="Confirm decline"
@@ -3420,74 +3435,26 @@ function Panel(d) {
         {showJourney && (
           <Journey key={c.id} d={d} c={c} j={j} rejectForm={rejectForm} />
         )}
-        <dl className="jobFacts factGrid candidateFacts">
-          <div>
-            <dt>{tr('Source')}</dt>
-            <dd>{tr(c.source)}</dd>
-          </div>
-          <div>
-            <dt>{tr('Applied')}</dt>
-            <dd>{fmt(c.applied)}</dd>
-          </div>
-          {c.since && (
-            <div>
-              <dt>{tr('In stage since')}</dt>
-              <dd>{fmt(c.since)}</dd>
-            </div>
-          )}
-          {/* Everything about the application in one grid; money only for roles allowed to see it. */}
-          {[
-            [
-              tr('Position'),
-              !showJourney && j.id && (
-                <button type="button" className="link" onClick={() => open('job', j.id)}>
-                  {[j.title, j.client].filter(Boolean).join(', ')}
-                </button>
-              ),
-            ],
-            [tr('Assigned recruiter'), !member && c.owner],
-            [
-              lang === 'vi' ? 'Điểm phỏng vấn' : 'Interview rating',
-              !member &&
-                !movable &&
-                ((c.rating ?? cardScore(c)) == null ? tr('Unrated') : `${c.rating ?? cardScore(c)}/5`),
-            ],
-            [
-              lang === 'vi' ? 'Giá bán cho khách / tháng' : 'Client rate / month',
-              d.access.field('rate') > 0 && j.monthly > 0 && usd(j.monthly),
-            ],
-            [
-              lang === 'vi' ? 'Lương offer được duyệt / tháng' : 'Approved salary / month',
-              d.access.field('margin') > 0 && j.budget > 0 && (lang === 'vi' ? 'Tối đa ' : 'Up to ') + usd(j.budget),
-            ],
-            [
-              'Offer',
-              d.access.field('offer') > 0 &&
-                c.offer &&
-                usd(c.offer.salary) + ', ' + tr(c.offer.state).toLowerCase(),
-            ],
-            [
-              lang === 'vi' ? 'Biên lợi nhuận của offer' : 'Offer margin',
-              d.access.field('margin') > 0 &&
-                c.offer?.margin != null &&
-                c.offer.margin.toLocaleString(locale, { maximumFractionDigits: 1 }) + '%',
-            ],
-          ]
-            .filter(([, value]) => value)
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-        </dl>
-        {c.job && j.skills.length ? (
-          <FitReview c={c} j={j} matched={matched} missing={missing} />
+        {hasJD ? (
+          <FitReview c={c} j={j} meta={meta} rating={interviewRating}
+            showPay={canRead('expected')} showBudget={canRead('budget')} />
         ) : c.skills.length > 0 && (
           <section className="candidateSkills"><strong>{tr('Skills')}</strong>
             <div className="chips">{c.skills.map(s => <span key={s}>{s}</span>)}</div>
           </section>
         )}
+        <Facts title={t('Hồ sơ ứng tuyển','Application profile')} rows={[
+          [tr('Source'),tr(c.source)],
+          ...(!hasJD ? [...meta,[t('Điểm phỏng vấn','Interview rating'),interviewRating]] : []),
+          [tr('Position'),j.id ? <button type="button" className="link" onClick={()=>open('job',j.id)}>{j.title}</button> : c.title],
+          [tr('Project'), j.client],
+          [t('Giá bán cho khách mỗi tháng','Monthly client rate'),canRead('rate') && j.monthly>0 && usd(j.monthly)],
+          [t('Trần lương tháng','Monthly salary ceiling'),canRead('budget') && canRead('margin') && j.budget>0 && usd(j.budget)],
+          [t('Lương offer mỗi tháng','Monthly offer'),canRead('offer') && c.offer && usd(c.offer.salary)],
+          [t('Trạng thái offer','Offer status'),canRead('offer') && c.offer && tr(c.offer.state)],
+          [t('Biên lợi nhuận của offer','Offer margin'),canRead('margin') && c.offer?.margin != null &&
+            c.offer.margin.toLocaleString(locale,{maximumFractionDigits:1})+'%'],
+        ]}/>
         {c.rejection && (
           <dl className="jobFacts factGrid candidateFacts">
             {[
@@ -3626,16 +3593,14 @@ function Panel(d) {
                 />
         )],
         ['history', <>
-        <Title>{tr('Activity')}</Title>
         {profile?.error && <p>{tr('Profile unavailable.')}</p>}
-        {[
-          ...c.events,
-          ...(profile?.timeline || []).map((e) =>
-            e.summary.replace(/requisition [a-f0-9-]{36}/gi, tr('a position')),
-          ),
-        ].map((e, i, items) => (
-          <p key={occurrence(items, i)}>{event(e)}</p>
-        ))}
+        {c.history?.length>0 && <Records title={t('Lịch sử chuyển bước','Stage history')}
+          columns={[t('Ngày','Date'),t('Bước tuyển dụng','Stage')]}
+          rows={c.history.slice().reverse().map(h=>[fullDate(h.at), tr(h.stage)])}/>}
+        <Records title={tr('Activity')} columns={[t('Thứ tự','Order'),t('Hoạt động','Activity')]}
+          rows={[...(c.events || []),...(profile?.timeline || []).map(e=>
+            e.summary.replace(/requisition [a-f0-9-]{36}/gi,tr('a position')))]
+            .map((e,i)=>[i+1,event(e)])} className="profileActivity"/>
         {live && (
           <a href={`http://localhost:5175/candidates/${c.person}`}>{tr('Open full profile ↗')}</a>
         )}
@@ -3645,41 +3610,25 @@ function Panel(d) {
               'notes',
               !member && (
                 <>
-        {movable &&
-          form(
+        <div className="profileNotes">
+          <h3>{t('Đánh giá tổng thể','Overall rating')}</h3>
+          {movable ? form(
             'Save rating',
-            (v) => edit(c, 'Rating updated', (x) => (x.rating = +v.rating), () => {}),
-            field('Rating out of 5', 'rating', 'number', c.rating ?? '', { min: 0, max: 5 }),
-          )}
-        {!member && (
-          <>
-            <Title>{tr('Team notes')}</Title>
-            {[
-              ...c.notes,
-              ...(profile?.applications || [])
-                .filter((a) => a.application_id === c.id && a.note)
-                .map((a) => a.note),
-            ].map((s, i, notes) => (
-              <p key={occurrence(notes, i)}>
-                {typeof s === 'string' ? (
-                  legacyNote(s, tr)
-                ) : (
-                  <>
-                    <strong>{tr(s.author)}</strong>
-                    <br />
-                    {s.text}
-                  </>
-                )}
-              </p>
-            ))}
-            {(manage || hm) &&
-              form(
-                'Add note',
-                (v) => edit(c, 'Note added', (x) => x.notes.push({ author: role, text: v.note })),
-                <textarea name="note" aria-label={tr('Team note')} required />,
-              )}
-          </>
-        )}
+            v => edit(c,'Rating updated',x=>{ x.rating = Number(v.rating)/20; },()=>{}),
+            <label>{t('Điểm trên thang 100','Score out of 100')}
+              <select name="rating" key={c.rating} defaultValue={c.rating == null ? '' : c.rating*20} required>
+                <option value="" disabled>{tr('Unrated')}</option>
+                {[0,20,40,60,80,100].map(n=><option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+          ) : <Facts rows={[[t('Điểm','Score'), c.rating == null ? tr('Unrated') : c.rating*20+' / 100']]}/>}
+          {notes.length ? <Records title={tr('Team notes')} columns={[t('Người ghi','Author'),t('Ghi chú','Note')]}
+            rows={notes.map(s=>noteRow(s,tr))} className="profileJournal"/> :
+            <p>{t('Chưa có ghi chú nội bộ','No team notes yet')}</p>}
+          {(manage || hm) && form('Add note',
+            v => edit(c,'Note added',x=>{ (x.notes ??= []).push({author:role,text:v.note}); },()=>{}),
+            <label>{tr('Team note')}<textarea key={notes.length} name="note" aria-label={tr('Team note')} required /></label>)}
+        </div>
                 </>
               ),
             ],

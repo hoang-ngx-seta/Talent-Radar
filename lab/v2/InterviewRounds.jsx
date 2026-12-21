@@ -142,7 +142,7 @@ export function InterviewRounds({ appointments, role, booking, initial, ...permi
     <div className="irTitle"><h2>{vi ? 'Lịch phỏng vấn' : 'Interview schedule'}</h2>
       {booking?.(appointments.find(m=>m.id===active))}
     </div>
-    {!appointments.length ? <p>{tr('No interviews scheduled.')}</p> :
+    {!appointments.length ? <p>{vi ? 'Chưa có lịch phỏng vấn' : 'No interviews scheduled.'}</p> :
       <div className="irList">
         <div className="irGrid irHead"><span>{tr('Round')}</span><span>{vi?'Ngày':'Date'}</span>
           <span>{vi?'Thời gian':'Time'}</span><span>{vi?'Trạng thái':'Status'}</span></div>

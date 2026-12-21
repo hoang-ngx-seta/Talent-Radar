@@ -1,4 +1,5 @@
 import { ScoreHint } from './ScoreHint.jsx';
+import { Facts, Metrics } from './ProfileUI.jsx';
 import React from 'react';
 import { useLanguage } from './i18n.js';
 import { gap } from './model.js';
@@ -164,7 +165,7 @@ export function MatchList({ ranking }) {
   </details>;
 }
 
-export function JobSummary({ j, d, review = false, reviewFields = [], funded, section }) {
+export function JobSummary({ j, d, review = false, reviewFields = [], funded, section, staffing = false }) {
   const { tr, lang, locale, fullDate } = useLanguage();
   const t = (v, e) => (lang === 'vi' ? v : e);
   const fmt = (x) => (x ? fullDate(x) : '—');
@@ -194,8 +195,8 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
       !review && j.gate !== 'Approved' && can('rate') && (j.monthly || j.hmRate) > 0 &&
         usd(j.monthly || j.hmRate),
     ],
-    [tr('Required by'), fmt(j.due)],
-    [
+    [staffing ? t('Hạn cần nhân sự', 'Required by') : tr('Required by'), fmt(j.due)],
+    !staffing && [
       t('Số người cần', 'Headcount'),
       gap(j) === j.qty
         ? t(`${j.qty} người`, String(j.qty))
@@ -204,7 +205,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
           : t(`${j.qty} người, đã đủ`, `${j.qty}, all filled`),
     ],
     [tr('Seniority'), j.grade],
-  ].filter(([, x]) => x);
+  ].filter((row) => row && row[1]);
   const place = [tr(j.city), j.region && tr(j.region)].filter(Boolean).join(', ');
   const groups = [
     [
@@ -438,6 +439,16 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
   }));
   return (
     <div className="jobSummary">
+      {staffing && <>
+        <Metrics rows={[
+          [t('Cần tuyển', 'Required'), number(j.qty)],
+          [t('Đã đáp ứng', 'Filled'), number(j.filled)],
+          [t('Còn thiếu', 'Open'), number(gap(j))],
+        ]}/>
+        <div className="jobTable">
+          <Facts rows={sheet.flatMap(([, rows]) => rows)} />
+        </div>
+      </>}
       {(section === 'history' || (!section && history.length > 0)) && (
         <LogContainer open={section ? undefined : true} className="approvalLog">
           {!section && <summary>{t('Lịch sử duyệt', 'Approval history')}</summary>}
@@ -530,7 +541,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
           </table>
         </LogContainer>
       )}
-      {(!section || section === 'summary') && (
+      {!staffing && (!section || section === 'summary') && (
         <>
           <table className="decTable jobTable" aria-label={t('Yêu cầu', 'Request')}>
             {sheet.map(([name, rows]) => (

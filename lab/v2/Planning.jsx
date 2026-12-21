@@ -20,6 +20,7 @@ import {
 import { mutate, createAllocations, monthRanges, updateAllocation } from './operations.js';
 import { finance, gateLabel } from './workflow.js';
 import { PayLevel } from './CandidateReview.jsx';
+import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
 import { offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
 
 export function Action({
@@ -750,52 +751,87 @@ function OfferSummary({ d, c }) {
   const o = c.offer, j = d.position(c);
   const can = k => d.access.field(k) > 0;
   const plan = j.plans?.[lang] || j.plans?.vi || {};
-  const term = (key, fallback) => {
-    if (o[key]) return o[key];
-    const value = plan[key] || j[key] || fallback;
-    return value ? <>{value} <small>({t('Theo vị trí','From position')})</small></> :
-      <small>{t('Chưa ghi trên offer','Not specified')}</small>;
-  };
-  const dates = [
-    [t('Ngày trình','Submitted'),o.submitted],
-    [t('Ngày quyết định','Decision date'),o.decided],
-    [t('Ngày gửi ứng viên','Sent to candidate'),o.sent],
-    [t('Ngày phản hồi','Response date'),o.responded],
-  ];
-  const facts = [
-    [tr('Position'), [j.title,j.client].filter(Boolean).join(' · ')],
-    [tr('Assigned recruiter'), c.owner || j.owner],
-    [t('Người đề xuất','Submitted by'),o.author && tr(o.author)],
-    [tr('Approved by'),o.approver && o.state !== 'Returned' && tr(o.approver)],
-    [tr('Valid until'),o.expires && fullDate(o.expires)],
-    [tr('Start date'),o.start && fullDate(o.start)],
-    ...dates.map(([label,day])=>[label,day && fullDate(day)]),
-    [tr('Contract type'),term('contract')],
-    [tr('Work location'),term('location',j.city)],
-    [tr('Work schedule'),term('schedule')],
-    [tr('Benefits'),term('benefits')],
-    [t('Kiểm tra tham chiếu','Reference check'),o.check ? tr(o.check) :
-      o.checks ? tr('Checks pending') : o.checks === false ? t('Không yêu cầu','Not required') : null],
-    [t('Lương mong muốn','Expected salary'),can('expected') && c.expected],
-    [t('Giá bán / tháng','Monthly client rate'),can('rate') && j.monthly > 0 && usd(j.monthly)],
-    [t('Biên lợi nhuận','Margin'),can('margin') && o.margin != null && o.margin+'%'],
-    [tr('Reason'),o.reason],
-  ].filter(([,v])=>v);
+  const band = can('budget') && j.offerBands?.find(b=>!b.seat || b.seat===c.seat);
+  const low = Number(band?.low);
+  const high = Number(band?.high ?? (can('budget') && !j.sources ? j.budget : null));
+  const ranged = low>0 && high>low;
+  const diff = high - o.salary;
+  const response = ['Accepted','Declined','Counter'].includes(o.state) ? tr(o.state)
+    : o.state==='Sent' ? t('Chờ phản hồi','Awaiting response') :
+      o.sent ? tr(o.state) : t('Chưa gửi','Not sent');
+  const terms = [
+    ['contract','Contract type'], ['location','Work location'], ['schedule','Work schedule'], ['benefits','Benefits'],
+  ].map(([key,label])=>{
+    const fallback = plan[key] || j[key] || (key==='location' && j.city);
+    return [tr(label),o[key] || fallback || t('Chưa ghi nhận','Not specified'),
+      o[key] ? 'Offer' : fallback ? tr('Position') : '—'];
+  });
   return <div className="offerSummary">
-    <div className="offerHeadline">
-      <div><small>{t('Lương offer đề xuất / tháng','Proposed salary / month')}</small>
-        <strong>{usd(o.salary)}</strong></div>
-      <div><small>{tr('Status')}</small><strong>{tr(o.state)}</strong></div>
-      {c.payCheck?.offer && <div><small>{t('Mức lương offer','Offer pay level')}</small>
-        <PayLevel level={c.payCheck.offer.level}/></div>}
-    </div>
-    <dl className="offerFacts">{facts.map(([label,value])=>
-      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <Metrics lead rows={[
+      [t('Lương tháng (USD)','Monthly pay (USD)'),usd(o.salary)],
+      [tr('Status'),tr(o.state)],
+      [o.state==='Returned' ? t('Người trả lại','Returned by') : tr('Approved by'),tr(o.approver) || '—'],
+    ]}/>
+    {ranged && <RangeAxis money value={o.salary} low={low} high={high} format={usd}/>}
+    <Metrics rows={[
+      [t('Phản hồi ứng viên','Candidate response'),response],
+      [tr('Valid until'),fullDate(o.expires) || '—'],
+      [t('Ngày nhận việc','Start date'),fullDate(o.start) || '—'],
+    ]}/>
+    <Facts title={can('budget') ? t('Đối chiếu ngân sách','Budget comparison') : t('Chi tiết offer','Offer details')} rows={[
+      [tr('Project'),j.client],
+      [tr('Position'),j.title],
+      [t('Khung lương','Salary range'),ranged && usd(low)+' – '+usd(high)],
+      [t('Trần lương','Salary ceiling'),!ranged && high>0 && usd(high)],
+      [t('Vị trí trong khung','Range status'),ranged && (diff<0 ? t('Vượt trần','Above maximum') :
+        o.salary<low ? t('Dưới sàn','Below minimum') : t('Trong khung đã duyệt','Within approved range'))],
+      [t('Chênh lệch với trần','Difference from ceiling'),high>0 && o.salary>0 &&
+        (diff===0 ? t('Bằng mức trần','At ceiling') :
+          (diff>0 ? t('Thấp hơn ','Below by ') : t('Cao hơn ','Above by ')) + usd(Math.abs(diff)))],
+      [t('Mức lương offer','Offer pay level'),c.payCheck?.offer && <PayLevel level={c.payCheck.offer.level}/>],
+      [t('Lương mong muốn','Expected salary'),can('expected') && c.expected],
+      [t('Giá bán cho khách mỗi tháng','Monthly client rate'),can('rate') && j.monthly>0 && usd(j.monthly)],
+      [t('Biên lợi nhuận','Margin'),can('margin') && o.margin != null && o.margin+'%'],
+    ]}/>
+    <Records title={t('Điều khoản làm việc','Employment terms')}
+      columns={[t('Điều khoản','Term'),t('Nội dung','Value'),tr('Source')]} rows={terms}/>
+    <Facts title={t('Theo dõi offer','Offer tracking')} rows={[
+      [tr('Assigned recruiter'),c.owner || j.owner],
+      [t('Người đề xuất','Submitted by'),tr(o.author)],
+      [t('Ngày trình','Submitted'),fullDate(o.submitted)],
+      [t('Ngày quyết định','Decision date'),fullDate(o.decided)],
+      [t('Ngày gửi ứng viên','Sent to candidate'),fullDate(o.sent)],
+      [t('Ngày phản hồi','Response date'),fullDate(o.responded)],
+      [t('Kiểm tra tham chiếu','Reference check'),o.check ? tr(o.check) :
+        o.checks ? tr('Checks pending') : o.checks === false ? t('Không yêu cầu','Not required') : null],
+    ]}/>
   </div>;
 }
 
+function OfferHistory({ c }) {
+  const { tr, lang, fullDate } = useLanguage();
+  const t = (vi,en) => lang==='vi' ? vi : en;
+  const versions = [...(c.versions || []),c.offer].filter(Boolean);
+  const rows = versions.map((v,i)=>[v.version || i+1,fullDate(v.decided || v.submitted),
+    usd(v.salary),tr(v.author),tr(v.approver),tr(v.state)]);
+  return <>
+    <Records title={t('Lịch sử offer','Offer history')} className="offerVersions"
+      columns={[t('Lần','Version'),t('Ngày','Date'),t('Lương tháng','Monthly pay'),
+        t('Người trình','Submitter'),t('Người xử lý','Reviewer'),tr('Status')]} rows={rows}/>
+    <Facts rows={versions.flatMap((v,i)=>{
+      const prefix = t('Lần ','Version ')+(v.version || i+1);
+      return [
+        [tr('Reason')+' ('+prefix+')',v.reason],
+        [tr('Offer letter')+' ('+prefix+')',v.letter &&
+          <a download={`offer-v${v.version || i+1}.txt`}
+            href={`data:text/plain;charset=utf-8,${encodeURIComponent(v.letter)}`}>{tr('Offer letter')}</a>],
+      ];
+    })}/>
+  </>;
+}
+
 export function Offer({ d, c }) {
-  const { tr, fmt, lang } = useLanguage(),
+  const { tr, lang } = useLanguage(),
     t = (vi, en) => (lang === 'vi' ? vi : en),
     o = c.offer,
     [typed, setTyped] = React.useState(o?.salary ?? ''),
@@ -824,8 +860,8 @@ export function Offer({ d, c }) {
       },
     );
   return (
-    <section className="flow">
-      {d
+    <section className="flow profileOffer">
+      {!o && d
         .position(c)
         .offerBands?.filter((b) => !b.seat || b.seat === c.seat)
         .map((b) => (
@@ -1011,20 +1047,7 @@ export function Offer({ d, c }) {
           <Field label="Reason" name="reason" />
         </Action>
       )}
-      {(o || c.versions?.length > 0) && <table className="reviewGrid offerVersions">
-        <caption>{t('Lịch sử offer','Offer history')}</caption>
-        <thead><tr><th>{t('Lần','Version')}</th><th>{t('Lương tháng','Monthly pay')}</th>
-          <th>{t('Người trình → xử lý','Submitter → reviewer')}</th><th>{tr('Status')}</th></tr></thead>
-        <tbody>{[...(c.versions || []),o].filter(Boolean).map((v,i)=>
-          <tr key={v.version || i}><th scope="row">{v.version || i+1}</th>
-            <td>{usd(v.salary)}</td>
-            <td>{[v.author,v.approver].filter(Boolean).map(tr).join(' → ') || '—'}
-              {(v.decided || v.submitted) && <small>{fmt(v.decided || v.submitted)}</small>}</td>
-            <td>{tr(v.state)}{v.reason && <small>{v.reason}</small>}
-              {v.letter && <a download={`offer-v${v.version || i+1}.txt`}
-                href={`data:text/plain;charset=utf-8,${encodeURIComponent(v.letter)}`}>{tr('Offer letter')}</a>}</td>
-          </tr>)}</tbody>
-      </table>}
+      {(o || c.versions?.length > 0) && <OfferHistory c={c}/>}
     </section>
   );
 }

@@ -53,7 +53,9 @@ it('passes a new request from TA through both approvers and assigns exactly one 
   await click(/UX researcher/);
   await userEvent.click(screen.getByRole('tab', { name: 'People' }));
   await click('Allocate');
-  expect(screen.getByText('1, all filled')).toBeTruthy();
+  const counts = document.querySelectorAll('.staffingDetail .profileMetrics > div');
+  expect([...counts].map(el => [el.querySelector('dt').textContent, el.querySelector('dd').textContent]))
+    .toEqual([['Required', '1'], ['Filled', '1'], ['Open', '0']]);
   await click('Close');
   await click('Allocation');
   expect(screen.getAllByText('AVIA').length).toBeGreaterThan(0);
@@ -444,7 +446,7 @@ it('TC5 saves feedback and a 100-point scorecard to the selected earlier round o
   await userEvent.selectOptions(screen.getByLabelText('Recommendation'),'Hire');
   await click('Submit scorecard');
   expect(button(/^First round/)).toHaveAttribute('aria-expanded','true');
-  expect(screen.getAllByText('80 / 100')).toHaveLength(2);
+  expect([...document.querySelectorAll('.irCouncil td')].filter(cell=>cell.textContent==='80 / 100')).toHaveLength(2);
   const result = savedCandidate();
   expect(result.feedback).toBe('Current round');
   expect(result.notes).toEqual(c.notes);

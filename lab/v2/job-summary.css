@@ -1,3 +1,64 @@
+.staffingDetail {
+  min-width: 0;
+  container-type: inline-size;
+}
+.staffingDetail > h2 {margin: 0 0 12px; overflow-wrap: anywhere}
+.staffingDetail > .jobTabs {margin: 0 0 16px}
+.staffingDetail > [role=tabpanel]:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 16px;
+}
+.staffingDetail [role=tabpanel] > :is(.flow,section) {margin: 0; padding: 0; border: 0}
+.staffingDetail .profileMetrics {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.staffingDetail .profileMetrics > div + div {border-left: 1px solid var(--line); padding-left: 16px}
+.staffingDetail .profileMetrics dd {font-size: 23px; line-height: 1.2}
+.staffingDetail :is(.profileFacts,.pipelineTable) {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.staffingDetail :is(.profileFacts,.pipelineTable) :is(th,td) {
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  font-size: 14px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.staffingDetail .profileFacts th {width: 35%; font-weight: 500; color: var(--small-text)}
+.staffingDetail .profileFacts td {white-space: pre-line}
+.staffingDetail .jobPipeline {grid-template-columns: minmax(0,1fr)}
+.staffingDetail .jobPipeline .tools {margin: 0; padding: 0}
+.staffingDetail [data-pane=people] .pick {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding-block: 10px;
+}
+.staffingDetail [data-pane=manage] > .flow > details {
+  margin: 0;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.staffingDetail .pipelineTable :is(.tag,button) {white-space: normal; overflow-wrap: anywhere; text-align: left}
+.staffingDetail .pipelineTable th:first-child {width: 23%}
+.staffingDetail .pipelineTable th:nth-child(3) {width: 16%}
+@container (max-width: 520px) {
+  .staffingDetail > .jobTabs {gap: 0 12px; justify-content: space-between; flex-wrap: wrap}
+  .staffingDetail > .jobTabs button {font-size: 12px}
+  .staffingDetail .profileMetrics > div + div {padding-left: 8px}
+  .staffingDetail .profileFacts :is(th,td) {font-size: 13px; padding: 9px 8px}
+  .staffingDetail .profileFacts th {width: 40%}
+  .staffingDetail .pipelineTable :is(th,td) {font-size: 12px; padding: 7px 4px}
+}
 .jobSummary {
   display: grid;
   gap: 16px;

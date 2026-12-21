@@ -1,0 +1,94 @@
+.candidateTabs [role=tabpanel] { min-width:0; container-type:inline-size; }
+.candidateTabs [role=tabpanel]:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; padding-top:18px; }
+.candidateTabs .profileMetrics {
+  display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:12px;
+  margin:0; padding:13px 0; border-block:1px solid var(--line);
+  font-variant-numeric:tabular-nums;
+}
+.candidateTabs .profileMetrics.leadMetrics { border:none; padding:0; }
+.profileMetrics dt { color:var(--small-text); font-size:12px; margin-bottom:5px; }
+.profileMetrics dd { color:var(--ink); font-size:14px; font-weight:600; margin:0; overflow-wrap:anywhere; }
+.leadMetrics dd { font-size:15px; line-height:1.3; min-height:36px; display:flex; align-items:center; }
+.leadMetrics div:first-child dd { font-size:29px; letter-spacing:-.8px; }
+.profileScore em { font-size:16px; font-style:normal; color:var(--muted); font-weight:500; letter-spacing:0; }
+.profileAxis { --axis-color:var(--success); padding-top:31px; font-size:12px; font-variant-numeric:tabular-nums; }
+.profileAxis.outside { --axis-color:var(--warning); }
+.axisTrack { height:4px; background:linear-gradient(to right,var(--axis-color) var(--pos),var(--control) var(--pos)); position:relative; }
+.axisTrack::before { content:""; position:absolute; inset:-3px 0; background:repeating-linear-gradient(to right,#abb7c6 0 1px,transparent 1px 10%); border-right:1px solid #abb7c6; }
+.axisTrack::after { content:""; position:absolute; top:-10px; height:18px; left:var(--pos); width:2px; transform:translateX(-50%); background:var(--axis-color); box-shadow:0 0 0 2px var(--surface); }
+.axisTrack b { position:absolute; bottom:14px; left:var(--pos); transform:translateX(calc(-1 * var(--offset))); color:var(--axis-color); }
+.axisLabels { display:grid; grid-template-columns:repeat(3,1fr); margin:11px 0 9px; color:var(--small-text); }
+.axisLabels span:nth-child(2) { text-align:center; }
+.axisLabels span:last-child { text-align:right; }
+.candidateTabs .fitReview,.candidateTabs .offerSummary,.profileNotes,.profileBreakdown[open] {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0;
+}
+.candidateTabs .fitReview {padding:0; margin:0; border:0; background:transparent}
+.candidateTabs .offerSummary {gap:14px}
+.candidateTabs .reviewTitle {margin-top:6px}
+.candidateTabs .reviewGrid caption,.candidateTabs .reviewTitle h3,.profileNotes h3 {text-align:left;color:var(--ink);font-size:15px;font-weight:600;letter-spacing:-.2px;margin:0}
+.candidateTabs .reviewGrid caption {padding:4px 0 9px}
+.candidateTabs .reviewGrid :is(th,td) {min-width:0;position:static;vertical-align:middle;overflow-wrap:anywhere;padding:10px 11px}
+.candidateTabs .reviewGrid td {white-space:pre-line}
+.candidateTabs .profileFacts th {width:34%;font-weight:500}
+.candidateTabs .profileFacts .link {white-space:normal;text-align:left}
+.profileScroll {min-width:0;overflow:auto}
+.candidateTabs table.scoreGrid {table-layout:fixed;min-width:450px}
+.candidateTabs table.scoreGrid thead tr:last-child th:nth-child(1) {width:20%}
+.candidateTabs table.scoreGrid thead tr:last-child th:nth-child(2),
+.candidateTabs table.scoreGrid thead tr:last-child th:nth-child(3) {width:18%}
+.candidateTabs table.scoreGrid thead tr:last-child th:nth-child(4) {width:31%}
+.candidateTabs table.scoreGrid thead tr:last-child th:nth-child(5) {width:13%}
+.candidateTabs .scoreGrid tbody th {font-weight:500;background:var(--surface)}
+.candidateTabs .scoreGrid .met {color:var(--success)}
+.candidateTabs .scoreGrid .gapScore {color:var(--warning)}
+.candidateTabs .scoreGrid tfoot td {font-weight:650}
+.candidateTabs .profileBreakdown summary {font-size:13px;color:var(--accent-ink);padding:0}
+.profileBreakdown[open] summary {margin-bottom:10px}
+.candidateTabs table.offerVersions {min-width:510px}
+.candidateTabs table.offerVersions thead th:first-child {width:10%}
+.candidateTabs table.offerVersions thead th:nth-child(3) {width:16%}
+.candidateTabs table.profileActivity th:first-child {width:18%}
+.candidateTabs table.profileJournal th:first-child {width:30%}
+.candidateTabs .profileNotes form {display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px}
+.candidateTabs .profileNotes label {flex:1 1 180px;display:grid;gap:6px}
+.candidateTabs .profileNotes textarea {min-height:88px}
+@container (max-width:530px){
+  .candidateTabs .profileMetrics {grid-template-columns:1.2fr 1fr 1fr;gap:8px}
+  .candidateTabs .profileMetrics dt {font-size:11px}
+  .candidateTabs .profileMetrics dd {font-size:13px}
+  .candidateTabs .leadMetrics div:first-child dd {font-size:21px}
+  .profileScore em {font-size:13px}
+  .candidateTabs .reviewGrid :is(th,td) {font-size:12px;padding:8px 6px}
+  .axisLabels {font-size:11px}
+  .candidateTabs table.profileActivity th:first-child {width:24%}
+}
+
+.candidateTabs .shortNotesLabel {display:none}
+.candidateTabs [role=tabpanel] > .flow.profileOffer {margin:0;border:0;padding:0}
+.candidateTabs [role=tabpanel] > .fitReview {padding:0}
+.candidateTabs [role=tabpanel]:not([hidden]) {padding-top:6px}
+.candidateTabs .profileMetrics.leadMetrics + .profileAxis {margin-top:-4px}
+@media (max-width:600px) {
+  .app .inside .candidateTabs .jobTabs {flex-wrap:nowrap;gap:12px;justify-content:space-between;overflow:auto}
+  .app .inside .candidateTabs .jobTabs button {font-size:12px;flex-shrink:0;padding-inline:0}
+  .candidateTabs .shortNotesLabel {display:inline}
+  .candidateTabs .fullNotesLabel {display:none}
+  .app .inside:has(.candidatePager) .candidateHead {grid-area:1/1;gap:7px}
+  .app .inside .row.candidatePager {grid-area:1/2;gap:5px}
+  .candidateHead .person strong {font-size:17px;overflow-wrap:anywhere}
+  .candidateHead .avatar {width:34px;height:34px;font-size:13px}
+}
+@container (max-width:540px) {
+  .candidateTabs table.scoreGrid {display:block;min-width:0}
+  .candidateTabs .scoreGrid :is(thead,tbody,tfoot) {display:block}
+  .candidateTabs table.scoreGrid tr {display:grid;grid-template-columns:27% 27% 28% 18%}
+  .candidateTabs table.scoreGrid thead tr:last-child th:nth-child(n) {width:auto}
+  .candidateTabs .scoreGrid tr > :is(th,td) {margin:0 -1px -1px 0}
+  .candidateTabs .scoreGrid thead th:nth-child(4) {display:none}
+  .candidateTabs .scoreGrid tbody td:nth-child(4) {grid-area:2/1/3/-1;display:grid;grid-template-columns:27% 1fr;gap:4px}
+  .candidateTabs .scoreGrid tbody td:nth-child(4)::before {content:attr(data-label);color:var(--muted)}
+  .candidateTabs .scoreGrid .scoreTotal th {grid-column:1/4}
+  .candidateTabs table.scoreGrid .scoreTotal td {width:auto;white-space:nowrap}
+  .candidateTabs .profileScroll {padding:0 1px 1px 0}
+}

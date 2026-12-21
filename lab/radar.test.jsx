@@ -376,8 +376,9 @@ it('shows level evidence and reconciles the CV score with the JD',()=>{
   history.replaceState({}, '', '/candidates?modal=candidate&id=c0&lang=vi&role=ta_manager');
   render(<App/>);
   const grid=document.querySelector('.scoreGrid');
-  expect(grid.textContent).toContain('Cấp 3/5');
-  expect(grid.textContent).toContain('Cấp 4/5');
+  const aws=[...grid.querySelectorAll('tbody tr')].find(r=>r.firstElementChild.textContent==='AWS');
+  expect([...aws.children].map(cell=>cell.textContent)).toEqual(['AWS','Cấp 4','Cấp 3','Thấp hơn yêu cầu','75']);
+  expect(grid.querySelector('small')).toBeNull();
   expect(grid.textContent).toContain('Thấp hơn yêu cầu');
   expect(document.querySelector('.reviewNotes').textContent).toContain('Điểm mạnh');
 });
@@ -392,6 +393,7 @@ it('shows offer terms and history without disclosing the client rate to TAM',()=
     const offer=document.querySelector('.offerSummary');
     expect(offer.textContent).toContain('Hà Nội');
     expect(offer.textContent.includes('$4,000')).toBe(role==='ceo');
+    expect(Boolean(offer.querySelector('.profileAxis'))).toBe(role==='ceo');
     expect(document.querySelector('.offerVersions').textContent).toContain('CPO');
     view.unmount();
   }

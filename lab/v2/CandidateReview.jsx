@@ -1,5 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
 import { useLanguage } from './i18n.js';
+import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
 import {
   completeHandoff,
   handoffOwners,
@@ -47,6 +48,7 @@ export function CandidateTabs({ panes, initial }) {
               type="button"
               key={id}
               role="tab"
+              aria-label={names[id]}
               aria-selected={id === current}
               tabIndex={id === current ? 0 : -1}
               onKeyDown={(e) => {
@@ -64,7 +66,8 @@ export function CandidateTabs({ panes, initial }) {
               }}
               onClick={() => set(id)}
             >
-              {names[id]}
+              {id === 'notes' ? <><span className="fullNotesLabel">{names[id]}</span>
+                <span className="shortNotesLabel">{t('Ghi chú','Notes')}</span></> : names[id]}
             </button>
           ))}
         </div>
@@ -115,7 +118,7 @@ function FitHint() {
   );
 }
 
-export function FitReview({ c, j }) {
+export function FitReview({ c, j, rating, meta, showPay, showBudget }) {
   const t = useT();
   const { fullDate, locale } = useLanguage();
   const fit = c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
@@ -131,7 +134,7 @@ export function FitReview({ c, j }) {
     availability: t('Ngày có thể đi làm', 'Available from'),
   };
   const say = x => t(x.vi,x.en);
-  const level = n => n ? t('Cấp ','Level ') + n + '/5' : unknown;
+  const level = n => n ? t('Cấp ','Level ') + n : unknown;
   const rows = fit.items.flatMap(item => {
     const part = item.weight * 100 / total;
     if (item.rows) return item.rows.map(x => {
@@ -155,36 +158,57 @@ export function FitReview({ c, j }) {
     return {name:label[item.key],target,actual:actual || unknown,why,quote:available ? '' : item.quote,
       ratio:item.ratio,max:part};
   });
+  const required = fit.items.find(item => item.key === 'required')?.rows || [];
+  const quotes = rows.filter(r => r.quote);
   return <section className="fitReview" aria-label={t('AI chấm CV so với JD','AI CV review')}>
-    <div className="reviewTitle"><h3>{t('AI chấm CV so với JD','AI CV review')}</h3><FitHint /></div>
-    <table className="reviewGrid scoreGrid">
-      <thead>
-        <tr className="scoreTotal"><th colSpan="3">{t('Điểm tổng','Total score')}
-          {fit.low && <span className="tag pending">{t('Ít khớp','Weak match')}</span>}
-          {fit.previous != null && fit.previous !== fit.score && <small>{t('Trước đó ','Previously ')}{fit.previous}%</small>}
-        </th><td><span className={fit.low?'fitScore big low':'fitScore big'}>{fit.score}%</span></td></tr>
-        <tr><th>{t('Tiêu chí','Criterion')}</th><th>{t('Yêu cầu JD','JD requirement')}</th>
-          <th>{t('Hồ sơ và căn cứ','Profile and evidence')}</th><th>{t('Điểm','Points')}</th></tr>
-      </thead>
-      <tbody>{rows.map((r,i)=><tr key={i}>
-        <th scope="row">{r.name}{r.group && <small>{r.group}</small>}</th>
-        <td>{r.target}</td>
-        <td>{r.actual}<small>{r.why}</small>{r.quote && <q>{r.quote}</q>}</td>
-        <td><b>{points(r.max*r.ratio)}</b> / {points(r.max)}</td>
-      </tr>)}</tbody>
-    </table>
-    <small>{t('Mỗi nhóm chia đều điểm cho từng kỹ năng. Điểm theo cấp độ = mức có / mức cần, tối đa 100%. Chưa xác minh mức yêu cầu tạm tính 0.',
-      'Skills share each group’s points equally. Level credit is achieved level divided by required level, capped at 100%. Unverified requirements receive zero for now.')}</small>
-    <table className="reviewGrid reviewNotes"><tbody>
-      {[[t('Điểm mạnh','Strengths'),fit.strengths],
-        [t('Điểm cần cải thiện hoặc xác minh','Areas to improve or verify'),fit.gaps],
-        [t('Câu hỏi phỏng vấn','Interview questions'),fit.questions]].map(([title,items])=>
-        <tr key={title}><th scope="row">{title}</th><td>{items.length ? items.map(x=><div key={x.en}>{say(x)}</div>) :
-          t('Chưa ghi nhận','None noted')}</td></tr>)}
-      {check && <tr><th scope="row">{t('Lương mong muốn','Expected salary')}</th><td>
-        <PayLevel level={check.level}/>{j.budget && pay.want ? ` ${pay.want} USD · ${t('Tối đa','Ceiling')} ${pay.cap} USD` : null}
-      </td></tr>}
-    </tbody></table>
+    <Metrics lead rows={[
+      [t('Mức phù hợp với JD','JD match'), <span className="profileScore">{fit.score}<em> / 100</em></span>],
+      [t('Phỏng vấn','Interview'),rating],
+      [t('Kỹ năng đạt','Skills met'),required.length > 0 &&
+        required.filter(r=>r.ratio===1).length + t(' trong ',' of ') + required.length],
+    ]}/>
+    <RangeAxis value={fit.score}/>
+    <Metrics rows={meta}/>
+    <div className="reviewTitle"><h3>{t('AI đánh giá CV theo JD','AI CV review')}</h3><FitHint /></div>
+    <div className="profileScroll">
+      <table className="reviewGrid scoreGrid">
+        <thead><tr>
+          <th>{t('Tiêu chí','Criterion')}</th><th>JD</th><th>{t('Hồ sơ','Profile')}</th>
+          <th>{t('Căn cứ','Evidence')}</th><th>{t('Điểm','Score')}</th>
+        </tr></thead>
+        <tbody>{rows.map((r,i)=><tr key={i}>
+          <th scope="row">{r.name}</th><td>{r.target}</td><td>{r.actual}</td>
+          <td data-label={t('Căn cứ','Evidence')}>{r.why}</td>
+          <td><b className={r.ratio===1?'met':'gapScore'}>{points(100*r.ratio)}</b></td>
+        </tr>)}</tbody>
+        <tfoot><tr className="scoreTotal"><th colSpan="4">{t('Tổng điểm trên thang 100','Total out of 100')}</th>
+          <td>{fit.score}</td></tr></tfoot>
+      </table>
+    </div>
+    <details className="profileBreakdown">
+      <summary>{t('Căn cứ và cách tính điểm','Evidence and scoring')}</summary>
+      <Records columns={[t('Tiêu chí','Criterion'),t('Nhóm','Group'),t('Trọng số','Weight')]}
+        rows={rows.map(r=>[r.name,r.group || r.name,points(r.max)+'%'])}/>
+      <Facts rows={[
+        [t('Điểm kỹ năng','Skill score'), t('Cấp độ có được chia cho mức yêu cầu, tối đa 100 điểm','Achieved level divided by required level, capped at 100 points')],
+        [t('Chưa xác minh','Unverified'),t('Tạm tính 0 điểm','Provisionally scored as zero')],
+        [t('Điểm tổng','Total'),t('Trung bình có trọng số, làm tròn đến số nguyên','Weighted average rounded to the nearest integer')],
+        [t('Điểm trước đó','Previous score'),fit.previous != null && fit.previous !== fit.score && fit.previous+' / 100'],
+        [t('Mức phù hợp','Match'),fit.low && t('Ít khớp','Weak match')],
+      ]}/>
+      {quotes.length>0 && <Facts title={t('Trích dẫn CV','CV excerpts')} rows={quotes.map(r=>[r.name,r.quote])}/>}
+    </details>
+    <Facts title={t('Nhận xét và câu hỏi','Review and questions')} className="reviewNotes"
+      rows={[[t('Điểm mạnh','Strengths'),fit.strengths],
+        [t('Cần cải thiện hoặc xác minh','Improve or verify'),fit.gaps],
+        [t('Câu hỏi gợi ý','Suggested questions'),fit.questions]].map(([title,items])=>
+          [title,items.length ? items.map((x,i)=><div key={i}>{say(x).replace(/\.$/,'')}</div>) :
+            t('Chưa ghi nhận','None noted')])}/>
+    {check && showPay && <Facts rows={[
+      [t('Đánh giá lương','Salary assessment'),<PayLevel level={check.level}/>],
+      [t('Lương mong muốn','Expected salary'),pay.want && pay.want+' USD'],
+      [t('Trần lương','Salary ceiling'),showBudget && pay.cap && pay.cap+' USD'],
+    ]}/>}
   </section>;
 }
 
@@ -312,7 +336,7 @@ export function JobPipeline({ d, j }) {
           onChange={(e) => setStatus(e.target.value)}
         >
           <option value="">
-            {tr('Status')}: {t('Đang xử lý', 'In progress')} ({active})
+            {t('Đang xử lý', 'In progress')} ({active})
           </option>
           {order.map((k) => (
             <option key={k} value={k} disabled={!count(k)}>
@@ -326,7 +350,7 @@ export function JobPipeline({ d, j }) {
           <tr>
             <th>{t('Ứng viên', 'Candidate')}</th>
             <th>{t('Nguồn', 'Source')}</th>
-            <th>{t('Điểm AI', 'AI score')}</th>
+            <th>{t('Điểm AI', 'AI score')} / 100</th>
             <th>{t('Trạng thái', 'Status')}</th>
             <th>{t('Ở bước từ', 'In stage since')}</th>
           </tr>
@@ -347,12 +371,10 @@ export function JobPipeline({ d, j }) {
                 </td>
                 <td>{tr(c.origin || c.source)}</td>
                 <td className="nowrap">
-                  <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
+                  <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}</span>
                 </td>
                 <td className="nowrap">
-                  <span className={`tag ${c.stage.toLowerCase()}`}>
-                    {tr(stageKey(c))}
-                  </span>
+                  <span className={`tag ${c.stage.toLowerCase()}`}>{tr(stageKey(c))}</span>
                 </td>
                 <td className="nowrap">{c.since ? fmt(c.since) : '—'}</td>
               </tr>

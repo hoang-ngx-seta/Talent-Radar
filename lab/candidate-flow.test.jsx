@@ -276,7 +276,9 @@ it('shows the candidate profile as Information, History and Offer tabs with the 
   const view = render(React.createElement(App));
   expect(screen.getByRole('tab', { name: 'Thông tin' })).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Lịch sử' })).toBeTruthy();
-  expect(view.container.querySelector('.fitReview .fitScore').textContent).toMatch(/^\d+%$/);
+  expect(view.container.querySelector('.fitReview .profileScore').textContent).toMatch(/^\d+ \/ 100$/);
+  expect(view.container.querySelector('.scoreGrid tfoot td').textContent+' / 100')
+    .toBe(view.container.querySelector('.profileScore').textContent);
   expect(view.container.querySelector('.candidateHead small')).toBeNull();
 });
 it('keeps candidate and approval screens free of #codes, name subtitles and slash-joined labels', () => {
