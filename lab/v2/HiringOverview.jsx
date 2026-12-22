@@ -1,15 +1,7 @@
+import { FollowUps } from './Governance.jsx';
 import { gateLabel } from './workflow.js';
 import React, { useState, useEffect, useRef, Fragment } from 'react';
-import {
-  ChevronDown,
-  ChevronRight,
-  ArrowUpRight,
-  CalendarDays,
-  CheckCircle2,
-  Info,
-  ClipboardCheck,
-  X,
-} from 'lucide-react';
+import { ChevronDown, ChevronRight, ArrowUpRight, CalendarDays, Info, X } from 'lucide-react';
 import { useLanguage } from './i18n.js';
 import { date, stageKey } from './model.js';
 import { plus, dayCapacity, holdsFor } from './capacity.js';
@@ -268,8 +260,7 @@ function Progress({ ctx }) {
                 0,
                 j.filled - j.hires.length - j.staff.reduce((s, a) => s + a.pct / 100, 0),
               );
-              const status =
-                j.status === 'pending' ? tr(gateLabel(j)) : statuses[j.status];
+              const status = j.status === 'pending' ? tr(gateLabel(j)) : statuses[j.status];
               return (
                 <Fragment key={j.id}>
                   <tr>
@@ -405,6 +396,7 @@ function Hiring({ ctx }) {
         t('Xác nhận yêu cầu', 'Confirm request'),
         j.title,
         () => d.open('job', j.id),
+        j,
       ]);
   for (const m of meetings)
     if (
@@ -417,6 +409,7 @@ function Hiring({ ctx }) {
         t('Đánh giá phỏng vấn', 'Interview feedback'),
         m.name,
         () => meet(m),
+        d.jobs.find((j) => j.id === m.job),
       ]);
   if (!d.live && d.allowed('demand'))
     for (const r of d.db.releases || [])
@@ -430,6 +423,7 @@ function Hiring({ ctx }) {
           t('Xác nhận điều chuyển', 'Confirm transfer'),
           r.person,
           () => d.nav('demand'),
+          { project: r.project },
         ]);
   if (d.allowed('mobility'))
     for (const m of d.visible.moves || [])
@@ -442,6 +436,7 @@ function Hiring({ ctx }) {
           t('Xem điều chuyển', 'Review transfer'),
           d.people.find((p) => p.id === m.pid)?.name,
           () => d.nav('mobility'),
+          d.jobs.find((j) => j.id === m.job),
         ]);
   const total = (k) =>
     points.every((p) => p.values[k] == null)
@@ -449,7 +444,7 @@ function Hiring({ ctx }) {
       : num(points.reduce((s, p) => s + p.values[k], 0));
   return (
     <>
-      <div className="hmColumns">
+      <div>
         <section className="panel">
           <div className="hmHead">
             <h2>{t('Xu hướng tuyển dụng', 'Hiring trends')}</h2>
@@ -514,34 +509,8 @@ function Hiring({ ctx }) {
             }
           />
         </section>
-        <section className="panel hmTasks">
-          <div className="hmHead">
-            <h2>
-              {t('Việc cần làm', 'To do')} <span>{tasks.length}</span>
-            </h2>
-            <ClipboardCheck size={19} />
-          </div>
-          {tasks.length ? (
-            tasks
-              .sort((a, b) => (a[0] || '9999').localeCompare(b[0] || '9999'))
-              .map(([day, label, name, action], i) => (
-                <button key={i} className="hmRow" onClick={action}>
-                  <b>
-                    {label}
-                    <small>{name}</small>
-                  </b>
-                  <span>{day ? fmt(day) : '—'}</span>
-                  <ChevronRight size={15} />
-                </button>
-              ))
-          ) : (
-            <div className="hmEmpty">
-              <CheckCircle2 size={26} />
-              {t('Không có việc đang chờ', 'All caught up')}
-            </div>
-          )}
-        </section>
       </div>
+      <FollowUps d={d} jobs={ctx.filtered} tasks={tasks} />
       <Progress ctx={ctx} />
       {d.allowed('interviews') && (
         <section className="panel">
@@ -633,7 +602,9 @@ function Team({ ctx }) {
   const risks = data.filter((r) => r.need && (r.short || r.experts === 1));
   const insights = (list, isRisk) => (
     <section className="panel">
-      <h2>{isRisk ? t('Kỹ năng thiếu người', 'Skills short of people') : t('Điểm mạnh', 'Strengths')}</h2>
+      <h2>
+        {isRisk ? t('Kỹ năng thiếu người', 'Skills short of people') : t('Điểm mạnh', 'Strengths')}
+      </h2>
       {list.length ? (
         list.slice(0, 4).map((r) => {
           const next = min === 1 ? [] : r.groups[min - 1];
@@ -661,9 +632,7 @@ function Team({ ctx }) {
                 ])
               }
             >
-              <b>
-                {r.name}
-              </b>
+              <b>{r.name}</b>
               <span>{action}</span>
               <ChevronRight size={15} />
             </button>
@@ -869,6 +838,7 @@ export default function HiringOverview({ d }) {
   const weekly = d.route.hmMode === 'week' && !team;
   const worker = (id) => () => d.open('worker', id);
   const ctx = {
+    filtered: raw,
     d,
     jobs,
     people,

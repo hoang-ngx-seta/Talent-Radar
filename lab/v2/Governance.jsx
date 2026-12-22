@@ -1,3 +1,4 @@
+import './followUps.css';
 import { contractDecision, contractStates } from './poPolicy.js';
 import React, { useState } from 'react';
 import { portfolio, expiry, extendSeat, moveSaving } from './commitments.js';
@@ -362,17 +363,35 @@ export function Teams({ d }) {
     .map(([group, jobs]) => <Team key={group} {...{ group, jobs, d }} />);
 }
 
-export function FollowUps({ d }) {
-  const t = useText(),
-    a = d.access;
-  if (
-    d.live ||
-    !a ||
-    (!a.has('ta_manager') && !['ta', 'budget', 'endorse', 'commercial'].some((k) => a.can(k)))
-  )
-    return null;
-  const forms = d.jobs.flatMap((j) => {
-    const children = [];
+export function FollowUps({ d, jobs = d.jobs, tasks }) {
+  const t = useText();
+  const { tr, fmt } = useLanguage();
+  const a = d.access;
+  const [selection, select] = useState(null);
+  const close = () => select(null);
+  const rows = (tasks || [])
+    .slice()
+    .sort((x, y) => (x[0] || '9999').localeCompare(y[0] || '9999'))
+    .map(([day, label, name, action, job], i) => ({
+      id: 'task-' + i,
+      label,
+      action,
+      day,
+      j: { ...job, title: name || job?.title },
+    }));
+  const contracts = [],
+    transfers = [];
+  const visible =
+    !d.live &&
+    a &&
+    (a.has('ta_manager') || ['ta', 'budget', 'endorse', 'commercial'].some((k) => a.can(k)));
+  for (const j of visible ? jobs : []) {
+    const add = (kind, label, form) => {
+      const row = { j, kind, label, form, id: j.id + '/' + form.key };
+      if (kind === 'contract') contracts.push(row);
+      else if (kind === 'transfer') transfers.push(row);
+      else rows.push(row);
+    };
     const grant = a.forJob(j);
     if (grant.can('endorse') && a.identity === (j.requesterId || 'hiring_manager')) {
       for (const c of d.candidates.filter(
@@ -382,27 +401,23 @@ export function FollowUps({ d }) {
           c.onboarding.arrival &&
           c.onboarding.arrival.by !== a.identity,
       ))
-        children.push(
+        add(
+          'receive',
+          t('Tiếp nhận', 'Receive') + ' / ' + c.name,
           <div key={'receive-' + c.id} className="row">
             <span>
               {j.title} / {c.name} / {c.onboarding.arrival.start}
             </span>
             <button
               type="button"
-              onClick={() =>
-                d.write(
-                  'Receive hire',
-                  (db) => receiveHire(db, c.id, a),
-                  () => {},
-                )
-              }
+              onClick={() => d.write('Receive hire', (db) => receiveHire(db, c.id, a), close)}
             >
               {t('Xác nhận tiếp nhận', 'Confirm receipt')}
             </button>
           </div>,
         );
     }
-    if (['Approved','Paused','Cancellation Pending'].includes(j.gate))
+    if (['Approved', 'Paused', 'Cancellation Pending'].includes(j.gate))
       for (const c of d.candidates.filter(
         (c) =>
           c.job === j.id &&
@@ -413,18 +428,16 @@ export function FollowUps({ d }) {
         const review = c.resolution.review;
         if (review ? !grant.can('budget') || review.by === a.identity : !grant.has('ta_manager'))
           continue;
-        children.push(
+        add(
+          'resolve',
+          t('Xử lý Offer', 'Resolve offer') + ' / ' + c.name,
           <form
             key={'resolve-' + c.id}
             className="flow"
             onSubmit={(e) => {
               e.preventDefault();
               const ref = new FormData(e.currentTarget).get('ref');
-              d.write(
-                'Offer cancellation',
-                (db) => settleOffer(db, c.id, a, ref),
-                () => {},
-              );
+              d.write('Offer cancellation', (db) => settleOffer(db, c.id, a, ref), close);
             }}
           >
             <strong>
@@ -461,7 +474,9 @@ export function FollowUps({ d }) {
         grant.can({ HM: 'endorse', TAM: 'ta', CPO: 'budget' }[q.recipient]) &&
         (q.recipient !== 'HM' || j.requesterId === a.identity)
       )
-        children.push(
+        add(
+          'reply',
+          t('Trả lời CEO', 'Reply to CEO') + ' / ' + q.reason,
           <form
             key={q.id}
             className="row"
@@ -477,7 +492,7 @@ export function FollowUps({ d }) {
                     a,
                     text,
                   ),
-                () => {},
+                close,
               );
             }}
           >
@@ -496,8 +511,10 @@ export function FollowUps({ d }) {
     ) {
       const targets = d.jobs.filter((x) => x.gate === 'Approved' && x.financialEvidence);
       if (targets.length)
-        children.push(
-          <details key={'transfer-' + j.id}>
+        add(
+          'transfer',
+          t('Điều chuyển ngân sách', 'Transfer savings'),
+          <details open key={'transfer-' + j.id}>
             <summary>
               {t('Điều chuyển ngân sách', 'Transfer savings')} / {j.title}
             </summary>
@@ -521,7 +538,7 @@ export function FollowUps({ d }) {
                       },
                       date(),
                     ),
-                  () => {},
+                  close,
                 );
               }}
             >
@@ -568,7 +585,9 @@ export function FollowUps({ d }) {
         (k) => !j.taken?.includes(+k) && !j.closedSeats?.includes(+k) && expiry(j, +k) <= date(7),
       );
       if (seats.length)
-        children.push(
+        add(
+          'renew',
+          t('Gia hạn suất', 'Extend seat'),
           <form
             key={'renew-' + j.id}
             className="row"
@@ -586,7 +605,7 @@ export function FollowUps({ d }) {
                     f.get('reason'),
                     date(),
                   ),
-                () => {},
+                close,
               );
             }}
           >
@@ -617,13 +636,18 @@ export function FollowUps({ d }) {
       const confirm =
         !!pending && pending.by !== a.identity && (grant.has('cpo') || grant.has('ceo'));
       if (confirm || grant.has('cpo') || grant.has('hiring_manager'))
-        children.push(
+        add(
+          confirm ? 'confirm' : 'contract',
+          confirm
+            ? t('Xác nhận hợp đồng', 'Confirm contract')
+            : t('Cập nhật hợp đồng', 'Update contract'),
           <form
             key={'contract-' + j.id}
             className="row"
             onSubmit={(e) => {
               e.preventDefault();
-              const value = confirm ? pending.value : new FormData(e.currentTarget).get('status');
+              const data = new FormData(e.currentTarget);
+              const value = confirm ? pending.value : data.get('status');
               d.write(
                 'Contract',
                 (db) =>
@@ -633,16 +657,18 @@ export function FollowUps({ d }) {
                     a.identity,
                     value,
                     confirm,
-                    new FormData(e.currentTarget).get("reference") || "",
+                    data.get('reference') || '',
                   ),
-                () => {},
+                close,
               );
             }}
           >
             <label>
-              {j.title} / {t('Hợp đồng', 'Contract')} / {j.commercialStatus || 'Unconfirmed'}
+              {confirm
+                ? t('Trạng thái đề xuất', 'Proposed status')
+                : t('Trạng thái mới', 'New status')}
               {confirm ? (
-                <strong> → {pending.value}</strong>
+                <strong>{tr(pending.value)}</strong>
               ) : (
                 <select
                   name="status"
@@ -655,7 +681,7 @@ export function FollowUps({ d }) {
                     )
                     .map((k) => (
                       <option value={k} key={k}>
-                        {k}
+                        {tr(k)}
                       </option>
                     ))}
                 </select>
@@ -663,8 +689,11 @@ export function FollowUps({ d }) {
             </label>
             <label>
               {t('Mã hợp đồng hoặc căn cứ miễn áp dụng', 'Contract or exemption reference')}
-              <input name="reference" defaultValue={pending?.reference || j.contractRef || ''}
-                required={confirm && ['Signed','Not applicable'].includes(pending.value)} />
+              <input
+                name="reference"
+                defaultValue={pending?.reference || j.contractRef || ''}
+                required={confirm && ['Signed', 'Not applicable'].includes(pending.value)}
+              />
             </label>
             <button>
               {confirm
@@ -677,7 +706,9 @@ export function FollowUps({ d }) {
     if (grant.can('ta') && j.internalAudit && j.gate === 'Approved') {
       const team = pendingInternal(d.db, j);
       if (team.length)
-        children.push(
+        add(
+          'staff',
+          t('Rà soát nguồn nội bộ', 'Review internal matches'),
           <form
             key={'staff' + j.id}
             className="row"
@@ -698,7 +729,7 @@ export function FollowUps({ d }) {
                     people: team.map((p) => p.id),
                   });
                 },
-                () => {},
+                close,
               );
             }}
           >
@@ -717,12 +748,125 @@ export function FollowUps({ d }) {
           </form>,
         );
     }
-    return children;
-  });
-  return forms.length ? (
-    <section className="panel flow">
-      <h3>{t('Việc cần xác nhận', 'Follow-up actions')}</h3>
-      {forms}
+  }
+  if (!tasks && !rows.length && !contracts.length && !transfers.length) return null;
+  const options =
+    selection?.kind === 'contract' ? contracts : selection?.kind === 'transfer' ? transfers : null;
+  const current = (options || rows).find((r) => r.id === selection?.id);
+  const title = options?.[0]?.label || current?.label;
+  const position = (j) => [j.title, j.project || j.client].filter(Boolean).join(' / ');
+  return (
+    <section className="panel followQueue">
+      <div className="followHeader">
+        <h2>
+          {t('Việc cần xử lý', 'To do')} <span>{rows.length}</span>
+        </h2>
+        <div>
+          {transfers.length > 0 && (
+            <button onClick={() => select({ kind: 'transfer' })}>{transfers[0].label}</button>
+          )}
+          {contracts.length > 0 && (
+            <button onClick={() => select({ kind: 'contract' })}>{contracts[0].label}</button>
+          )}
+        </div>
+      </div>
+      {rows.length ? (
+        <div className="followScroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{t('Vị trí / Nhân sự', 'Position / Person')}</th>
+                <th>{t('Dự án', 'Project')}</th>
+                <th>{t('Nội dung', 'Task')}</th>
+                <th>{t('Thao tác', 'Action')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ id, j, label, action, day }) => (
+                <tr key={id} onClick={action || (() => select({ id }))}>
+                  <td>{j.title}</td>
+                  <td>{j.project || j.client || '—'}</td>
+                  <td>
+                    {label}
+                    {day && <small>{fmt(day)}</small>}
+                  </td>
+                  <td>
+                    <button aria-label={[label, position(j)].join(' / ')}>
+                      {t('Xem', 'Open')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p>{t('Không có việc đang chờ', 'All caught up')}</p>
+      )}
+      {title && (
+        <FollowDrawer title={title} close={close}>
+          {options ? (
+            <label>
+              {t('Vị trí tuyển dụng', 'Position')}
+              <select
+                value={current?.id || ''}
+                onChange={(e) => select({ ...selection, id: e.target.value })}
+              >
+                <option value="">{t('Chọn vị trí', 'Select position')}</option>
+                {options.map((o) => (
+                  <option value={o.id} key={o.id}>
+                    {position(o.j)} ({o.j.id})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <strong>{position(current.j)}</strong>
+          )}
+          {current && (
+            <div key={current.id}>
+              {['contract', 'confirm'].includes(current.kind) && (
+                <p>
+                  {t('Hiện tại', 'Current status')}{' '}
+                  <strong>{tr(current.j.commercialStatus || 'Unconfirmed')}</strong>
+                </p>
+              )}
+              {current.form}
+            </div>
+          )}
+        </FollowDrawer>
+      )}
     </section>
-  ) : null;
+  );
+}
+
+function FollowDrawer({ title, close, children }) {
+  const ref = React.useRef(null);
+  const t = useText();
+  React.useEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="followDrawer"
+      aria-label={title}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div>
+        <div className="followHeader">
+          <h2>{title}</h2>
+          <button onClick={close} aria-label={t('Đóng', 'Close')}>
+            ×
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
 }

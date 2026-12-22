@@ -1,0 +1,185 @@
+.followQueue {
+  min-width: 0;
+}
+.followQueue .followHeader,
+.followQueue .followHeader > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.followQueue h2 {
+  font-size: 17px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.followQueue h2 span {
+  color: var(--muted);
+  margin-left: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.followQueue p {
+  color: var(--muted);
+  margin: 16px 0 0;
+}
+.followScroll {
+  overflow: auto;
+  max-height: 340px;
+  margin-top: 16px;
+}
+.followScroll table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+}
+.followScroll th,
+.followScroll td {
+  padding: 12px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.followScroll th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  font-size: 13px;
+}
+.followScroll td {
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+}
+.followScroll td:first-child {
+  font-weight: 600;
+}
+.followScroll small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.followScroll :is(td, th):last-child {
+  text-align: right;
+}
+.followScroll tbody tr {
+  cursor: pointer;
+}
+.followScroll tbody tr:hover {
+  background: rgba(80, 110, 160, 0.06);
+}
+dialog.followDrawer {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  width: min(460px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: auto;
+}
+.followDrawer > div {
+  padding: 24px;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+.followDrawer .followHeader {
+  margin-bottom: 24px;
+  flex-wrap: nowrap;
+}
+.followDrawer .followHeader button {
+  font-size: 22px;
+  min-width: 38px;
+}
+.followDrawer :is(form, .row, label) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  text-align: left;
+  gap: 12px;
+  width: 100%;
+  margin: 18px 0;
+}
+.followDrawer label {
+  font-size: 14px;
+  margin: 0;
+  gap: 8px;
+}
+.followQueue .followDrawer :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.followDrawer form button {
+  justify-self: end;
+}
+.followDrawer::backdrop {
+  background: rgba(15, 23, 42, 0.35);
+}
+@media (max-width: 650px) {
+  .followScroll table,
+  .followScroll tbody {
+    display: block;
+    min-width: 0;
+  }
+  .followScroll thead {
+    display: none;
+  }
+  .followScroll tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .followScroll td {
+    grid-column: 1;
+    padding: 0;
+    border: 0;
+  }
+  .followScroll td:last-child {
+    grid-column: 2;
+    grid-row: 1/4;
+    align-self: center;
+  }
+}
+
+.followQueue .followHeader button,
+.followQueue .followScroll button {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid var(--control);
+  border-radius: 7px;
+  color: var(--accent);
+  background: var(--surface);
+}
+.followQueue .followHeader button:hover,
+.followQueue .followScroll button:hover {
+  border-color: var(--accent);
+}
+.followQueue .followDrawer form button,
+.followQueue .followDrawer .row button {
+  background: var(--accent);
+  color: white;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 7px;
+}
+.followQueue .followDrawer .followHeader button {
+  font-size: 20px;
+}
+.followQueue .followDrawer :is(input, select) {
+  height: 40px;
+  font-size: 14px;
+}
+.followQueue .followDrawer p strong {
+  display: inline-block;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--control);
+  border-radius: 8px;
+}

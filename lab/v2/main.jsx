@@ -1317,7 +1317,7 @@ function WorkQueue({ d }) {
 function Dashboard({ d, benchmark }) {
   const { tr, lang } = useLanguage();
   if (d.role === 'Hiring Manager' && !['bi', 'capacity', 'hiring'].includes(d.route.section))
-    return <><FollowUps d={d}/><HiringOverview key={d.access?.identity || 'live'} d={d} /></>;
+    return <HiringOverview key={d.access?.identity || 'live'} d={d} />;
   const manager =
     !d.live && d.role === 'TA Manager' && d.access.can('ta') && d.allowed('approvals');
   const recruiting = (manager || (d.rec && !d.live)) && d.allowed('candidates');
