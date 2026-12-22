@@ -21,14 +21,14 @@ const offer = '/offers?role=ta_manager&modal=candidate&id=c2';
 const release = '/mobility?role=hiring_manager';
 const home = '/overview?section=home&role=';
 const billing = '/candidates?modal=candidate&id=c2&tab=offer&role=';
-add('Tạo yêu cầu', 'Chọn hình thức tuyển, nhập JD, mức kỹ năng, số lượng, ngày cần người. TAM đề xuất khoảng lương. CPO kiểm tra chi phí. CEO quyết định.', () => {}, [['HM tạo yêu cầu',hm],['TAM',tam],['CPO',cpo],['CEO',ceo]]);
+add('Tạo yêu cầu', 'Chọn hình thức tuyển, nhập JD, mức kỹ năng, số lượng, ngày cần người. TAM đề xuất khoảng lương. CPO duyệt khi GM và DM đạt mục tiêu trong ngân sách. CEO theo dõi và chỉ duyệt ngoại lệ.', () => {}, [['HM tạo yêu cầu',hm],['TAM',tam],['CPO',cpo],['CEO',ceo]]);
 add('Bổ sung JD', 'Backend Engineer · TAM trả về và nêu thông tin thiếu. HM sửa rồi trình lại. Thử để trống lý do trước.', db => {
   db.jobs[6].gate='TA Manager';
 }, [['TAM trả về',tam],['HM bổ sung',hm+'&modal=job&id=j6'],['TAM kiểm tra',tam]]);
 add('Duyệt dưới mức tối thiểu', 'Backend Engineer · Cần 5, tối thiểu 3, CEO duyệt 2. HM ghi phương án triển khai và xác nhận. Kiểm tra chỉ có 2 suất.', db => {
   const j = db.jobs[6];
   Object.assign(j,{selected:[],checked:[],talentIds:[],qty:5,minPeople:3,monthly:10000,skills:['COBOL'],requesterId:'hiring_manager',low:1000,high:3000,seatPlan:Array.from('ABCDE',id=>({id,kind:'new'}))});
-  transition(db,j.id,'CPO',{status:'Budgeted',funded:5,costRows:j.seatPlan.map(()=>({high:2200})),actor:'cpo'});
+  transition(db,j.id,'CPO',{status:'Budgeted',funded:5,costRows:j.seatPlan.map(()=>({high:2200})),actor:'cpo',oppose:true,cpoNote:'Cần xem lại số suất'});
   transition(db,j.id,'CEO',{funded:2,partialReason:'Budget',actor:'ceo',remainder:'TA Manager'});
 }, [['HM xác nhận',hm+'&modal=job&id=j6']]);
 add('Điều chuyển nội bộ', 'Quang Le · HM nhận và nhân viên đã đồng ý. HM nguồn từ chối có lý do. CEO yêu cầu đổi lịch. HM nguồn đồng ý rồi CPO chốt.', db => {

@@ -20,7 +20,7 @@ it.each([
   expect(reasons({rules:{margin:30}}, { ...j, selected: [], talentIds: ['c17'] })).toEqual(ceo ? ['Below margin target'] : []);
   expect(reasons({rules:{margin:30}}, { ...j, selected: [], monthly: null })).toContain('Incomplete term data');
 });
-it('sends margins below 30% to CEO with a rationale, routes higher margins to CEO as well', () => {
+it('sends margins below 30% to CEO with a rationale, lets CPO approve higher margins', () => {
   const db = seed(),
     j = db.jobs[6],
     v = { cost: 3000, status: 'Budgeted', funded: 1 };
@@ -31,7 +31,7 @@ it('sends margins below 30% to CEO with a rationale, routes higher margins to CE
   const next = structuredClone(db);
   transition(next, j.id, 'CPO', { ...v, cost: 2700,cpoNote:'Pilot' });
   assertWrite(db, next, policyFor(db, 'cpo'));
-  transition(next,j.id,'CEO',{reason:'Pilot'});expect(next.jobs[6]).toMatchObject({ filled: 1, gate: 'Approved', qty: 1 });
+  expect(next.jobs[6]).toMatchObject({ filled: 1, gate: 'Approved', qty: 1 });
   expect(next.jobs.at(-1)).toMatchObject({ qty: 2, selected: [], gate: 'TA Manager' });
 });
 it('lets CEO approve a subset with RBAC and keeps the remainder pending', () => {
@@ -162,7 +162,7 @@ it.each([true, false])('checks Talent Pool fallback authority and reapproval (%s
   step('cpo', (n) =>
     transition(n, j.id, 'CPO', { status: 'Budgeted', funded: 1, cost: 2500, fallback, escalate: true, cpoNote: 'Pilot' }),
   );
-  step('ceo', (n) => transition(n, j.id, 'CEO', {}));
+  step('ceo', (n) => transition(n, j.id, 'CEO', {reason:'Exception'}));
   expect(sourceCapacity(db.jobs[1])).toBe(false);
   step('ta_manager', (n) => changeSource(n, j.id, 'TA Manager', { ...proposal, from: 'c18' }));
   if (!fallback) {

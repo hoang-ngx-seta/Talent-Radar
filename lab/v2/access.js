@@ -6,7 +6,7 @@ import { recordProject, scopedHistory } from './projectHistory.js';
 import { transfers } from './ta.js';
 import { defaultTargets } from './recruiting.js';
 import { jobFields } from './amendments.js';
-import { scenario, talent } from './decision.js';
+import { requestApproval, scenario, talent } from './decision.js';
 import { freeSources, terms } from './seats.js';
 import { completeHandoff, pendingContract, matchable, rejectTo, rateChangePending } from './candidateFlow.js';
 import { moveCapacity, reviewMove, settleOffer, receiveHire, date, gap, roles, scoped } from './model.js';
@@ -1207,9 +1207,8 @@ export function assertWrite(db, next, a) {
             a.can('plan') ||
               closesVacancies ||
               sourceTransfer ||
-              (old.gate === 'CEO' &&
+              (((old.gate === 'CEO' && a.can('exception')) || (old.gate === 'CPO' && a.can('budget'))) &&
                 row.gate === 'Approved' &&
-                a.can('exception') &&
                 row.qty <= old.qty &&
                 !diff(
                   'title',
@@ -1361,7 +1360,8 @@ export function assertWrite(db, next, a) {
           }
           check(!changed(row.questions, checkJob.questions));
         }
-        if (diff('finalDecision') && row.finalDecision) check(a.can('exception'));
+        if (diff('finalDecision') && row.finalDecision)
+          check(a.can('exception') || (old.gate === 'CPO' && row.gate === 'Approved' && a.can('budget')));
         if (diff('internalAudit')) check(a.can('ta'));
         if(diff('commercialStatus','contractDecision') && old.gate !== 'Hiring Manager')
           check(a.forJob(old).can('commercial') && old.contractProposal?.by !== a.identity && old.contractProposal?.value === row.commercialStatus && row.contractDecision?.confirmedBy === a.identity);
@@ -1371,7 +1371,10 @@ export function assertWrite(db, next, a) {
         if (diff('holdExtension') && row.holdExtension) check(a.has('ta_manager'));
         if (diff('resubmitted')) check(a.can('budget'));
         if (['TA Manager', 'CPO'].includes(old.gate) && ['Declined', 'Approved'].includes(row.gate))
-          check(false);
+          check(old.gate === 'CPO' && row.gate === 'Approved' && a.can('budget') &&
+            row.finalDecision?.role === 'CPO' && row.recommendation?.by === a.identity &&
+            ![old.requesterId, old.submittedBy].includes(a.identity) &&
+            requestApproval(db, row, row.recommendation.opposed).route === 'cpo');
         if (diff('pipelineApproval') && row.pipelineApproval) check(false);
         if (old.delegate?.id === a.identity && diff('gate'))
           check(old.delegate.job === row.id && old.delegate.until > Date.now());

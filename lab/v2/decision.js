@@ -2,6 +2,7 @@ import {fallbackAllowed,portfolio,approvedPayroll} from './commitments.js';
 import { matchable } from './candidateFlow.js';
 import { internalProfiles } from './internalMatch.js';
 import { assign, roster } from './recruiting.js';
+import { approvalRoute, policyFor } from './poPolicy.js';
 import { limits, targetGM } from './approvalFinance.js';
 import { rank, ranked } from './evaluation.js';
 import { freeSources, terms } from './seats.js';
@@ -83,6 +84,20 @@ export function scenario(j) {
           ? 'Meets target'
           : 'Below target',
   };
+}
+export function requestApproval(db, j, opposed = false) {
+  const f = scenario(j);
+  const term = limits(db, j, f);
+  const policy = policyFor(db, j);
+  const gm = term.margin ?? f.margin;
+  // Direct cost covers allocation months. Project and one-off costs are in GM.
+  const dm = term.revenue > 0 && term.costDuration > 0 && f.total > 0
+    ? 100 * (term.revenue - f.total * term.costDuration) / term.revenue
+    : f.margin;
+  const exception = opposed || j.status !== 'Budgeted' || j.escalate ||
+    db.rules?.types?.includes(j.demandType) ||
+    (f.revenue > 0 && j.costRows?.slice(0, f.count).some(r => r.cost > f.revenue / f.count));
+  return { gm, dm, route: approvalRoute(policy, gm, dm, exception) };
 }
 export function reasons(db, j) {
   const f = scenario(j),

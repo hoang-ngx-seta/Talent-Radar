@@ -24,35 +24,34 @@ it('US01 TA Manager must explain return to HM and cannot decline',()=>{
   review('returnHM','No JD');
   expect(j).toMatchObject({gate:'Hiring Manager',reason:'No JD'});
 });
-it('US02 routes 42% GM and opposed cases to CEO',()=>{
+it('TC1 US02 CPO approves at 42% GM unless opposed',()=>{
   for(const oppose of [false,true]){
     const db=seed(),j=db.jobs[6];
     Object.assign(j,{monthly:5000,qty:1,selected:[],talentIds:[],skills:['Unique']});
     transition(db,j.id,'CPO',{funded:1,status:'Budgeted',cost:2900,oppose,cpoNote:'Review',actor:'cpo'});
-    expect(j.gate).toBe('CEO');
+    expect(j.gate).toBe(oppose?'CEO':'Approved');
     expect(!!j.recommendation.opposed).toBe(oppose);
   }
 });
-it('R01 missing policy blocks drafting for approval and invalidates an unsent decision',()=>{
+it('TC3 R01 missing policy blocks drafting for approval and invalidates an unsent decision',()=>{
   const x=example(); x.db.rules={};x.draft();
   expect(x.c.offer).toMatchObject({status:'unknown',route:'blocked'});
   expect(x.approve).toThrow();
   const y=example();y.draft();y.approve();delete y.db.rules.minimumDM;
   expect(y.send).toThrow(/policy/);
 });
-it.each(['missing','expired','revoked','wrong recipient','lower ceiling'])('R02 forwards to CEO for %s delegation',kind=>{
+it.each(['missing','expired','revoked','wrong recipient','lower ceiling'])('TC4 CPO needs no separate grant for an in-budget offer (%s delegation)',kind=>{
   const {j,c,draft,approve,act,send}=example();
   draft();
   if(kind==='missing')delete j.delegation;
   else Object.assign(j.delegation,{'expired':{until:date(-1)},revoked:{revoked:true},'wrong recipient':{to:'other'},'lower ceiling':{high:1950}}[kind]);
-  approve();expect(c.offer.route).toBe('ceo');expect(send).toThrow();
-  act('Approved','CEO',{actor:'ceo',reason:'Approved exception'});send();
+  approve();expect(c.offer.approver).toBe('CPO');send();
   expect(c.offer.state).toBe('Sent');
 });
-it('R02 checks the approver again at send time',()=>{
-  const x=example();x.draft();x.approve();x.j.delegation.until=date(-1);expect(x.send).toThrow();
+it('TC4 does not require a per-job grant at send time',()=>{
+  const x=example();x.draft();x.approve();x.j.delegation.until=date(-1);x.send();expect(x.c.offer.state).toBe("Sent");
 });
-it('US05 R03 blocks unsigned, missing and stale evidence until independently confirmed',()=>{
+it('TC5 US05 R03 blocks unsigned, missing and stale evidence until independently confirmed',()=>{
   const {j,db,draft,approve,send}=example();
   j.commercialStatus='Pending Signature';delete j.contractRef;delete j.contractDecision;
   draft();approve();expect(send).toThrow(/Pending contract/);
@@ -60,6 +59,17 @@ it('US05 R03 blocks unsigned, missing and stale evidence until independently con
   const confirm=ref=>contractDecision(j,policyFor(db,'ceo'),'ceo','Signed',true,ref);
   expect(()=>confirm(' ')).toThrow();confirm('ref-1');
   j.contractRef='ref-2';expect(send).toThrow();j.contractRef='ref-1';send();
+});
+it.each(['targetGM', 'targetDM'])('TC2 %s below target needs CEO even above minimum', key => {
+  const {db, j, c, draft, approve} = example();
+  db.rules[key === 'targetGM' ? 'margin' : key] = 75;
+  draft();
+  approve();
+  expect(c.offer.route).toBe('ceo');
+  const request = db.jobs[6];
+  Object.assign(request, {monthly:5000,qty:1,selected:[],talentIds:[],skills:['Unique']});
+  transition(db,request.id,'CPO',{funded:1,status:'Budgeted',cost:2900,cpoNote:'Review',actor:'cpo'});
+  expect(request.gate).toBe('CEO');
 });
 it('US06 unbudgeted bonus needs CEO and old letter cannot be sent',()=>{
   const x=example();x.draft({bonus:1});x.approve();expect(x.c.offer.route).toBe('ceo');expect(x.send).toThrow();
@@ -215,8 +225,7 @@ it('R1 follows one request through both sources, interview, offer, arrival and b
   expect(j.gate).toBe('CPO');
   transition(db, j.id, 'CPO', {monthly:5000, budget:2300, cost:2500, cpoNote:'Checked',
     funded:2, status:'Budgeted'});
-  expect(j.gate).toBe('CEO');
-  transition(db, j.id, 'CEO', {reason:'Approved'});
+  expect(j.finalDecision.role).toBe('CPO');
   expect(j.gate).toBe('Approved');
   contractDecision(j, policyFor(db,'cpo'), 'cpo', 'Signed', true, 'AGR-R1');
   const move = applyMove(db, j.id, 'p0', 'Internal position');

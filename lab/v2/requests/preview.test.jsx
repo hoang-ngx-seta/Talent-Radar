@@ -7,7 +7,7 @@ for (const role of ['hm', 'tam', 'cpo', 'ceo'])
     const { container } = render(<Old db={sample(role)} lang="vi" />);
     expect(container.querySelector('form')).toBeTruthy();
   });
-it('proposes, funds, approves', () => {
+it('TC7 CPO approves without CEO at target', () => {
   render(<Preview />);
   fireEvent.click(screen.getByText('Gửi TAM'));
   fireEvent.click(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ'));
@@ -15,7 +15,7 @@ it('proposes, funds, approves', () => {
   click('Trình CPO');
   expect(screen.queryByLabelText('Trình CEO duyệt')).toBeNull();
   change('Lý do của CPO', 'Khách hàng chiến lược');
-  for (const label of ['Trình CEO', 'Duyệt 3 vị trí', 'Xác nhận']) click(label);
+  click('Duyệt yêu cầu');
   expect(screen.getByText('Đã phê duyệt')).toBeTruthy();
 });
 it('returns to CPO with a reason and prevents CPO from declining', () => {
@@ -69,9 +69,7 @@ it('uses TA cap and internal cost on partial approval', () => {
   change('Số người được duyệt', '1');
   chooseRemainder();
   expect(screen.getByText('40%')).toBeTruthy();
-  click('Trình CEO');
-  click('Duyệt 1 vị trí');
-  click('Xác nhận');
+  click('Duyệt yêu cầu');
   click('Xem 2 vị trí còn lại');
   expect(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ')).toBeTruthy();
 });

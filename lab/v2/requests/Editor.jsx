@@ -11,7 +11,7 @@ import { IntakePanel, submitHM } from './IntakePanel.jsx';
 import { Economics, Decision, Candidates } from './Tables.jsx';
 import { Dossier, Sourcing, RecruiterProposal } from './ReviewPanel.jsx';
 import { delegates } from '../access.js';
-import { scenario, proposal, reasons, talent } from '../decision.js';
+import { requestApproval, scenario, proposal, reasons, talent } from '../decision.js';
 import { matches, transition } from '../workflow.js';
 import { date } from '../model.js';
 import { saveIntake } from './submission.js';
@@ -96,7 +96,8 @@ export function Editor({
     flags = cpo || i === 3 ? reasons(db, draft) : [],
     outside = f.outside;
   // A missing cost has to be filled in first; it is not a reason to involve the CEO.
-  const needsCEO = flags.some((x) => x !== 'Incomplete term data');
+  const route = cpo ? requestApproval(db, draft, v.oppose).route : null;
+  const needsCEO = route === 'ceo';
   const unpriced =
     cpo &&
     (!(draft.monthly > 0 || j.investmentBudget > 0 || j.contractValue > 0) ||
@@ -214,7 +215,7 @@ export function Editor({
     : ta
       ? t('Trình CPO', 'Submit to CPO')
       : cpo
-        ? t('Trình CEO', 'Submit to CEO')
+        ? needsCEO ? t('Trình CEO', 'Submit to CEO') : t('Duyệt yêu cầu', 'Approve request')
         : t('Phê duyệt', 'Approve');
 
   function submit(e) {
@@ -937,7 +938,7 @@ export function Editor({
             {i !== 3 && !(cpo && other && section === 'finance') && (
               <button
                 type="submit"
-                disabled={busy || !!v.pending || (unpriced && (!finance || section === 'finance'))}
+                disabled={busy || !!v.pending || (route === 'blocked' && section === 'finance') || (unpriced && (!finance || section === 'finance'))}
                 className="primary"
                 aria-label={
                   app && l.lang === 'en'
@@ -947,7 +948,7 @@ export function Editor({
                         ? 'Send to TA Manager'
                         : ta
                           ? 'Send to CPO'
-                          : 'Send to CEO'
+                          : needsCEO ? 'Send to CEO' : 'Approve request'
                     : undefined
                 }
               >

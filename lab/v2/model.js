@@ -1437,12 +1437,7 @@ function withinMandate(o,data) {
     +(data.bonus||0)<=a.bonus && data.expires<=o.expires &&
     ['start','contract','location','schedule','benefits','checks'].every(k=>(data[k]||'')===(o[k]||''));
 }
-export function delegatedOffer(j, actor, high) {
-  const d = j.delegation;
-  return !!(d?.by && d.by !== actor && d.to === actor && !d.revoked &&
-    (!d.from || d.from <= date()) && d.until >= date() &&
-    Number.isFinite(d.high) && high <= d.high);
-}
+
 export function offerDecision(db, id, state, data = {}, role) {
   const c = db.candidates.find((c) => c.id === id),
     j = db.jobs.find((j) => j.id === c?.job),
@@ -1466,7 +1461,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     const check = state === 'Approved' ? offerRoute(db,j,ceiling,limit,o.bonus,o.charges) : null;
     if (state === 'Approved' && check.route === 'blocked') throw Error('Check financial policy.');
     if (state === 'Approved' && role === 'CPO' &&
-        (o.exception || check.exception || !delegatedOffer(j, data.actor || role.toLowerCase(), ceiling))) {
+        check.exception) {
       o.recommendation = {
         at: Date.now(),
         actor: data.actor || role,
@@ -1556,7 +1551,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       throw Error('Check financial policy.');
     if (expiry(j, c.seat) < date()) throw Error('Approval expired');
     if (!(o.authority && expenseKeys.every(k=>(o.charges?.[k]||0)<=(o.authority.charges?.[k]||0)) && o.salary>=o.authority.low && o.salary<=o.authority.high && (o.bonus||0)<=o.authority.bonus &&
-      ((o.approver==='CPO' && delegatedOffer(j,o.authority.by,o.authority.high) && o.authority.high<=limit && !offerRoute(db,j,o.authority.high,limit,o.bonus,o.charges).exception) ||
+      ((o.approver==='CPO' && o.authority.high<=limit && !offerRoute(db,j,o.authority.high,limit,o.bonus,o.charges).exception) ||
        (o.approver==='CEO' && o.recommendation)))) throw Error('Check the budget.');
     if (!readyForOffer(c,j) || c.decisions?.at(-1)?.decision!=='Hire' || c.decisions.at(-1).actor!==(j.decisionOwner||j.requesterId||'hiring_manager')) throw Error('HM approval required.');
     if (j.customerApprovalRequired && !c.customerApproval?.reference) throw Error('Customer approval required.');

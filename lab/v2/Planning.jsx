@@ -17,7 +17,6 @@ import {
   offerDecision,
   onboardingTasks,
   release,
-  delegatedOffer,
   withdrawHire,
 } from './model.js';
 import { mutate, createAllocations, monthRanges, updateAllocation } from './operations.js';
@@ -25,7 +24,7 @@ import { finance, gateLabel } from './workflow.js';
 import { PayLevel } from './CandidateReview.jsx';
 import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
 import {attendance} from './governance.js';
-import { offerStatus, pendingContract, hasContractEvidence, offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
+import { offerReview, offerStatus, pendingContract, hasContractEvidence, offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
 
 export function Action({
   label,
@@ -855,7 +854,7 @@ export function ExpenseFields({offer}) {
 export function Offer({ d, c }) {
   const { tr, lang } = useLanguage(),
     t = (vi, en) => (lang === 'vi' ? vi : en),
-    o = c.offer,
+    o = d.access.can('approveOffer') ? offerReview(d.db, d.position(c), c) : c.offer,
     [typed, setTyped] = React.useState(o?.salary ?? ''),
     typedLevel = d.payLevelOf?.(c.job, typed),
     canApprove =
@@ -968,7 +967,7 @@ export function Offer({ d, c }) {
       {o?.state === 'Draft' &&
         (canApprove && offerNeedsCEO(o)===d.access.has('ceo') ? (
           <>
-            {o.route==='blocked' ? null : (d.access.has('ceo') || (!o.exception && delegatedOffer(d.position(c),d.access.identity,o.requestedHigh ?? o.salary)))?<Action label="Approve offer" run={v=>decide('Approved',v)}><Field label="Reason" name="reason"/></Action>:
+            {o.route==='blocked' ? null : (d.access.has('ceo') || !o.exception)?<Action label="Approve offer" run={v=>decide('Approved',v)}><Field label="Reason" name="reason"/></Action>:
               <button type="button" onClick={()=>decide('Approved')}>{tr('Send to CEO')}</button>}
             <Action label="Return for revision" run={(v) => decide('Returned', v)}>
               <Field label="Reason" name="reason" />

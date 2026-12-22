@@ -358,7 +358,7 @@ it('uses one outcome select for CPO decisions, including reset', () => {
   const initial=rows();
   expect(screen.queryByText(/yêu cầu — TAM/)).toBeNull();
   expect(screen.queryByRole('button',{name:/CPO duyệt/})).toBeNull();
-  fireEvent.change(select,{target:{value:'CPO|CEO'}});
+  fireEvent.change(select,{target:{value:'CPO|Approved'}});
   expect(rows()).toBe(1);
   fireEvent.click(screen.getByRole('button',{name:'Đặt lại'}));
   expect(rows()).toBe(initial);
