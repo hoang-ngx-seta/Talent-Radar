@@ -1,5 +1,7 @@
 # 14. Các vấn đề cần xác nhận
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 Cả 13 vấn đề đang chờ xác nhận. Người phụ trách dưới đây là đề xuất.

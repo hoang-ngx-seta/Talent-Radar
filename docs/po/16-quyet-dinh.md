@@ -1,5 +1,7 @@
 # Quyết định PO ngày 22/12/2026
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 C08 chọn C. Những mục còn lại chọn D. Bảng ghi yêu cầu đã chốt. Trạng thái UAT được ghi riêng trong biên bản, sau khi có bằng chứng kiểm thử.
 
 ```mermaid

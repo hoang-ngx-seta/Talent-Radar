@@ -1,5 +1,7 @@
 # 09. Vòng đời và chuyển trạng thái
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 | Đối tượng | Luồng chính | Nhánh riêng |

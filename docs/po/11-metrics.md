@@ -1,5 +1,7 @@
 # 11. Chỉ số và báo cáo
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 ## Tỷ lệ đáp ứng nhu cầu đạt hiệu quả tài chính
