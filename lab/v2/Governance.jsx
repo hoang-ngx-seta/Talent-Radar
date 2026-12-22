@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { portfolio } from './commitments.js';
 import { answerQuestion, profileKey, pendingInternal } from './workflow.js';
-import { date } from './model.js';
+import { settleOffer, date } from './model.js';
 import { useLanguage } from './i18n.js';
 import {
   demandSummary,
   fulfillment,
+  importMarket,
   marketAction,
   marketAge,
   reviewTeam,
@@ -92,7 +93,10 @@ export function Coverage({ d }) {
         </>
       )}
       <small>
-        {t('Chưa có Timesheet để tính effort thực tế.', 'Actual effort requires timesheet data.')}
+        {t(
+          'Dự báo theo kế hoạch. Finance đối soát giờ thực tế riêng.',
+          'Planned capacity. Finance reconciles actual hours separately.',
+        )}
       </small>
     </details>
   );
@@ -214,6 +218,51 @@ export function Market({ d }) {
           <button>{t('Gửi HR kiểm tra', 'Submit to HR')}</button>
         </form>
       )}
+      {(a.can('ta') || a.has('hr_operations')) && !!d.db.marketSources?.length && (
+        <details>
+          <summary>{t('Nhập nhiều dòng từ bảng tính', 'Import spreadsheet rows')}</summary>
+          <form
+            className="flow"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              d.write(
+                'Market data',
+                (db) => importMarket(db, a, f.get('source'), f.get('rows')),
+                () => e.target.reset(),
+              );
+            }}
+          >
+            <label>
+              {t('Nguồn', 'Provider')}
+              <select name="source">
+                {d.db.marketSources.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t(
+                'Dán tối đa 500 dòng, không có tiêu đề. Cột cách nhau bằng phím Tab.',
+                'Paste up to 500 tab-separated rows without headers.',
+              )}
+              <textarea
+                required
+                name="rows"
+                rows={4}
+                placeholder="Title / Grade / City / YYYY-MM-DD / P25 / P50 / P75 / N"
+              />
+            </label>
+            <small>
+              {t(
+                'Lương gross tháng bằng USD. Tất cả dòng cần HR kiểm tra.',
+                'Gross monthly USD. HR must review each row.',
+              )}
+            </small>
+            <button>{t('Nhập và gửi HR', 'Import for HR review')}</button>
+          </form>
+        </details>
+      )}
       {d.db.market?.map((r) => (
         <p key={r.id}>
           {r.source} / {r.title} / {r.city} / {r.grade} / {r.survey} / {marketAge(r.survey)} /{' '}
@@ -313,10 +362,68 @@ export function Teams({ d }) {
 export function FollowUps({ d }) {
   const t = useText(),
     a = d.access;
-  if (d.live || !a || !['ta', 'budget', 'endorse', 'commercial'].some((k) => a.can(k))) return null;
+  if (
+    d.live ||
+    !a ||
+    (!a.has('hr_operations') && !['ta', 'budget', 'endorse', 'commercial'].some((k) => a.can(k)))
+  )
+    return null;
   const forms = d.jobs.flatMap((j) => {
     const children = [];
     const grant = a.forJob(j);
+    if (j.gate === 'Cancellation Pending')
+      for (const c of d.candidates.filter(
+        (c) =>
+          c.job === j.id &&
+          ['Sent', 'Accepted'].includes(c.offer?.state) &&
+          c.resolution &&
+          !c.resolution.closed,
+      )) {
+        const review = c.resolution.review;
+        if (review ? !grant.can('budget') || review.by === a.identity : !grant.has('hr_operations'))
+          continue;
+        children.push(
+          <form
+            key={'resolve-' + c.id}
+            className="flow"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const ref = new FormData(e.currentTarget).get('ref');
+              d.write(
+                'Offer cancellation',
+                (db) => settleOffer(db, c.id, a, ref),
+                () => {},
+              );
+            }}
+          >
+            <strong>
+              {j.title} / {c.name} / {c.offer.state}
+            </strong>
+            <small>
+              {t(
+                'Chỉ ghi nhận kết quả đã xử lý ngoài hệ thống. Không gửi thông báo cho ứng viên.',
+                'Record an external settlement only. No message will be sent to the candidate.',
+              )}
+            </small>
+            {review && (
+              <p>
+                {review.at} / {review.reference}
+              </p>
+            )}
+            <label>
+              {review
+                ? t('Mã xác nhận đã hoàn tất thu hồi', 'Completed withdrawal reference')
+                : t('Mã hồ sơ xử lý HR và pháp chế', 'HR and legal review reference')}
+              <input name="ref" required />
+            </label>
+            <button>
+              {review
+                ? t('Ghi nhận đã thu hồi Offer', 'Record offer cancellation')
+                : t('Trình CPO xác nhận', 'Submit for CPO confirmation')}
+            </button>
+          </form>,
+        );
+      }
     for (const q of j.questions || [])
       if (
         !q.answer &&
@@ -350,7 +457,11 @@ export function FollowUps({ d }) {
             <button>{t('Trả lời CEO', 'Reply to CEO')}</button>
           </form>,
         );
-    if (grant.can('commercial') && j.commercialStatus && j.commercialStatus !== 'Not applicable')
+    if (
+      grant.can('commercial') &&
+      (j.commercialStatus || ['Pipeline', 'Backfill'].includes(j.demandType)) &&
+      j.commercialStatus !== 'Not applicable'
+    )
       children.push(
         <form
           key={j.id}
@@ -362,6 +473,17 @@ export function FollowUps({ d }) {
               'Contract',
               (db) => {
                 const x = db.jobs.find((x) => x.id === j.id);
+                if (
+                  ![
+                    'Pipeline',
+                    'Negotiating',
+                    'Verbal Confirmation',
+                    'Pending Signature',
+                    'Signed',
+                    'Lost',
+                  ].includes(value)
+                )
+                  throw Error('Access denied.');
                 x.commercialStatus = value;
                 x.history = [
                   ...(x.history || []),
@@ -374,7 +496,10 @@ export function FollowUps({ d }) {
         >
           <label>
             {j.title}
-            <select name="status" defaultValue={j.commercialStatus}>
+            <select name="status" defaultValue={j.commercialStatus || 'Unconfirmed'}>
+              <option disabled value="Unconfirmed">
+                {t('Chưa xác nhận', 'Unconfirmed')}
+              </option>
               {[
                 'Pipeline',
                 'Negotiating',

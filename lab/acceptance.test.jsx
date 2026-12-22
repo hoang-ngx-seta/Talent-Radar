@@ -459,10 +459,10 @@ it('Member proposals never change verified matching levels until a reviewer conf
   const read = () => JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).people[0];
   expect(read().levels.AWS).toBe(4);
   view.unmount();
-  history.replaceState({}, '', '/skills?role=cpo&modal=worker&id=p0&lang=en');
+  history.replaceState({}, '', '/skills?role=hiring_manager&modal=worker&id=p0&lang=en');
   render(React.createElement(App));
   await userEvent.click(screen.getByRole('button', { name: 'Verify skills' }));
-  expect(read()).toMatchObject({ id: 'p0', levels: { AWS: 1, Rust: 3 }, verified: 'CPO' });
+  expect(read()).toMatchObject({ id: 'p0', levels: { AWS: 1, Rust: 3 }, verified: 'Hiring Manager' });
 });
 
 it('QA49: removing either half of a shared seat reopens it and permits a replacement', () => {

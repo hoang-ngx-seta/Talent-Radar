@@ -1,5 +1,7 @@
+import {ActualsPanel} from './ActualsPanel.jsx';
+import { HiringReport } from './HiringReport.jsx';
 import {Market,Coverage,HiringMilestones,FollowUps} from './Governance.jsx';
-import { matchable, permitted } from './candidateFlow.js';
+import { offerStatus, matchable, permitted } from './candidateFlow.js';
 import { MatchingRules } from './MatchingRules.jsx';
 import { ProjectHistory, historyPeople } from './ProjectHistory.jsx';
 import { WorkforceDesk } from './WorkforceDesk.jsx';
@@ -27,7 +29,7 @@ import { teamMean } from './bi.js';
 import { Recruiting, Pipeline } from './Recruiting.jsx';
 import { startPool, talent, sourceCapacity } from './decision.js';
 import { Bell, Lock } from 'lucide-react';
-import { lockedPages } from './locks.js';
+import { lockedPages as disabledPages } from './locks.js';
 import { addedFilters, useFilterTypes } from './filters.jsx';
 import { Access, PrivateFields } from './Access.jsx';
 import { assertWrite, policyFor, roleList, users } from './access.js';
@@ -427,6 +429,7 @@ function App() {
                   : server.hire)
         : access.can(k);
   // Members reach candidates only through the interviews they sit on.
+  const lockedPages = live ? new Set([...disabledPages, "overview","skills"]) : disabledPages;
   const inNav = (k) => allowed(k) && !(member && !live && k === 'candidates');
   // Where someone lands when the overview, or the page they asked for, is not open to them.
   const home =
@@ -1373,7 +1376,7 @@ function Dashboard({ d, benchmark }) {
           ))}
         </div>
       )}
-      {selected==='home' && !d.live && <><FollowUps d={d}/><Market d={d}/></>}
+      {selected==='home' && !d.live && <><FollowUps d={d}/><Market d={d}/><HiringReport d={d}/><ActualsPanel d={d}/></>}
       {manager && selected === 'home' && <TATasks d={d} />}
       {d.hm && !d.live && d.allowed('demand') && <ReleaseTasks d={d} />}
       {selected === 'bi' ? (
@@ -3287,19 +3290,6 @@ function Panel(d) {
             <span key={s}>{s}</span>
           ))}
         </div>
-        {!live &&
-          d.access.can('verify') &&
-          allowed('skills') &&
-          form(
-            'Update skills',
-            (v) =>
-              write(`Skills updated for ${p.name}`, (n) => {
-                const x = n.people.find((x) => x.id === p.id);
-                x.skills = split(v.skills);
-                x.levels = Object.fromEntries(x.skills.map((s) => [s, x.levels?.[s] || null]));
-              }),
-            field('Recorded skills', 'skills', 'text', p.skills.join(', ')),
-          )}
         {/* The same sections whichever list the profile was opened from. */}
         {allowed('bench') && !member && <BenchProfile d={d} p={p} />}
         {!allowed('bench') && available(p) && !member && (
@@ -3478,7 +3468,7 @@ function Panel(d) {
           [t('Giá bán cho khách mỗi tháng','Monthly client rate'),canRead('rate') && j.monthly>0 && usd(j.monthly)],
           [t('Trần lương tháng','Monthly salary ceiling'),canRead('budget') && canRead('margin') && j.budget>0 && usd(j.budget)],
           [t('Lương offer mỗi tháng','Monthly offer'),canRead('offer') && c.offer && usd(c.offer.salary)],
-          [t('Trạng thái offer','Offer status'),canRead('offer') && c.offer && tr(c.offer.state)],
+          [t('Trạng thái offer','Offer status'),canRead('offer') && c.offer && tr(offerStatus(j,c.offer))],
           [t('Biên lợi nhuận của offer','Offer margin'),canRead('margin') && c.offer?.margin != null &&
             c.offer.margin.toLocaleString(locale,{maximumFractionDigits:1})+'%'],
         ]}/>

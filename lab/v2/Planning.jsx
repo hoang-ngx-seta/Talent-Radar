@@ -24,7 +24,7 @@ import { finance, gateLabel } from './workflow.js';
 import { PayLevel } from './CandidateReview.jsx';
 import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
 import {attendance} from './governance.js';
-import { pendingContract, offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
+import { offerStatus, pendingContract, offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
 
 export function Action({
   label,
@@ -673,7 +673,7 @@ export function Levels({ d, p }) {
           </div>
         );
       })}
-      {!d.live && d.allowed('skills') && (d.member || d.access.can('verify')) && (
+      {!d.live && d.allowed('skills') && (d.member || d.access.canAssess(p)) && (
         <Action
           label="Save assessment"
           run={(v) =>
@@ -781,7 +781,7 @@ function OfferSummary({ d, c }) {
   return <div className="offerSummary">
     <Metrics lead rows={[
       [t('Lương tháng (USD)','Monthly pay (USD)'),usd(o.salary)],
-      [tr('Status'),tr(o.state)],
+      [tr('Status'),tr(offerStatus(j,o))],
       [o.state==='Returned' ? t('Người trả lại','Returned by') : tr('Approved by'),tr(o.approver) || '—'],
     ]}/>
     {ranged && <RangeAxis money value={o.salary} low={low} high={high} format={usd}/>}
@@ -976,9 +976,9 @@ export function Offer({ d, c }) {
         <>
           <small>{tr('Sample record only. No email is sent.')}</small>
           {pendingContract(d.position(c)) ? <section className="notice">
-          <strong>{t('Chờ ký hợp đồng dự án','Offer on hold · Pending contract')}</strong>
+          <strong>{tr(offerStatus(d.position(c),o))}</strong>
           <p>{c.softHold?.until && (c.softHold.until<date()?t('Hết ưu tiên','Priority expired'):t('Ưu tiên đến ','Priority until ')+c.softHold.until)} {c.softHold && ' · '+t('Liên hệ lại ','Follow up ')+c.softHold.followUp}</p>
-          {(!c.softHold || (d.access.can('ta') && !c.softHold.extended && c.softHold.until>=date())) && <button type="button" onClick={()=>d.write('Soft hold',db=>{
+          {d.position(c).commercialStatus!=='Lost' && (!c.softHold || (d.access.can('ta') && !c.softHold.extended && c.softHold.until>=date())) && <button type="button" onClick={()=>d.write('Soft hold',db=>{
             const x=db.candidates.find(r=>r.id===c.id);
             if(!x.softHold) x.softHold={from:date(),until:date(7),followUp:date(3),review:date(5)};
             else if(d.access.can('ta') && !x.softHold.extended && x.softHold.until>=date()) x.softHold={...x.softHold,extended:true,until:new Date(Date.parse(x.softHold.until)+7*86400000).toISOString().slice(0,10)};

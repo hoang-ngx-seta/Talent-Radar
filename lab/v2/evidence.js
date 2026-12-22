@@ -37,7 +37,7 @@ export function evidenceState(p, skill, level, today, rules = {}) {
   return at < monthsBefore(today, policy.reviewMonths ?? 12) ? 'review' : 'current';
 }
 export function verifySkills(person, record, access, day) {
-  if (!access.can('verify') || access.user?.person === person.id || !record.evidence?.trim())
+  if (!access.canAssess(person) || access.user?.person === person.id || !record.evidence?.trim())
     throw Error('Independent evidence required.');
   const allowed = access.user?.assessmentLimits;
   const changes = Object.entries(record.levels).filter(

@@ -240,6 +240,12 @@ export const pendingContract = (j) =>
   j?.commercialStatus
     ? !['Signed', 'Not applicable'].includes(j.commercialStatus)
     : ['Pipeline', 'Backfill'].includes(j?.demandType);
+// Derive the operational status without losing the signed-off offer terms.
+export function offerStatus(j, o) {
+  if (o?.state !== 'Approved') return o?.state;
+  if (j?.commercialStatus === 'Lost') return 'Contract lost';
+  return pendingContract(j) ? 'Pending contract' : o.state;
+}
 export const rateChangePending = (j) =>
   !!(j?.amendment && (j.amendment.rate || Object.hasOwn(j.amendment.changes || {}, 'monthly')));
 

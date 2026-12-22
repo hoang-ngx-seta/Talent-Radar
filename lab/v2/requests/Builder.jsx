@@ -811,7 +811,7 @@ export function Builder({ d, original }) {
                 {field('investmentBudget',t('Ngân sách kỳ đầu tư (USD)','Investment budget (USD)'),'number',{min:1})}
                 {field('reviewDate',t('Ngày đánh giá lại','Review date'),'date')}
               </>:<>
-                {field('commercialStatus',t('Trạng thái hợp đồng','Contract status'),[['',t('Theo loại nhu cầu','From demand type')],'Pipeline','Negotiating','Verbal Confirmation','Pending Signature','Signed','Lost'])}
+                {field('commercialStatus',t('Trạng thái hợp đồng','Contract status'),[['',t('Theo loại nhu cầu','From demand type')],['Unconfirmed',t('Chưa xác nhận','Unconfirmed')],'Pipeline','Negotiating','Verbal Confirmation','Pending Signature','Signed','Lost'])}
                 {field('pricingModel',t('Mô hình thương mại','Pricing model'),['Time & Material','Fixed Price','Dedicated Team','Staff Augmentation','Hybrid'])}
                 {['Fixed Price','Dedicated Team','Hybrid'].includes(v.pricingModel) && field('contractValue',t('Tổng giá trị hợp đồng (USD)','Total contract value (USD)'),'number',{min:1})}
               </>}

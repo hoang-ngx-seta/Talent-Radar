@@ -1,6 +1,6 @@
 # Talent Radar V2 · Quyết định nghiệp vụ và tiêu chí nghiệm thu
 
-> Ưu tiên [quy tắc cập nhật ngày 21/12](WORKFLOW-UPDATE.vi.md) khi có khác biệt. Các tình huống nghiệm thu bao gồm cả phần chưa triển khai.
+> Ưu tiên [quy tắc cập nhật ngày 22/12](WORKFLOW-UPDATE.vi.md) khi có khác biệt. Các tình huống nghiệm thu bao gồm cả phần chưa triển khai.
 
 Ngày 21/12/2026 · Đối chiếu báo cáo “Đánh giá luồng Talent Radar V2” và bản làm việc feat/candidate-flow tại 6b5f263 có chỉnh sửa local. Tài liệu mô tả thiết kế mục tiêu. Các ca nghiệm thu bên dưới chưa phải kết quả chạy thử.
 

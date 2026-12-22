@@ -115,6 +115,7 @@ export function seed() {
     grade: grade || ['Senior', 'Middle', 'Lead', 'Junior'][i % 4],
     // Sample monthly cost by grade, so an internal pick arrives with its cost filled in.
     assessed: date(-90),
+    ...(i === 0 ? { managerId: 'hiring_manager' } : {}),
     monthlyCost: [2900, 2100, 3600, 1400][i % 4],
     experience: Object.fromEntries(split(skills).map((s, k) => [s, Math.max(1, 6 - (i % 4) - k)])),
     load: 0,
@@ -343,6 +344,8 @@ export function upgrade(db) {
   db.following ??= [];
   for (const j of db.jobs) {
     j.funded ??= j.qty;
+    if (!j.commercialStatus && ['Pipeline', 'Backfill'].includes(j.demandType))
+      j.commercialStatus = j.demandType === 'Pipeline' ? 'Pipeline' : 'Unconfirmed';
     if (!Array.isArray(j.support)) delete j.support;
     if (j.gate === 'Approved')
       j.approvedAt ??= j.history?.find((h) => h.gate === 'Approved')?.time || Date.now();
@@ -1103,6 +1106,52 @@ export function closeJob(db, id, state, reason) {
       cancelBookings(m);
     }
 }
+export function settleOffer(db, id, a, reference) {
+  const c = db.candidates.find((x) => x.id === id),
+    j = db.jobs.find((x) => x.id === c?.job);
+  const ref = reference?.trim();
+  if (
+    !ref ||
+    !a.data.candidates.some((x) => x.id === id) ||
+    j?.gate !== 'Cancellation Pending' ||
+    !j.cancellation?.offers.includes(id) ||
+    !['Sent', 'Accepted'].includes(c.offer?.state) ||
+    c.resolution?.closed
+  )
+    throw Error('Review outstanding commitments.');
+  const grant = a.forJob(j);
+  const previous = c.resolution?.review;
+  if (!previous) {
+    if (!grant.has('hr_operations')) throw Error('Access denied.');
+    c.resolution = {
+      ...c.resolution,
+      review: {
+        by: a.identity,
+        reference: ref,
+        at: date(),
+        version: c.offer.version,
+        state: c.offer.state,
+      },
+    };
+    return;
+  }
+  if (
+    !grant.can('budget') ||
+    previous.by === a.identity ||
+    previous.version !== c.offer.version ||
+    previous.state !== c.offer.state
+  )
+    throw Error('Access denied.');
+  if (c.stage === 'Hired') withdrawHire(db, id, ref);
+  else if (c.stage === 'Offer') {
+    resumeSiblings(db, id);
+    c.stage = 'Withdrawn';
+    c.since = date();
+  } else throw Error('Access denied.');
+  c.offer.state = 'Cancelled';
+  c.resolution.closed = { by: a.identity, reference: ref, at: date() };
+  c.events.unshift('Offer cancelled');
+}
 export function finalizeCancellation(db, id, actor, billingEnd) {
   const j = db.jobs.find((x) => x.id === id);
   if (
@@ -1536,6 +1585,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       throw Error('Duplicate acceptance');
     o.state = state;
     o.reason = data.reason;
+    if (c.resolution?.review && !c.resolution.closed) delete c.resolution.review;
     o.responded = date();
     if (state === 'Accepted') pauseSiblings(db, id);
     if (state === 'Accepted' && !o.checks) advance(db, id, 'Hired');

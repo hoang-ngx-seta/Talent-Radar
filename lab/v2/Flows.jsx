@@ -909,6 +909,10 @@ export function attention(d) {
   }
   for (const j of d.jobs) {
     if (j.ceoMessage && ((d.hm && j.requesterId===d.access.identity) || d.canReview('CPO'))) add('CEO',j.title,'demand',{modal:'job',id:j.id},j.ceoMessage.time);
+    if(d.access.can('ta') && j.gate==='Approved' && gap(j)>0){
+      const due=(j.seatPlan?.length?j.seatPlan:[{until:j.approvalUntil}]).filter((s,i)=>s.until && s.until<=date(7) && !j.taken?.includes(i+1) && !j.closedSeats?.includes(i+1)).map(s=>s.until).sort()[0];
+      if(due)add(due<date()?'Seat approval expired':'Seat approval expires soon',j.title,'positions',{modal:'job',id:j.id},due);
+    }
     if(j.holdUntil && j.holdUntil-Date.now()<=86400000 && (d.access.has('resource_manager') || d.canReview(j.gate))) add(j.holdUntil<=Date.now()?'Hold expired':'Hold expires soon',j.title,'positions',{modal:'job',id:j.id},j.holdUntil);
     if (j.rateChange && d.canReview('CPO'))
       add('Selling rate changed', j.title, 'approvals', { modal: 'job', id: j.id }, j.rateChange.at);
@@ -998,7 +1002,7 @@ export function attention(d) {
       add('Overdue', j.title, 'demand', { modal: 'job', id: j.id });
   if (d.access.can('verify'))
     for (const p of d.people)
-      if (p.proposal) add('Verify skills', p.name, 'skills', { modal: 'worker', id: p.id });
+      if (p.proposal && d.access.canAssess(p)) add('Verify skills', p.name, 'skills', { modal: 'worker', id: p.id });
   if (d.role === 'CPO')
     for (const [client, state] of Object.entries(d.db.grants))
       if (state === 'Requested') add('Request access', client, 'demand', { modal: 'access' });
@@ -1036,6 +1040,8 @@ export function attention(d) {
       d.access.field('offer') > 0
     )
       add('Approve offer', c.name, 'offers', { modal: 'candidate', id: c.id });
+    if (d.manage && c.stage==='Offer' && c.offer?.state==='Approved' && c.softHold?.followUp<=date() && d.position(c)?.commercialStatus!=='Signed')
+      add(c.softHold.until<date()?'Priority expired':'Follow up on pending contract',c.name,'offers',{modal:'candidate',id:c.id},c.softHold.until);
     if (c.stage === 'Offer' && c.offer?.state === 'Expired' && d.manage)
       add('Offer expired', c.name, 'offers', { modal: 'candidate', id: c.id });
     // Idle applications: the recruiter after 5 days, the TA Manager after 10.
@@ -1423,7 +1429,7 @@ export function Verification({ d, p }) {
               <dd>{p.proposal.evidence || '—'}</dd>
             </div>
           </dl>
-          {d.access.can('verify') && (
+          {d.access.canAssess(p) && (
             <div className="row">
               {['Verify skills', 'Return for revision'].map((op) => (
                 <button

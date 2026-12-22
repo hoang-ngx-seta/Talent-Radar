@@ -1,6 +1,6 @@
 # Kiểm thử luồng Talent Radar V2
 
-> Ưu tiên [quy tắc cập nhật ngày 21/12](WORKFLOW-UPDATE.vi.md) khi có khác biệt. Các tình huống nghiệm thu bao gồm cả phần chưa triển khai.
+> Ưu tiên [quy tắc cập nhật ngày 22/12](WORKFLOW-UPDATE.vi.md) khi có khác biệt. Các tình huống nghiệm thu bao gồm cả phần chưa triển khai.
 
 Đối chiếu với [32 tình huống nghiệm thu](WORKFLOW-DECISIONS.vi.md). Các số dưới đây trỏ đến mục 7. Mỗi dòng ghi phạm vi có kiểm thử liên quan và bước cần thử thêm trên trình duyệt. Kết quả tự động chưa xác nhận toàn bộ 32 tình huống.
 

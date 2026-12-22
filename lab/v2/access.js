@@ -1,3 +1,4 @@
+import { recordActuals } from './actuals.js';
 import { answerQuestion } from './workflow.js';
 import { matchingError } from './matchingRules.js';
 import { recordProject, scopedHistory } from './projectHistory.js';
@@ -7,7 +8,7 @@ import { jobFields } from './amendments.js';
 import { scenario, talent } from './decision.js';
 import { freeSources, terms } from './seats.js';
 import { pendingContract, matchable, rejectTo, rateChangePending } from './candidateFlow.js';
-import { gap, roles, scoped } from './model.js';
+import { settleOffer, date, gap, roles, scoped } from './model.js';
 export const ids = [
   'ceo',
   'cpo',
@@ -92,7 +93,7 @@ const standard = (id, i) => {
     manage: recruit,
     schedule: recruit,
     feedback: member || recruit || hm,
-    verify: hr,
+    verify: hm,
     verifyProject: hm,
     approveOffer: hr || ceo,
     onboard: hr || ta,
@@ -626,6 +627,8 @@ export function policyFor(db, identity) {
       for (const m of [c, ...(c.previousMeetings || [])])
         if (m.invitation) strip(m.invitation, ['phone', 'email']);
     }
+    if (!can('budget') && !forJob(rawJobs.find((j) => j.id === c.job)).has('hr_operations'))
+      delete c.resolution;
     if (!field('expected')) strip(c, ['expected']);
     if (!can('interviews'))
       strip(c, [
@@ -733,9 +736,36 @@ export function policyFor(db, identity) {
     field,
     includesJob,
     forJob,
+    canAssess(p) {
+      if (
+        !p ||
+        !has('hiring_manager') ||
+        !can('verify') ||
+        !can('skills') ||
+        (user?.person || (member && person)) === p.id ||
+        !people.some((x) => x.id === p.id)
+      )
+        return false;
+      if (p.managerId === identity && !user?.roleProjects?.hiring_manager?.length) return true;
+      return rawJobs.some(
+        (j) =>
+          forJob(j).has('hiring_manager') &&
+          forJob(j).can('verify') &&
+          (j.requesterId === identity ||
+            (!j.requesterId && roleCovers({ id: 'hiring_manager' }, j))) &&
+          (p.job === j.id ||
+            p.assignments?.some(
+              (x) =>
+                x.job === j.id && (!x.start || x.start <= date()) && (!x.end || x.end >= date()),
+            )),
+      );
+    },
     person,
     openings,
     data: {
+      actuals: (db.actuals || []).filter(
+        (r) => hasJob(r.job) && forJob(rawJobs.find((j) => j.id === r.job)).can('reconcile'),
+      ),
       market: (db.market || []).filter(
         (r) =>
           can('budget') || has('hr_operations') || can('ta') || (can('exception') && r.publishedBy),
@@ -767,23 +797,40 @@ export function assertWrite(db, next, a) {
     'catalog',
   ])
     if (changed(db[key], next[key])) check(a.can('settings'));
+  if (changed(db.actuals, next.actuals)) {
+    const expected = structuredClone(db);
+    recordActuals(expected, a, next.actuals?.at(-1) || {}, date());
+    check(!changed(expected.actuals, next.actuals));
+  }
   if (changed(db.marketSources, next.marketSources)) check(a.can('budget'));
   if (changed(db.market, next.market)) {
     const old = db.market || [],
       rows = next.market || [];
-    if (rows.length === old.length + 1) {
-      const r = rows.at(-1);
+    if (rows.length > old.length) {
       check(
-        (a.can('ta') || a.has('hr_operations')) &&
-          !changed(old, rows.slice(0, -1)) &&
-          r.by === a.identity &&
-          !r.publishedBy &&
-          db.marketSources?.includes(r.source) &&
-          r.n >= 3 &&
-          r.low > 0 &&
-          r.low <= r.median &&
-          r.median <= r.high,
+        rows.length - old.length <= 500 &&
+          !changed(old, rows.slice(0, old.length)) &&
+          new Set(rows.map((r) => r.id)).size === rows.length,
       );
+      for (const r of rows.slice(old.length)) {
+        check(
+          (a.can('ta') || a.has('hr_operations')) &&
+            r.title?.trim() &&
+            r.grade?.trim() &&
+            r.city?.trim() &&
+            r.survey &&
+            r.survey <= date() &&
+            Number.isInteger(r.n) &&
+            Number.isFinite(r.high) &&
+            r.by === a.identity &&
+            !r.publishedBy &&
+            db.marketSources?.includes(r.source) &&
+            r.n >= 3 &&
+            r.low > 0 &&
+            r.low <= r.median &&
+            r.median <= r.high,
+        );
+      }
     } else {
       check(a.has('hr_operations') && rows.length === old.length);
       rows.forEach((r, i) => {
@@ -1284,6 +1331,22 @@ export function assertWrite(db, next, a) {
           );
           continue;
         }
+        if (
+          (diff('resolution') && (row.resolution?.review || row.resolution?.closed)) ||
+          (diff('offer') && row.offer?.state === 'Cancelled')
+        ) {
+          const replay = structuredClone(db);
+          settleOffer(
+            replay,
+            row.id,
+            base,
+            row.resolution?.closed?.reference || row.resolution?.review?.reference,
+          );
+          const expected = replay.candidates.find((x) => x.id === row.id);
+          check(
+            !changed({ ...expected, updatedAt: row.updatedAt, activityAt: row.activityAt }, row),
+          );
+        }
         if (!old.erased && row.erased) {
           check(a.can('manage') && writable('contact'));
           const replay = structuredClone(db);
@@ -1423,7 +1486,30 @@ export function assertWrite(db, next, a) {
                     a.forJob(j).field('salary') === 2,
                 )),
           );
-        if (old && diff('skills', 'levels')) check(a.can('verify') && a.can('skills'));
+        if (old && diff('managerId')) check(a.can('settings'));
+        if (
+          old &&
+          diff(
+            'skills',
+            'levels',
+            'skillEvidence',
+            'verified',
+            'assessed',
+            'assessments',
+            'evidence',
+          )
+        ) {
+          check(a.canAssess(old));
+          if (diff('skills', 'levels'))
+            check(
+              row.evidence?.trim() &&
+                Object.values(row.levels).every(
+                  (n) => n === null || (Number.isInteger(n) && n >= 1 && n <= 5),
+                ),
+            );
+        }
+        if (old && diff('proposal'))
+          check(row.proposal ? a.member && a.person === old.id : a.canAssess(old));
         if (
           old &&
           diff('assignments', 'allocationHistory') &&
