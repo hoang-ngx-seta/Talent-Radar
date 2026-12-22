@@ -5,10 +5,10 @@
 | Mã | Quy tắc | Cách xử lý |
 |---|---|---|
 | BR01 | TA và TAM được trả yêu cầu cho HM để bổ sung | Bắt buộc ghi lý do. Không cho từ chối hẳn |
-| BR02 | CEO theo dõi từ bước TAM và quyết định sau khi CPO trình | Đạt ngưỡng lợi nhuận vẫn phải chờ CEO |
-| BR03 | Khi duyệt một phần, CEO ghi số suất được duyệt và hướng xử lý phần còn lại | Nếu dưới mức tối thiểu, chỉ tạo mã suất sau khi HM xác nhận |
+| BR02 | CEO theo dõi từ bước TAM. CPO duyệt trong ngân sách khi GM và DM cùng đạt mục tiêu | GM hoặc DM dưới mục tiêu, ngoài ngân sách hoặc CPO phản đối thì trình CEO. Thiếu dữ liệu thì dừng duyệt |
+| BR03 | Khi duyệt một phần, người duyệt ghi số suất được duyệt và hướng xử lý phần còn lại | Nếu dưới mức tối thiểu, chỉ tạo mã suất sau khi HM xác nhận |
 | BR04 | Mỗi suất có mã riêng và chỉ một cam kết còn hiệu lực | Chặn giữ trùng kể cả khi hai TA thao tác cùng lúc |
-| BR05 | TAM đề xuất Offer. CPO duyệt trong hạn mức | Trình CEO khi vượt trần, thưởng ngoài dự toán hoặc vượt ủy quyền. Tăng số người phải duyệt lại yêu cầu |
+| BR05 | TAM đề xuất Offer. CPO duyệt trong hạn mức | Trình CEO khi vượt trần, thưởng ngoài dự toán hoặc GM hay DM dưới mục tiêu. Tăng số người phải duyệt lại yêu cầu |
 | BR06 | Trước khi gửi, kiểm tra suất, thời hạn, phiên bản, ngân sách, kết quả HM, hợp đồng và yêu cầu của khách hàng | Thiếu điều kiện thì chặn gửi. Dự án chưa ký phải chờ ký |
 | BR07 | CPO chỉ điều chuyển khoản tiết kiệm đã xác nhận trong phạm vi CEO cho phép | Ghi chênh lệch và lý do. Không dùng tiền dự kiến từ suất trống. Vượt quyền thì trình CEO |
 | BR08 | TA thương lượng trong giới hạn đã duyệt. Đổi điều khoản phải lưu bản mới | Kiểm tra lại thẩm quyền. Sau khi ứng viên nhận lời, xử lý riêng việc sửa cam kết |

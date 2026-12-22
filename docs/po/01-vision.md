@@ -10,8 +10,8 @@ Talent Radar giúp SETA quyết định khi nào nên điều chuyển nhân vi�
 | --- | --- | --- |
 | HM | Xác định vị trí cần tuyển và đánh giá ứng viên | Yêu cầu công việc, kỹ năng và ngày cần người |
 | TAM | Đề xuất nguồn nhân sự và khoảng lương | Nhân sự nội bộ, nguồn ứng viên và thời gian tuyển |
-| CPO | Đánh giá hiệu quả tài chính, trình CEO | Chi phí từng vị trí, biên lợi nhuận và rủi ro |
-| CEO | Quyết định số lượng và ngân sách tuyển dụng | Đề xuất của CPO và cam kết với khách hàng |
+| CPO | Duyệt hồ sơ đạt GM và DM trong ngân sách, trình CEO khi có ngoại lệ | Chi phí từng vị trí, biên lợi nhuận và rủi ro |
+| CEO | Theo dõi từ TAM và quyết định ngoại lệ tuyển dụng | Đề xuất của CPO và cam kết với khách hàng |
 
 ## Phạm vi sản phẩm
 

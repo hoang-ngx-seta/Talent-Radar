@@ -10,7 +10,7 @@ Chạy từ thư mục gốc bằng `npm test -- --maxWorkers=4` và `npm run bu
 
 | Mã | Phạm vi kiểm thử liên quan | Nghiệm thu thêm |
 |---|---|---|
-| 01–03, 11 | approval-routing, approval-finance, approval-terms, decision. Phân tuyến, ngưỡng GM và chi phí phát sinh | Dùng cùng hồ sơ tuyển ngoài GM 42% qua TAM, CPO và CEO. CEO thấy cập nhật từ TAM và có việc chờ duyệt sau kiến nghị CPO. Thay cấu hình rồi so sánh cam kết cũ với đề xuất mới. |
+| 01–03, 11 | approval-routing, approval-finance, approval-terms, recruitment-r1. GM, DM và chi phí phát sinh | Thử cả hai chỉ số bằng mục tiêu và trong ngân sách. CPO duyệt, CEO chỉ theo dõi. Hạ riêng từng chỉ số, thử vượt trần và kiểm tra chuyển CEO. Bỏ dữ liệu chi phí phải chặn duyệt. |
 | 05–10, 13 | workflow, workflow-decisions, requests. Quyền trả hồ sơ, số lượng tối thiểu, đổi cơ cấu FTE, hạn giữ và câu hỏi của CEO | Thử cả bốn cách xử lý hai suất dư khi duyệt 3/5. Đối chiếu báo cáo, lịch nghỉ và lịch sử sau khi gửi lại. |
 | 12, 18–19, 31 | candidate-flow, workflow-decisions. Ngoại lệ pipeline, khóa suất, mở lại và khôi phục đơn liên quan | Mở hai tab cùng gửi vào suất cuối. Kiểm tra chỉ một lần gửi được lưu và thử lại khi có hai ứng viên đã nhận lời. |
 | 14–17 | recruiting, workflow-decisions, workforce. Sửa JD, xử lý phân bổ khi hủy, phiếu đánh giá và chủ đơn | Đổi Primary, xem lại chủ từng đơn và số người được tính. Thử thêm kỹ năng bắt buộc và trường hợp toàn bộ phiếu No Hire. Cần hoàn thiện giao diện chọn người đánh giá độc lập và phân loại phiếu bắt buộc. |

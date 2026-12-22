@@ -4,7 +4,7 @@
 
 | Đối tượng | Luồng chính | Nhánh riêng |
 |---|---|---|
-| Yêu cầu | Nháp → TAM xem xét → CPO kiến nghị → CEO quyết định → Đã duyệt | Bổ sung rồi nộp lại, làm rõ, từ chối, duyệt một phần, tạm dừng, hủy |
+| Yêu cầu | Nháp → TAM xem xét → CPO duyệt hoặc trình CEO quyết định ngoại lệ → Đã duyệt | Bổ sung rồi nộp lại, làm rõ, từ chối, duyệt một phần, tạm dừng, hủy |
 | Suất | Mở → Giữ chỗ → Cam kết → Đã đáp ứng | Hết hạn, chờ xử lý nghĩa vụ, mở lại |
 | Đơn ứng tuyển | Sàng lọc → Phỏng vấn → HM kết luận → Xét Offer | Phỏng vấn lại, rút, không đạt, đề xuất vị trí khác |
 | Phê duyệt khách hàng | Chưa gửi → Đã gửi → Đang xem → Đạt | Không yêu cầu, yêu cầu bổ sung, từ chối, hết hạn, chờ phản hồi |

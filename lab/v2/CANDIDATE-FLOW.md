@@ -48,10 +48,10 @@ Vị trí và mức offer được nhập ngay lúc chuyển sang Offer (`startO
 
 | Điều kiện | Ai quyết |
 | --- | --- |
-| TAM trình lần đầu | CPO duyệt khoảng lương và từng khoản chi trong quyền |
+| TAM trình lần đầu | CPO duyệt theo vai trò nếu GM và DM đạt mục tiêu, trong ngân sách. Không cần giấy ủy quyền riêng |
 | Thương lượng trong khoảng đã duyệt | TA lưu phiên bản mới |
 | Vượt khoảng nhưng còn trong quyền CPO | TAM trình lại CPO |
-| Ngoài dự toán, vượt thẩm quyền hoặc dưới ngưỡng tối thiểu | CPO trình CEO |
+| Ngoài dự toán, vượt thẩm quyền hoặc GM hay DM dưới mục tiêu | CPO trình CEO |
 
 Trước khi gửi, đối chiếu C06. Khi chưa xác minh hợp đồng, chờ ký hoặc dự án hoãn, chỉ giữ kết quả duyệt tài chính. Lưu bằng chứng gửi theo đúng phiên bản.
 

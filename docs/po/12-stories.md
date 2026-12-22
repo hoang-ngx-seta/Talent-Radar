@@ -7,7 +7,7 @@ Chưa chạy UAT. Dùng dữ liệu giả lập. Ghi kết quả vào [biên b�
 | ID | Mục tiêu | Khi thực hiện | Điều kiện đạt |
 |---|---|---|---|
 | US01 | HM muốn hoàn thiện JD | TA trả về với lý do trống rồi nhập lý do hợp lệ | Lần đầu bị chặn, lần sau HM thấy lý do và nộp phiên bản mới. TA không có quyền từ chối hẳn |
-| US02 | CEO muốn theo dõi từ TAM | CPO ủng hộ yêu cầu có GM dự kiến 42% và phản đối yêu cầu thứ hai | CEO thấy cả hai. Cả hai vẫn chờ CEO, chưa có suất thực thi |
+| US02 | CEO muốn theo dõi từ TAM | Hồ sơ 1 có GM 42% đạt mục tiêu, DM đạt và trong ngân sách. CPO phản đối hồ sơ 2 | CEO thấy cả hai từ TAM. CPO duyệt hồ sơ 1, chỉ hồ sơ 2 chờ CEO |
 | US03 | HM cần ít nhất 3 trong 5 người | CEO chỉ duyệt 2 | Duyệt 2 suất và ghi cách xử lý 3 suất còn lại. Chờ HM xác nhận trước khi cấp mã và mở tuyển |
 | US04 | HR tìm người song song TA | CPO muốn chuyển người, PM dự án hiện tại không đồng ý | Trình CEO. Không chuyển người trước quyết định, TA thấy đúng số suất cần đáp ứng |
 | US05 | TA muốn gửi Offer đúng hạn | Dự án chưa ký, khách hàng đã duyệt và CPO duyệt chi phí | Giữ trạng thái tài chính, chặn gửi, nêu lý do. Khi ký phải kiểm tra lại hiệu lực và điều kiện khác |

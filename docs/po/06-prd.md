@@ -6,6 +6,23 @@ Cùng một mã yêu cầu, HM xem số người còn thiếu, TA xem việc ti�
 
 ## R1. Từ yêu cầu tuyển dụng đến khi nhận việc
 
+CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ. Không cần giấy ủy quyền riêng từng job. Thiếu dữ liệu tài chính thì dừng duyệt.
+
+```mermaid
+flowchart TD
+  A[TAM trình yêu cầu hoặc Offer] --> B[CPO kiểm tra ngân sách, GM và DM]
+  A -.-> I[CEO theo dõi]
+  B -->|Thiếu dữ liệu| X[Bổ sung và trình lại]
+  X --> A
+  B -->|Đạt cả hai mục tiêu và trong ngân sách| P[CPO duyệt]
+  B -->|Ngoại lệ hoặc CPO phản đối| E{CEO quyết định}
+  E -->|Từ chối| Z[Dừng và ghi lý do]
+  E -->|Đồng ý| D{Loại hồ sơ}
+  P --> D
+  D -->|Yêu cầu| H[Xét số người tối thiểu trước khi cấp suất]
+  D -->|Offer| T[TA thương lượng và kiểm tra điều kiện gửi]
+```
+
 | Mã | Yêu cầu chức năng | Điều kiện bàn giao |
 |---|---|---|
 | P01 | Tạo và sửa bản nháp, nộp, trả về, bổ sung, lưu từng phiên bản | Xem được ai yêu cầu sửa gì, ai nộp lại và nội dung thay đổi |

@@ -4,7 +4,7 @@
 
 | Vai trò | Công việc cần xử lý | Thông tin cần xem |
 |---|---|---|
-| CEO | Duyệt yêu cầu và xử lý tranh chấp | Đề xuất từ TAM, ý kiến CPO, chi phí và rủi ro nếu chậm duyệt |
+| CEO | Duyệt ngoại lệ và xử lý tranh chấp | Đề xuất từ TAM, ý kiến CPO, chi phí và rủi ro nếu chậm duyệt |
 | CPO | Xác định mức lương phù hợp với đơn giá và thời hạn dự án | Chi phí từng suất, DM, GM và ngoại lệ cần trình CEO |
 | TAM | Lập phương án tuyển và giao việc cho TA | Số người cần, thời hạn, nguồn ứng viên và khoảng lương |
 | TA | Liên hệ ứng viên và thương lượng | Lịch hẹn, người đã liên hệ, trần được duyệt và lý do chưa thể gửi Offer |

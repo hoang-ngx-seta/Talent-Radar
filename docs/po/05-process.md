@@ -10,8 +10,8 @@ Hiện tại, HM gửi yêu cầu qua email hoặc nhóm chat. Các bên duyệt
 |---|---|---|
 | 1 | HM gửi JD, số người cần, mức tối thiểu và ngày bắt đầu | Hệ thống cấp mã yêu cầu và lưu phiên bản |
 | 2 | TAM đề xuất nguồn và khoảng lương | TA/TAM trả về cho HM nếu thiếu thông tin. CEO theo dõi từ bước này |
-| 3 | CPO thẩm định chi phí | Trình CEO cùng lý do đồng ý hoặc phản đối |
-| 4 | CEO quyết định | Duyệt toàn bộ, duyệt một phần, yêu cầu làm rõ, trả về hoặc từ chối. Nếu dưới mức tối thiểu, chờ HM xác nhận |
+| 3 | CPO thẩm định chi phí | Đạt cả hai mục tiêu và trong ngân sách thì CPO duyệt. Ngoại lệ hoặc phản đối thì ghi lý do và trình CEO |
+| 4 | CEO quyết định ngoại lệ | Duyệt toàn bộ, duyệt một phần, yêu cầu làm rõ, trả về hoặc từ chối. Nếu dưới mức tối thiểu, chờ HM xác nhận |
 | 5 | HR tìm người nội bộ, TA tìm ứng viên bên ngoài song song | Mỗi suất có thể có nhiều ứng viên, nhưng chỉ một cam kết còn hiệu lực |
 | 6A. Nội bộ | HM tiếp nhận phỏng vấn, HM/PM hiện tại đồng ý bàn giao | CPO duyệt điều chuyển. CEO xử lý nếu hai bên bất đồng |
 | 6B. Tuyển ngoài | HM kết luận, TA ghi nhận phản hồi khách hàng nếu bắt buộc | Lưu kết quả theo từng đơn ứng tuyển |
