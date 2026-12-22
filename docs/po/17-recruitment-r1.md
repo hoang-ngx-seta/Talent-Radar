@@ -1,5 +1,7 @@
 # Recruitment R1 · Bàn giao cho dev, QA và TA
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Biên bản UAT](https://seta-talentradar.atlassian.net/wiki/spaces/SE/pages/3309761) · [Quyết định PO](16-quyet-dinh.md) · [Phân quyền](08-access.md)
 
 ## Chạy demo

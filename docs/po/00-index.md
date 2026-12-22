@@ -1,5 +1,7 @@
 # Talent Radar · Bộ tài liệu PO
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 **Recruitment R1** · [Sơ đồ, demo với TA và hướng dẫn cho dev, QA](17-recruitment-r1.md)
 
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.

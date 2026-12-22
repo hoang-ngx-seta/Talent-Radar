@@ -1,5 +1,7 @@
 # 06. Yêu cầu sản phẩm theo từng đợt phát hành (PRD)
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 Cùng một mã yêu cầu, HM xem số người còn thiếu, TA xem việc tiếp theo, CPO kiểm tra ngân sách đã cam kết và CEO tra lại bản đã duyệt.

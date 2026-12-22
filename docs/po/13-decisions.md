@@ -1,5 +1,7 @@
 # 13. Các quyết định về sản phẩm
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 Cột căn cứ dẫn đến 71 câu hỏi đã trao đổi với PO. V là tầm nhìn, B là bối cảnh và S là phạm vi.

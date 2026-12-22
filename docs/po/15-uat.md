@@ -1,5 +1,7 @@
 # 15. Nghiệm thu và điều kiện phát hành
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 Chưa chạy UAT. [Kịch bản demo và kiểm tra kỹ thuật](17-recruitment-r1.md). [Ca kiểm thử](12-stories.md) · [Điểm chờ xác nhận](14-open.md)

@@ -1,5 +1,7 @@
 # 02. SETA đang tuyển và điều chuyển nhân sự như thế nào?
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 Theo ước tính của PO, T&M và Staff Augmentation chiếm 90–95% doanh thu. SETA thường tính phí theo người mỗi tháng. Dự án trọn gói (Fixed Price) chiếm khoảng 5% doanh thu.
