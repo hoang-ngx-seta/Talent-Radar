@@ -11,7 +11,7 @@ Cột căn cứ dẫn đến 71 câu hỏi đã trao đổi với PO. V là tầ
 | Q03 | V11, S29 | Đo thành công theo nhiều giai đoạn. Chỉ số chính kết hợp đúng hạn, năng lực và tài chính |
 | Q04 | B1–6 | Tìm nguồn song song. HR tìm người nội bộ, HM đánh giá. DM theo chi phí trực tiếp là phương án tạm |
 | Q05 | B7–11 | CPO duyệt chuyển khi PM nguồn đồng thuận. CEO phân xử. CEO thay COO trong thiết kế cũ. Tách phân bổ, giờ thực tế và tỷ lệ tính phí |
-| Q06 | B12–16 | CEO duyệt mọi yêu cầu sau CPO, kể cả đạt ngưỡng. Khác với quyền CPO duyệt khoảng lương hiện tại. Phân quyền tới trường và phạm vi |
+| Q06 | B12–16 | CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ. Không cần giấy ủy quyền riêng cho từng yêu cầu. Phân quyền tới trường và phạm vi |
 | Q07 | B17–20 | Tùy chỉnh vòng phỏng vấn, dùng phiếu đánh giá, HM kết luận. CPO duyệt Offer trong phạm vi, CEO duyệt ngoại lệ |
 | Q08 | B21–24 | Điều chuyển ngân sách trong ủy quyền. Một cam kết mỗi suất. Đánh giá tác động trước hủy, không tự gia hạn |
 | Q09 | B25–26 | A–P bắt buộc theo lộ trình. CEO có tổng quan, quyết định chờ xử lý và rủi ro |

@@ -8,8 +8,8 @@ Ngày 21/12/2026 · Đối chiếu báo cáo “Đánh giá luồng Talent Radar
 
 ## Những quyết định chi phối toàn bộ luồng
 
-1. HM gửi nhu cầu. TAM lập phương án. CPO thẩm định. CEO theo dõi từ TAM và duyệt cuối mọi yêu cầu.
-2. Nếu CEO duyệt dưới mức tối thiểu thì chờ HM xác nhận mới cấp mã suất. Mỗi suất chỉ có một cam kết hiệu lực. Phân bổ trên 100% áp dụng C13.
+1. HM gửi nhu cầu. TAM lập phương án. CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ.
+2. Nếu CPO hoặc CEO duyệt dưới mức tối thiểu thì chờ HM xác nhận mới cấp mã suất. Mỗi suất chỉ có một cam kết hiệu lực. Phân bổ trên 100% áp dụng C13.
 3. Hồ sơ cá nhân, đơn ứng tuyển, Offer, nhân viên và phân bổ có vòng đời riêng. Hủy Demand không tự thu hồi Offer, chấm dứt việc làm hay xóa hồ sơ cá nhân.
 4. Người có thẩm quyền ra quyết định. Hệ thống hiển thị bằng chứng, tác động, phương án thay thế và lý do bị chặn. Quyết định lưu người thực hiện, người ủy quyền nếu có, thời gian, phạm vi, phiên bản trước/sau và lý do.
 5. Dùng bảy vai trò trong C01. Các con số dưới đây chỉ minh họa chính sách. Tham số chính thức chờ xác nhận tại O01.
@@ -27,11 +27,11 @@ TAM có thể yêu cầu làm rõ, trả HM, đề xuất thay thế hoặc trì
 3. Chi phí nội bộ dùng actual cost. Tuyển mới dùng lương gross dự kiến nhân hệ số chi phí do Finance quản lý. Cộng chi phí riêng dự án chưa có trong giá thành. Không cộng trùng overhead, phí một lần hoặc doanh thu giữa các dự án. Đối với tuyển mới full-time cho nhu cầu part-time, tính thêm Hiring GM từ toàn bộ chi phí tuyển và doanh thu cam kết của người đó, ghi nhận phần chưa phân bổ vào bench.
 4. Xét Demand GM và Hiring GM khi áp dụng. Dùng mức thẩm quyền cao nhất. Không làm tròn trước so sánh. Project GM cung cấp bối cảnh. GM cá nhân dưới sàn cần giải trình, âm cần CEO. V2 chỉ bù margin trong cùng Demand. Gộp nhiều Demand theo Staffing Plan để giai đoạn sau.
 
-| Biên trên chỉ số quyết định | Thẩm quyền tài chính khi cần duyệt |
+| Điều kiện trước khi làm tròn | Người quyết định |
 |---|---|
-| Từ 35% | CPO kiến nghị, CEO duyệt |
-| Từ 30% đến dưới 35% | CPO giải trình, CEO duyệt |
-| Dưới 30% hoặc ngoài ngân sách | CPO trình ngoại lệ, CEO quyết định |
+| GM và DM cùng đạt mục tiêu, trong ngân sách, không có ngoại lệ | CPO duyệt theo vai trò |
+| GM hoặc DM dưới mục tiêu, ngoài ngân sách hoặc CPO phản đối | CPO trình CEO quyết định |
+| Thiếu dữ liệu tính GM hoặc DM | Dừng duyệt, bổ sung dữ liệu |
 
 5. Lưu ngưỡng, chi phí, tỷ giá và phiên bản chính sách. CPO duyệt khoảng thương lượng theo từng ứng viên. TA chỉ tự thương lượng trong khoảng và hạn mức đã duyệt.
 6. CEO có hai danh sách riêng cho theo dõi và chờ quyết định. Có thể hỏi trực tiếp, trả đúng bên sửa hoặc yêu cầu CPO xem xét lại kèm lý do và tạm dừng cam kết mới. Giữ hiệu lực cam kết cũ trong khi xử lý. Nếu CEO yêu cầu xem lại thì phải trình lại.
@@ -124,8 +124,8 @@ Không quy đổi thâm niên hoặc grade thành Level. Ngoại ngữ dùng tha
 
 | # | Ưu tiên | Tình huống và kết quả phải đạt |
 |---|---|---|
-| 01 | P1 | Tuyển ngoài trong ngân sách, khách đã ký, GM 42%. Sau khi CPO kiến nghị, yêu cầu phải chờ CEO duyệt. |
-| 02 | P1 | Với ngưỡng mặc định 35%, GM 29,99%, 30% và 34,99% cần giải trình. GM 35% vẫn phải qua CEO. |
+| 01 | P1 | GM 42% đạt mục tiêu, DM đạt và trong ngân sách. CPO duyệt, CEO theo dõi từ TAM. |
+| 02 | P1 | Với mục tiêu thử 35%, giữ DM đạt, GM 34,99% chuyển CEO, GM 35% trong ngân sách do CPO duyệt. Đổi vai trò hai chỉ số rồi kiểm tra lại. |
 | 03 | P1 | Thưởng đã dự toán trong quyền CPO không tự trình CEO. Ngoài dự toán cần CEO duyệt. |
 | 04 | P1 | HM nhận và HM giao xác nhận, CPO duyệt. CEO phân xử bất đồng. |
 | 05 | P1 | TAM được trả HM và báo bất đồng lên CPO. Thử từ chối hẳn bằng giao diện và hàm ghi đều bị chặn. |

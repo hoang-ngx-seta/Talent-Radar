@@ -20,11 +20,17 @@ Mở [trang demo](http://127.0.0.1:5176/demo-r1.html) trong cửa sổ riêng t�
 flowchart TD
   H[HM gửi yêu cầu] --> T[TAM xem JD và hai nguồn]
   T -->|Thiếu thông tin và có lý do| H
-  T --> P[CPO thẩm định] --> E{CEO quyết định}
+  T -.-> CEO[CEO theo dõi]
+  T --> P[CPO kiểm tra GM, DM và ngân sách]
+  P -->|Thiếu căn cứ| T
+  P -->|Đạt| AP[CPO duyệt]
+  P -->|Ngoại lệ| E{CEO quyết định}
+  AP --> QTY{Số người được duyệt}
+  E -->|Duyệt| QTY
   E -->|Từ chối| X[Lưu lý do và dừng]
-  E -->|Dưới số tối thiểu| M[HM xác nhận phương án]
+  QTY -->|Dưới số tối thiểu| M[HM xác nhận phương án]
   M --> S[Cấp suất]
-  E -->|Đủ mức tối thiểu| S
+  QTY -->|Đủ mức tối thiểu| S[Cấp suất]
   S --> I[HM nhận đánh giá nhân viên]
   I -->|Có HM nguồn khác| N[Nhân viên xác nhận] --> R{HM nguồn}
   R -->|Tranh chấp| D{CEO xử lý}
@@ -33,7 +39,8 @@ flowchart TD
   R -->|Đồng ý| C[CPO chốt điều chuyển]
   I -->|Không có HM nguồn khác| C
   S --> A[TA sàng lọc và đặt lịch] --> B[Phiếu phỏng vấn và kết luận HM]
-  B --> O[TAM trình Offer] --> F{Trong quyền CPO?}
+  B --> O[TAM trình Offer] --> F{GM và DM đạt mục tiêu, trong ngân sách?}
+  F -->|Thiếu dữ liệu| O
   F -->|Có| G[CPO duyệt khoảng]
   F -->|Không| L[CPO trình CEO quyết định]
   G --> V{Đủ điều kiện gửi?}
@@ -47,13 +54,23 @@ flowchart TD
   C --> Q
 ```
 
-Có thể tìm người từ cả hai nguồn song song trước khi duyệt. Mỗi cam kết dùng một suất riêng. CEO duyệt **mọi yêu cầu**. Quyền CPO duyệt khoảng lương của **Offer** phụ thuộc ủy quyền còn hạn và chính sách tài chính.
+Có thể tìm song song từ hai nguồn. Mỗi cam kết dùng một suất riêng. CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ. Không cần ủy quyền riêng từng job. Chưa ký hợp đồng thì chặn gửi.
+
+| QA thử trên cả yêu cầu và Offer | Mong đợi |
+|---|---|
+| GM và DM bằng đúng mục tiêu, không vượt ngân sách | CPO duyệt. CEO thấy lịch sử, không có việc chờ duyệt |
+| Một chỉ số thấp hơn mục tiêu dù còn trên mức tối thiểu | CPO trình CEO. So sánh trước khi làm tròn |
+| Ngoài ngân sách, vượt trần hoặc thưởng ngoài dự toán | CEO quyết định ngoại lệ |
+| Thiếu mục tiêu, tỷ lệ chi phí hoặc dữ liệu tính biên | Dừng duyệt và yêu cầu bổ sung |
+| Sai dự án hoặc tự duyệt | Từ chối thao tác |
+| Duyệt dưới số người tối thiểu | Chưa cấp suất cho đến khi HM xác nhận |
+| Offer đổi phiên bản, hết hạn hoặc chờ ký | Giữ chặn gửi |
 
 ## Kịch bản ngồi cùng TA
 
 | Tình huống | Thao tác khi demo | QA kiểm tra |
 |---|---|---|
-| 01 · Yêu cầu | HM nhập JD, kỹ năng, số người và hình thức tuyển. TAM chọn nguồn và đề xuất lương. CPO thẩm định, CEO quyết định. | GM 42% hoặc CPO phản đối vẫn đến CEO. Kiểm tra lịch sử, người duyệt và thời điểm. |
+| 01 · Yêu cầu | HM nhập JD, kỹ năng, số người và hình thức tuyển. TAM chọn nguồn và đề xuất lương. CPO duyệt khi đạt mục tiêu trong ngân sách. CEO duyệt ngoại lệ. | GM 42%, DM đạt và trong ngân sách thì CPO duyệt. Phản đối thì trình CEO. Kiểm tra lịch sử, người duyệt và thời điểm. |
 | 02 · Bổ sung | TAM trả Backend Engineer về HM. HM sửa địa điểm và trình lại. | Không có nút từ chối ở bước TAM. Thiếu lý do phải dừng. HM không có quyền giá bán vẫn sửa được JD. |
 | 03 · Duyệt một phần | Cần 5, tối thiểu 3, CEO duyệt 2. HM ghi phương án và xác nhận. | Trước khi HM xác nhận chưa cấp suất. Sau xác nhận có đúng 2 suất. Phần còn lại về TAM. |
 | 04 · Nội bộ | Quang Le đã đồng ý. HM nguồn từ chối có lý do → CEO yêu cầu đổi lịch → HM nguồn đồng ý → CPO chốt. | Chưa chuyển người khi có tranh chấp. Chỉ hiện yêu cầu cho HM nguồn sau khi nhân viên xác nhận. Nếu không có HM nguồn khác, chuyển từ HM nhận sang CPO. |

@@ -2,7 +2,7 @@
 
 > [Quyết định PO 22/12/2026](../../docs/po/16-quyet-dinh.md) thay thế quy định cũ về quyền, Offer, điều chuyển và ngân sách. Các mô tả demo trước ngày này chỉ dùng để đối chiếu lịch sử.
 
-[Đặc tả gốc, mục 10](../../../../docs/modules/hiring-prd.md#10-acceptance-scenarios-for-qa) · [Hướng dẫn đổi vai trò và tự kiểm tra](./STATUS.md)
+[PRD Recruitment R1](../../docs/po/06-prd.md) · [Ca kiểm thử](../../docs/po/12-stories.md) · [Hướng dẫn đổi vai trò và tự kiểm tra](./STATUS.md)
 
 **Mẫu** nghĩa là có luồng để thử với dữ liệu giả trên cổng 5176. **Một phần** ghi rõ khác biệt hoặc bước còn thiếu. **Backend** ghi nhận kết quả kiểm thử dịch vụ trên PostgreSQL tạm. Đây là bảng đối chiếu hành vi, không phải biên bản nghiệm thu sản xuất. Một tình huống có thể cần nhiều kiểm thử và nhiều vai trò.
 
@@ -56,7 +56,7 @@
 | QA-46 | Mẫu | Đối chiếu hồ sơ cũ khi tiếp nhận, giữ mã người và thêm kỳ làm việc. |
 | QA-47 | Một phần | Ghi chức danh, bậc và ngày hiệu lực trên cùng hồ sơ. Chưa phát sự kiện People thật. |
 | QA-48 | Mẫu | Kiểm tra hạn, tiến độ và cảnh báo hồ sơ dừng quá lâu. |
-| QA-49 | Một phần | CPO chốt trần, CEO duyệt. Mã vị trí thay thế chưa nối sổ chỉ tiêu People. Bản kết nối theo HRM và CEO. |
+| QA-49 | Một phần | CPO chốt trần và duyệt khi đủ điều kiện. CEO duyệt ngoại lệ. Mã vị trí thay thế chưa nối sổ chỉ tiêu People. Bản kết nối theo HRM và CEO. |
 | QA-50 | Mẫu | Thiếu một phiếu hội đồng sẽ chặn Offer. |
 | QA-51 | Mẫu | Thương lượng, tạo phiên bản mới, duyệt lại và giữ thư trước. |
 | QA-52 | Mẫu | Tạm giữ hồ sơ khi cần kiểm tra. Đạt hoặc miễn thì tiếp nhận, trượt thì dừng. |

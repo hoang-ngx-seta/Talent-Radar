@@ -8,7 +8,7 @@ Các dòng có dấu (*) là phân công đề xuất, cần xác nhận.
 
 | Nghiệp vụ | Thực hiện (R) | Quyết định (A) | Tham vấn (C) | Nhận tin (I) |
 |---|---|---|---|---|
-| Nhu cầu tuyển dụng | HM, TAM, CPO kiến nghị | CEO | TA | CEO từ bước TAM, HM tiếp nhận kết quả |
+| Nhu cầu tuyển dụng | HM, TAM | CPO nếu đạt, CEO nếu có ngoại lệ | TA | CEO từ bước TAM, HM tiếp nhận kết quả |
 | Xác nhận phù hợp JD | Người phỏng vấn | HM tiếp nhận | TA | TAM |
 | Xác minh kỹ năng | HM/PM được phân công | HM/PM có thẩm quyền | Nhân viên | HR |
 | Điều chuyển đồng thuận | HR, HM tiếp nhận | CPO | HM/PM dự án hiện tại phải đồng ý | Nhân viên |
