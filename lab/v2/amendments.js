@@ -1,3 +1,7 @@
+import {requestApproval} from './decision.js';
+export function amendmentRoute(db,j,changes){
+  return db ? requestApproval(db,{...j,...changes}).route : 'ceo';
+}
 import { historyEntry } from './evaluation.js';
 import { applyRateChange } from './candidateFlow.js';
 export const jobFields = [
@@ -56,7 +60,10 @@ export function reviewEdit(j, role, v, db) {
       throw Error('Check the budget.');
     a.opposed=!!v.reject;
     a.note=v.reason;
-    a.gate='CEO';
+    const route=amendmentRoute(db,j,a.changes);
+    if(route==='blocked') throw Error('Check the budget.');
+    if(!a.opposed && route==='cpo') apply();
+    else a.gate='CEO';
   } else apply();
   const entry = historyEntry(before, j, role, v.actor, v.reason);
   entry.gate = v.reject && role==='CEO' ? 'Declined' : j.amendment?.gate || 'Approved';

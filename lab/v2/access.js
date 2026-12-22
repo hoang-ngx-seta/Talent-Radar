@@ -1,4 +1,4 @@
-import {feedback,endorse} from './staffingReview.js';
+import {feedback,endorse,answer} from './staffingReview.js';
 import {closeMonth} from './reportPeriods.js';
 import { recordActuals } from './actuals.js';
 import { answerQuestion, decideExtension } from './workflow.js';
@@ -1045,9 +1045,10 @@ export function assertWrite(db, next, a) {
           continue;
         }
         const last=row.history?.at(-1);
-        if(diff('endorsements') || (last?.role==='Recruiter' && diff('history') && ['clarify','returnHM'].includes(last.kind))){
+        if((last?.kind==='answer' && diff('history')) || diff('endorsements') || (last?.role==='Recruiter' && diff('history') && ['clarify','returnHM'].includes(last.kind))){
           const copy=structuredClone(old);
           if(diff('endorsements')) endorse(copy,base,last.id,last.reason,last.accept,last.time);
+          else if(last.kind==='answer') answer(copy,base,last.question,last.reason,last.time);
           else feedback(copy,base,last.kind,last.reason,last.time);
           check(!changed(row,copy));
           continue;

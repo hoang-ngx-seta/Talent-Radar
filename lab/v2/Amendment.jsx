@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLanguage } from './i18n.js';
-import { reviewEdit } from './amendments.js';
+import { reviewEdit, amendmentRoute } from './amendments.js';
 import { scenario } from './decision.js';
 import { targetGM } from './approvalFinance.js';
 import { Compare, DecisionBar, Margin, usd } from './requests/DecisionParts.jsx';
@@ -34,6 +34,7 @@ export function Amendment({ j, d, inline = false }) {
   const now = scenario(j),
     f = scenario({ ...j, monthly: rate }),
     floor = targetGM(d.db);
+  const direct=role==='CPO' && amendmentRoute(d.db,j,{...a?.changes,monthly:rate})==='cpo';
   const changedRate = Number(rate) !== Number(j.monthly);
   const ceiling = Math.floor(
     (Number(rate) * (1 - floor / 100)) / (1 + Number(d.db.rules?.overhead ?? 20) / 100),
@@ -113,9 +114,9 @@ export function Amendment({ j, d, inline = false }) {
           ]}
         />
           <DecisionBar
-            approveLabel={tr(role === 'CPO' ? 'Send to CEO' : 'Approve changes')}
+            approveLabel={tr(role === 'CPO' && !direct ? 'Send to CEO' : 'Approve changes')}
             approve={(reason) =>
-              submit({ reason, ...(editRate ? { monthly } : {}), direct: false })
+              submit({ reason, ...(editRate ? { monthly } : {}), direct })
             }
             reason="required"
             reasonLabel={tr('Reason')}

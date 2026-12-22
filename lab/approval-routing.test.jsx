@@ -42,6 +42,16 @@ function approved() {
   expect(j.gate).toBe('Approved');
   return { db, j };
 }
+it('CPO applies an in-policy amendment without a CEO queue entry',()=>{
+  const {db,j}=approved();
+  proposeEdit(j,{description:'Updated scope'},'Hiring Manager');
+  const before=structuredClone(db);
+  reviewEdit(j,'CPO',{monthly:5200,reason:'Signed change'},db);
+  expect(j.amendment).toBeUndefined();
+  expect(j.monthly).toBe(5200);
+  expect(j.description).toBe('Updated scope');
+  assertWrite(before,db,policyFor(before,'cpo'));
+});
 function offer(db, j, salary) {
   const c = {
     id: 'off1',
