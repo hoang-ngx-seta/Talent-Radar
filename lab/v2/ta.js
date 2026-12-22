@@ -25,7 +25,7 @@ export function deadline(start, hours, holidays = []) {
   return +d - offset;
 }
 export function timing(j, rules = {}, now = Date.now()) {
-  const last = j.history?.findLast((e) => !e.assignment);
+  const last = j.history?.findLast((e) => !e.assignment && !['clarify','fit'].includes(e.kind));
   if (j.gate !== 'TA Manager' || !last?.time) return {};
   const accept = deadline(last.time, rules.taAccept || 24, rules.holidays),
     submit = deadline(last.time, rules.taSubmit || 48, rules.holidays);
@@ -38,14 +38,14 @@ export function transfers(db, j, ids) {
     .filter((p) => ids.includes(p.id))
     .flatMap((p) =>
       (p.assignments || [])
-        .filter((a) => a.start <= date() && a.end >= date() && a.project !== j.client)
+        .filter((a) => a.start <= (j.endDate || '9999-12-31') && a.end >= date() && a.job!==j.id)
         .map((a) => {
           const source = db.jobs.find((x) => x.id === a.job);
           const manager =
             a.managerId ||
             source?.requesterId ||
-            db.organization?.[a.project]?.managerId ||
-            'hiring_manager';
+            db.organization?.[a.project]?.managerId || null;
+
           const key = JSON.stringify([
             j.id,
             p.id,
@@ -66,7 +66,7 @@ export function transfers(db, j, ids) {
             title: j.title,
             start: j.due,
             job: j.id,
-            state: db.releases?.find((r) => r.key === key)?.state || 'pending',
+            state: !manager ? 'unassigned' : db.releases?.find((r) => r.key === key)?.state || 'pending',
           };
         }),
     );

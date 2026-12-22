@@ -1,3 +1,4 @@
+import {endorsed} from '../staffingReview.js';
 import React from 'react';
 import { JobSummary } from '../JobSummary.jsx';
 import { limits, lines } from '../approvalFinance.js';
@@ -8,6 +9,17 @@ import { percent, usd } from './DecisionParts.jsx';
 import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
 import './finance-review.css';
 
+function ProjectTotals({db,draft,t}) {
+  if (!['Internal','Strategic'].includes(draft.demandType) && draft.pricingModel!=='Fixed Price') return null;
+  const x=requestApproval(db,draft);
+  if (!x.total) return <p role="status">{t('Kiểm tra kế hoạch, số suất, kỳ chi phí và ngân sách','Check plan, seats, cost period and budget')}</p>;
+  return <details open>
+    <summary>{x.count} {t('suất','seats')} · {x.gm==null?'GM / DM —':'GM '+x.gm.toFixed(2)+'% · DM '+x.dm.toFixed(2)+'%'}</summary>
+    <table className="decTable"><thead><tr>
+    {[t('Kế hoạch','Plan'),t('Cam kết','Committed'),t('Thực chi','Actual'),t('Dự báo','Forecast')].map(name=><th key={name}>{name}</th>)}
+    </tr></thead><tbody><tr>{['baseline','committed','actual','total'].map(k=><td key={k}>{usd(x[k])}</td>)}</tr></tbody></table>
+  </details>;
+}
 export function FinanceReview({ common, section, select }) {
   const { t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff, pool } =
     common;
@@ -21,6 +33,8 @@ export function FinanceReview({ common, section, select }) {
     <>
       <div className="finHeader">
         <h2>{j.title}</h2>
+        {j.selected?.some(id=>!endorsed(j,id)) && <p role="alert">{t('Cần HM nhận xác nhận từng người trước khi duyệt', 'Receiving HM confirmation required for each person')}</p>}
+        <ProjectTotals {...{db,draft,t}}/>
         {j.dispute && <p>HM / {j.dispute}</p>}
         {j.marketReference && <small>{j.marketReference.source} / P50 {j.marketReference.median} USD / {j.marketReference.survey}</small>}
         {j.investmentBudget>0 && <small>{j.costCenter} / {j.investmentOwner} / {j.investmentBudget} USD / {j.reviewDate}</small>}
@@ -100,7 +114,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   const count = Math.min(j.qty, Math.max(0, Math.floor(f.count) || 0));
   const people = lines(j, count);
   const overhead = Number(draft.overhead ?? db.rules?.overhead ?? 20);
-  const gm = x.margin ?? f.margin;
+  const gm = decision.gm;
   const below = gm != null && gm + 1e-9 < x.targetGM;
   const rows = draft.costRows || [];
   const costOf = (i, type) => rows[i]?.cost || (type === 'internal' ? j.internalCost || j.cost : j.cost);
@@ -245,7 +259,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   const perPerson = !f.internal && limit > 0 && !rows.some((r) => r.high !== rows[0].high);
   const money = (n) => usd(n == null || !Number.isFinite(+n) || !n ? null : Math.round(n));
   const tone = (m) => (m == null ? undefined : m + 1e-9 < x.targetGM ? 'bad' : 'good');
-  const missing = unpriced
+  const missing = decision.total && decision.gm == null ? t('GM / DM không áp dụng','GM / DM not applicable') : unpriced
     ? t('Nhập giá bán và lương để tính', 'Enter the client rate and salary')
     : gm == null
       ? t('Nhập chi phí nhân sự nội bộ để tính', 'Enter the internal staff cost')

@@ -14,6 +14,7 @@ it('TC7 CPO approves without CEO at target', () => {
   proposal('2300');
   click('Trình CPO');
   expect(screen.queryByLabelText('Trình CEO duyệt')).toBeNull();
+  click('Mô phỏng HM xác nhận nhân sự');
   change('Lý do của CPO', 'Khách hàng chiến lược');
   click('Duyệt yêu cầu');
   expect(screen.getByText('Đã phê duyệt')).toBeTruthy();

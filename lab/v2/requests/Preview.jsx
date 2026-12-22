@@ -1,3 +1,4 @@
+import {endorsed,endorse} from '../staffingReview.js';
 import { Editor } from './Editor.jsx';
 import { managers } from './IntakePanel.jsx';
 import { Logo } from '../Logo.jsx';
@@ -297,6 +298,13 @@ export function Preview() {
             </article>
           ) : (
             <Language.Provider value={l}>
+              {j.gate==='CPO' && j.selected?.some(id=>!endorsed(j,id)) &&
+                <button onClick={()=>{
+                  const next=structuredClone(db), x=job(next);
+                  const hm=policyFor(next,x.requesterId);
+                  for(const id of x.selected)endorse(x,hm,id,'Preview · JD',true);
+                  setDb(next);
+                }}>{t('Mô phỏng HM xác nhận nhân sự','Simulate HM confirmation')}</button>}
               <Editor
                 {...{
                   db,

@@ -1,7 +1,7 @@
 import { freeSources, terms } from './seats.js';
 import React from 'react';
 import { Action, Field } from './Planning.jsx';
-import { changeSource, scenario, sourceCost, sourceNeedsCEO } from './decision.js';
+import { changeSource, scenario, sourceCost, sourceDecision } from './decision.js';
 import { targetGM } from './approvalFinance.js';
 import { Compare, DecisionBar, Margin, usd } from './requests/DecisionParts.jsx';
 import { useLanguage } from './i18n.js';
@@ -37,8 +37,8 @@ export function SourceReview({ d, j, recruiters, inline = false }) {
     const margin = rate ? (100 * (rate - cost)) / rate : null;
     const now = scenario(j);
     const floor = targetGM(d.db);
-    const ceo = sourceNeedsCEO(d.db, j, cost);
-    const direct = change.gate === 'CEO';
+    const ceo = sourceDecision(d.db,j,change,cost)!=='cpo';
+    const direct = change.gate === 'CEO' || !ceo;
     return (
       <section className="flow decPane">
         {!inline && <h2>{tr('Switch to external sourcing')}</h2>}
@@ -76,7 +76,7 @@ export function SourceReview({ d, j, recruiters, inline = false }) {
           approve={(note) => submit(change.gate, { note })}
           reason={direct ? null : 'required'}
           reasonLabel={tr('CPO reason')}
-          rejectLabel={direct?tr('Decline'):t('Không đồng ý và trình CEO','Oppose and submit to CEO')}
+          rejectLabel={change.gate==='CEO'?tr('Decline'):t('Không đồng ý và trình CEO','Oppose and submit to CEO')}
           reject={(note) => submit(change.gate, { note, reject: true })}
         />
       </section>

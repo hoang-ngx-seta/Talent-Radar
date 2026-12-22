@@ -1,3 +1,4 @@
+import {forecast} from './forecast.js';
 import {fallbackAllowed,portfolio,approvedPayroll} from './commitments.js';
 import { matchable } from './candidateFlow.js';
 import { internalProfiles } from './internalMatch.js';
@@ -97,7 +98,7 @@ export function requestApproval(db, j, opposed = false) {
   const exception = opposed || j.status !== 'Budgeted' || j.escalate ||
     db.rules?.types?.includes(j.demandType) ||
     (f.revenue > 0 && j.costRows?.slice(0, f.count).some(r => r.cost > f.revenue / f.count));
-  return { gm, dm, route: approvalRoute(policy, gm, dm, exception) };
+  return forecast(db,j,policy,exception) ?? { gm, dm, route: approvalRoute(policy, gm, dm, exception) };
 }
 export function reasons(db, j) {
   const f = scenario(j),
@@ -158,6 +159,15 @@ export function sourceCapacity(j) {
 // Monthly cost of the replacement hire, and whether its margin is outside CPO authority.
 export const sourceCost = (db, change) =>
   Math.round(change.high * (100 + Number(db.rules?.overhead ?? 20))) / 100;
+export function sourceDecision(db,j,change,cost){
+  const seat=change.seat;
+  const plan={...j,escalate:false,sourceChanges:[{...change,cost},...(j.sourceChanges||[])]};
+  const result=requestApproval(db,plan,change.opposed);
+  if (!Number.isFinite(cost) || cost<=0) return 'blocked';
+  const cap=change.alternate ? j.contingency?.remaining : terms(j,seat).high;
+  if(result.route==='blocked') return 'blocked';
+  return !cap || +change.high>cap ? 'ceo' : result.route;
+}
 export function sourceNeedsCEO(db, j, cost) {
   const rate = Number(j.monthly)*(j.requiredPct??100)/100;
   const margin = rate > 0 ? (100 * (rate - cost)) / rate : null;
@@ -218,7 +228,7 @@ export function changeSource(db, id, role, v) {
       high: +v.high,
       owner: v.owner,
       reason: v.reason.trim(),
-      gate: covered || alternate ? 'Approved' : 'CPO',alternate,
+      gate: (covered || alternate) && sourceDecision(db,j,{...v,seat,alternate},sourceCost(db,v))==='cpo' ? 'Approved' : 'CPO',alternate,
     };
   } else {
     if (!request || request.gate !== role || !['CPO', 'CEO'].includes(role))
@@ -231,7 +241,10 @@ export function changeSource(db, id, role, v) {
       if (!(cost >= request.high && Number.isFinite(cost))) throw Error('Check the budget.');
       request.cost = cost;
       request.note = v.note?.trim() || '';
-      request.opposed=!!v.reject; request.gate='CEO';
+      request.opposed=!!v.reject;
+      const route=sourceDecision(db,j,request,cost);
+      if(route==='blocked')throw Error('Check financial policy.');
+      request.gate=route==='ceo'?'CEO':'Approved';
       if (request.gate === 'CEO' && !request.note) throw Error('Reason required');
     } else request.gate = 'Approved';
   }

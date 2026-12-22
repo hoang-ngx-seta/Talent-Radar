@@ -1,11 +1,12 @@
+import {feedback,endorse} from './staffingReview.js';
 import {closeMonth} from './reportPeriods.js';
 import { recordActuals } from './actuals.js';
-import { answerQuestion } from './workflow.js';
+import { answerQuestion, decideExtension } from './workflow.js';
 import { matchingError } from './matchingRules.js';
 import { recordProject, scopedHistory } from './projectHistory.js';
 import { transfers } from './ta.js';
 import { defaultTargets } from './recruiting.js';
-import { jobFields } from './amendments.js';
+import { jobFields, reviewContent } from './amendments.js';
 import { requestApproval, scenario, talent } from './decision.js';
 import { freeSources, terms } from './seats.js';
 import { completeHandoff, pendingContract, matchable, rejectTo, rateChangePending } from './candidateFlow.js';
@@ -443,7 +444,7 @@ export function policyFor(db, identity) {
         'raisedCaps',
         'marketSnapshot',
         'marketReference',
-        'investmentBudget',
+        'investmentBudget','contractValue',
       ]);
     if (!can('budget') && !can('exception') && j.conditionalApproval)
       j.conditionalApproval = { respondBy: j.conditionalApproval.respondBy };
@@ -731,7 +732,7 @@ export function policyFor(db, identity) {
       moveReviews.push({
         id: m.id, job: m.job, pid: m.pid, state: m.state,
         receiver: receive ? identity : undefined, releaseManagers: release ? [identity] : [],
-        note: m.note, history: [], free: moveCapacity(db, p, j).free,
+        requestedAt:m.requestedAt,responseBy:m.responseBy,note: m.note, history: [], free: moveCapacity(db, p, j).free,
         position: { title: j.title, client: j.client, requiredPct: j.requiredPct },
         worker: { name: p.name, project: release ? p.project : '' },
       });
@@ -806,6 +807,8 @@ export function assertWrite(db, next, a) {
     if (!ok) throw Error('Access denied.');
   };
   check(a.assigned.length);
+  // Audit rows are produced by journal after authorization, never by the client.
+  check(!changed(db.decisions,next.decisions));
   for (const card of a.moveReviews || []) {
     const before = db.moves.find(m => m.id === card.id);
     const after = next.moves.find(m => m.id === card.id);
@@ -817,6 +820,7 @@ export function assertWrite(db, next, a) {
     const result = copy.moves.find(m => m.id === card.id);
     if (result.state === 'Release review' && Math.abs(result.responseBy - after.responseBy) < 1000)
       result.responseBy = after.responseBy;
+    if(result.requestedAt && Math.abs(result.requestedAt-after.requestedAt)<1000)result.requestedAt=after.requestedAt;
     check(!changed(copy, next));
     return;
   }
@@ -1040,6 +1044,14 @@ export function assertWrite(db, next, a) {
           }
           continue;
         }
+        const last=row.history?.at(-1);
+        if(diff('endorsements') || (last?.role==='Recruiter' && diff('history') && ['clarify','returnHM'].includes(last.kind))){
+          const copy=structuredClone(old);
+          if(diff('endorsements')) endorse(copy,base,last.id,last.reason,last.accept,last.time);
+          else feedback(copy,base,last.kind,last.reason,last.time);
+          check(!changed(row,copy));
+          continue;
+        }
         if (old === confirmed) {
           check(
             a.can('endorse') &&
@@ -1069,6 +1081,15 @@ export function assertWrite(db, next, a) {
               old.gate === 'TA Manager' &&
               (!diff('poolPay', 'taDraft') || writable('offer')),
           );
+        if(old.contentReview?.gate==='Hiring Manager' && !row.contentReview && diff('contentReview')){
+          const last=row.history.at(-1);
+          const copy=structuredClone(db);
+          reviewContent(copy,copy.jobs.find(x=>x.id===row.id),base,last.reason,last.accept);
+          const expected=copy.jobs.find(x=>x.id===row.id);
+          expected.history.at(-1).time=last.time;
+          check(!changed(expected,row) && a.can('endorse'));
+          continue;
+        }
         if (diff('contentReview')) {
           if (!old.contentReview)
             check(a.can('plan') && row.contentReview.gate === 'Hiring Manager');
@@ -1368,7 +1389,16 @@ export function assertWrite(db, next, a) {
         if(diff('transfers','savingsUsed','seatExpiry','extensions')) check(a.has('ceo') || a.has('cpo'));
         if(diff('contractProposal')) check(a.forJob(old).can('commercial') || a.forJob(old).can('endorse'));
         if (diff('reviewHold', 'ceoMessage')) check(a.can('exception'));
-        if (diff('holdExtension') && row.holdExtension) check(a.has('ta_manager'));
+        if (old.gate===row.gate && diff('holdUntil'))check(a.has('cpo') && diff('holdExtension') && row.holdExtension?.decision?.approve);
+        if (diff('holdExtension') && row.holdExtension) {
+          const result=row.holdExtension.decision;
+          if(result){
+            const expected=structuredClone(old);
+            decideExtension(expected,base,result.approve,result.reason,result.at);
+            check(!changed(expected,row));
+          } else check(a.has('ta_manager') && !old.holdExtension && !diff('holdUntil') &&
+            row.holdExtension.by===a.identity);
+        }
         if (diff('resubmitted')) check(a.can('budget'));
         if (['TA Manager', 'CPO'].includes(old.gate) && ['Declined', 'Approved'].includes(row.gate))
           check(old.gate === 'CPO' && row.gate === 'Approved' && a.can('budget') &&
@@ -1460,7 +1490,10 @@ export function assertWrite(db, next, a) {
         if (diff('email', 'phone', 'contacts', 'cv')) check(writable('contact'));
         if (diff('meeting', 'link', 'roomId')) check(a.can('schedule') && a.can('interviews'));
         if (diff('feedback', 'cards')) check(a.can('feedback') || a.can('schedule'));
-        if (diff('reviewVersion') && !row.reviewVersion) check(a.can('ta') || a.can('endorse'));
+        if (diff('reviewVersion') && !row.reviewVersion) check(
+          old.decisions?.length || Object.keys(old.cards||{}).length
+            ? a.can('endorse') && a.identity===(job.requesterId||'hiring_manager')
+            : a.can('manage'));
         if (diff('waivers', 'decisions','customerApproval')) {
           const job = db.jobs.find((j) => j.id === old.job);
           check(

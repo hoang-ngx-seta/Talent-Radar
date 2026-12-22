@@ -242,6 +242,9 @@ export function Decisions({ d }) {
                   {stamp(e)} — {e.role === 'TA Manager' ? 'TAM' : e.role} — {outcomeLabel(e, l)}
                 </strong>
                 {e.reason && <p>{e.reason}</p>}
+                {finance && e.terms && <p>Offer v{e.offerVersion} · {usd(e.terms.salary)} – {usd(e.terms.high)}</p>}
+                {finance && e.policy && <p>{t('Mục tiêu','Targets')} · GM {e.policy.targetGM}% · DM {e.policy.targetDM}%</p>}
+                {finance && Number.isFinite(e.dm) && <p>DM {e.dm.toFixed(2)}%</p>}
                 {e.count != null && (
                   <p>
                     {l.tr('Internal')} {e.internal}, Talent Pool {e.pool},{' '}

@@ -336,6 +336,7 @@ export function Editor({
                     reserveAmount: v.reserveAmount,
                     reserveSeats: v.reserveSeats,
                     seatIds: v.seatIds,
+                    identity:app?.access.identity,
                     ceoReason: v.ceoReason,
                     remainder: v.remainder,
                     deferUntil: v.deferUntil,

@@ -127,6 +127,7 @@ it('QA20: migrates a legacy PMO review transfer to pending CPO review', () => {
 it('QA21: refuses override for simultaneous assignments', () => {
   const db = seed();
   book(db, 'p0', { project: 'Other', start: date(), pct: 50 });
+  db.people[0].assignments[0].managerId='hiring_manager';
   const m = applyMove(db, 'j0', 'p0', 'Growth');
   expect(() => reviewMove(db, m.id, 'Hiring Manager', 'receive')).toThrow();
   expect(()=>reviewMove(db, m.id, 'Hiring Manager', 'receive', 'Approved overtime', true)).toThrow('Capacity');

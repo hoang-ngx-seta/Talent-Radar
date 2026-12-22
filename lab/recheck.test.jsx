@@ -172,6 +172,7 @@ it('gives the assigned recruiter a working button in both languages', async () =
 });
 import { proposeEdit, reviewEdit } from './v2/amendments.js';
 import { progress } from './v2/evaluation.js';
+import {endorse} from './v2/staffingReview.js';
 import { matches } from './v2/workflow.js';
 it('holds internal capacity until return and ignores the removed spend cap', () => {
   const db = seed(),
@@ -180,6 +181,7 @@ it('holds internal capacity until return and ignores the removed spend cap', () 
   transition(db, j.id, 'CPO', { decision: 'return', reason: 'Revisit' });
   transition(db, j.id, 'TA Manager', { ...proposal, selected: [p], talentIds: [] });
   expect(matches(db, { ...j, id: 'other' }).some((x) => x.id === p)).toBe(false);
+  endorse(j,policyFor(db,'hiring_manager'),p,'Confirmed',true);
   transition(db, j.id, 'CPO', { funded: 1, cost: 2000, status: 'Budgeted', partialReason:'One funded seat',envelope: 1750 });
   expect(j.gate).toBe('Approved');
   expect(j.envelope).toBeNull();

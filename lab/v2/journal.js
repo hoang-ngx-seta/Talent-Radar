@@ -61,7 +61,9 @@ export function journal(before, after, role, actor) {
         pool,
         open,
         total,
-        margin,
+        margin: job.finalDecision?.gm ?? margin,
+        dm:job.finalDecision?.dm,
+        policy:structuredClone(job.policySnapshot),
         revenue,
         due: job.due,
       });
@@ -72,8 +74,9 @@ export function journal(before, after, role, actor) {
     const o = c.offer;
     if (
       !o ||
-      old?.state === o.state ||
+      (old?.state === o.state && !(!old?.recommendation && o.recommendation)) ||
       !(
+        (role==='CPO' && o.recommendation && !old?.recommendation) ||
         (o.approver === 'CPO' && ['Approved', 'Returned'].includes(o.state)) ||
         (role === 'TA Manager' && ['Draft', 'Returned'].includes(o.state))
       )
@@ -89,9 +92,12 @@ export function journal(before, after, role, actor) {
         title: j.title,
         role: o.approver || role,
         actor: actor || role,
-        gate: o.state,
+        gate: o.state==='Draft' && o.recommendation ? 'CEO' : o.state,
+        application:c.id, offerVersion:o.version, dm:o.dm,
+        policy:structuredClone(j.policySnapshot),
+        terms:{salary:o.salary,high:o.authority?.high??o.requestedHigh,bonus:o.bonus,charges:structuredClone(o.charges)},
         time: Date.now(),
-        reason: o.reason,
+        reason: o.reason || o.recommendation?.reason,
         margin: o.margin,
       });
   }

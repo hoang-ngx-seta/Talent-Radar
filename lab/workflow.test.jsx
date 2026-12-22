@@ -4,6 +4,8 @@ import React from 'react';
 import { expect, it, vi } from 'vitest';
 import { App } from './v2/main.jsx';
 import { eligible, forecast, scoped, seed, upgrade } from './v2/model.js';
+import {endorse} from './v2/staffingReview.js';
+import {policyFor} from './v2/access.js';
 import { transition } from './v2/workflow.js';
 
 function setup() {
@@ -59,8 +61,12 @@ it('assigns internal candidates once, before opening remaining vacancies', () =>
   const { db, j, step } = setup();
   const person = db.people.find((p) => eligible(p, j));
   step('TA Manager', { ...proposal, selected: [person.id] });
-  step('CPO', { ...budget, monthly: 3000 });
+  expect(()=>step('CPO',{...budget,monthly:3000})).toThrow('HM confirmation');
   expect(j.filled).toBe(0);
+  // The receiving HM must verify each person before a seat is committed.
+  j.requesterId='hiring_manager';
+  endorse(j,policyFor(db,'hiring_manager'),person.id,'JD confirmed',true);
+  step('CPO', { ...budget, monthly: 3000 });
   step('CEO', {reason:'Confirmed risk'});
   expect(j.filled).toBe(1);
   expect(person.assignments.some((a) => a.job === j.id)).toBe(true);
