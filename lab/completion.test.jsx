@@ -38,7 +38,7 @@ it('restricts employee reviews to an independent responsible manager including w
   next.people[0].verified = 'CPO';
   expect(() => assertWrite(db, next, policyFor(db, 'cpo'))).toThrow();
 });
-it('keeps an unconfirmed legacy replacement blocked until CPO confirms the contract', () => {
+it('TC5 keeps an unconfirmed legacy replacement blocked until CPO confirms the contract', () => {
   const db = seed(),
     j = db.jobs[2],
     c = db.candidates[2];
@@ -51,6 +51,8 @@ it('keeps an unconfirmed legacy replacement blocked until CPO confirms the contr
   expect(() => offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter')).toThrow('Pending contract');
   approvedExample(c);
   j.contractProposal={by:'hiring_manager',value:'Signed'};
+  expect(() => offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter')).toThrow();
+  expect(c.offer.state).toBe('Approved');
   const next = structuredClone(db);
   next.jobs[2].contractDecision={confirmedBy:'cpo',by:'hiring_manager',reference:'sample-contract',value:'Signed'};
   delete next.jobs[2].contractProposal;

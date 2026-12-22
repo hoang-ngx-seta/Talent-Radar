@@ -759,7 +759,14 @@ export function FollowUps({ d, jobs = d.jobs, tasks }) {
     <section className="panel followQueue">
       <div className="followHeader">
         <h2>
-          {t('Việc cần xử lý', 'To do')} <span>{rows.length}</span>
+          {tasks
+            ? t('Việc cần xử lý', 'To do')
+            : rows.length
+              ? t('Việc cần xác nhận', 'Follow-up actions')
+              : transfers.length
+                ? t('Hợp đồng và ngân sách', 'Contracts and budget')
+                : t('Hợp đồng', 'Contracts')}
+          {(tasks || rows.length > 0) && <span>{rows.length}</span>}
         </h2>
         <div>
           {transfers.length > 0 && (
@@ -800,9 +807,9 @@ export function FollowUps({ d, jobs = d.jobs, tasks }) {
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : tasks ? (
         <p>{t('Không có việc đang chờ', 'All caught up')}</p>
-      )}
+      ) : null}
       {title && (
         <FollowDrawer title={title} close={close}>
           {options ? (
