@@ -237,7 +237,7 @@ export function marketAction(db, a, cmd) {
     db.marketSources = [...new Set([...(db.marketSources || []), cmd.source.trim()])];
     return;
   }
-  if (cmd.type === 'publish' && a.has('hr_operations')) {
+  if (cmd.type === 'publish' && a.has('cpo')) {
     const r = db.market?.find((r) => r.id === cmd.id);
     if (!r || by === r.by || r.publishedBy || marketAge(r.survey) === 'Expired')
       throw Error('Access denied.');
@@ -246,7 +246,7 @@ export function marketAction(db, a, cmd) {
   }
   if (
     cmd.type !== 'submit' ||
-    !(a.can('ta') || a.has('hr_operations')) ||
+    !(a.can('ta') || a.has('ta_manager')) ||
     !db.marketSources?.includes(cmd.source)
   )
     throw Error('Access denied.');

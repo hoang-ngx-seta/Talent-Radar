@@ -2,6 +2,8 @@
 
 ## Nghiệm thu trên bản local
 
+Áp dụng [C01–C15](../../docs/po/16-quyet-dinh.md). Duyệt dưới mức tối thiểu chỉ tạo mã suất sau khi HM xác nhận.
+
 1. HM tạo yêu cầu ở [màn yêu cầu](http://localhost:5176/requests/). Giữ hình thức tuyển mới hoặc thay thế để thống kê riêng. Chọn mức kỹ năng L1–L5 và ghi chi tiết trong mô tả hoặc JD.
 2. TA/TAM trả hồ sơ cho HM kèm lý do hoặc trình phương án. Thử trả với lý do trống và thử từ chối hẳn. Cả hai thao tác đều phải bị chặn.
 3. CPO kiến nghị đồng ý hoặc phản đối kèm giải trình. Thử cả hồ sơ GM 42% trong ngân sách. Sau khi trình, hồ sơ vẫn chờ CEO. CEO theo dõi từ TAM và quyết định cuối. Ngưỡng GM dùng để yêu cầu giải trình.
@@ -14,12 +16,12 @@
 - Bản demo dùng dữ liệu cục bộ. Quyền và lịch sử được kiểm tra trong ứng dụng. Chưa kiểm chứng trên máy chủ hay dữ liệu HRM thật.
 - Hồ sơ cũ có loại nhu cầu Pipeline hoặc Backfill và thiếu trạng thái hợp đồng được giữ chờ xác nhận. Hình thức tuyển thay thế là trường riêng.
 - PO và anh Hùng còn chốt điều kiện mở chặn Offer trước ký. Chưa tự động mở chặn.
-- CPO khai báo nguồn được phép sử dụng. TAM hoặc HR có thể dán tối đa 500 dòng từ bảng tính theo thứ tự vị trí, cấp bậc, thành phố, ngày khảo sát YYYY-MM-DD, P25, P50, P75, số mẫu. Cột cách nhau bằng Tab, lương gross tháng theo USD. HR khác người nhập mới được công bố. Chưa có kết nối nhà cung cấp.
+- CPO khai báo nguồn được phép sử dụng. TAM có thể dán tối đa 500 dòng từ bảng tính theo thứ tự vị trí, cấp bậc, thành phố, ngày khảo sát YYYY-MM-DD, P25, P50, P75, số mẫu. Cột cách nhau bằng Tab, lương gross tháng theo USD. CPO khác người nhập mới được công bố. Chưa có kết nối nhà cung cấp.
 - Trên bản mẫu, Tổng quan và Kỹ năng đã mở. HM/PM dùng vai trò hiring_manager để xác minh kỹ năng, trong phạm vi nhân sự được phân công. Người tự đánh giá không duyệt chính mình. Dữ liệu cũ cần có liên kết managerId hoặc phân công dự án hợp lệ.
-- Báo cáo hình thức tuyển đếm suất trên yêu cầu đang ở trạng thái Approved theo phạm vi được xem. Bộ lọc dùng tháng quyết định, BU và dự án. Không suy diễn loại tuyển hoặc ngày duyệt cho dữ liệu thiếu thông tin.
-- AM cần xác nhận trạng thái hợp đồng của hồ sơ thay thế cũ chưa rõ tình trạng. Chờ ký là trạng thái hiển thị của Offer đã duyệt. Bản ghi vẫn giữ kết quả duyệt ngân sách. Không được gửi trước ký.
-- Khi hủy nhu cầu còn Offer đã gửi hoặc đã được nhận lời, HR Operations nhập mã hồ sơ xử lý ngoài hệ thống. CPO độc lập ghi nhận kết quả thu hồi. Cả hai bước ở Tổng quan. Việc xử lý với ứng viên do HR và pháp chế thực hiện riêng.
-- Tại Tổng quan, Finance nhập tổng giờ thường, OT, chi phí kế hoạch và thực tế theo từng yêu cầu và tháng. Chi phí thực tế phải gồm OT. Mã bảng công mới tạo một lần điều chỉnh, không cộng trùng. Chưa đồng bộ tự động với hệ thống chấm công.
+- Báo cáo hình thức tuyển đếm suất theo quyết định CEO, kể cả yêu cầu đã đóng theo phạm vi được xem. Bộ lọc dùng tháng quyết định, BU và dự án. Không suy diễn loại tuyển hoặc ngày duyệt cho dữ liệu thiếu thông tin.
+- HM hoặc CPO đề xuất trạng thái hợp đồng, CPO hoặc CEO khác người đề xuất xác nhận. Chờ ký là trạng thái hiển thị của Offer đã duyệt. Bản ghi vẫn giữ kết quả duyệt ngân sách. Không được gửi trước ký.
+- Khi hủy nhu cầu còn Offer đã gửi hoặc đã được nhận lời, TAM nhập mã hồ sơ xử lý ngoài hệ thống. CPO độc lập ghi nhận kết quả thu hồi. Cả hai bước ở Tổng quan. Việc xử lý với ứng viên do HR và pháp chế thực hiện riêng.
+- Tại Tổng quan, CPO nhập theo chứng từ của Finance tổng giờ thường, OT, chi phí kế hoạch và thực tế theo từng yêu cầu và tháng. Chi phí thực tế phải gồm OT. Mã bảng công mới tạo một lần điều chỉnh, không cộng trùng. Chưa đồng bộ tự động với hệ thống chấm công.
 - Nhắc việc trong ứng dụng áp dụng cho suất sắp hết hạn trong bảy ngày và lịch liên hệ lại khi chờ ký. Chưa có dịch vụ gửi thông báo nền hay tự động gia hạn quyền tuyển.
 
 ## Kiểm tra và tích hợp

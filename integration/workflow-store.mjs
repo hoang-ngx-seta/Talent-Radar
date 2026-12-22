@@ -1,9 +1,13 @@
+import { completeHandoff } from '../lab/v2/candidateFlow.js';
+import { contractDecision } from '../lab/v2/poPolicy.js';
+import { moveSaving, extendSeat } from '../lab/v2/commitments.js';
+import { date, recordArrival, receiveHire } from '../lab/v2/model.js';
 // Server-only adapter. Supply the authenticated directory ID from the host session,
 // never an ID or role from the request body. One database per tenant.
 import { DatabaseSync } from 'node:sqlite';
 import { assertWrite, policyFor } from '../lab/v2/access.js';
 import { journal } from '../lab/v2/journal.js';
-import { transition } from '../lab/v2/workflow.js';
+import { confirmDelivery, transition } from '../lab/v2/workflow.js';
 import { offerDecision, settleOffer, upgrade } from '../lab/v2/model.js';
 
 export function workflowStore(path, initial) {
@@ -11,6 +15,12 @@ export function workflowStore(path, initial) {
   sql.exec(
     'PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS workforce(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,body TEXT NOT NULL)',
   );
+  // R1 dry run only. Keep source references separate from operational records.
+  sql.exec(`CREATE TABLE IF NOT EXISTS intake_review (
+    source TEXT NOT NULL, external_id TEXT NOT NULL, revision TEXT NOT NULL,
+    approval_ref TEXT NOT NULL, contract_ref TEXT NOT NULL, imported_by TEXT NOT NULL,
+    PRIMARY KEY(source,external_id,revision)
+  )`);
   if (initial)
     sql
       .prepare('INSERT OR IGNORE INTO workforce VALUES(1,?,?)')
@@ -25,6 +35,27 @@ export function workflowStore(path, initial) {
   }
   return {
     close: () => sql.close(),
+    stageIntake(identity, input) {
+      const { a } = read(identity);
+      if (!a.has('ta_manager') || !a.can('ta')) throw Error('Access denied.');
+      const fields = ['source','externalId','revision','approvalRef','contractRef'];
+      const values = fields.map(k => {
+        const v = input[k] ?? '';
+        if (typeof v !== 'string' || v.length > 256) throw Error('Check source reference.');
+        return v.trim();
+      });
+      const [source, id, revision, approval, contract] = values;
+      if (!source || !id || !revision) throw Error('Check source reference.');
+      const result = sql.prepare('INSERT INTO intake_review VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING')
+        .run(...values,identity);
+      if (!result.changes) {
+        const old = sql.prepare('SELECT * FROM intake_review WHERE source=? AND external_id=? AND revision=?')
+          .get(source,id,revision);
+        if (old.approval_ref !== approval || old.contract_ref !== contract)
+          throw Error('Source revision changed.');
+      }
+      return {duplicate: !result.changes, state: approval && contract ? 'Pending reconciliation' : 'Pending verification'};
+    },
     snapshot(identity) {
       const { revision, a } = read(identity);
       return { revision, ...a.data };
@@ -37,11 +68,19 @@ export function workflowStore(path, initial) {
         const next = structuredClone(db);
         const { type, id } = command;
         const c = next.candidates.find((x) => x.id === id);
-        const job = next.jobs.find((j) => j.id === (type === 'review' ? id : c?.job));
+        const job = next.jobs.find(
+          (j) =>
+            j.id ===
+            (['review', 'confirmDelivery', 'contract', 'extendSeat', 'moveSaving'].includes(type) ? id : c?.job),
+        );
         if (!job || !a.includesJob(job)) throw Error('Access denied.');
         const grant = a.forJob(job);
         let role = a.role;
-        if (type === 'review') {
+        if (type === 'confirmDelivery') {
+          if (!grant.can('endorse')) throw Error('Access denied.');
+          role = 'Hiring Manager';
+          confirmDelivery(next, id, identity, command.reason);
+        } else if (type === 'review') {
           role = job.gate;
           const permission = { 'TA Manager': 'ta', CPO: 'budget', CEO: 'exception' }[role];
           if (
@@ -54,6 +93,49 @@ export function workflowStore(path, initial) {
           )
             throw Error('Access denied.');
           transition(next, id, role, { ...command.values, actor: identity, identity });
+        } else if (type === 'arrival') {
+          recordArrival(next, id, a, command.start, command.reference, command.tasks);
+        } else if (type === 'receipt') {
+          receiveHire(next, id, a);
+        } else if (type === 'handoff') {
+          const owner = {pm:'hiring_manager', finance:'cpo'}[command.step];
+          if (!['pm','finance'].includes(command.step) || !grant.has(owner) ||
+              !grant.can(command.step === 'pm' ? 'endorse' : 'reconcile') ||
+              !a.data.candidates.some(x => x.id === id) || !command.day)
+            throw Error('Access denied.');
+          role = command.step === 'pm' ? 'Hiring Manager' : 'CPO';
+          completeHandoff(next, id, command.step, [owner], identity, command.day);
+        } else if (type === 'contract') {
+          contractDecision(job, grant, identity, command.value, command.confirm === true, command.reference);
+        } else if (type === 'moveSaving') {
+          if (command.from?.job !== job.id) throw Error('Access denied.');
+          moveSaving(next, a, command, date());
+        } else if (type === 'extendSeat') {
+          extendSeat(job, a, command.seat, command.until, command.reason, date());
+        } else if (type === 'offer') {
+          if (!a.data.candidates.some((x) => x.id === id)) throw Error('Access denied.');
+          const state = command.state;
+          if (['Approved', 'Returned'].includes(state)) {
+            role = c.offer?.recommendation ? 'CEO' : 'CPO';
+            if (!grant.has(role.toLowerCase()) || !grant.can('approveOffer'))
+              throw Error('Access denied.');
+          } else {
+            if (
+              !['Draft', 'Accepted', 'Declined', 'Counter'].includes(state) ||
+              !grant.can('manage') ||
+              grant.field('offer') !== 2
+            )
+              throw Error('Access denied.');
+            role = grant.has('ta_manager') ? 'TA Manager' : 'Recruiter';
+          }
+          if (c.offer && command.version !== c.offer.version) throw Error('Offer version changed.');
+          offerDecision(
+            next,
+            id,
+            state,
+            { ...command.values, actor: identity, version: command.version },
+            role,
+          );
         } else if (type === 'send') {
           if (
             !a.data.candidates.some((x) => x.id === id) ||
@@ -62,7 +144,13 @@ export function workflowStore(path, initial) {
             grant.field('offer') !== 2
           )
             throw Error('Access denied.');
-          offerDecision(next, id, 'Sent', {}, grant.can('ta') ? 'TA Manager' : 'Recruiter');
+          offerDecision(
+            next,
+            id,
+            'Sent',
+            { reference: command.reference, version: command.version },
+            grant.can('ta') ? 'TA Manager' : 'Recruiter',
+          );
         } else if (type === 'settle') {
           settleOffer(next, id, a, command.reference);
         } else throw Error('Access denied.');

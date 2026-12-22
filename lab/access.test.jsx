@@ -21,8 +21,8 @@ const change = (db, op) => changeAccess(db, 'super_admin', op);
 const custom = (db) =>
   change(db, {
     kind: 'role',
-    id: 'r1',
-    name: 'Account viewer',
+    id: 'ta_manager',
+    name: 'TA Manager',
     permissions: ['candidates', 'demand'],
     fields: { contact: 1 },
   });
@@ -32,18 +32,18 @@ it('protects built-ins, delegated changes, duplicate names and assigned roles', 
   expect(() => change(db, { kind: 'remove', id: 'ceo' })).toThrow();
   custom(db);
   expect(() =>
-    change(db, { kind: 'role', id: 'r2', name: ' account viewer ', permissions: [], fields: {} }),
+    change(db, { kind: 'role', id: 'recruiter', name: ' account viewer ', permissions: [], fields: {} }),
   ).toThrow();
   change(db, {
     kind: 'user',
     id: 'u1',
     name: 'Kim',
     email: 'k@example.test',
-    roles: ['r1', 'member'],
+    roles: ['ta_manager', 'member'],
     scope: 'account',
     values: ['Aeris'],
   });
-  expect(() => change(db, { kind: 'remove', id: 'r1' })).toThrow();
+  expect(() => change(db, { kind: 'remove', id: 'recruiter' })).toThrow();
   expect(db.accessHistory.length).toBe(2);
   const policy = policyFor(db, 'u1');
   expect(policy.can('interviews')).toBe(true);
@@ -80,21 +80,16 @@ it('blocks a removed permission on a direct link and in navigation', () => {
   expect(view.container.querySelector('dialog')?.textContent || '').not.toContain('Alex Le');
   expect(document.title).toBe('Overview | Talent Radar');
 });
-it('creates and edits a role, assigns two roles to a user and records access history', async () => {
+it('uses fixed roles, assigns two roles to a user and records access history', async () => {
   const view = load(seed(), '/settings?lang=en&role=super_admin');
   await click('Roles');
-  await click('New role');
-  await userEvent.type(screen.getByLabelText('Role name'), 'Talent reader');
-  await click('Save role');
-  await click('Permission matrix');
-  await userEvent.click(screen.getByLabelText('Talent reader, Candidates'));
-  await click('Save permissions');
+  expect(screen.queryByText('New role')).toBeNull();
   await click('Users');
   await click('Add user');
   await userEvent.type(screen.getByLabelText('Full name'), 'Minh Nguyen');
   await userEvent.type(screen.getByLabelText('SSO email'), 'minh@example.test');
   const form = screen.getByLabelText('Full name').closest('form');
-  await userEvent.click(within(form).getByLabelText('Talent reader'));
+  await userEvent.click(within(form).getByLabelText('Recruiter'));
   await userEvent.click(within(form).getByLabelText('Member'));
   await click('Save user');
   await click('Access history');
@@ -113,7 +108,7 @@ it('filters reports and dialogs by organization, project, assigned work and self
     name: 'Linh Pham',
     id: 'us',
     email: 'test@example.test',
-    roles: ['r1'],
+    roles: ['ta_manager'],
     person: 'p0',
   };
   change(db, {
@@ -151,16 +146,16 @@ it('denies an unknown or disabled role and never grants mobility as a side effec
     kind: 'user',
     name: 'Minh',
     email: 'u@example.test',
-    roles: ['r1'],
+    roles: ['ta_manager'],
     scope: 'all',
     id: 'u',
     disabled: true,
   });
-  for (const id of ['u', 'r1', 'missing']) {
+  for (const id of ['u', 'ta_manager', 'missing']) {
     const view = load(db, `/mobility?lang=en&role=${id}`);
     expect(view.container.querySelector('aside').textContent).not.toContain('Internal mobility');
     expect(document.title).toBe('Overview | Talent Radar');
-    if (id !== 'r1') expect(view.container.textContent).toContain('No access');
+    if (id !== 'ta_manager') expect(view.container.textContent).toContain('No access');
     view.unmount();
   }
 });
@@ -216,14 +211,10 @@ it('applies field permissions independently and keeps salary out of restricted v
   expect(profile.container.textContent).not.toContain('hidden@example.test');
   expect(profile.container.textContent).not.toContain('Edit profile');
 });
-it('removes only unused custom roles and tracks renames', () => {
-  const db = seed();
-  custom(db);
-  change(db, { kind: 'role', ...roleList(db).at(-1), name: 'Reader 2' });
-  change(db, { kind: 'remove', id: 'r1' });
-  expect(roleList(db)).toHaveLength(13);
-  expect(db.accessHistory[0].before.name).toEqual('Reader 2');
-  expect(policyFor(db, 'r1').assigned).toHaveLength(0);
+it('rejects extra roles and retains seven built-ins',()=>{
+  const db=seed();
+  expect(()=>change(db,{kind:'role',id:'r1',name:'COO',permissions:[]})).toThrow();
+  expect(roleList(db)).toHaveLength(7);
 });
 it('requires an audit reason to extend the administrative role to sensitive data', () => {
   const db = seed(),
@@ -251,13 +242,13 @@ it('allows an explicit salary change but will not expose the value to admin', as
 });
 it('isolates membership when adding a role with no resource permissions', () => {
   const db = seed();
-  change(db, { kind: 'role', name: 'Empty', id: 'r2', permissions: [], fields: {} });
+  change(db, { kind: 'role', name: 'Recruiter', id: 'recruiter', permissions: [], fields: {} });
   change(db, {
     kind: 'user',
     id: 'u',
     name: 'Quang Le',
     email: 'q@example.test',
-    roles: ['member', 'r2'],
+    roles: ['member', 'recruiter'],
     person: 'p0',
     scope: 'default',
   });
@@ -284,12 +275,12 @@ it('shows a derived margin without revealing the selling rate or cost', () => {
   Object.assign(db.jobs[0], { monthly: 6000, cost: 4500 });
   change(db, {
     kind: 'role',
-    id: 'margin',
-    name: 'Margin viewer',
+    id: 'cpo',
+    name: 'CPO',
     permissions: ['demand'],
     fields: { margin: 1 },
   });
-  const j = policyFor(db, 'margin').data.jobs[0];
+  const j = policyFor(db, 'cpo').data.jobs[0];
   expect(j.visibleMargin).toBe(25);
   expect(j.monthly).toBeUndefined();
   expect(j.cost).toBeUndefined();
@@ -302,7 +293,7 @@ it('avoids disclosing other roles through empty scope, disabled user or global s
     id: 'kim',
     name: 'Kim',
     email: 'k@example.test',
-    roles: ['r1'],
+    roles: ['ta_manager'],
     scope: 'account',
     values: ['AVIA'],
   });
@@ -318,12 +309,12 @@ it('keeps read-only users from changing the approved salary range or private rec
   const db = seed();
   change(db, {
     kind: 'role',
-    id: 'reader',
-    name: 'Read only',
+    id: 'ta_manager',
+    name: 'TA Manager',
     permissions: ['demand', 'candidates'],
     fields: { offer: 1, contact: 1 },
   });
-  const a = policyFor(db, 'reader');
+  const a = policyFor(db, 'ta_manager');
   for (const fn of [
     (n) => {
       n.jobs[0].high = 5000;
@@ -344,8 +335,8 @@ it('does not widen HM account scope when a second role grants only skills', () =
   const db = seed();
   change(db, {
     kind: 'role',
-    id: 'skills_viewer',
-    name: 'Skills reader',
+    id: 'member',
+    name: 'Member',
     permissions: ['skills'],
     fields: {},
   });
@@ -354,7 +345,7 @@ it('does not widen HM account scope when a second role grants only skills', () =
     id: 'manager',
     name: 'Minh',
     email: 'minh@example.test',
-    roles: ['hiring_manager', 'skills_viewer'],
+    roles: ['hiring_manager', 'member'],
     scope: 'default',
   });
   const a = policyFor(db, 'manager');
@@ -364,7 +355,7 @@ it('does not widen HM account scope when a second role grants only skills', () =
 it('supports Vietnamese links to every access tab and does not grant admin through a role copy', () => {
   const db = seed();
   const admin = roleList(db).find((r) => r.id === 'super_admin');
-  change(db, { ...admin, kind: 'role', name: 'Copy', id: 'clone' });
+  expect(()=>change(db, { ...admin, kind: 'role', name: 'Copy', id: 'clone' })).toThrow();
   expect(policyFor(db, 'clone').can('settings')).toBe(false);
   for (const [index, label] of [
     'Người dùng',
@@ -394,7 +385,7 @@ it('changes scope and disables a sample user from settings without deleting thei
     id: 'u',
     name: 'Tester',
     email: 'tester@example.test',
-    roles: ['r1'],
+    roles: ['ta_manager'],
     scope: 'default',
   });
   const v = load(db, '/settings?lang=en&role=super_admin');
@@ -429,8 +420,8 @@ it('refuses to disable or demote the last active administrator', () => {
   changeAccess(db, 'super_admin', { ...admin, disabled: true });
   expect(db.directory.find((u) => u.id === 'u-admin').disabled).toBe(true);
 });
-it('lets the hiring manager read the client rate by default', () => {
-  expect(policyFor(seed(), 'hiring_manager').field('rate')).toBe(1);
+it('hides client rate from HM by default', () => {
+  expect(policyFor(seed(), 'hiring_manager').field('rate')).toBe(0);
   expect(policyFor(seed(), 'hiring_manager').field('margin')).toBe(0);
 });
 it('requires a reason when any role is given sight of the gross margin', () => {

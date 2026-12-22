@@ -1,3 +1,4 @@
+import {prepareInterview,approvedExample} from './offerFixture.js';
 import { expect, it } from 'vitest';
 import { date, seed, offerDecision, finishOnboarding } from './v2/model.js';
 import { transition, confirmDelivery, executiveReview, answerQuestion } from './v2/workflow.js';
@@ -63,7 +64,7 @@ it('splits costs, seat identities and vacancy references together', () => {
   ceo({ funded: 1, seatIds: ['C'], partialReason: 'Backfill first', remainder: 'Declined' });
   assertWrite(old, db, policyFor(old, 'ceo'));
   expect(j.salaryLimit).toBe(2200);
-  expect(j.seatPlan[0]).toMatchObject({ id: 'C', until: date(60) });
+  expect(j.seatPlan[0]).toMatchObject({ id: 'C', until: date(30) });
   expect(db.jobs.at(-1).seatPlan.map((s) => s.id)).toEqual(['A', 'B']);
   expect(db.jobs.at(-1).vacancy).toBe('');
 });
@@ -105,7 +106,9 @@ it('retains one commitment on no-show until verified', () => {
   Object.assign(c, {
     offer: { salary: 2000, state: 'Approved', route: 'recruiter', start: date(), expires: date() },
   });
-  for (const step of ['Sent', 'Accepted']) offerDecision(db, c.id, step, {}, 'Recruiter');
+  approvedExample(c);
+  const evidence=prepareInterview(db,c.id);
+  for (const step of ['Sent', 'Accepted']) offerDecision(db, c.id, step, evidence, 'Recruiter');
   const a = policyFor(db, 'ta_manager'),
     before = j.filled;
   attendance(db, c.id, 'verify', 'Call', a);
@@ -216,8 +219,8 @@ it('requires an independent publisher and dates reports from survey time', () =>
   const publish = { type: 'publish', id: db.market[0].id };
   expect(() => marketAction(db, roles('ta_manager'), publish)).toThrow();
   const old = structuredClone(db);
-  marketAction(db, roles('hr_operations'), publish);
-  assertWrite(old, db, policyFor(old, 'hr_operations'));
+  marketAction(db, roles('cpo'), publish);
+  assertWrite(old, db, policyFor(old, 'cpo'));
   expect(marketReference(db, req).median).toBe(1500);
   expect(marketAge('2025-01-31', '2026-08-01')).toBe('Expired');
 });

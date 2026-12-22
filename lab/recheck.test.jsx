@@ -1,3 +1,4 @@
+import {rateAccess} from './offerFixture.js';
 import React from 'react';
 import { expect, it, vi } from 'vitest';
 import { cleanup, render, within, fireEvent } from '@testing-library/react';
@@ -59,7 +60,7 @@ it.each([1, 2])('uses the new cost and offer ceiling on exactly one seat for %s'
       c.id,
       'Draft',
       { salary: 2550, expires: date(3), start: date(8) },
-      'Recruiter',
+      'TA Manager',
     );
     expect(c.offer.overLimit).toBe(seat !== 1);
     if (seat === 2) expect(() => offerDecision(db, c.id, 'Approved', {}, 'CEO')).toThrow();
@@ -143,7 +144,7 @@ it('returns seed j6 through the HM form, keeping the CPO rate private', async ()
   db.jobs[6].monthly = 5100;
   transition(db, 'j6', 'CPO', { decision: 'returnHM', reason: 'Review' });
   const dialog = open(db, '/demand?role=hiring_manager&modal=job&id=j6&lang=en');
-  expect(dialog.querySelector('[name=monthly]').value).toBe('4000');
+  expect(dialog.querySelector('[name=monthly]')).toBeNull();
   await userEvent.selectOptions(dialog.querySelector('[name=city]'), 'Hà Nội');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
   await userEvent.click(dialog.querySelector('#part-tab-2'));
@@ -304,7 +305,7 @@ it('calculates internal costs and preserves only the approved budget when CEO cu
 });
 it('accepts optional price in VND per day, preserves overrides and uses the normalized price only in finance', async () => {
   const db = seed();
-  db.catalog = { Project: ['Test project'] };
+  db.catalog = { Project: ['Test project'] }; rateAccess(db,'Test project');
   const dialog = open(db, '/demand?role=hiring_manager&modal=create&lang=en');
   const field = (name) => dialog.querySelector('[name=' + name + ']');
   for (const [name, v] of Object.entries({
@@ -342,7 +343,7 @@ it('accepts optional price in VND per day, preserves overrides and uses the norm
 });
 it('walks one mixed request through five views and the recruiter inbox without model shortcuts', async () => {
   const saved = () => JSON.parse(localStorage.getItem(key));
-  let dialog = open(seed(), '/demand?role=hiring_manager&modal=create&lang=en');
+  let dialog = open(rateAccess(seed(),'Aeris'), '/demand?role=hiring_manager&modal=create&lang=en');
   const field = (name) => dialog.querySelector('[name=' + name + ']');
   const enter = async (values) => {
     for (const [k, value] of Object.entries(values)) {

@@ -84,7 +84,8 @@ export function submitHM(db, j, v, t) {
     vacancy: v.kind === 'backfill' ? v.vacancy.trim() : '',
     seatPlan,
     demandType:v.demandType,
-    commercialStatus: ['Internal','Strategic'].includes(v.demandType)?'Not applicable':v.commercialStatus || (v.demandType==='Confirmed'?'Signed':'Pipeline'),
+    commercialStatus: 'Unconfirmed',
+    contractProposal: {by:j.requesterId || 'hiring_manager', proposedAt:Date.now(), value:['Internal','Strategic'].includes(v.demandType)?'Not applicable':v.commercialStatus || (v.demandType==='Confirmed'?'Signed':'Negotiating')},
     chance: v.demandType === 'Confirmed' ? 100 : 75,
   };
   update.history = [...(j.history || []), historyEntry(j, update, j.gate, j.gate)];

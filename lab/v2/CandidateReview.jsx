@@ -236,9 +236,9 @@ export function AfterHire({ d, c, j, write, manage }) {
   const [reason,setReason]=useState('');
   const mine = handoffOwners[step].filter((r) => d.access.has(r));
   const owners = {
-    hr:'HR Operations',
+    hr:'TA Manager',
     pm: t('Hiring Manager', 'the Hiring Manager'),
-    finance:'Finance',
+    finance:'CPO',
   };
   return (
     <>
@@ -298,7 +298,7 @@ export function AfterHire({ d, c, j, write, manage }) {
             </label>}
           {step==='finance' && d.access.can('commercial') && <div className="row">
             <input value={reason} placeholder={t('Lý do','Reason')} onChange={e=>setReason(e.target.value)}/>
-            <button type="button" onClick={()=>run('AM',db=>commercialDate(db,c.id,d.access,effective,reason))}>{t('Xác nhận ngày điều chỉnh','Confirm new billing date')}</button>
+            <button type="button" onClick={()=>run('CPO',db=>commercialDate(db,c.id,d.access,effective,reason))}>{t('Xác nhận ngày điều chỉnh','Confirm new billing date')}</button>
           </div>}
           {(c.handoff ? nextStep : true) &&
             (mine.length && step!=='hr' ? (

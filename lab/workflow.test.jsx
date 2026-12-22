@@ -96,7 +96,7 @@ it('lets HM submit without a rate and records why a qualified person was skipped
   localStorage.clear();
   history.replaceState({}, '', '/overview?lang=en&role=hiring_manager&modal=create');
   render(React.createElement(App));
-  expect(screen.getByLabelText('Client rate (USD/month, optional)').required).toBe(false);
+  expect(screen.queryByLabelText('Client rate (USD/month, optional)')).toBeNull();
   expect(screen.queryByLabelText('Monthly salary (USD)')).toBeNull();
   await userEvent.type(screen.getByLabelText('Position title'), 'Cloud developer');
   await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');
@@ -133,8 +133,8 @@ it('saves custom CEO rules from settings', async () => {
   history.replaceState({}, '', '/settings?lang=en&role=super_admin&tab=rules');
   render(React.createElement(App));
   await userEvent.click(screen.getByLabelText('In negotiation'));
-  await userEvent.clear(screen.getByLabelText('Minimum gross margin (%, optional)'));
-  await userEvent.type(screen.getByLabelText('Minimum gross margin (%, optional)'), '30');
+  await userEvent.clear(screen.getByLabelText('Target GM (%)'));
+  await userEvent.type(screen.getByLabelText('Target GM (%)'), '30');
   await userEvent.click(screen.getByRole('button', { name: 'Save approval rules' }));
   const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(db.rules).toMatchObject({ types: ['Pipeline'], margin: 30, unbudgeted: true });

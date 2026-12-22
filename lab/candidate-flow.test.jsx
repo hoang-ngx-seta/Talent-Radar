@@ -1,3 +1,4 @@
+import {prepareInterview} from './offerFixture.js';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -54,21 +55,22 @@ it('rescoring after a JD change keeps the previous score', () => {
   expect(c.fit.previous).not.toBe(c.fit.score);
 });
 it('routes an offer by approved salary and the 30% margin floor', () => {
-  const db = { rules: { overhead: 20 } };
+  const db = seed();
   const j = { monthly: 4000, budget: 2000 };
-  expect(offerRoute(db, j, 2000).route).toBe('recruiter');
+  expect(offerRoute(db, j, 2000).route).toBe('cpo');
   expect(offerRoute(db, j, 2300)).toMatchObject({ route: 'cpo', margin: 31 });
   expect(offerRoute(db, j, 2500)).toMatchObject({ route: 'cpo', margin: 25 });
   expect(offerRoute(db, { budget: 2000 }, 2500).route).toBe('blocked');
 });
-it('sends an offer within the approved salary without CPO, and requires CEO below 30% margin', () => {
+it('sends an offer within the approved salary with CPO, and requires CEO below 30% margin', () => {
   const db = seed(),
     c = db.candidates[2];
-  offerDecision(db, c.id, 'Draft', { salary: 2100, start: date(7), expires: date(3) }, 'Recruiter');
-  expect(c.offer).toMatchObject({ state: 'Approved', route: 'recruiter' });
-  offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, c.id, 'Draft', { salary: 2100, start: date(7), expires: date(3) }, 'TA Manager');
+  expect(c.offer).toMatchObject({ state: 'Draft', route: 'cpo' });
+  offerDecision(db,c.id,'Approved',{},'CPO');
+  offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
   offerDecision(db, c.id, 'Counter', { reason: 'More' }, 'Recruiter');
-  offerDecision(db, c.id, 'Draft', { salary: 2300, start: date(7), expires: date(3) }, 'Recruiter');
+  offerDecision(db, c.id, 'Draft', { salary: 2300, start: date(7), expires: date(3) }, 'TA Manager');
   expect(c.offer).toMatchObject({ state: 'Draft', route: 'cpo' });
   offerDecision(db, c.id, 'Approved', {}, 'CPO');
   expect(c.offer.route).toBe('ceo');offerDecision(db,c.id,'Approved',{reason:'Exception'},'CEO');
@@ -112,7 +114,7 @@ it('needs no position until the offer, then needs the position and the amount', 
   expect(() => startOffer(db, 'n2', { ...offer, salary: 1500 }, 'Recruiter')).toThrow(
     'Choose a position before the offer.',
   );
-  startOffer(db, 'n2', { ...offer, job: 'j0', salary: 1500 }, 'Recruiter');
+  startOffer(db, 'n2', { ...offer, job: 'j0', salary: 1500 }, 'TA Manager');
   expect(c).toMatchObject({ stage: 'Offer', job: 'j0', offer: { salary: 1500 } });
 });
 it('steps back one stage only with a reason', () => {
@@ -138,7 +140,7 @@ it('holds the last seat for a sent offer', () => {
     { ...structuredClone(ready), id: 'b', name: 'B' },
   ];
   const offer = { job: j.id, salary: 1000, expires: date(3), start: date(7) };
-  startOffer(db, 'a', offer, 'Recruiter');
+  startOffer(db, 'a', offer, 'TA Manager');
   expect(canOffer(db, j, 'b')).toBe(true);
   db.candidates[0].offer.state = 'Sent';
   expect(() => startOffer(db, 'b', offer, 'Recruiter')).toThrow('This position has no open seat.');

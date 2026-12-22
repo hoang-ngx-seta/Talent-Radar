@@ -1,3 +1,4 @@
+import {prepareInterview} from './offerFixture.js';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -65,12 +66,12 @@ it('distinguishes offer acceptance, reserved seats, actual onboarding, and dupli
     j = db.jobs[2],
     n = db.people.length;
   expect(() => advance(db, c.id, 'Hired')).toThrow();
-  offerDecision(db, c.id, 'Draft', { start: date(), expires: date(), salary: 2500 }, 'Recruiter');
+  offerDecision(db, c.id, 'Draft', { start: date(), expires: date(), salary: 2500 }, 'TA Manager');
   // 2500 USD is above the approved 2200 and leaves a 25% margin, so only CEO can approve.
   expect(() => offerDecision(db,c.id,'Approved',{},'CEO')).toThrow();
   offerDecision(db,c.id,'Approved',{},'CPO');
   offerDecision(db,c.id,'Approved',{reason:'Exception'},'CEO');
-  offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   expect(db.people).toHaveLength(n);
   expect(gap(j)).toBe(2);
@@ -109,20 +110,14 @@ it('shows sample planning controls only to eligible roles', async () => {
   expect(screen.queryByText('Tạo phân bổ')).toBeNull();
 });
 it('records a sent offer and starts the onboarding queue without creating a worker early', async () => {
-  history.replaceState({}, '', '/offers?modal=candidate&id=c2&lang=en');
+  const db=seed(), c=db.candidates[2];
+  prepareInterview(db,c.id);
+  offerDecision(db,c.id,'Draft',{salary:2100,expires:date(1),start:date(3)},'TA Manager');
+  offerDecision(db,c.id,'Approved',{},'CPO');
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(db));
+  history.replaceState({}, '', '/offers?role=ta_manager&modal=candidate&id=c2&lang=en');
   render(React.createElement(App));
-  await userEvent.type(screen.getByLabelText('Proposed salary / month (USD)'), '2100');
-  await userEvent.click(screen.getByRole('button', { name: 'Submit offer for approval' }));
-  // 2100 USD is within the approved salary, so the offer needs no CPO approval.
-  for (const [role, action] of [['ta_manager', null]]) {
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await userEvent.selectOptions(screen.getByLabelText('Test role'), role);
-    await userEvent.click(screen.getByRole('button', { name: 'Offers' }));
-    await userEvent.click(
-      screen.getByRole('button', { name: new RegExp(seed().candidates[2].name) }),
-    );
-    if (action) await userEvent.click(screen.getByRole('button', { name: action }));
-  }
+  await userEvent.type(screen.getByLabelText('Sending evidence'),'mail-001');
   for (const name of ['Record sent offer', 'Record acceptance', 'Review onboarding']) {
     await userEvent.click(screen.getByRole('button', { name }));
   }
@@ -165,7 +160,7 @@ it('blocks expired acceptance, invalid dates and insufficient fractional headcou
   expect(() => offerDecision(db, c.id, 'Accepted', {}, 'Recruiter')).toThrow();
   j.qty = j.filled + 0.5;
   expect(() =>
-    offerDecision(db, c.id, 'Draft', { start: date(), expires: date(), salary: 100 }, 'Recruiter'),
+    offerDecision(db, c.id, 'Draft', { start: date(), expires: date(), salary: 100 }, 'TA Manager'),
   ).toThrow();
   expect(() =>
     book(db, 'p0', { project: 'Test', start: date(4), end: date(1), pct: 30 }),
@@ -196,10 +191,10 @@ it('returns an unstarted seat on withdrawal and keeps the history', async () => 
     c.id,
     'Draft',
     { salary: 1500, start: date(10), expires: date(7) },
-    'Recruiter',
+    'TA Manager',
   );
   offerDecision(db, c.id, 'Approved', {}, 'CPO');
-  offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   const { withdrawHire } = await import('./v2/model.js');
   withdrawHire(db, c.id, 'Changed plans');
@@ -211,10 +206,10 @@ it('returns an unstarted seat on withdrawal and keeps the history', async () => 
 it('allows early checklist progress but no premature staff record', async () => {
   const db = seed(),
     c = db.candidates[2];
-  offerDecision(db, c.id, 'Draft', { salary: 2500, start: date(7), expires: date(7) }, 'Recruiter');
+  offerDecision(db, c.id, 'Draft', { salary: 2500, start: date(7), expires: date(7) }, 'TA Manager');
   offerDecision(db,c.id,'Approved',{},'CPO');
   offerDecision(db,c.id,'Approved',{reason:'Exception'},'CEO');
-  offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
   history.replaceState({}, '', '/onboarding?modal=onboard&id=c2&lang=en');

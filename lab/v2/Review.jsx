@@ -1,3 +1,4 @@
+import {policyFor as financePolicy} from './poPolicy.js';
 import { internalRanking } from './internalMatch.js';
 import { MatchList } from './JobSummary.jsx';
 import { usd } from './money.js';
@@ -43,7 +44,7 @@ const holidayList = (text) =>
 export function Rules({ d }) {
   const { tr, lang } = useLanguage(),
     rules = policy(d.db);
-  const floor = Math.max(30, Number(rules.margin ?? 30));
+  const floor = rules.margin ?? '';
   return (
     <section className="flow review approvalRules">
       <h2>{tr('Approval rules')}</h2>
@@ -52,19 +53,25 @@ export function Rules({ d }) {
         run={(v, form) => {
           // Checked before saving, so the form can say what to fix.
           if (+v.taSubmit < +v.taAccept) throw Error('Submission must follow acceptance.');
-          if (v.margin !== '' && +v.margin < 30)
-            throw Error('The minimum margin cannot go below 30%.');
+          if (v.margin !== '' && (+v.margin < 0 || +v.margin>=100)) throw Error('Check the budget.');
+          if (['urgent','backfill','strategic','signed','pending'].some(k =>
+            !Number.isInteger(+v['days'+k]) || +v['days'+k] < 1)) throw Error('Check approval expiry.');
+          if (v.margin === '' || +v.minimumGM > +v.margin || +v.minimumDM > +v.targetDM)
+            throw Error('Check financial policy.');
           const holidays = holidayList(v.holidays);
           return d.write(
             'Approval rules saved',
             (db) => {
               db.rules = {
+                ...db.rules,
+                expiryDays:Object.fromEntries(['urgent','backfill','strategic','signed','pending'].map(k=>[k,+v['days'+k]])),
                 taAccept: +v.taAccept,
                 taSubmit: +v.taSubmit,
                 recruitment: Object.fromEntries(Object.keys(defaults).map((k) => [k, +v[k]])),
                 unbudgeted: true,
                 over: true,
-                margin: v.margin === '' ? null : +v.margin,
+                margin: +v.margin,
+                targetDM: +v.targetDM, minimumGM: +v.minimumGM, minimumDM: +v.minimumDM,
                 overhead: +v.overhead,
                 payrollLimit: +v.payrollLimit || null,
                 holdDays: +v.holdDays,
@@ -80,13 +87,17 @@ export function Rules({ d }) {
         }}
       >
         <div className="workpair">
+          <details><summary>{lang==='vi'?'Hiệu lực suất tuyển (ngày)':'Seat validity (days)'}</summary>
+            {['urgent','backfill','strategic','signed','pending'].map(key=>
+              <Field key={key} name={'days'+key} min="1" type="number" label={lang==='vi'?{urgent:'Tuyển gấp',backfill:'Thay thế',strategic:'Chiến lược',signed:'Đã ký',pending:'Chưa ký'}[key]:key} defaultValue={d.db.rules?.expiryDays?.[key] ?? ""}/>)}
+          </details>
           <Field
             name="overhead"
             label="Employer costs (%)"
             type="number"
             min={0}
             max={200}
-            defaultValue={rules.overhead ?? 20}
+            defaultValue={rules.overhead ?? ''}
           />
           <Field
             name="holdDays"
@@ -192,14 +203,18 @@ export function Rules({ d }) {
             : `Flag unbudgeted requests and margins below ${floor}%.`}
         </p>
         <Field
-          label="Minimum gross margin (%, optional)"
+          label={lang === 'vi' ? 'GM mục tiêu (%)' : 'Target GM (%)'}
           type="number"
           name="margin"
           max={100}
           step="any"
           defaultValue={floor}
-          required={false}
         />
+        {['minimumGM','targetDM','minimumDM'].map((key,i) =>
+          <Field key={key} type="number" name={key} min={0} max={99.99} step="any"
+            label={(lang==='vi' ? ['GM tối thiểu (%)','DM mục tiêu (%)','DM tối thiểu (%)'] :
+              ['Minimum GM (%)','Target DM (%)','Minimum DM (%)'])[i]}
+            defaultValue={rules[key] ?? ''} />)}
         <fieldset className="intake">
           <legend>{lang === 'vi' ? 'Loại nhu cầu cần lưu ý' : 'Demand types to flag'}</legend>
           <div className="row">
@@ -605,7 +620,7 @@ export function Review({ d, j }) {
             label="CPO reason"
             defaultValue={j.cpoNote || ''}
             required={
-              values.oppose || f.margin == null || f.margin < Math.max(35, d.db.rules?.margin || 0)
+              values.oppose || f.margin == null || f.margin < financePolicy(d.db,j).targetGM
             }
           />
           <strong role="status">

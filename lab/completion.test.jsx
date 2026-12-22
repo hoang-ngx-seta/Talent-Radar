@@ -1,3 +1,4 @@
+import {prepareInterview,approvedExample} from './offerFixture.js';
 import { it, expect } from 'vitest';
 import { seed, date, upgrade, offerDecision, finishOnboarding } from './v2/model.js';
 import { transition } from './v2/workflow.js';
@@ -37,7 +38,7 @@ it('restricts employee reviews to an independent responsible manager including w
   next.people[0].verified = 'CPO';
   expect(() => assertWrite(db, next, policyFor(db, 'cpo'))).toThrow();
 });
-it('keeps an unconfirmed legacy replacement blocked until AM confirms the contract', () => {
+it('keeps an unconfirmed legacy replacement blocked until CPO confirms the contract', () => {
   const db = seed(),
     j = db.jobs[2],
     c = db.candidates[2];
@@ -46,20 +47,25 @@ it('keeps an unconfirmed legacy replacement blocked until AM confirms the contra
   upgrade(db);
   expect(j.commercialStatus).toBe('Unconfirmed');
   c.offer = { salary: 2000, state: 'Approved', route: 'recruiter', expires: date(), start: date() };
-  expect(offerStatus(j, c.offer)).toBe('Pending contract');
-  expect(() => offerDecision(db, c.id, 'Sent', {}, 'Recruiter')).toThrow('Pending contract');
+  expect(offerStatus(j, c.offer)).toBe('Pending verification');
+  expect(() => offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter')).toThrow('Pending contract');
+  approvedExample(c);
+  j.contractProposal={by:'hiring_manager',value:'Signed'};
   const next = structuredClone(db);
+  next.jobs[2].contractDecision={confirmedBy:'cpo',by:'hiring_manager',reference:'sample-contract',value:'Signed'};
+  delete next.jobs[2].contractProposal;
   next.jobs[2].commercialStatus = 'Signed';
   expect(() => assertWrite(db, next, policyFor(db, 'recruiter'))).toThrow();
-  assertWrite(db, next, policyFor(db, 'am'));
+  assertWrite(db, next, policyFor(db, 'cpo'));
   expect(offerStatus(next.jobs[2], c.offer)).toBe('Approved');
-  offerDecision(next, c.id, 'Sent', {}, 'Recruiter');
+  offerDecision(next, c.id, 'Sent', prepareInterview(next,c.id), 'Recruiter');
   expect(next.candidates[2].offer.state).toBe('Sent');
 });
 it('carries one HM request through TAM, CPO, CEO, offer, acceptance and onboarding', () => {
   const db = seed(),
     j = {
       id: 'end-to-end',
+      delegation: {by:'ceo',to:'cpo',until:date(7),high:2100},
       requesterId: 'hiring_manager',
       workflow: true,
       gate: 'TA Manager',
@@ -97,8 +103,9 @@ it('carries one HM request through TAM, CPO, CEO, offer, acceptance and onboardi
     rights: { application: true },
   };
   db.candidates.push(c);
-  offerDecision(db, c.id, 'Draft', { salary: 1900, start: date(), expires: date() }, 'Recruiter');
-  offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, c.id, 'Draft', { salary: 1900, start: date(), expires: date() }, 'TA Manager');
+  offerDecision(db, c.id, 'Approved', {}, 'CPO');
+  offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
   finishOnboarding(db, c.id, { documents: true });
   expect(c.onboarding.status).toBe('Completed');
@@ -136,15 +143,16 @@ it.each(['Sent', 'Accepted'])(
       start: date(),
       expires: date(),
     };
-    offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
+    approvedExample(c);
+    offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
     if (state === 'Accepted') offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
     closeJob(db, j.id, 'Cancelled', 'Project lost');
     expect(() => settleOffer(db, c.id, policyFor(db, 'cpo'), 'premature')).toThrow();
-    for (const role of ['hr_operations', 'cpo']) {
+    for (const role of ['ta_manager', 'cpo']) {
       const before = structuredClone(db);
       settleOffer(db, c.id, policyFor(before, role), role + ' case ref');
       assertWrite(before, db, policyFor(before, role));
-      if (role === 'hr_operations')
+      if (role === 'ta_manager')
         expect(() => finalizeCancellation(db, j.id, 'CPO', date())).toThrow();
     }
     expect(c.offer.state).toBe('Cancelled');
@@ -155,7 +163,7 @@ it.each(['Sent', 'Accepted'])(
 import { recordActuals, reconciliation } from './v2/actuals.js';
 it('reconciles monthly totals and OT once and restricts corrections to Finance', () => {
   const db = seed(),
-    fin = policyFor(db, 'finance'),
+    fin = policyFor(db, 'cpo'),
     input = {
       job: db.jobs[2].id,
       reference: 'T1',
@@ -169,7 +177,7 @@ it('reconciles monthly totals and OT once and restricts corrections to Finance',
   expect(() => recordActuals(db, policyFor(db, 'recruiter'), input, date())).toThrow();
   const before = structuredClone(db);
   recordActuals(db, fin, input, date());
-  assertWrite(before, db, policyFor(before, 'finance'));
+  assertWrite(before, db, policyFor(before, 'cpo'));
   expect(policyFor(db, 'recruiter').data.actuals).toEqual([]);
   expect(() => recordActuals(db, fin, input, date())).toThrow();
   recordActuals(db, fin, { ...input, reference: 'T2', overtime: 9 }, date());

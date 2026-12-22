@@ -68,7 +68,7 @@ export const Margin = ({ value, floor, locale }) =>
 
 // One button bar for every item a CPO or CEO decides: decline on the left, the decision on the right.
 // `reason` is 'required' when the decision itself needs a reason; declining always asks for one.
-export function DecisionBar({ approveLabel, approve, rejectLabel, reject, reason, reasonLabel }) {
+export function DecisionBar({ approveLabel, approveDisabled = false, approve, rejectLabel, reject, reason, reasonLabel }) {
   const { tr, lang } = useLanguage();
   const t = (vi, en) => (lang === 'vi' ? vi : en);
   const [mode, set] = React.useState(''),
@@ -82,7 +82,7 @@ export function DecisionBar({ approveLabel, approve, rejectLabel, reject, reason
   };
   const submit = async (e) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || (approveDisabled && mode !== 'reject')) return;
     const text = note.trim();
     if ((mode === 'reject' || reason === 'required') && !text)
       return fail(t('Nhập lý do trước khi xác nhận.', 'Enter a reason first.'));
@@ -132,7 +132,7 @@ export function DecisionBar({ approveLabel, approve, rejectLabel, reject, reason
               onChange={(e) => write(e.target.value)}
             />
           )}
-          <button type="submit" className="primary" disabled={busy}>
+          <button type="submit" className="primary" disabled={busy || approveDisabled}>
             {approveLabel}
           </button>
         </>

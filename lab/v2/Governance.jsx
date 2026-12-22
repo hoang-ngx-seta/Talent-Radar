@@ -1,7 +1,8 @@
+import { contractDecision, contractStates } from './poPolicy.js';
 import React, { useState } from 'react';
-import { portfolio } from './commitments.js';
+import { portfolio, expiry, extendSeat, moveSaving } from './commitments.js';
 import { answerQuestion, profileKey, pendingInternal } from './workflow.js';
-import { settleOffer, date } from './model.js';
+import { settleOffer, date, receiveHire } from './model.js';
 import { useLanguage } from './i18n.js';
 import {
   demandSummary,
@@ -84,11 +85,13 @@ export function Coverage({ d }) {
           </h4>
           <p>
             {t('Còn giữ cho suất mở', 'Open seats')} {b.base} / {t('Đã cam kết', 'Committed')}{' '}
-            {b.committed} / {t('Giữ dự phòng', 'Reserved')} {b.reserved} /{' '}
-            {t('Có điều kiện', 'Conditional')} {b.conditional}
+            {b.committed} / {t('Giữ khi thương lượng', 'Negotiation holds')} {b.held} /{' '}
+            {t('Giữ dự phòng', 'Reserved')} {b.reserved} / {t('Có điều kiện', 'Conditional')}{' '}
+            {b.conditional}
           </p>
           <p>
-            {t('Thưởng một lần', 'One-time bonuses')} {b.bonus} USD
+            {t('Thưởng một lần', 'One-time bonuses')} {b.bonus} USD / {t('Đang giữ', 'Held')}{' '}
+            {b.bonusHeld} USD
           </p>
         </>
       )}
@@ -145,7 +148,7 @@ export function HiringMilestones({ d }) {
 export function Market({ d }) {
   const t = useText(),
     a = d.access;
-  if (d.live || !(a.can('budget') || a.can('ta') || a.has('hr_operations'))) return null;
+  if (d.live || !(a.can('budget') || a.can('ta') || a.has('ta_manager'))) return null;
   const act = (cmd) =>
     d.write(
       t('Dữ liệu thị trường', 'Market data'),
@@ -172,7 +175,7 @@ export function Market({ d }) {
         {d.db.marketSources?.join(', ') ||
           t('Chưa có nguồn chính thức.', 'No authorized source yet.')}
       </p>
-      {(a.can('ta') || a.has('hr_operations')) && d.db.marketSources?.length > 0 && (
+      {(a.can('ta') || a.has('ta_manager')) && d.db.marketSources?.length > 0 && (
         <form className="flow" onSubmit={submit('submit')}>
           <label>
             {t('Nguồn', 'Provider')}
@@ -218,7 +221,7 @@ export function Market({ d }) {
           <button>{t('Gửi HR kiểm tra', 'Submit to HR')}</button>
         </form>
       )}
-      {(a.can('ta') || a.has('hr_operations')) && !!d.db.marketSources?.length && (
+      {(a.can('ta') || a.has('ta_manager')) && !!d.db.marketSources?.length && (
         <details>
           <summary>{t('Nhập nhiều dòng từ bảng tính', 'Import spreadsheet rows')}</summary>
           <form
@@ -269,7 +272,7 @@ export function Market({ d }) {
           {r.low} – {r.median} – {r.high} USD
           {r.publishedBy ? (
             ' / ' + t('Đã phát hành', 'Published')
-          ) : a.has('hr_operations') && r.by !== a.identity ? (
+          ) : a.has('cpo') && r.by !== a.identity ? (
             <button onClick={() => act({ type: 'publish', id: r.id })}>
               {t('Phát hành', 'Publish')}
             </button>
@@ -365,13 +368,41 @@ export function FollowUps({ d }) {
   if (
     d.live ||
     !a ||
-    (!a.has('hr_operations') && !['ta', 'budget', 'endorse', 'commercial'].some((k) => a.can(k)))
+    (!a.has('ta_manager') && !['ta', 'budget', 'endorse', 'commercial'].some((k) => a.can(k)))
   )
     return null;
   const forms = d.jobs.flatMap((j) => {
     const children = [];
     const grant = a.forJob(j);
-    if (j.gate === 'Cancellation Pending')
+    if (grant.can('endorse') && a.identity === (j.requesterId || 'hiring_manager')) {
+      for (const c of d.candidates.filter(
+        (c) =>
+          c.job === j.id &&
+          c.onboarding?.status === 'Pending' &&
+          c.onboarding.arrival &&
+          c.onboarding.arrival.by !== a.identity,
+      ))
+        children.push(
+          <div key={'receive-' + c.id} className="row">
+            <span>
+              {j.title} / {c.name} / {c.onboarding.arrival.start}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                d.write(
+                  'Receive hire',
+                  (db) => receiveHire(db, c.id, a),
+                  () => {},
+                )
+              }
+            >
+              {t('Xác nhận tiếp nhận', 'Confirm receipt')}
+            </button>
+          </div>,
+        );
+    }
+    if (['Approved','Paused','Cancellation Pending'].includes(j.gate))
       for (const c of d.candidates.filter(
         (c) =>
           c.job === j.id &&
@@ -380,7 +411,7 @@ export function FollowUps({ d }) {
           !c.resolution.closed,
       )) {
         const review = c.resolution.review;
-        if (review ? !grant.can('budget') || review.by === a.identity : !grant.has('hr_operations'))
+        if (review ? !grant.can('budget') || review.by === a.identity : !grant.has('ta_manager'))
           continue;
         children.push(
           <form
@@ -397,7 +428,7 @@ export function FollowUps({ d }) {
             }}
           >
             <strong>
-              {j.title} / {c.name} / {c.offer.state}
+              {j.title} / {c.name} / {c.resolution.withdrawal || c.offer.state}
             </strong>
             <small>
               {t(
@@ -458,63 +489,191 @@ export function FollowUps({ d }) {
           </form>,
         );
     if (
-      grant.can('commercial') &&
-      (j.commercialStatus || ['Pipeline', 'Backfill'].includes(j.demandType)) &&
-      j.commercialStatus !== 'Not applicable'
-    )
-      children.push(
-        <form
-          key={j.id}
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const value = new FormData(e.currentTarget).get('status');
-            d.write(
-              'Contract',
-              (db) => {
-                const x = db.jobs.find((x) => x.id === j.id);
-                if (
-                  ![
-                    'Pipeline',
-                    'Negotiating',
-                    'Verbal Confirmation',
-                    'Pending Signature',
-                    'Signed',
-                    'Lost',
-                  ].includes(value)
-                )
-                  throw Error('Access denied.');
-                x.commercialStatus = value;
-                x.history = [
-                  ...(x.history || []),
-                  { role: 'AM', actor: a.identity, time: Date.now(), reason: value, gate: x.gate },
-                ];
-              },
-              () => {},
-            );
-          }}
-        >
-          <label>
-            {j.title}
-            <select name="status" defaultValue={j.commercialStatus || 'Unconfirmed'}>
-              <option disabled value="Unconfirmed">
-                {t('Chưa xác nhận', 'Unconfirmed')}
-              </option>
-              {[
-                'Pipeline',
-                'Negotiating',
-                'Verbal Confirmation',
-                'Pending Signature',
-                'Signed',
-                'Lost',
-              ].map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          <button>{t('Cập nhật hợp đồng', 'Update contract')}</button>
-        </form>,
+      j.gate === 'Approved' &&
+      (grant.has('ceo') || grant.has('cpo')) &&
+      j.sources &&
+      d.candidates.some((c) => c.job === j.id && c.handoff?.pm && c.offer?.state === 'Accepted')
+    ) {
+      const targets = d.jobs.filter((x) => x.gate === 'Approved' && x.financialEvidence);
+      if (targets.length)
+        children.push(
+          <details key={'transfer-' + j.id}>
+            <summary>
+              {t('Điều chuyển ngân sách', 'Transfer savings')} / {j.title}
+            </summary>
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const values = Object.fromEntries(new FormData(e.currentTarget));
+                d.write(
+                  'Transfer savings',
+                  (db) =>
+                    moveSaving(
+                      db,
+                      a,
+                      {
+                        from: { job: j.id, seat: +values.origin },
+                        to: { job: values.target, seat: +values.destination },
+                        amount: +values.amount,
+                        reason: values.reason,
+                        reference: values.reference,
+                      },
+                      date(),
+                    ),
+                  () => {},
+                );
+              }}
+            >
+              <label>
+                {t('Suất nguồn', 'Source seat')}
+                <input type="number" min="1" name="origin" required />
+              </label>
+              <label>
+                {t('Vị trí nhận', 'Target position')}
+                <select name="target">
+                  {targets.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('Suất nhận', 'Target seat')}
+                <input type="number" min="1" name="destination" required />
+              </label>
+              <label>
+                {t('USD mỗi tháng', 'USD per month')}
+                <input type="number" min="0.01" step="0.01" name="amount" required />
+              </label>
+              <label>
+                {t('Mã đối soát', 'Reconciliation reference')}
+                <input name="reference" required />
+              </label>
+              <label>
+                {t('Lý do', 'Reason')}
+                <input name="reason" required />
+              </label>
+              <button>{t('Điều chuyển', 'Transfer')}</button>
+            </form>
+          </details>,
+        );
+    }
+    if (
+      j.gate === 'Approved' &&
+      (grant.has('ceo') || (grant.has('cpo') && j.delegation?.extendUntil))
+    ) {
+      const seats = Object.keys(j.sources || {}).filter(
+        (k) => !j.taken?.includes(+k) && !j.closedSeats?.includes(+k) && expiry(j, +k) <= date(7),
       );
+      if (seats.length)
+        children.push(
+          <form
+            key={'renew-' + j.id}
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              d.write(
+                'Extend seat',
+                (db) =>
+                  extendSeat(
+                    db.jobs.find((x) => x.id === j.id),
+                    a,
+                    +f.get('seat'),
+                    f.get('until'),
+                    f.get('reason'),
+                    date(),
+                  ),
+                () => {},
+              );
+            }}
+          >
+            <label>
+              {j.title} / {t('Suất', 'Seat')}
+              <select name="seat">
+                {seats.map((k) => (
+                  <option key={k} value={k}>
+                    {k} / {expiry(j, +k)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t('Hạn mới', 'New expiry')}
+              <input name="until" type="date" min={date(1)} required />
+            </label>
+            <label>
+              {t('Lý do', 'Reason')}
+              <input name="reason" required />
+            </label>
+            <button>{t('Gia hạn suất', 'Extend seat')}</button>
+          </form>,
+        );
+    }
+    if (grant.has('hiring_manager') || grant.has('cpo') || grant.has('ceo')) {
+      const pending = j.contractProposal;
+      const confirm =
+        !!pending && pending.by !== a.identity && (grant.has('cpo') || grant.has('ceo'));
+      if (confirm || grant.has('cpo') || grant.has('hiring_manager'))
+        children.push(
+          <form
+            key={'contract-' + j.id}
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const value = confirm ? pending.value : new FormData(e.currentTarget).get('status');
+              d.write(
+                'Contract',
+                (db) =>
+                  contractDecision(
+                    db.jobs.find((x) => x.id === j.id),
+                    grant,
+                    a.identity,
+                    value,
+                    confirm,
+                    new FormData(e.currentTarget).get("reference") || "",
+                  ),
+                () => {},
+              );
+            }}
+          >
+            <label>
+              {j.title} / {t('Hợp đồng', 'Contract')} / {j.commercialStatus || 'Unconfirmed'}
+              {confirm ? (
+                <strong> → {pending.value}</strong>
+              ) : (
+                <select
+                  name="status"
+                  defaultValue={pending?.value || j.commercialStatus || 'Unconfirmed'}
+                >
+                  {contractStates
+                    .filter(
+                      (k) =>
+                        k !== 'Not applicable' || ['Internal', 'Strategic'].includes(j.demandType),
+                    )
+                    .map((k) => (
+                      <option value={k} key={k}>
+                        {k}
+                      </option>
+                    ))}
+                </select>
+              )}
+            </label>
+            <label>
+              {t('Mã hợp đồng hoặc căn cứ miễn áp dụng', 'Contract or exemption reference')}
+              <input name="reference" defaultValue={pending?.reference || j.contractRef || ''}
+                required={confirm && ['Signed','Not applicable'].includes(pending.value)} />
+            </label>
+            <button>
+              {confirm
+                ? t('Xác nhận hợp đồng', 'Confirm contract')
+                : t('Đề xuất cập nhật', 'Propose change')}
+            </button>
+          </form>,
+        );
+    }
     if (grant.can('ta') && j.internalAudit && j.gate === 'Approved') {
       const team = pendingInternal(d.db, j);
       if (team.length)
