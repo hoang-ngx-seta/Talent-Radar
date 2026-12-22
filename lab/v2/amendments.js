@@ -1,3 +1,7 @@
+import {requestApproval} from './decision.js';
+export function amendmentRoute(db,j,changes){
+  return db ? requestApproval(db,{...j,...changes}).route : 'ceo';
+}
 import { historyEntry } from './evaluation.js';
 import { applyRateChange } from './candidateFlow.js';
 export const jobFields = [
@@ -56,7 +60,10 @@ export function reviewEdit(j, role, v, db) {
       throw Error('Check the budget.');
     a.opposed=!!v.reject;
     a.note=v.reason;
-    a.gate='CEO';
+    const route=amendmentRoute(db,j,a.changes);
+    if(route==='blocked') throw Error('Check the budget.');
+    if(!a.opposed && route==='cpo') apply();
+    else a.gate='CEO';
   } else apply();
   const entry = historyEntry(before, j, role, v.actor, v.reason);
   entry.gate = v.reject && role==='CEO' ? 'Declined' : j.amendment?.gate || 'Approved';
@@ -79,7 +86,7 @@ export function submitContent(j, changes, actor, copyOnly = false) {
           'responsibilities',
           'preferred',
           'rounds',
-          'skills',
+          'skills', 'grade', 'due',
         ].includes(k),
     )
   )
@@ -130,10 +137,11 @@ export function reviewContent(db, j, access, reason, accept) {
     delete j.contentReview;
     return;
   }
-  if (hm) {
+  if (hm && Object.keys(request.changes).some(k=>!['description','responsibilities','preferred'].includes(k))) {
     request.gate = 'TA Manager';
     return;
   }
+  j.history.at(-1).changes=Object.entries(request.changes).map(([key,to])=>({key,from:j[key],to}));
   Object.assign(j, request.changes);
   j.cardVersion = (j.cardVersion || 1) + 1;
   for (const plan of Object.values(j.plans || {})) plan.needsUpdate = true;

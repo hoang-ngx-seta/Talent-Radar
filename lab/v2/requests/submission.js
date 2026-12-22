@@ -90,7 +90,7 @@ export function saveIntake(db, row, v, t, d, creating) {
     'city',
     'priority',
     'kind',
-    'customerApprovalRequired','dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','reviewDate','pricingModel','contractValue',
+    'customerApprovalRequired','dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','planRef','planSeats','planStatus','reviewDate','pricingModel','contractValue',
     'title',
     'grade',
     'qty','staffing','requiredPct','minPeople',

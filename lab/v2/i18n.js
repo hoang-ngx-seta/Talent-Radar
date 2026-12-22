@@ -307,6 +307,12 @@ const vi = {
   'Approved salary – max (USD)': 'Lương offer được duyệt – đến (USD)',
   'Include all costs. The approved maximum is the offer limit.':
     'Nhập đủ chi phí. Offer không được vượt mức lương tối đa đã duyệt.',
+  'Missing source manager.':'Cần xác định HM nguồn trước khi điều chuyển.',
+  'Handover response due':'Cần xác nhận bàn giao',
+  'Investment review due':'Đến kỳ rà soát đầu tư',
+  'Clarification requested':'Cần làm rõ',
+  'Returned to HM':'Đã trả về HM',
+  'HM confirmation required for each internal candidate.':'Cần HM nhận xác nhận từng nhân sự nội bộ.',
   'Return to HM': 'Trả về HM',
   'Internal or Talent Pool availability changed. Return for review.':
     'Nhân sự nội bộ hoặc Talent Pool đã thay đổi. Trả về để kiểm tra lại.',
@@ -535,7 +541,7 @@ const vi = {
   'Vietnam time (UTC+7)': 'Giờ Việt Nam (UTC+7)',
   'Rate required': 'Chưa nhập giá bán',
   'Internal matches available': 'Có người nội bộ phù hợp',
-  'Awaiting CPO approval': 'Chờ CPO kiến nghị',
+  'Awaiting CPO approval': 'Chờ CPO duyệt',
   'Awaiting CEO approval': 'Chờ CEO duyệt',
   'No requests awaiting your approval.': 'Không có yêu cầu chờ bạn duyệt. Yêu cầu mới sẽ hiện ở đây.',
   min: 'phút',

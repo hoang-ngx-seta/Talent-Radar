@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../i18n.js';
 import { offerDecision } from '../model.js';
-import { offerNeedsCEO, offerReview } from '../candidateFlow.js';
+import { offerNeedsCEO, offerReview, permittedCeiling } from '../candidateFlow.js';
 import { policyFor, hasFinancialPolicy, hasOverhead } from '../poPolicy.js';
 import { terms } from '../seats.js';
 import { Compare, DecisionBar, Margin, usd } from './DecisionParts.jsx';
@@ -115,7 +115,7 @@ export function OfferReview({ d, c }) {
               locale={locale}
             />,
             floor == null ? t('Thiếu chính sách', 'Policy missing') : margin == null ? (
-              t('Chưa có giá bán', 'No client rate')
+              o.status==='budget'?t('Không áp dụng','Not applicable'):t('Chưa có giá bán', 'No client rate')
             ) : (
               <Margin value={margin} floor={floor} locale={locale} />
             ),
@@ -151,6 +151,8 @@ export function OfferReview({ d, c }) {
         ]}
       />
       {o.route === 'blocked' && <p role="alert">{t('Kiểm tra chính sách GM, DM và dữ liệu chi phí trước khi trình lại.', 'Check the margin policy and costs before resubmitting.')}</p>}
+      {d.access.has('cpo') && o.route!=='blocked' &&
+        <p>{t('Trần theo điều kiện tài chính','Financial ceiling')} · {usd(permittedCeiling(d.db,j,c))}</p>}
       <DecisionBar
         approveDisabled={o.route === 'blocked'}
         approveLabel={tr(escalate ? 'Send to CEO' : 'Approve offer')}

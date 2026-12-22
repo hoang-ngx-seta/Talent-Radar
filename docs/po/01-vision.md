@@ -1,5 +1,7 @@
 # 01. Tầm nhìn và chiến lược sản phẩm
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 Talent Radar giúp SETA quyết định khi nào nên điều chuyển nhân viên, đào tạo thêm hoặc tuyển mới. Mỗi phương án đều cần tính đến năng lực, thời gian và chi phí.

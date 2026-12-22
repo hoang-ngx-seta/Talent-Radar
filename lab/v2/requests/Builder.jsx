@@ -303,7 +303,7 @@ export function Builder({ d, original }) {
         'billingStart',
         'billingEnd',
         'kind',
-        'dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','reviewDate','pricingModel','contractValue',
+        'dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','planRef','planSeats','planStatus','reviewDate','pricingModel','contractValue',
         'demandType',
         'inputRate',
         'currency',
@@ -529,6 +529,8 @@ export function Builder({ d, original }) {
           row.similarProjects = !!x.similarProjects;
           row.recencyMonths = Number(x.recencyMonths) || 0;
           row.requestGroup = batch;
+          if (!original && x.linkedRequest && d.access.data.jobs.some(old=>old.id===x.linkedRequest))
+            row.linkedRequest=x.linkedRequest;
           if (!original) db.jobs.push(row);
         }
       },
@@ -677,7 +679,7 @@ export function Builder({ d, original }) {
                   const batch = old.requestGroup
                     ? options.filter((j) => j.requestGroup === old.requestGroup && !j.parent)
                     : [old];
-                  modify((batch.length ? batch : [old]).map((j) => blank(d, j)));
+                  modify((batch.length ? batch : [old]).map((j) => ({...blank(d, j),linkedRequest:j.id})));
                   switchTo(0);
                 }}
               >
@@ -808,6 +810,9 @@ export function Builder({ d, original }) {
               <div className="jdFields">
               {['Internal','Strategic'].includes(v.demandType)?<>
                 {field('costCenter','Cost Center')}{field('investmentOwner',t('Chủ ngân sách','Investment owner'))}
+                {field('planRef',t('Mã kế hoạch','Plan ID'))}
+                {field('planSeats',t('Định biên','Planned seats'),'number',{min:1})}
+                {field('planStatus',t('Trạng thái kế hoạch','Plan status'),[['',t('Chưa xác nhận','Unconfirmed')],['Approved',t('Đã duyệt','Approved')],['Outside',t('Ngoài kế hoạch','Outside plan')]])}
                 {field('investmentBudget',t('Ngân sách kỳ đầu tư (USD)','Investment budget (USD)'),'number',{min:1})}
                 {field('reviewDate',t('Ngày đánh giá lại','Review date'),'date')}
               </>:<>

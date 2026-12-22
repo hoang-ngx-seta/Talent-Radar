@@ -32,6 +32,7 @@ import { Bell, Lock } from 'lucide-react';
 import { lockedPages as disabledPages } from './locks.js';
 import { addedFilters, useFilterTypes } from './filters.jsx';
 import { Access, PrivateFields } from './Access.jsx';
+import {StaffingReview} from './StaffingReview.jsx';
 import { assertWrite, policyFor, roleList, users } from './access.js';
 import {
   ApplicantActions,
@@ -2408,6 +2409,7 @@ function Content(d) {
   if (page === 'demand' && !live)
     return (
       <>
+        <StaffingReview d={d}/>
         {d.hm && <ReleaseTasks d={d} />}
         <TAQueue d={d} />
       </>
@@ -3416,7 +3418,7 @@ function Panel(d) {
           <Tag>{stageKey(c)}</Tag>
         </div>
         {c.reviewVersion && <p className="notice">JD v{c.reviewVersion} · {t('Cần rà soát lại','Review required')}
-          {(d.access.can('ta')||d.hm) && <button type="button" onClick={()=>write('JD',db=>{
+          {((c.decisions?.length || c.cards && Object.keys(c.cards).length) ? d.hm && d.access.identity===(j?.requesterId||'hiring_manager') : d.access.can('manage')) && <button type="button" onClick={()=>write('JD',db=>{
             const x=db.candidates.find(x=>x.id===c.id);
             x.events.unshift('JD v'+x.reviewVersion+' · '+d.access.identity);
             delete x.reviewVersion;

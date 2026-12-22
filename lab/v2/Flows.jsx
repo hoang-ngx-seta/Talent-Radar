@@ -1,7 +1,8 @@
+import {holdDeadline} from './capacity.js';
 import {reminder} from './poPolicy.js';
 import {expiry as seatExpiry} from './commitments.js';
 import {verifySkills} from './evidence.js';
-import {extendHold} from './workflow.js';
+import {extendHold,decideExtension} from './workflow.js';
 import { permitted } from './candidateFlow.js';
 import {List as ListIcon, Kanban} from 'lucide-react';
 import { DecisionBar } from './requests/DecisionParts.jsx';
@@ -692,6 +693,8 @@ export function JobPlan({ d, j }) {
           ...(j.publicSalary || can || d.role === 'CEO' ? { salary: 'Monthly salary (USD)' } : {}),
         }}
       />
+      {j.linkedRequest && d.jobs.some(x=>x.id===j.linkedRequest) &&
+        <button onClick={()=>d.open('job',j.linkedRequest)}>{tr('Original request')} · {j.linkedRequest}</button>}
       <RecruitmentPlan d={d} j={j} />
       {j.contentReview && <details open><summary>JD · {tr(j.contentReview.gate)}</summary>
         {Object.entries(j.contentReview.changes).map(([key,value])=><p key={key}>{tr(key)} · {String(value)}</p>)}
@@ -706,6 +709,12 @@ export function JobPlan({ d, j }) {
         x.history=[...(x.history||[]),x.resubmitted];
       })}><Field label="Reason" name="reason"/></Action>}
       {j.ceoMessage && <p className="notice">CEO · {j.ceoMessage.reason}</p>}
+      {d.access.forJob(j).has('cpo') && j.holdExtension && !j.holdExtension.decision && j.holdUntil>Date.now() &&
+        <details open><summary>{tr('Extend hold')} · {j.holdExtension.reason}</summary>
+        <DecisionBar approveLabel={tr('Approve')} rejectLabel={tr('Decline')} reason="required" reasonLabel={tr('Reason')}
+          approve={reason=>d.write('Extend hold',db=>decideExtension(db.jobs.find(x=>x.id===j.id),d.access,true,reason))}
+          reject={reason=>d.write('Decline',db=>decideExtension(db.jobs.find(x=>x.id===j.id),d.access,false,reason))}/>
+        </details>}
       {d.access.has('ta_manager') && j.holdUntil>Date.now() && !j.holdExtension &&
         <Action label="Extend hold" run={v=>d.write('Extend hold',db=>extendHold(db,db.jobs.find(x=>x.id===j.id),+v.days,d.access,v.reason))}>
           <Field name="days" label="Working days" type="number" min="1" max="2"/><Field name="reason" label="Reason"/>
@@ -752,7 +761,7 @@ export function JobPlan({ d, j }) {
                       due: v.due,
                     };
                     const changes=Object.fromEntries(Object.entries(fields).filter(([k,val])=>k!=='cardVersion' && JSON.stringify(val??'')!==JSON.stringify(job[k]??'')));
-                    if(v.copyOnly || Object.keys(changes).every(k=>!['benefits','grade','due'].includes(k))) submitContent(job,changes,d.access.identity,!!v.copyOnly);
+                    if(v.copyOnly || Object.keys(changes).every(k=>k!=='benefits')) submitContent(job,changes,d.access.identity,!!v.copyOnly);
                     else if (job.workflow) proposeEdit(job, fields, d.role);
                     else Object.assign(job, fields);
                   },
@@ -906,6 +915,15 @@ export function attention(d) {
     add('Offer to approve', c.name, 'approvals', { item: c.id }, c.offer?.version);
   if (d.rec || d.access.can('ta'))
     for (const alert of alerts(d)) add(alert.label, alert.name, alert.page, alert.opts);
+  for(const m of [...(d.access.moveReviews||[]),...(d.db.moves||[])]){
+    if(m.state!=='Release review'||!m.requestedAt)continue;
+    const days=m.releaseManagers?.[0]===d.access.identity?1:
+      d.access.can('ta')||m.receiver===d.access.identity?2:null;
+    const due=days ? holdDeadline(d.db.rules?.holidays,m.requestedAt,days):
+      d.access.can('budget') ? m.responseBy:null;
+    if(due && Date.now()>=due)
+      add('Handover response due',m.position?.title||d.jobs.find(j=>j.id===m.job)?.title,'mobility',{},m.id+due);
+  }
   for (const r of d.db.releases || []) {
     if (r.manager === d.access.identity && r.state === 'pending' && d.hm)
       add('Confirm transfer', r.person + ' → ' + r.destination, 'demand', {}, r.key);
@@ -919,6 +937,12 @@ export function attention(d) {
       );
   }
   for (const j of d.jobs) {
+    const last=j.history?.at(-1);
+    if(last?.role==='Recruiter' && (d.canReview('TA Manager') || (d.hm && j.requesterId===d.access.identity)))
+      add(last.kind==='clarify'?'Clarification requested':'Returned to HM',j.title,'demand',{modal:'job',id:j.id},last.time);
+    if(j.demandType==='Strategic' && j.reviewDate && j.reviewDate<=date(7) &&
+      (d.canReview('CPO') || (d.hm && j.requesterId===d.access.identity)))
+      add('Investment review due',j.title,'demand',{modal:'job',id:j.id},j.reviewDate);
     if (j.ceoMessage && ((d.hm && j.requesterId===d.access.identity) || d.canReview('CPO'))) add('CEO',j.title,'demand',{modal:'job',id:j.id},j.ceoMessage.time);
     if(j.gate==='Approved' && gap(j)>0){
       const grant=d.access.forJob(j);

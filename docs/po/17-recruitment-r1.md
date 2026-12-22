@@ -1,5 +1,7 @@
 # Recruitment R1 · Bàn giao cho dev, QA và TA
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Biên bản UAT](https://seta-talentradar.atlassian.net/wiki/spaces/SE/pages/3309761) · [Quyết định PO](16-quyet-dinh.md) · [Phân quyền](08-access.md)
 
 ## Chạy demo
@@ -37,7 +39,9 @@ flowchart TD
   D -->|Đổi lịch| R
   D -->|Dừng| X
   R -->|Đồng ý| C[CPO chốt điều chuyển]
-  I -->|Không có HM nguồn khác| C
+  I -->|Hoàn toàn rảnh, không thuộc dự án| C
+  I -->|Cùng HM| H[HM xác nhận cả hai trách nhiệm] --> C
+  I -->|Thiếu HM nguồn| WAIT[Chờ bổ sung HM nguồn]
   S --> A[TA sàng lọc và đặt lịch] --> B[Phiếu phỏng vấn và kết luận HM]
   B --> O[TAM trình Offer] --> F{GM và DM đạt mục tiêu, trong ngân sách?}
   F -->|Thiếu dữ liệu| O
@@ -73,7 +77,7 @@ Có thể tìm song song từ hai nguồn. Mỗi cam kết dùng một suất ri
 | 01 · Yêu cầu | HM nhập JD, kỹ năng, số người và hình thức tuyển. TAM chọn nguồn và đề xuất lương. CPO duyệt khi đạt mục tiêu trong ngân sách. CEO duyệt ngoại lệ. | GM 42%, DM đạt và trong ngân sách thì CPO duyệt. Phản đối thì trình CEO. Kiểm tra lịch sử, người duyệt và thời điểm. |
 | 02 · Bổ sung | TAM trả Backend Engineer về HM. HM sửa địa điểm và trình lại. | Không có nút từ chối ở bước TAM. Thiếu lý do phải dừng. HM không có quyền giá bán vẫn sửa được JD. |
 | 03 · Duyệt một phần | Cần 5, tối thiểu 3, CEO duyệt 2. HM ghi phương án và xác nhận. | Trước khi HM xác nhận chưa cấp suất. Sau xác nhận có đúng 2 suất. Phần còn lại về TAM. |
-| 04 · Nội bộ | Quang Le đã đồng ý. HM nguồn từ chối có lý do → CEO yêu cầu đổi lịch → HM nguồn đồng ý → CPO chốt. | Chưa chuyển người khi có tranh chấp. Chỉ hiện yêu cầu cho HM nguồn sau khi nhân viên xác nhận. Nếu không có HM nguồn khác, chuyển từ HM nhận sang CPO. |
+| 04 · Nội bộ | Quang Le đã đồng ý. HM nguồn từ chối có lý do → CEO yêu cầu đổi lịch → HM nguồn đồng ý → CPO chốt. | Chưa chuyển người khi có tranh chấp. Chỉ hiện yêu cầu cho HM nguồn sau khi nhân viên xác nhận. Cùng HM thì ghi nhận cả hai trách nhiệm một lần. Thiếu HM nguồn thì chờ bổ sung. Chỉ bỏ qua khi nhân viên hoàn toàn rảnh và không thuộc dự án. |
 | 05 · Tuyển ngoài | Alex Le → sàng lọc → phỏng vấn theo lịch mẫu. Chấm 4/5, nhập căn cứ, chọn đạt và tuyển. Kết thúc vòng rồi trình 1.500 USD. | Thiếu đồng ý xử lý CV thì dừng sàng lọc. Thiếu phiếu bắt buộc thì dừng trình Offer. HM chốt tuyển trước khi gửi. |
 | 06 · Chờ ký | CPO duyệt khoảng lương của Ben Vu. TAM mở Offer. | Hiện chờ ký, không cho ghi nhận gửi. Thiếu mã hợp đồng phải chờ xác minh. |
 | 07 · Đã ký | CPO duyệt 1.900–2.000 USD. TAM ghi mã gửi DEMO-01 rồi ghi nhận ứng viên đồng ý. | Kiểm tra phiên bản, hạn và suất. Hai tab cùng tranh suất cuối chỉ một lần gửi được ghi. Chưa đến ngày thì không cho xác nhận đi làm. |

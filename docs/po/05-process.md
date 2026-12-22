@@ -1,5 +1,7 @@
 # 05. Quy trình tuyển dụng và điều chuyển nhân sự
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 Hiện tại, HM gửi yêu cầu qua email hoặc nhóm chat. Các bên duyệt bằng lời và theo dõi tiến độ qua tin nhắn. [Xem cách SETA đang làm](02-context.md)

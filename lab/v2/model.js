@@ -205,6 +205,11 @@ export function seed() {
     margin: 30, targetDM: 30, minimumGM: 0, minimumDM: 0, overhead: 20,
     expiryDays: { urgent: 14, backfill: 30, strategic: 90, signed: 60, pending: 30 },
   } });
+  // Mock historical HM reviews for the two seeded in-flight cases only.
+  for(const j of jobs.filter(x=>['j6','j7'].includes(x.id) && x.selected?.length)){
+    j.endorsements=Object.fromEntries(j.selected.map(pid=>[pid,{by:j.requesterId,version:j.cardVersion??1,
+      reason:'Demo · JD reviewed',accept:true,at:Date.now()-86400000}]));
+  }
   // The two sample requests already waiting for review have prior decisions.
   db.decisions = jobs
     .filter((j) => ['j6', 'j7'].includes(j.id))
@@ -1203,18 +1208,11 @@ export function applyMove(db, job, pid, note) {
   const seat = (j.sources ? freeSources(j, 'open') : openSeats(j)).find((k) => !locked(db, j, k));
   if (!seat || p.inactive || j.reviewHold) throw Error('This match is no longer available.');
   const receiver = j.requesterId || 'hiring_manager';
+  const handovers=(p.assignments||[]).filter(a=>a.end>=date() && a.start<=(j.endDate||forever) && a.job!==job)
+    .map(a=>({assignment:a.id,project:a.project,pct:a.pct,end:a.end,
+      manager:a.managerId || db.jobs.find(x=>x.id===a.job)?.requesterId || db.organization?.[a.project]?.managerId}));
   const releaseManagers = [
-    ...new Set(
-      (p.assignments || [])
-        .filter((a) => a.end >= date() && a.start <= (j.endDate || forever) && a.job !== job)
-        .map(
-          (a) =>
-            a.managerId ||
-            db.jobs.find((x) => x.id === a.job)?.requesterId ||
-            db.organization?.[a.project]?.managerId ||
-            'hiring_manager',
-        ),
-    ),
+    ...new Set(handovers.map(h=>h.manager).filter(Boolean)),
   ].filter((x) => x !== receiver);
   const m = {
     id: crypto.randomUUID(),
@@ -1224,6 +1222,7 @@ export function applyMove(db, job, pid, note) {
     seat,
     receiver,
     releaseManagers,
+    handovers,
     responseBy: holdDeadline(db.rules?.holidays),
     events: [],
     state: 'Receiving review',
@@ -1332,6 +1331,14 @@ export function reviewMove(
       if (!reason.trim()) throw Error('Reason');
       m.state = ['release','policy'].includes(step) ? 'Delivery review' : 'Declined';
     } else {
+      if(m.handovers?.some(h=>!h.manager)) throw Error('Missing source manager.');
+      if(step==='policy'){
+        const current=p.assignments.filter(a=>a.end>=date()&&a.start<=(j.endDate||forever)&&a.job!==j.id);
+        if(current.some(a=>!m.history.some(h=>h.handovers?.some(r=>r.assignment===a.id &&
+          r.manager===(a.managerId || db.jobs.find(x=>x.id===a.job)?.requesterId || db.organization?.[a.project]?.managerId) &&
+          r.pct===a.pct && r.end===a.end && r.day===j.due && r.requestedPct===(j.requiredPct??100)))))
+          throw Error('Manager confirmation required.');
+      }
       if (locked(db,j,m.seat)) throw Error('Seat reserved by offer.');
       available = moveCapacity(db, p, j).free;
       if (step==='receive' && !m.releaseManagers?.length && available < (j.requiredPct??100)) capacityException(db,p,j,j.due>date()?j.due:date(),j.endDate||forever,j.requiredPct??100,moveCapacity(db,p,j).peak);
@@ -1339,7 +1346,8 @@ export function reviewMove(
       else if (step === 'confirm' || (step === 'release' && m.releaseManagers.length > 1)) {
         if (step === 'release') m.releaseManagers.shift();
         m.state = 'Release review';
-        m.responseBy = holdDeadline(db.rules?.holidays);
+        m.requestedAt=Date.now();
+        m.responseBy = holdDeadline(db.rules?.holidays,m.requestedAt,db.rules?.releaseDays||3);
       } else if (
         step !== 'policy'
       )
@@ -1348,7 +1356,9 @@ export function reviewMove(
     }
   }
   if (!pendingMove(m)) cancelBookings(m);
-  m.history.push({ role, actor, job: j.id, action, reason, available, at: date() });
+  const handovers=['receive','release'].includes(action) ?
+    m.handovers?.filter(h=>h.manager===actor).map(h=>({...h,day:j.due,requestedPct:j.requiredPct??100})) : undefined;
+  m.history.push({ role, actor, job: j.id, action, reason, available, handovers, at: date() });
 }
 // The interviewers' verdict: average of the scorecards handed in for the latest scored round.
 export function cardScore(c) {
@@ -1458,7 +1468,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       throw Error('Access denied.');
     if (data.actor && [o.authorId,o.recommendation?.actor].includes(data.actor)) throw Error('Access denied.');
     const ceiling = Number(data.high || o.requestedHigh || o.salary);
-    const check = state === 'Approved' ? offerRoute(db,j,ceiling,limit,o.bonus,o.charges) : null;
+    const check = state === 'Approved' ? offerRoute(db,j,ceiling,limit,o.bonus,o.charges,c.seat) : null;
     if (state === 'Approved' && check.route === 'blocked') throw Error('Check financial policy.');
     if (state === 'Approved' && role === 'CPO' &&
         check.exception) {
@@ -1503,6 +1513,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     if (!Number.isFinite(high) || high < +data.salary) throw Error('Check the budget.');
     const charges=offerExpenses(data);
     const covered=withinMandate(o,data);
+    if (j.reviewHold || j.contentReview || c.reviewVersion) throw Error('Review pending.');
     if (!covered && role!=='TA Manager') throw Error('TA Manager approval required.');
     if (o) {
       c.versions ??= [];
@@ -1517,7 +1528,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       bonus: Number(data.bonus || 0),
       overLimit: !!(j.workflow && limit && +data.salary > limit),
       charges,requestedHigh:covered?o.authority.high:high, authorId:data.actor||role,
-      ...offerRoute(db,j,covered?o.authority.high:high,limit,Number(data.bonus||0),charges),
+      ...offerRoute(db,j,covered?o.authority.high:high,limit,Number(data.bonus||0),charges,c.seat),
       ...(covered?{state:'Approved',authority:o.authority,approver:o.approver,recommendation:o.recommendation}:{}),
       expires: data.expires,
       start: data.start,
@@ -1531,6 +1542,7 @@ export function offerDecision(db, id, state, data = {}, role) {
   } else if (state === 'Sent' && o?.state === 'Approved' && o.expires >= date()) {
     if (!permitted(c) || c.reviewVersion || c.standby || c.reconfirm || o.route === 'blocked')
       throw Error('Check consent and approved offer terms.');
+    if (j.reviewHold || j.contentReview || j.pendingAddendum) throw Error('Review pending.');
     if (rateChangePending(j)) throw Error('A client rate change is awaiting approval.');
     if (!canOffer(db, j, c.id)) throw Error('This position has no open seat.');
     if (
@@ -1547,11 +1559,12 @@ export function offerDecision(db, id, state, data = {}, role) {
     if (pendingInternal(db, j).length) throw Error('Internal availability changed. Return to TA.');
     if (pendingContract(j)) throw Error('Pending contract');
     if (!hasContractEvidence(j)) throw Error('Contract reference required.');
-    if (offerRoute(db,j,o.authority?.high,limit,o.bonus,o.charges).route === 'blocked')
+    const actual=offerRoute(db,j,o.salary,limit,o.bonus,o.charges,c.seat);
+    if (actual.route === 'blocked')
       throw Error('Check financial policy.');
     if (expiry(j, c.seat) < date()) throw Error('Approval expired');
     if (!(o.authority && expenseKeys.every(k=>(o.charges?.[k]||0)<=(o.authority.charges?.[k]||0)) && o.salary>=o.authority.low && o.salary<=o.authority.high && (o.bonus||0)<=o.authority.bonus &&
-      ((o.approver==='CPO' && o.authority.high<=limit && !offerRoute(db,j,o.authority.high,limit,o.bonus,o.charges).exception) ||
+      ((o.approver==='CPO' && o.authority.high<=limit && !actual.exception) ||
        (o.approver==='CEO' && o.recommendation)))) throw Error('Check the budget.');
     if (!readyForOffer(c,j) || c.decisions?.at(-1)?.decision!=='Hire' || c.decisions.at(-1).actor!==(j.decisionOwner||j.requesterId||'hiring_manager')) throw Error('HM approval required.');
     if (j.customerApprovalRequired && !c.customerApproval?.reference) throw Error('Customer approval required.');

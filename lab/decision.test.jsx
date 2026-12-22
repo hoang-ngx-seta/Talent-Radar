@@ -168,7 +168,7 @@ it.each([true, false])('checks Talent Pool fallback authority and reapproval (%s
   if (!fallback) {
     expect(db.jobs[1].changeSource.gate).toBe('CPO');
     step('cpo', (n) => changeSource(n,j.id,'CPO',{note:'Reason'}));
-    step('ceo',n=>changeSource(n,j.id,'CEO',{note:'Approved'}));
+    expect(db.jobs[1].changeSource).toBeUndefined();
   }
   expect(sourceCapacity(db.jobs[1])).toBe(true);
   expect(db.jobs[1].qty).toBe(1);

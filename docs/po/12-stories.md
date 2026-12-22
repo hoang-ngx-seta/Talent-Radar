@@ -1,5 +1,7 @@
 # 12. Tình huống kiểm thử và tiêu chí nghiệm thu
 
+[Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
+
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
 Chưa chạy UAT. Dùng dữ liệu giả lập. Ghi kết quả vào [biên bản](15-uat.md).

@@ -1,3 +1,4 @@
+import {feedback,endorse,answer} from '../lab/v2/staffingReview.js';
 import { completeHandoff } from '../lab/v2/candidateFlow.js';
 import { contractDecision } from '../lab/v2/poPolicy.js';
 import { moveSaving, extendSeat } from '../lab/v2/commitments.js';
@@ -71,12 +72,21 @@ export function workflowStore(path, initial) {
         const job = next.jobs.find(
           (j) =>
             j.id ===
-            (['review', 'confirmDelivery', 'contract', 'extendSeat', 'moveSaving'].includes(type) ? id : c?.job),
+            (['answer','feedback','endorse','review', 'confirmDelivery', 'contract', 'extendSeat', 'moveSaving'].includes(type) ? id : c?.job),
         );
         if (!job || !a.includesJob(job)) throw Error('Access denied.');
         const grant = a.forJob(job);
         let role = a.role;
-        if (type === 'confirmDelivery') {
+        if(type==='answer'){
+          answer(job,a,command.question,command.reason);
+          role='Hiring Manager';
+        } else if (type==='feedback') {
+          feedback(job,a,command.action,command.reason);
+          role='Recruiter';
+        } else if(type==='endorse'){
+          endorse(job,a,command.person,command.reason,command.accept);
+          role='Hiring Manager';
+        } else if (type === 'confirmDelivery') {
           if (!grant.can('endorse')) throw Error('Access denied.');
           role = 'Hiring Manager';
           confirmDelivery(next, id, identity, command.reason);
