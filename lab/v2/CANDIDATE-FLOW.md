@@ -1,5 +1,7 @@
 # Luồng ứng viên
 
+> [Quyết định PO 22/12/2026](../../docs/po/16-quyet-dinh.md) thay thế quy định cũ về quyền, Offer, điều chuyển và ngân sách. Các mô tả demo trước ngày này chỉ dùng để đối chiếu lịch sử.
+
 Tài liệu này mô tả một hồ sơ ứng viên đi từ lúc được tạo tới lúc thành nhân viên trong V2. Quy tắc nằm trong [model.js](model.js), [candidateFlow.js](candidateFlow.js) và [hiringSteps.js](hiringSteps.js); màn hình nằm trong [HiringSteps.jsx](HiringSteps.jsx).
 
 ## Nguyên tắc
@@ -44,11 +46,14 @@ Tên bước trong code là `Attached`, `Screening`, `Interview`, `Offer`, `Hire
 
 Vị trí và mức offer được nhập ngay lúc chuyển sang Offer (`startOffer`), nên hồ sơ vào bước này là đã có bản offer.
 
-| Mức lương trong offer | Ai quyết |
+| Điều kiện | Ai quyết |
 | --- | --- |
-| Trong mức đã duyệt cho vị trí | Được duyệt luôn, Recruiter gửi |
-| Cao hơn mức đã duyệt, biên lợi nhuận từ 30% | CPO |
-| Cao hơn mức đã duyệt, biên lợi nhuận dưới 30% | CEO |
+| TAM trình lần đầu | CPO duyệt khoảng lương và từng khoản chi trong quyền |
+| Thương lượng trong khoảng đã duyệt | TA lưu phiên bản mới |
+| Vượt khoảng nhưng còn trong quyền CPO | TAM trình lại CPO |
+| Ngoài dự toán, vượt thẩm quyền hoặc dưới ngưỡng tối thiểu | CPO trình CEO |
+
+Trước khi gửi, đối chiếu C06. Khi chưa xác minh hợp đồng, chờ ký hoặc dự án hoãn, chỉ giữ kết quả duyệt tài chính. Lưu bằng chứng gửi theo đúng phiên bản.
 
 - Offer đã gửi giữ một chỗ của vị trí. Người đến sau được báo hết chỗ lúc chọn vị trí (`canOffer`).
 - Giá bán cho khách đang chờ đổi thì offer đã duyệt chưa gửi được.

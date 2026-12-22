@@ -1,3 +1,4 @@
+import {prepareInterview} from './offerFixture.js';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -98,10 +99,10 @@ it('avoids allocating the same worker twice and blocks hiring into a filled role
     applicant.id,
     'Draft',
     { salary: 2000, start: date(7), expires: date(3) },
-    'Recruiter',
+    'TA Manager',
   );
   offerDecision(db, applicant.id, 'Approved', {}, 'CPO');
-  offerDecision(db, applicant.id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, applicant.id, 'Sent', prepareInterview(db,applicant.id), 'Recruiter');
   offerDecision(db, applicant.id, 'Accepted', {}, 'Recruiter');
   expect(position.qty).toBe(position.filled);
   expect(() => advance(db, applicant.id, 'Hired')).toThrow();

@@ -1,0 +1,40 @@
+# 01. Tầm nhìn và chiến lược sản phẩm
+
+[Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
+
+Talent Radar giúp SETA quyết định khi nào nên điều chuyển nhân viên, đào tạo thêm hoặc tuyển mới. Mỗi phương án đều cần tính đến năng lực, thời gian và chi phí.
+
+## Khi khách hàng có yêu cầu về nhân sự
+
+| Người phụ trách | Công việc | Căn cứ |
+| --- | --- | --- |
+| HM | Xác định vị trí cần tuyển và đánh giá ứng viên | Yêu cầu công việc, kỹ năng và ngày cần người |
+| TAM | Đề xuất nguồn nhân sự và khoảng lương | Nhân sự nội bộ, nguồn ứng viên và thời gian tuyển |
+| CPO | Đánh giá hiệu quả tài chính, trình CEO | Chi phí từng vị trí, biên lợi nhuận và rủi ro |
+| CEO | Quyết định số lượng và ngân sách tuyển dụng | Đề xuất của CPO và cam kết với khách hàng |
+
+## Phạm vi sản phẩm
+
+| Phân hệ | Mục đích |
+| --- | --- |
+| A. Tuyển dụng | Theo dõi từng suất tuyển từ lúc đề xuất đến khi ứng viên đi làm |
+| B. Quản lý nhân viên (EMS) | Quản lý năng lực, phân bổ công việc, hiệu suất và chi phí nhân sự |
+| C. Thị trường lao động | So sánh lương, phúc lợi, nhu cầu tuyển dụng và nguồn ứng viên |
+
+SETA dự kiến lấy dữ liệu làm việc từ Workverity. Qua Tesa, người dùng có thể tra cứu và thực hiện các thao tác được cấp quyền. Người phụ trách vẫn quyết định việc tuyển dụng, mức lương và kết quả đánh giá.
+
+## Khách hàng mục tiêu
+
+| Giai đoạn | Khách hàng | Nhu cầu chính |
+| --- | --- | --- |
+| Đầu tiên | SETA và các công ty gia công phần mềm | Đáp ứng nhu cầu dự án và kiểm soát chi phí nhân sự |
+| Tiếp theo | Công ty tuyển dụng và cung ứng nhân sự | Giới thiệu ứng viên, theo dõi phí dịch vụ và thời hạn bảo hành |
+| Mở rộng | Doanh nghiệp dịch vụ và các ngành khác có nhu cầu trả phí | Chọn từng phân hệ hoặc gói phù hợp với ngành |
+
+Trong 3–5 năm, SETA hướng tới hoàn thiện EMS và cung cấp riêng dịch vụ dữ liệu thị trường trong phạm vi được cấp phép.
+
+## Cách đo hiệu quả
+
+Trong số các suất đã duyệt và đến hạn, bao nhiêu phần trăm có người đáp ứng đúng hạn, đạt yêu cầu chuyên môn và mục tiêu tài chính?
+
+SETA theo dõi riêng số dự kiến và kết quả thực tế. Mục tiêu cụ thể sẽ dựa trên số liệu ban đầu.

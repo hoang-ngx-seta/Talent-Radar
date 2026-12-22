@@ -1,14 +1,15 @@
+import {policyFor} from './poPolicy.js';
 import { financials } from './evaluation.js';
 
-export const targetGM = (db) => Math.max(30, Number(db.rules?.margin ?? 30));
+export const targetGM = (db) => Number(db.rules?.margin ?? 30);
 const cents = (n) => Math.round(n * 100) / 100;
 export function limits(db, j, f) {
   const term = financials(j, f);
-  const target = j.targetGM ?? targetGM(db);
-  const cap = term.revenue != null ? term.revenue * (1 - target / 100) : null;
+  const target = j.policySnapshot?.targetGM ?? j.targetGM ?? policyFor(db,j).targetGM;
+  const cap = term.revenue != null && Number.isFinite(target) ? term.revenue * (1 - target / 100) : null;
   const max = cap != null && term.costDuration > 0 ? cap / term.costDuration : null;
   const rate =
-    term.total && term.duration > 0 && target < 100
+    term.total && term.duration > 0 && Number.isFinite(target) && target < 100
       ? term.total / (term.duration * f.count * (1 - target / 100))
       : null;
   return {
@@ -34,7 +35,7 @@ export function lines(j, count) {
 export function price(db, j, v) {
   const count = Number(v.funded);
   if (!Number.isInteger(count) || count < 1 || count > j.qty) return {};
-  const overhead = Number(db.rules?.overhead ?? 20);
+  const overhead = Number(policyFor(db,j).overhead);
   const costs = lines(j, count).map(({ id, type }, i) => {
     const entry = v.costRows?.[i];
     const internal = type === 'internal';
@@ -53,7 +54,7 @@ export function price(db, j, v) {
   return {
     costRows: costs,
     overhead,
-    targetGM: targetGM(db),
+    targetGM: policyFor(db,j).targetGM,
     budget: highest,
     cost: top,
     internalCost: j.selected?.length ? costs[0].cost : null,

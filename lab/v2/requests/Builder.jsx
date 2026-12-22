@@ -279,7 +279,7 @@ export function Builder({ d, original }) {
       ].filter(Boolean),
     ),
   ];
-  const canRate = d.hm || d.access.field('rate') === 2;
+  const canRate = d.access.forJob({client:v.client,project:v.project}).field('rate')>0 && (d.hm || d.access.field('rate')===2);
   const managersList = [
     { id: 'hiring_manager', name: 'Hiring Manager' },
     ...(d.db.directory || []).filter((u) => !u.disabled && u.roles?.includes('hiring_manager')),
@@ -811,7 +811,8 @@ export function Builder({ d, original }) {
                 {field('investmentBudget',t('Ngân sách kỳ đầu tư (USD)','Investment budget (USD)'),'number',{min:1})}
                 {field('reviewDate',t('Ngày đánh giá lại','Review date'),'date')}
               </>:<>
-                {field('commercialStatus',t('Trạng thái hợp đồng','Contract status'),[['',t('Theo loại nhu cầu','From demand type')],'Pipeline','Negotiating','Verbal Confirmation','Pending Signature','Signed','Lost'])}
+                <label><input type="checkbox" checked={!!v.customerApprovalRequired} onChange={e=>patch({customerApprovalRequired:e.target.checked})}/>{t('Cần khách hàng xác nhận ứng viên','Customer approval required')}</label>
+                {field('commercialStatus',t('Trạng thái hợp đồng','Contract status'),[['',t('Theo loại nhu cầu','From demand type')],['Unconfirmed',t('Chưa xác nhận','Unconfirmed')],'Pipeline','Negotiating','Verbal Confirmation','Pending Signature','Signed','Lost'])}
                 {field('pricingModel',t('Mô hình thương mại','Pricing model'),['Time & Material','Fixed Price','Dedicated Team','Staff Augmentation','Hybrid'])}
                 {['Fixed Price','Dedicated Team','Hybrid'].includes(v.pricingModel) && field('contractValue',t('Tổng giá trị hợp đồng (USD)','Total contract value (USD)'),'number',{min:1})}
               </>}

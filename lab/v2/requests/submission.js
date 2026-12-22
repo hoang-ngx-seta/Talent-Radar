@@ -90,7 +90,7 @@ export function saveIntake(db, row, v, t, d, creating) {
     'city',
     'priority',
     'kind',
-    'dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','reviewDate','pricingModel','contractValue',
+    'customerApprovalRequired','dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','reviewDate','pricingModel','contractValue',
     'title',
     'grade',
     'qty','staffing','requiredPct','minPeople',
@@ -154,6 +154,7 @@ export function saveIntake(db, row, v, t, d, creating) {
     'history',
   ])
     delete updated[k];
+  updated.contractProposal.by=d.access.identity;
   updated.skills.forEach((s, i) => {
     updated['years' + i] = String(v.experience?.[s] || '');
   });

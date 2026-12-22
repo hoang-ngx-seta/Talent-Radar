@@ -24,7 +24,7 @@ function visit(url, role, lang = 'en') {
 const hidden = [
   'budget',
   'approvedLow',
-  'offerBands',
+
   'envelope',
   'costRows',
   'cost',
@@ -59,7 +59,7 @@ it('redacts money fields per role in the projected data', () => {
       }
   }
   const hm = policyFor(db, 'hiring_manager').data.jobs;
-  expect(hm.some((j) => j.monthly > 0)).toBe(true);
+  expect(hm.some((j) => j.monthly > 0)).toBe(false);
   for (const j of hm) for (const k of hidden) expect(j, 'hm ' + k).not.toHaveProperty(k);
   for (const role of ['cpo', 'ceo']) {
     const j = policyFor(db, role).data.jobs.find((x) => x.id === 'j0');
@@ -72,7 +72,7 @@ it('redacts money fields per role in the projected data', () => {
 
 it('never renders rate, margin or ceiling for TAM and Recruiter', () => {
   const db = withOffer(seed());
-  const words = /margin|biên lợi|selling rate|giá bán|ceiling|trần|lương offer được duyệt|approved salary|budget|ngân sách/i;
+  const words = /margin|biên lợi|selling rate|giá bán|budget|ngân sách/i;
   for (const role of ['recruiter', 'ta_manager'])
     for (const lang of ['en', 'vi']) {
       localStorage.setItem(key, JSON.stringify(db));
@@ -86,11 +86,11 @@ it('never renders rate, margin or ceiling for TAM and Recruiter', () => {
     }
 });
 
-it('HM sees the client rate but no margin, cost or ceiling', () => {
+it('HM needs a project grant to see the client rate', () => {
   localStorage.setItem(key, JSON.stringify(seed()));
   for (const id of ['j6', 'j7']) {
     const text = visit('/demand?modal=job&id=' + id, 'hiring_manager').textContent;
-    expect(text).toMatch(/4,000/);
+    expect(text).not.toMatch(/4,000/);
     expect(text).not.toMatch(/margin|ceiling|overhead/i);
   }
 });
@@ -142,7 +142,7 @@ it('routes the offer by level and records it', () => {
   j.workflow = true;
   const c = db.candidates.find((x) => x.id === 'c2');
   const v = { salary: 2300, expires: date(3), start: date(10), actor: 'Linh Pham' };
-  offerDecision(db, 'c2', 'Draft', v, 'Recruiter');
+  offerDecision(db, 'c2', 'Draft', v, 'TA Manager');
   expect(c.payCheck.offer.level).toBe('Review');
   expect(c.offer.route).toBe('cpo');
 });

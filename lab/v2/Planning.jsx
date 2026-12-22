@@ -10,13 +10,14 @@ import { useFilterTypes } from './filters.jsx';
 import {
   book,
   date,
-  finishOnboarding,
+  recordArrival,
   forecast,
   gap,
   matchedSkills,
   offerDecision,
   onboardingTasks,
   release,
+  delegatedOffer,
   withdrawHire,
 } from './model.js';
 import { mutate, createAllocations, monthRanges, updateAllocation } from './operations.js';
@@ -24,7 +25,7 @@ import { finance, gateLabel } from './workflow.js';
 import { PayLevel } from './CandidateReview.jsx';
 import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
 import {attendance} from './governance.js';
-import { pendingContract, offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
+import { offerStatus, pendingContract, hasContractEvidence, offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
 
 export function Action({
   label,
@@ -673,7 +674,7 @@ export function Levels({ d, p }) {
           </div>
         );
       })}
-      {!d.live && d.allowed('skills') && (d.member || d.access.can('verify')) && (
+      {!d.live && d.allowed('skills') && (d.member || d.access.canAssess(p)) && (
         <Action
           label="Save assessment"
           run={(v) =>
@@ -781,7 +782,7 @@ function OfferSummary({ d, c }) {
   return <div className="offerSummary">
     <Metrics lead rows={[
       [t('Lương tháng (USD)','Monthly pay (USD)'),usd(o.salary)],
-      [tr('Status'),tr(o.state)],
+      [tr('Status'),tr(offerStatus(j,o))],
       [o.state==='Returned' ? t('Người trả lại','Returned by') : tr('Approved by'),tr(o.approver) || '—'],
     ]}/>
     {ranged && <RangeAxis money value={o.salary} low={low} high={high} format={usd}/>}
@@ -842,6 +843,15 @@ function OfferHistory({ c }) {
   </>;
 }
 
+export function ExpenseFields({offer}) {
+  const {lang}=useLanguage(),vi=lang==='vi';
+  return <details><summary>{vi?'Phụ cấp và chi phí tuyển dụng (USD)':'Allowances and recruiting costs (USD)'}</summary>
+    <div className="workpair">{[
+      ['allowance','Phụ cấp tháng','Monthly allowance'],['earlyStart','Thưởng đi làm sớm','Early start bonus'],
+      ['relocation','Hỗ trợ di chuyển','Relocation'],['referral','Phí giới thiệu','Referral fee'],['agency','Phí tuyển dụng','Agency fee']
+    ].map(([key,v,e])=><Field key={key} label={vi?v:e} name={key} type="number" required={false} min="0" defaultValue={offer?.charges?.[key]||0}/>)}</div>
+  </details>
+}
 export function Offer({ d, c }) {
   const { tr, lang } = useLanguage(),
     t = (vi, en) => (lang === 'vi' ? vi : en),
@@ -862,7 +872,7 @@ export function Offer({ d, c }) {
           : d.rec
             ? 'Recruiter'
             : 'TA Manager';
-        offerDecision(n, c.id, state, v, actor);
+        offerDecision(n, c.id, state, {...v,actor:d.access.identity,version:o?.version}, actor);
         if (state === 'Draft')
           n.candidates.find((x) => x.id === c.id).offer.authorId = d.access.identity;
       },
@@ -885,12 +895,13 @@ export function Offer({ d, c }) {
       {o && <OfferSummary d={d} c={c} />}
       {d.manage &&
         d.access.field('offer') === 2 &&
-        (!o || ['Counter', 'Expired', 'Returned', 'Declined'].includes(o.state)) && (
+        (d.access.can('ta') || o?.state==='Counter') && (!o || ['Counter', 'Expired', 'Returned', 'Declined'].includes(o.state)) && (
           <Action
             key={o?.version}
             label="Submit offer for approval"
             run={(v) => decide('Draft', v)}
           >
+            <ExpenseFields offer={o}/>
             <div className="payInput">
               <Field
                 name="salary"
@@ -903,6 +914,7 @@ export function Offer({ d, c }) {
               <span role="status">{typedLevel && <PayLevel level={typedLevel} />}</span>
             </div>
             <div className="workpair">
+              {d.access.can('ta') && <Field name="high" required={false} label={t('Trần thương lượng (USD)','Negotiation ceiling (USD)')} type="number" min="1" defaultValue={o?.authority?.high||o?.salary} />}
               <Field
                 name="bonus" label="Signing bonus (USD)" type="number" min="0" defaultValue={o?.bonus??0} />
               <Field
@@ -950,13 +962,13 @@ export function Offer({ d, c }) {
         )}
       {o?.state === 'Draft' && (o.overLimit || o.route) && (
         <p className="notice">
-          {o.route==='blocked'?tr('Check the budget.'):offerNeedsCEO(o)?tr('CEO approval required'):t('Chờ CPO kiến nghị','Awaiting CPO recommendation')}
+          {o.route==='blocked'?tr('Check the budget.'):offerNeedsCEO(o)?tr('CEO approval required'):t('Chờ CPO xem xét','Awaiting CPO review')}
         </p>
       )}
       {o?.state === 'Draft' &&
         (canApprove && offerNeedsCEO(o)===d.access.has('ceo') ? (
           <>
-            {d.access.has('ceo')?<Action label="Approve offer" run={v=>decide('Approved',v)}><Field label="Reason" name="reason"/></Action>:
+            {o.route==='blocked' ? null : (d.access.has('ceo') || (!o.exception && delegatedOffer(d.position(c),d.access.identity,o.requestedHigh ?? o.salary)))?<Action label="Approve offer" run={v=>decide('Approved',v)}><Field label="Reason" name="reason"/></Action>:
               <button type="button" onClick={()=>decide('Approved')}>{tr('Send to CEO')}</button>}
             <Action label="Return for revision" run={(v) => decide('Returned', v)}>
               <Field label="Reason" name="reason" />
@@ -975,10 +987,19 @@ export function Offer({ d, c }) {
       {d.manage && o?.state === 'Approved' && (
         <>
           <small>{tr('Sample record only. No email is sent.')}</small>
-          {pendingContract(d.position(c)) ? <section className="notice">
-          <strong>{t('Chờ ký hợp đồng dự án','Offer on hold · Pending contract')}</strong>
+          <ul>
+            <li>{t('Kết luận HM','HM decision')} / {c.decisions?.at(-1)?.decision==='Hire'?t('Đạt','Passed'):t('Chờ HM chốt kết quả','Awaiting HM')}</li>
+            {d.position(c).customerApprovalRequired && <li>{t('Khách hàng','Customer')} / {c.customerApproval?.reference?t('Đã xác nhận','Confirmed'):t('Chờ HM bổ sung','Awaiting HM')}</li>}
+            <li>{t('Hợp đồng','Contract')} / {(pendingContract(d.position(c)) || !hasContractEvidence(d.position(c)))?tr(offerStatus(d.position(c),o)):t('Đủ điều kiện','Confirmed')}</li>
+            <li>{t('Phiên bản','Version')} {o.version} / {t('Hạn','Expiry')} {o.expires}</li>
+            {o.start>d.position(c).due && <li>{t('Ngày đi làm muộn hơn ngày cần người','Starts after required date')}</li>}
+            {o.authority && o.salary>=o.authority.high*0.95 && <li>{t('Gần trần thương lượng','Near negotiation limit')}</li>}
+            {d.position(c).approvalUntil<=date(7) && <li>{t('Kiểm tra hạn của suất tuyển','Review seat expiry')}</li>}
+          </ul>
+          {(pendingContract(d.position(c)) || !hasContractEvidence(d.position(c))) ? <section className="notice">
+          <strong>{tr(offerStatus(d.position(c),o))}</strong>
           <p>{c.softHold?.until && (c.softHold.until<date()?t('Hết ưu tiên','Priority expired'):t('Ưu tiên đến ','Priority until ')+c.softHold.until)} {c.softHold && ' · '+t('Liên hệ lại ','Follow up ')+c.softHold.followUp}</p>
-          {(!c.softHold || (d.access.can('ta') && !c.softHold.extended && c.softHold.until>=date())) && <button type="button" onClick={()=>d.write('Soft hold',db=>{
+          {d.position(c).commercialStatus!=='Lost' && (!c.softHold || (d.access.can('ta') && !c.softHold.extended && c.softHold.until>=date())) && <button type="button" onClick={()=>d.write('Soft hold',db=>{
             const x=db.candidates.find(r=>r.id===c.id);
             if(!x.softHold) x.softHold={from:date(),until:date(7),followUp:date(3),review:date(5)};
             else if(d.access.can('ta') && !x.softHold.extended && x.softHold.until>=date()) x.softHold={...x.softHold,extended:true,until:new Date(Date.parse(x.softHold.until)+7*86400000).toISOString().slice(0,10)};
@@ -988,9 +1009,11 @@ export function Offer({ d, c }) {
               {tr('A client rate change is awaiting approval.')}
             </p>
           ) : (
-            <button type="button" onClick={() => decide('Sent')}>
-              {tr('Record sent offer')}
-            </button>
+            c.decisions?.at(-1)?.decision!=='Hire'||(d.position(c).customerApprovalRequired && !c.customerApproval?.reference) ?
+              <p role="status">{t('Chờ HM bổ sung kết quả','Waiting for HM decision')}</p> :
+            <Action label="Record sent offer" run={v=>decide('Sent',v)}>
+              <Field name="reference" label={t('Bằng chứng gửi Offer','Sending evidence')}/>
+            </Action>
           )}
         </>
       )}
@@ -1158,6 +1181,7 @@ export function Checklist({ d, c }) {
       <h2>{c.name}</h2>
       <p>
         {d.position(c).title} <time>{fullDate(o?.start)}</time>
+        {o?.arrival && !o.receivedBy && <strong>{lang==='vi'?' Chờ HM tiếp nhận':' Awaiting HM receipt'}</strong>}
       </p>
       {!can ? (
         <>
@@ -1201,8 +1225,7 @@ export function Checklist({ d, c }) {
                 if (d.position(c).endDate && start > d.position(c).endDate)
                   throw Error('Start date exceeds assignment end.');
                 if(!v.arrived) throw Error('Confirm arrival.');
-                record.onboarding.start = start;
-                finishOnboarding(n, c.id, tasks);
+                recordArrival(n,record.id,d.access,start,v.hrEvidence,tasks);
               });
           }}
         >
@@ -1233,6 +1256,7 @@ export function Checklist({ d, c }) {
               onChange={(e) => setStart(e.target.value)}
             />
           )}
+          {!d.live && <Field name="hrEvidence" label={lang==='vi'?'Bằng chứng từ HR':'HR evidence'} />}
           {!d.live && <label className="row"><input type="checkbox" required name="arrived" disabled={start>date()}/>{tr('Confirm arrival')}</label>}
           {keys.map((k) => (
             <label key={k} className="row">
@@ -1276,7 +1300,8 @@ export function Checklist({ d, c }) {
         <select name="event">{o.noShow?<><option value="arrived">{lang==='vi'?'Đã có mặt':'Arrived'}</option><option value="confirmed">{lang==='vi'?'Xác nhận không gia nhập':'Confirmed no-show'}</option></>:<option value="verify">{lang==='vi'?'Chờ xác minh':'Pending verification'}</option>}</select>
         <Field label="Reason" name="reason"/></Action>
       </details>}
-      {!d.live && can && !o.noShow && (
+      {c.resolution?.withdrawal && <p>{lang==='vi'?'Chờ đối soát trước khi giải phóng suất':'Awaiting settlement before release'}</p>}
+      {!d.live && can && !o.noShow && !c.resolution?.withdrawal && (
         <details>
           <summary>{tr('Withdraw before start')}</summary>
           <Action

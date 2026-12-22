@@ -1,3 +1,4 @@
+import {prepareInterview} from './offerFixture.js';
 import { it, expect } from 'vitest';
 import { date, seed, advance, offerDecision, finishOnboarding } from './v2/model.js';
 import { acknowledge, nextStep, saveScreen } from './v2/hiringSteps.js';
@@ -72,10 +73,10 @@ it('keeps verification with TA and stops showing pending checks after hire', () 
     c = db.candidates[2],
     j = db.jobs[2];
   const act = (s, r, v = {}) => offerDecision(db, c.id, s, v, r);
-  act('Draft', 'Recruiter', { expires: date(), start: date(), salary: 1900, checks: true });
+  act('Draft', 'TA Manager', { expires: date(), start: date(), salary: 1900, checks: true });
   act('Approved', 'CPO');
   expect(nextStep(c, j)).toBe('Send approved offer');
-  act('Sent', 'Recruiter');
+  act('Sent', 'Recruiter',prepareInterview(db,c.id));
   act('Accepted', 'Recruiter');
   expect(nextStep(c, j)).toBe('Checks pending');
   expect(() => act('Passed', 'Recruiter', { reason: 'ok' })).toThrow();

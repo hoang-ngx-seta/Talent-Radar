@@ -16,9 +16,9 @@ it.each([
 ])('checks cost %s', (cost, verdict, ceo) => {
   const j = { ...data, cost };
   expect(scenario(j).verdict).toBe(verdict);
-  expect(reasons({}, j).length > 0).toBe(ceo);
-  expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toEqual(ceo ? ['Below margin target'] : []);
-  expect(reasons({}, { ...j, selected: [], monthly: null })).toContain('Incomplete term data');
+  expect(reasons({rules:{margin:30}}, j).length > 0).toBe(ceo);
+  expect(reasons({rules:{margin:30}}, { ...j, selected: [], talentIds: ['c17'] })).toEqual(ceo ? ['Below margin target'] : []);
+  expect(reasons({rules:{margin:30}}, { ...j, selected: [], monthly: null })).toContain('Incomplete term data');
 });
 it('sends margins below 30% to CEO with a rationale, routes higher margins to CEO as well', () => {
   const db = seed(),
@@ -94,7 +94,6 @@ it('handles N/A, contact-redacted talent matching and HM revision without losing
     title: 'UI lead',
     purpose: 'Pipeline',
     skills: 'Figma',
-    monthly: '4000',
   }))
     await userEvent.type(form.querySelector('[name=' + name + ']'), value);
   await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -108,7 +107,7 @@ it('handles N/A, contact-redacted talent matching and HM revision without losing
   await userEvent.click(form.querySelector('form button[type=submit]'));
   const db = JSON.parse(localStorage.getItem(key)),
     j = db.jobs.at(-1);
-  expect(j).toMatchObject({ client: 'N/A', hmTalent: ['c18'], hmRate: 4000, monthly: 4000 });
+  expect(j).toMatchObject({ client: 'N/A', hmTalent: ['c18'], hmRate: null, monthly: null });
   transition(db, j.id, 'TA Manager', {
     selected: [],
     reviewed: true,

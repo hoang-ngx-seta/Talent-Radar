@@ -1,5 +1,7 @@
 # Đối chiếu 55 tình huống tuyển dụng
 
+> [Quyết định PO 22/12/2026](../../docs/po/16-quyet-dinh.md) thay thế quy định cũ về quyền, Offer, điều chuyển và ngân sách. Các mô tả demo trước ngày này chỉ dùng để đối chiếu lịch sử.
+
 [Đặc tả gốc, mục 10](../../../../docs/modules/hiring-prd.md#10-acceptance-scenarios-for-qa) · [Hướng dẫn đổi vai trò và tự kiểm tra](./STATUS.md)
 
 **Mẫu** nghĩa là có luồng để thử với dữ liệu giả trên cổng 5176. **Một phần** ghi rõ khác biệt hoặc bước còn thiếu. **Backend** ghi nhận kết quả kiểm thử dịch vụ trên PostgreSQL tạm. Đây là bảng đối chiếu hành vi, không phải biên bản nghiệm thu sản xuất. Một tình huống có thể cần nhiều kiểm thử và nhiều vai trò.
@@ -25,8 +27,8 @@
 | QA-17 | Một phần | Giữ chỉ tiêu và tạo việc tiếp nhận sau khi đạt điều kiện. Hồ sơ nhân viên mẫu được tạo khi hoàn tất tiếp nhận. |
 | QA-18 | Một phần | Chặn xử lý lặp trong bản mẫu. Chưa kiểm thử phát lại sự kiện giữa các dịch vụ. |
 | QA-19 | Mẫu | Thành viên nộp đơn, quản lý thấy yêu cầu trong thông báo. |
-| QA-20 | Mẫu | Bên chuyển rồi bên nhận xác nhận công suất; xác nhận của bên nhận chốt điều chuyển. |
-| QA-21 | Mẫu | Quá tải phải xác nhận ngoại lệ kèm lý do. |
+| QA-20 | Mẫu | HM nhận đánh giá, HM nguồn đồng ý, CPO duyệt. CEO phân xử bất đồng. |
+| QA-21 | Mẫu | Quá tải cần xác nhận của HM liên quan và phê duyệt có thời hạn. Lý do riêng lẻ chưa đủ. |
 | QA-22 | Một phần | Duyệt ghi phân bổ cục bộ. Chưa tự chuyển giao dịch sang PM thật. |
 | QA-23 | Mẫu | Khi lấp chỗ, chỉ hủy các hồ sơ cạnh tranh cùng chỉ tiêu. |
 | QA-24 | Mẫu | Quá hạn vẫn hiển thị trong thông báo. Chưa gửi thông báo ra ngoài. |
@@ -48,7 +50,7 @@
 | QA-40 | Mẫu | Từ chối thư không lấp chỗ, hồ sơ khác tiếp tục. |
 | QA-41 | Mẫu | Kiểm tra hạn khi nạp hoặc cập nhật dữ liệu và hiện thông báo cho người tuyển. |
 | QA-42 | Mẫu | Chỉ rút đơn trước quyết định cuối. |
-| QA-43 | Một phần | Theo F-MOB-2, quản lý xác nhận và chuyển thông báo. QA-43 ghi Recruiter, cần thống nhất trước khi cấp quyền thật. |
+| QA-43 | Một phần | TAM ghi nhận, HM xác nhận tiếp nhận. TA theo dõi theo phân công. |
 | QA-44 | Mẫu | Hiệu suất người phụ trách và nguồn, tỷ lệ tuyển và chi phí nhập thủ công. |
 | QA-45 | Mẫu | Tải CV và thư đã phát hành từ hồ sơ. Chỉ dùng dữ liệu giả trong trình duyệt. |
 | QA-46 | Mẫu | Đối chiếu hồ sơ cũ khi tiếp nhận, giữ mã người và thêm kỳ làm việc. |

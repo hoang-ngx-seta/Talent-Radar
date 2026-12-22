@@ -1,0 +1,35 @@
+# 06. Yêu cầu sản phẩm theo từng đợt phát hành (PRD)
+
+[Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
+
+Cùng một mã yêu cầu, HM xem số người còn thiếu, TA xem việc tiếp theo, CPO kiểm tra ngân sách đã cam kết và CEO tra lại bản đã duyệt.
+
+## R1. Từ yêu cầu tuyển dụng đến khi nhận việc
+
+| Mã | Yêu cầu chức năng | Điều kiện bàn giao |
+|---|---|---|
+| P01 | Tạo và sửa bản nháp, nộp, trả về, bổ sung, lưu từng phiên bản | Xem được ai yêu cầu sửa gì, ai nộp lại và nội dung thay đổi |
+| P02 | Duyệt nguồn, tài chính, số suất, hiệu lực và mức tối thiểu | Chờ HM xác nhận nếu duyệt dưới mức tối thiểu. Sau đó mới cấp mã suất |
+| P03 | Lưu hồ sơ, CV, nguồn, đơn ứng tuyển và kết quả do HM hoặc khách hàng xác nhận | Mỗi đơn có kết quả riêng. Chỉ người được cấp quyền mở CV |
+| P04 | Tạo và duyệt Offer theo suất, lưu bằng chứng gửi và phản hồi | Tra được người gửi, ngày gửi và đúng bản ứng viên đã nhận |
+| P05 | Hủy, thay đổi, hết hạn, giải phóng và đối chiếu cam kết | Hiện được lý do chặn, số tiền còn giữ và việc cần xử lý |
+| P06 | Xác nhận ngày đi làm, cập nhật trạng thái từng suất và báo cáo | Liên kết một người qua nhiều vai trò. Truy ngược từ số liệu đến hồ sơ theo quyền |
+
+## Phần mở rộng
+
+| Đợt | Nghiệp vụ | Điều kiện chính |
+| --- | --- | --- |
+| R2 | Nhập CV lẻ hoặc theo lô | Lưu bản gốc, nguồn, lỗi, kết quả AI và xác nhận của TA. Cho phép tách hồ sơ đã gộp nhầm |
+| R2 | Tìm và liên hệ | Lọc theo kỹ năng, lương, nguồn và ngày. Tách người tìm, người phụ trách và người tuyển thành công |
+| R2 | Chia sẻ | Tôn trọng lựa chọn liên hệ. Mỗi liên kết chỉ cho phép thao tác đã cấp. CV xuất theo mẫu phải che dữ liệu nhạy cảm và đối chiếu bản gốc |
+| R3 | Lịch và đánh giá | HM/TAM cấu hình vòng, TA chọn lịch, ứng viên đổi lịch theo múi giờ. Nhắc phản hồi và chấm độc lập |
+| R3 | Kết quả | HM quyết định có dùng lại kết quả đánh giá từng kỹ năng hay không. Giữ vòng khách hàng bắt buộc. AI soạn nháp, người phỏng vấn xác nhận |
+| R3 | Gửi khách hàng | Lưu người nhận, bản CV, hạn, phản hồi. Thu hồi được liên kết |
+| R4 | Offer | So sánh tổng thu nhập và chi phí theo kỳ dự án. Kiểm soát trần, thưởng, bản sửa và ứng viên dự phòng |
+| R4 | Nhận việc | HR điều phối IT, Admin, Finance, HM. Chỉ kích hoạt khi đi làm. Theo dõi thử việc, đánh giá và lý do |
+| R5 | Thị trường | Chuẩn hóa vị trí, cấp, nơi làm, kỳ và tiền tệ. Hiện P25/P50/P75, mẫu, ngày khảo sát và nguồn đã duyệt |
+| R5 | Báo cáo | So sánh riêng lương kỳ vọng, lương ứng viên đã đồng ý, lương nội bộ và mức khảo sát. Ghi rõ tỷ lệ hồ sơ có dữ liệu |
+
+Sau MVP, AI có thể gợi ý ứng viên cho từng vị trí và ngược lại. Các đợt tiếp cận tự động, ghi âm và trợ lý trong buổi phỏng vấn cũng thuộc giai đoạn này.
+
+[Chỉ số](11-metrics.md) · [Ca kiểm thử](12-stories.md)

@@ -1,3 +1,4 @@
+import {date, expiry} from './seatDates.js';
 // Stable seat numbers survive a partial closure, a withdrawal or a source change.
 export function initSeats(j, db) {
   if (!j.approvedSources || j.sources) return;
@@ -32,7 +33,7 @@ export function initSeats(j, db) {
 export const freeSources = (j, source) =>
   Object.keys(j.sources || {})
     .map(Number)
-    .filter((k) => j.sources[k] === source && !j.taken?.includes(k) && !j.closedSeats?.includes(k));
+    .filter((k) => j.sources[k] === source && !j.taken?.includes(k) && !j.closedSeats?.includes(k) && !(expiry(j,k) < date()));
 export function applicationSeats(j, c = {}) {
   const source = j.talentIds?.includes(c.poolOrigin) ? c.poolOrigin : 'open';
   return freeSources(j, source);

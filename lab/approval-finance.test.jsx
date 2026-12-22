@@ -21,7 +21,7 @@ it('uses billed MM for revenue and allocated MM for mixed staffing cost', () => 
     approvedLow: 1800,
     costRows: [{ cost: 2200 }, { high: 2000 }, { high: 2300 }],
   };
-  const j = proposal(job, { ...v, ...price({ people: [] }, job, v) });
+  const j = proposal(job, { ...v, ...price({ people: [], rules: seed().rules }, job, v) });
   const f = scenario(j),
     x = limits({}, j, f);
   expect(f.margin).toBeGreaterThan(35);

@@ -191,13 +191,53 @@ export function marketReference(db, j) {
     )
     .sort((a, b) => b.survey.localeCompare(a.survey) || b.at - a.at)[0];
 }
+// Tab-separated cells pasted from a spreadsheet. Commit only after validating the whole batch.
+export function importMarket(db, a, source, text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length > 500) throw Error('Maximum 500 rows.');
+  const copy = { marketSources: db.marketSources, market: [...(db.market || [])] };
+  for (const [index, line] of lines.entries()) {
+    const values = line.split('\t').map((x) => x.trim());
+    const [title, grade, city, survey, low, median, high, n] = values;
+    if (
+      values.length !== 8 ||
+      values.some((v) => !v) ||
+      copy.market.some(
+        (r) =>
+          r.source === source &&
+          r.title === title &&
+          r.grade === grade &&
+          r.city === city &&
+          r.survey === survey,
+      )
+    )
+      throw Error('Invalid or duplicate row ' + (index + 1));
+    try {
+      marketAction(copy, a, {
+        type: 'submit',
+        source,
+        title,
+        grade,
+        city,
+        survey,
+        low,
+        median,
+        high,
+        n,
+      });
+    } catch (e) {
+      throw Error(index + 1 + ' / ' + e.message);
+    }
+  }
+  db.market = copy.market;
+}
 export function marketAction(db, a, cmd) {
   const by = a.identity;
   if (cmd.type === 'source' && a.can('budget') && cmd.source?.trim()) {
     db.marketSources = [...new Set([...(db.marketSources || []), cmd.source.trim()])];
     return;
   }
-  if (cmd.type === 'publish' && a.has('hr_operations')) {
+  if (cmd.type === 'publish' && a.has('cpo')) {
     const r = db.market?.find((r) => r.id === cmd.id);
     if (!r || by === r.by || r.publishedBy || marketAge(r.survey) === 'Expired')
       throw Error('Access denied.');
@@ -206,7 +246,7 @@ export function marketAction(db, a, cmd) {
   }
   if (
     cmd.type !== 'submit' ||
-    !(a.can('ta') || a.has('hr_operations')) ||
+    !(a.can('ta') || a.has('ta_manager')) ||
     !db.marketSources?.includes(cmd.source)
   )
     throw Error('Access denied.');
@@ -216,7 +256,9 @@ export function marketAction(db, a, cmd) {
     !title?.trim() ||
     !grade?.trim() ||
     !city?.trim() ||
-    !survey ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(survey) ||
+    !Number.isFinite(Date.parse(survey)) ||
+    new Date(survey).toISOString().slice(0, 10) !== survey ||
     survey > date() ||
     !Number.isInteger(n) ||
     n < 3 ||

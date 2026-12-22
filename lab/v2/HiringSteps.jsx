@@ -1,3 +1,4 @@
+import {ExpenseFields} from './Planning.jsx';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
 import { Action, Field } from './Planning.jsx';
@@ -302,7 +303,7 @@ export function Journey({ d, c, j, rejectForm }) {
           <p className="notice">
             {tr('Pass every round with complete scorecards and a final hire recommendation.')}
           </p>
-        ) : d.access.field('offer') !== 2 ? (
+        ) : !d.access.can('ta') || d.access.field('offer') !== 2 ? (
           <p className="notice">{t('Bạn không có quyền soạn offer.', 'You cannot draft offers.')}</p>
         ) : !offerJobs.length ? (
           <p className="notice">
@@ -316,7 +317,7 @@ export function Journey({ d, c, j, rejectForm }) {
             label="Submit offer for approval"
             run={(v) =>
               d.write(`${c.name} moved to Offer`, (db) => {
-                startOffer(db, c.id, v, actor);
+                startOffer(db, c.id, {...v,actor:d.access.identity}, 'TA Manager');
                 db.candidates.find((x) => x.id === c.id).offer.authorId = d.access.identity;
               }, () => setPanel(null))
             }
@@ -342,6 +343,7 @@ export function Journey({ d, c, j, rejectForm }) {
                 ))}
               </select>
             </label>
+            <ExpenseFields/>
             <div className="payInput">
               <Field
                 name="salary"
@@ -355,6 +357,7 @@ export function Journey({ d, c, j, rejectForm }) {
               </span>
             </div>
             <div className="workpair">
+              <Field name="high" required={false} label={t('Trần thương lượng (USD)','Negotiation ceiling (USD)')} type="number" min="1"/>
               <Field name="bonus" label="Signing bonus (USD)" type="number" min="0" defaultValue="0"/>
               <Field name="expires" label="Valid until" type="date" min={date()} defaultValue={date(3)} />
               <Field name="start" label="Start date" type="date" min={date()} defaultValue={date(7)} />
