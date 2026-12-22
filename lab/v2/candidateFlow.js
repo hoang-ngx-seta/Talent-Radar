@@ -1,3 +1,4 @@
+import {forecast} from './forecast.js';
 import {hasOverhead,marginStatus,policyFor,approvalRoute} from './poPolicy.js';
 // Candidate flow rules: simulated AI CV-vs-JD scoring, offer routing, rejection
 // destinations, stuck alerts and internal transfers. Pure functions on the sandbox db.
@@ -224,7 +225,7 @@ export function marginAt(db, j, salary) {
 }
 
 // Uncovered changes require a recommendation before the final decision.
-export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0,charges={}) {
+export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0,charges={},seat=1) {
   const policy=j.policySnapshot || policyFor(db,j);
   if (!hasOverhead(policy))
     return { route: 'blocked', status: 'unknown', margin: null, dm: null, cap };
@@ -241,6 +242,10 @@ export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0,char
   const status=marginStatus(policy,margin,dm);
   const outsideBudget = !cap || salary > cap || bonus > Number(j.bonusLimit || 0) ||
     Object.entries(charges).some(([k,v]) => v > (j.chargeLimits?.[k] ?? 0));
+  const plan=forecast(db,j,policy,outsideBudget,{seat,salary,bonus,charges});
+  if(plan) return {route:plan.route==='blocked'?'blocked':'cpo',exception:plan.route==='ceo',
+    margin:plan.gm,dm:plan.dm,cap,status:plan.route==='blocked'?'unknown':
+      plan.gm==null?'budget':marginStatus(policy,plan.gm,plan.dm)};
   const decision = approvalRoute(policy, margin, dm, outsideBudget);
   const exception = decision === 'ceo';
   if (decision === 'blocked') return { route: 'blocked', status, margin, dm, cap, exception };
@@ -253,10 +258,23 @@ export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0,char
   };
 }
 
+// 05.2. Search whole USD within all approved limits, including one-off costs.
+export function permittedCeiling(db,j,c){
+  const cap=terms(j,c.seat).high;
+  if(!Number.isFinite(+cap) || !(cap>0) || !Number.isSafeInteger(Math.floor(cap)))return null;
+  let low=0, high=Math.floor(cap);
+  while(low<high){
+    const n=low+Math.ceil((high-low)/2);
+    const x=offerRoute(db,j,n,cap,c.offer.bonus||0,c.offer.charges,c.seat);
+    if(x.route==='cpo' && !x.exception)low=n;
+    else high=n-1;
+  }
+  return low;
+}
 export function offerReview(db, j, c) {
   const o = c.offer;
   if (!j || o?.state !== 'Draft' || o.route === 'blocked') return o;
-  const current = offerRoute(db, j, o.requestedHigh ?? o.salary, terms(j, c.seat).high, o.bonus, o.charges);
+  const current = offerRoute(db, j, o.requestedHigh ?? o.salary, terms(j, c.seat).high, o.bonus, o.charges,c.seat);
   return { ...o, ...current };
 }
 
@@ -585,12 +603,12 @@ export function applyRateChange(db, j, previous, by) {
     const { route, margin, exception, dm, status } = offerRoute(
       db,
       j,
-      o.salary,
+      o.authority?.high ?? o.requestedHigh ?? o.salary,
       terms(j, c.seat).high || undefined,
-      o.bonus || 0,o.charges,
+      o.bonus || 0,o.charges,c.seat,
     );
     Object.assign(o,{margin,dm,status});
-    {
+    if (!(o.state==='Approved' && o.authority && route==='cpo' && !exception)) {
       delete o.authority;
       o.exception=exception;
       o.route = route;

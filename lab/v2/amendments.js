@@ -79,7 +79,7 @@ export function submitContent(j, changes, actor, copyOnly = false) {
           'responsibilities',
           'preferred',
           'rounds',
-          'skills',
+          'skills', 'grade', 'due',
         ].includes(k),
     )
   )
@@ -130,10 +130,11 @@ export function reviewContent(db, j, access, reason, accept) {
     delete j.contentReview;
     return;
   }
-  if (hm) {
+  if (hm && Object.keys(request.changes).some(k=>!['description','responsibilities','preferred'].includes(k))) {
     request.gate = 'TA Manager';
     return;
   }
+  j.history.at(-1).changes=Object.entries(request.changes).map(([key,to])=>({key,from:j[key],to}));
   Object.assign(j, request.changes);
   j.cardVersion = (j.cardVersion || 1) + 1;
   for (const plan of Object.values(j.plans || {})) plan.needsUpdate = true;

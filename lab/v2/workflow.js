@@ -1,3 +1,4 @@
+import {endorsed} from './staffingReview.js';
 import {policyFor,expiryDays,hasFinancialPolicy} from './poPolicy.js';
 import { contingency, approvedPayroll, portfolio } from './commitments.js';
 import { holdDeadline } from './capacity.js';
@@ -191,6 +192,7 @@ export function transition(db, id, role, v) {
     const external = j.qty > selected.length;
     const talentIds = v.talentIds || [];
     validPool(db, j, talentIds);
+    if (transfers(db,j,selected).some(r=>!r.manager)) throw Error('Missing source manager.');
     if (transfers(db, j, selected).some((r) => r.state !== 'approved'))
       throw Error('Manager confirmation required.');
     const poolPay = Object.fromEntries(
@@ -222,6 +224,7 @@ export function transition(db, id, role, v) {
       throw Error('Check the salary range.');
     Object.assign(update, {
       gate: 'CPO',
+      shortlistRound: (j.shortlistRound||0)+1,
       costRows: undefined,
       targetGM: undefined,
       overhead: undefined,
@@ -305,10 +308,9 @@ export function transition(db, id, role, v) {
       )
         throw Error('Check the budget.');
       const term = limits(db, update, f);
-      const margin = term.margin ?? f.margin;
+      const margin = requestApproval(db, update).gm;
       if (
-        (requestApproval(db, update).route === 'blocked' || margin == null ||
-          margin < term.targetGM ||
+        (requestApproval(db, update).route === 'blocked' || (margin != null && margin < term.targetGM) ||
           (f.revenue &&
             v.costRows?.some(
               (row) => row.cost > (f.revenue / f.count) * (1 - term.targetGM / 100),
@@ -352,6 +354,8 @@ export function transition(db, id, role, v) {
     const decision = requestApproval(db, update, v.oppose);
     if (decision.route === 'blocked') throw Error('Check financial policy.');
     update.gate = role === 'CPO' && decision.route === 'ceo' ? 'CEO' : 'Approved';
+    if (update.selected.some(pid=>!endorsed(update,pid)))
+      throw Error('HM confirmation required for each internal candidate.');
     if (update.gate === 'Approved') {
       if (
         update.costRows &&
@@ -370,7 +374,7 @@ export function transition(db, id, role, v) {
         Object.assign(update, seatOrder(update, v.seatIds));
       }
       const f = scenario(update);
-      const gm = limits(db, update, f).margin ?? f.margin;
+      const gm = decision.gm;
       const override = role === 'CEO' && (j.recommendation?.opposed ||
         update.funded > (j.recommendation?.count ?? j.funded) ||
         j.status === 'Unbudgeted' || decision.route === 'ceo');
@@ -687,5 +691,14 @@ export function extendHold(db, j, days, access, reason) {
     throw Error('Access denied.');
   const until = holdDeadline(db.rules?.holidays, j.holdUntil, days);
   j.holdExtension = { by: access.identity, from: j.holdUntil, until, reason, at: Date.now() };
-  j.holdUntil = until;
+}
+export function decideExtension(j,access,approve,reason,at=Date.now()){
+  const pending=j.holdExtension;
+  if(!pending || pending.decision || pending.by===access.identity || pending.from!==j.holdUntil ||
+    j.holdUntil<=at || !access.includesJob(j) || !access.forJob(j).has('cpo') ||
+    !access.forJob(j).can('budget') || !reason?.trim() || typeof approve!=='boolean')
+    throw Error('Access denied.');
+  pending.decision={approve,reason,at,by:access.identity};
+  if(approve) j.holdUntil=pending.until;
+  (j.history??=[]).push({role:'CPO',actor:access.identity,gate:j.gate,reason,time:at,action:'hold',approve});
 }
