@@ -146,7 +146,7 @@ export function OfferReview({ d, c }) {
             [tr('Valid until'), o.expires && fullDate(o.expires)],
             [tr('Start date'), o.start && fullDate(o.start)],
             [tr('Contract type'), o.contract],
-            [t('Người trình', 'Submitted by'), o.author || j.owner],
+            [t('Người trình', 'Submitted by'), o.author ? tr(o.author) : j.owner],
           ].filter(([, value]) => value),
         ]}
       />
