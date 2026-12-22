@@ -1,3 +1,4 @@
+import {rateAccess} from './offerFixture.js';
 import React from 'react';
 import { expect, it, vi } from 'vitest';
 import { cleanup, render, within, fireEvent } from '@testing-library/react';
@@ -40,7 +41,7 @@ function setup(qty = 2) {
     escalate: true,
     cpoNote: 'Pilot',
   });
-  transition(db, j.id, 'CEO', {});
+  transition(db, j.id, 'CEO', {reason:'Pilot approved'});
   return { db, j };
 }
 it.each([1, 2])('uses the new cost and offer ceiling on exactly one seat for %s', (qty) => {
@@ -59,7 +60,7 @@ it.each([1, 2])('uses the new cost and offer ceiling on exactly one seat for %s'
       c.id,
       'Draft',
       { salary: 2550, expires: date(3), start: date(8) },
-      'Recruiter',
+      'TA Manager',
     );
     expect(c.offer.overLimit).toBe(seat !== 1);
     if (seat === 2) expect(() => offerDecision(db, c.id, 'Approved', {}, 'CEO')).toThrow();
@@ -143,7 +144,7 @@ it('returns seed j6 through the HM form, keeping the CPO rate private', async ()
   db.jobs[6].monthly = 5100;
   transition(db, 'j6', 'CPO', { decision: 'returnHM', reason: 'Review' });
   const dialog = open(db, '/demand?role=hiring_manager&modal=job&id=j6&lang=en');
-  expect(dialog.querySelector('[name=monthly]').value).toBe('4000');
+  expect(dialog.querySelector('[name=monthly]')).toBeNull();
   await userEvent.selectOptions(dialog.querySelector('[name=city]'), 'Hà Nội');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save draft' }));
   await userEvent.click(dialog.querySelector('#part-tab-2'));
@@ -180,7 +181,7 @@ it('holds internal capacity until return and ignores the removed spend cap', () 
   transition(db, j.id, 'TA Manager', { ...proposal, selected: [p], talentIds: [] });
   expect(matches(db, { ...j, id: 'other' }).some((x) => x.id === p)).toBe(false);
   transition(db, j.id, 'CPO', { funded: 1, cost: 2000, status: 'Budgeted', partialReason:'One funded seat',envelope: 1750 });
-  expect(j.gate).toBe('CEO');transition(db,j.id,'CEO',{reason:'Confirmed'});expect(j.gate).toBe('Approved');
+  expect(j.gate).toBe('Approved');
   expect(j.envelope).toBeNull();
 });
 it('retains the approved JD and rate until authorized and hides financial history from TA', () => {
@@ -304,7 +305,7 @@ it('calculates internal costs and preserves only the approved budget when CEO cu
 });
 it('accepts optional price in VND per day, preserves overrides and uses the normalized price only in finance', async () => {
   const db = seed();
-  db.catalog = { Project: ['Test project'] };
+  db.catalog = { Project: ['Test project'] }; rateAccess(db,'Test project');
   const dialog = open(db, '/demand?role=hiring_manager&modal=create&lang=en');
   const field = (name) => dialog.querySelector('[name=' + name + ']');
   for (const [name, v] of Object.entries({
@@ -342,7 +343,7 @@ it('accepts optional price in VND per day, preserves overrides and uses the norm
 });
 it('walks one mixed request through five views and the recruiter inbox without model shortcuts', async () => {
   const saved = () => JSON.parse(localStorage.getItem(key));
-  let dialog = open(seed(), '/demand?role=hiring_manager&modal=create&lang=en');
+  let dialog = open(rateAccess(seed(),'Aeris'), '/demand?role=hiring_manager&modal=create&lang=en');
   const field = (name) => dialog.querySelector('[name=' + name + ']');
   const enter = async (values) => {
     for (const [k, value] of Object.entries(values)) {
@@ -378,10 +379,8 @@ it('walks one mixed request through five views and the recruiter inbox without m
   await userEvent.click(within(dialog).getByRole('button', { name: 'Set per person' }));
   await enter({ 'high-0':'2000','high-1':'2200', cpoNote:'Review allocation' });
   await submit();
-  expect(saved().jobs.at(-1).gate).toBe('CEO');
-  dialog = review('ceo');
-  expect(dialog.textContent).toContain('37%');
-  await submit();
+  expect(saved().jobs.at(-1).gate).toBe('Approved');
+  expect(saved().jobs.at(-1).finalDecision.role).toBe('CPO');
   expect(saved().jobs.at(-1).sources).toEqual({ 1: 'c18', 2: 'open' });
   dialog = open(saved(), '/overview?role=sample-mai&modal=notifications&lang=en');
   expect(dialog.textContent).toContain('Contact shortlisted candidates');

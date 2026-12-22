@@ -1,3 +1,4 @@
+import {policyFor,expiryDays,hasFinancialPolicy} from './poPolicy.js';
 import { contingency, approvedPayroll, portfolio } from './commitments.js';
 import { holdDeadline } from './capacity.js';
 import { recordPay, rescoreJob } from './candidateFlow.js';
@@ -7,7 +8,7 @@ import { roster } from './recruiting.js';
 import { internalProfiles } from './internalMatch.js';
 import { different, historyEntry } from './evaluation.js';
 import { initSeats } from './seats.js';
-import { proposal, reasons, scenario, validPool, band } from './decision.js';
+import { requestApproval, proposal, reasons, scenario, validPool, band } from './decision.js';
 import { allocate, date } from './model.js';
 export const demandTypes = ['Confirmed', 'Pipeline', 'Strategic', 'Internal', 'Backfill'];
 export const finance = (role) => ['CPO', 'CEO'].includes(role);
@@ -95,7 +96,7 @@ export function confirmDelivery(db, id, identity, reason) {
     throw Error('Access denied.');
   const copy = structuredClone(db),
     x = copy.jobs.find((r) => r.id === id);
-  x.deliveryConfirmed = { by: identity, reason: reason.trim(), at: Date.now() };
+  x.deliveryConfirmed = { decisionAt:saved.decision.at, by: identity, reason: reason.trim(), at: Date.now() };
   x.history.push({
     role: 'Hiring Manager',
     actor: identity,
@@ -103,10 +104,16 @@ export function confirmDelivery(db, id, identity, reason) {
     gate: 'Approved',
     time: Date.now(),
   });
-  x.gate = 'CEO';
+  const approver = saved.decision.role || 'CEO';
+  x.gate = approver;
   delete x.conditionalApproval;
   delete x.proposedCount;
-  transition(copy, id, 'CEO', {
+  transition(copy, id, approver, {
+    ...(approver === 'CPO' ? {
+      status: x.status, cost: x.cost, budget: x.budget, approvedLow: x.approvedLow,
+      internalCost: x.internalCost, costRows: x.costRows, cpoNote: x.cpoNote,
+      identity: x.recommendation?.by, fallback: x.fallback, delayDays: x.delayDays,
+    } : {}),
     ...saved.reserve,
     funded: saved.decision.count,
     actor: saved.decision.actor,
@@ -116,6 +123,8 @@ export function confirmDelivery(db, id, identity, reason) {
     deferUntil: saved.until,
     seatIds: saved.seatIds,
   });
+  if (x.gate !== 'Approved') throw Error('Check financial policy.');
+  x.history = x.history.slice(0, -1);
   x.finalDecision = saved.decision;
   Object.assign(db, copy);
 }
@@ -123,6 +132,8 @@ export function transition(db, id, role, v) {
   const j = db.jobs.find((x) => x.id === id);
   if (!j?.workflow || j.gate !== role || !['TA Manager', 'CEO', 'CPO'].includes(role))
     throw Error('Access denied.');
+  if (['CPO','CEO'].includes(role) && [v.identity, v.actor].some(actor => actor &&
+    [j.requesterId, j.submittedBy, role === 'CEO' ? j.recommendation?.by : null].includes(actor))) throw Error('Access denied.');
   const update = { ...j, delegate: null };
   if (
     !(
@@ -296,8 +307,8 @@ export function transition(db, id, role, v) {
       const term = limits(db, update, f);
       const margin = term.margin ?? f.margin;
       if (
-        (margin == null ||
-          margin < Math.max(35, term.targetGM) ||
+        (requestApproval(db, update).route === 'blocked' || margin == null ||
+          margin < term.targetGM ||
           (f.revenue &&
             v.costRows?.some(
               (row) => row.cost > (f.revenue / f.count) * (1 - term.targetGM / 100),
@@ -311,7 +322,7 @@ export function transition(db, id, role, v) {
       update.recommendation = {
         count: update.funded,
         opposed: !!v.oppose,
-        by: v.identity || v.actor,
+        by: v.identity || v.actor || 'cpo',
         reason: update.cpoNote,
         actor: v.actor,
         at: Date.now(),
@@ -338,8 +349,10 @@ export function transition(db, id, role, v) {
     if (role === 'CEO' && j.rejectedPlans?.[update.funded])
       throw Error('Outside funded headcount.');
     validPool(db, j, (j.talentIds || []).slice(0, scenario(update).pool));
-    update.gate = role === 'CPO' ? 'CEO' : 'Approved';
-    if (role === 'CEO') {
+    const decision = requestApproval(db, update, v.oppose);
+    if (decision.route === 'blocked') throw Error('Check financial policy.');
+    update.gate = role === 'CPO' && decision.route === 'ceo' ? 'CEO' : 'Approved';
+    if (update.gate === 'Approved') {
       if (
         update.costRows &&
         (update.costRows.length < update.funded ||
@@ -358,18 +371,16 @@ export function transition(db, id, role, v) {
       }
       const f = scenario(update);
       const gm = limits(db, update, f).margin ?? f.margin;
-      const override =
-        j.recommendation?.opposed ||
+      const override = role === 'CEO' && (j.recommendation?.opposed ||
         update.funded > (j.recommendation?.count ?? j.funded) ||
-        j.status === 'Unbudgeted' ||
-        (gm != null && gm < Math.max(35, j.targetGM || 0));
-      update.reason = v.ceoReason?.trim() || v.reason?.trim() || v.partialReason?.trim() || '';
+        j.status === 'Unbudgeted' || decision.route === 'ceo');
+      update.reason = (role === 'CPO' && update.cpoNote) || v.ceoReason?.trim() || v.reason?.trim() || v.partialReason?.trim() || '';
       if (override && !update.reason) throw Error('Reason required');
       update.finalDecision = {
         count: update.funded,
         actor: v.actor,
         at: Date.now(),
-        gm,
+        gm, dm: decision.dm, role,
         override: !!override,
         reason: update.reason,
       };
@@ -404,7 +415,8 @@ export function transition(db, id, role, v) {
       )
         throw Error('Check remaining seats.');
       if (update.funded < (j.minPeople || 1) && !j.deliveryConfirmed) {
-        Object.assign(j, {
+        Object.assign(j, role === 'CPO' ? update : {}, {
+          finalDecision: undefined,
           gate: 'Hiring Manager',
           reason,
           proposedCount: update.funded,
@@ -440,20 +452,13 @@ export function transition(db, id, role, v) {
       });
       return j.gate;
     }
-    update.policySnapshot = {
-      floor: limits(db, update, scenario(update)).targetGM,
-      overhead: db.rules?.overhead ?? 20,
-      fx: db.rules?.fx,
-      version: db.rules?.version ?? 1,
-    };
+    update.policySnapshot = {...policyFor(db,update), floor:limits(db,update,scenario(update)).targetGM,fx:db.rules?.fx};
     update.approvedAt = Date.now();
-    update.approvalUntil = date(
-      (j.kind === 'backfill' && j.backfillCount === update.funded) || j.demandType === 'Backfill'
-        ? 60
-        : j.demandType === 'Strategic'
-          ? 180
-          : 90,
-    );
+    update.approvalUntil = date(expiryDays(db,update));
+    if (!hasFinancialPolicy(update.policySnapshot)) throw Error('Check financial policy.');
+    update.approvalRecord = { at:j.conditionalApproval?.decision?.at || j.deliveryConfirmed?.decisionAt || update.finalDecision?.at || update.approvedAt,
+      count:update.funded, kinds:Array.from({length:update.funded},(_,i)=>update.seatPlan?.[i]?.kind ||
+        (update.kind==='backfill' && i >= (update.backfillCount ?? update.qty)?'new':update.kind)) };
     update.marketSnapshot = j.marketReference || null;
     update.contingency = contingency(update, v, date());
     const remaining = update.qty - update.funded;
@@ -491,7 +496,7 @@ export function transition(db, id, role, v) {
     if (update.seatPlan)
       update.seatPlan = update.seatPlan.map((s) => ({
         ...s,
-        until: date(s.kind === 'backfill' ? 60 : j.demandType === 'Strategic' ? 180 : 90),
+        until: date(expiryDays(db,{...update,kind:s.kind})),
       }));
     update.salaryLimit = approvedPayroll(update);
     if (
@@ -531,7 +536,7 @@ export function transition(db, id, role, v) {
       db.jobs.push({
         ...update,
         id: crypto.randomUUID(),
-        policySnapshot: undefined,
+        policySnapshot: undefined, approvalRecord:undefined,seatExpiry:undefined,extensions:undefined,
         approvalUntil: null,
         finalDecision: null,
         recommendation: null,
@@ -632,7 +637,7 @@ export const gateLabel = (j) =>
       : j.taAccepted
         ? 'TAM preparing proposal'
         : 'TA review',
-    CPO: 'Awaiting CPO recommendation',
+    CPO: 'Awaiting CPO approval',
     CEO: 'Awaiting CEO approval',
   })[j.gate] || j.gate;
 
@@ -672,7 +677,7 @@ export function executiveReview(db, id, action, reason, access, recipient = 'HM'
 
 export function extendHold(db, j, days, access, reason) {
   if (
-    !access.has('resource_manager') ||
+    !access.has('ta_manager') ||
     !access.includesJob(j) ||
     !reason?.trim() ||
     j.holdExtension ||

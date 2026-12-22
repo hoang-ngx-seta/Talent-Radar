@@ -1,3 +1,5 @@
+import {reminder} from './poPolicy.js';
+import {expiry as seatExpiry} from './commitments.js';
 import {verifySkills} from './evidence.js';
 import {extendHold} from './workflow.js';
 import { permitted } from './candidateFlow.js';
@@ -53,7 +55,7 @@ export function Mobility({ d }) {
         d.search(j.title, j.client, j.skills),
     )
     .sort((a, b) => matches(b) / b.skills.length - matches(a) / a.skills.length);
-  const moves = db.moves.filter((m) =>
+  const moves = [...(d.access.moveReviews || []), ...db.moves].filter((m) =>
     member
       ? m.pid === me.id
       : hm
@@ -70,8 +72,8 @@ export function Mobility({ d }) {
         <section className="panel flow">
           <h2>{tr('Internal applications')}</h2>
           {moves.map((m) => {
-            const j = db.jobs.find((j) => j.id === m.job),
-              p = db.people.find((x) => x.id === m.pid);
+            const j = m.position || db.jobs.find((j) => j.id === m.job),
+              p = m.worker || db.people.find((x) => x.id === m.pid);
             const step = {'Release review':'release','Member confirmation':'confirm','Receiving review':'receive','Policy review':'policy'}[m.state];
             const can = step==='confirm'?member:step==='policy'?d.access.can('budget'):pendingMove(m) && d.access.can('endorse') && d.access.identity===(step==='release'?m.releaseManagers?.[0]:m.receiver||'hiring_manager');
             const act = (op, v = {}) =>
@@ -89,7 +91,7 @@ export function Mobility({ d }) {
                   ),
                 stay,
               );
-            const period = moveCapacity(db, p, j),
+            const period = m.worker ? { free: m.free } : moveCapacity(db, p, j),
               over = period.free < (j.requiredPct??100);
             return (
               <article key={m.id} className="moveCard">
@@ -140,6 +142,10 @@ export function Mobility({ d }) {
                             {tr(
                               {
                                 Applied: 'Application submitted',
+                                confirm: 'Confirm',
+                                policy: 'Confirm',
+                                resolve: 'Request new handover dates',
+                                declineDispute: 'Declined',
                                 release: 'Endorse release',
                                 receive: 'Endorse receipt',
                                 reject: 'Declined',
@@ -166,9 +172,10 @@ export function Mobility({ d }) {
                   )}
                 </div>
                 {d.access.can('delivery') && (m.state==='Delivery review' || (m.state==='Release review' && m.responseBy<=Date.now())) &&
-                  <Action label="Request new handover dates" run={v=>write('Delivery review',db=>reviewMove(db,m.id,'COO','resolve',v.reason,false,d.access.identity),stay)}>
-                    <Field name="reason" label="Reason"/>
-                  </Action>}
+                  <DecisionBar approveLabel={tr('Request new handover dates')} rejectLabel={lang==='vi'?'Dừng điều chuyển':'Decline transfer'}
+                    reason="required" reasonLabel={tr('Reason')}
+                    approve={reason=>write('Delivery review',db=>reviewMove(db,m.id,'CEO','resolve',reason,false,d.access.identity),stay)}
+                    reject={reason=>write('Delivery review',db=>reviewMove(db,m.id,'CEO','declineDispute',reason,false,d.access.identity),stay)} />}
                 {can && over && <p role="alert">{tr('Capacity exceeds 100%.')}</p>}
                 {can && (
                   // Agree or decline side by side; declining always asks why.
@@ -439,7 +446,11 @@ export function Cards({ d, m }) {
       {owner && missing.filter(p=>p.optional).map(p=><Action key={p.user_id} label={vi?'Miễn phiếu quá hạn':'Waive overdue card'} run={v=>save('Waiver',x=>waiveCard(x,job,d.access.identity,p.user_id,v.reason))}>
         <strong>{p.display_name}</strong><Field name="reason" label="Reason"/>
       </Action>)}
-      {owner && m.status==='Completed' && <Action label={vi?'Chốt kết quả':'Decide round'} run={v=>save('Decision',x=>decideInterview(x,job,d.access.identity,v.decision,v.reason))}>
+      {owner && m.status==='Completed' && <Action label={vi?'Chốt kết quả':'Decide round'} run={v=>save('Decision',x=>{
+          decideInterview(x,job,d.access.identity,v.decision,v.reason);
+          if(job.customerApprovalRequired)x.customerApproval=v.customerEvidence?.trim()?{reference:v.customerEvidence.trim(),by:d.access.identity}:null;
+        })}>
+        {job.customerApprovalRequired && <Field name="customerEvidence" label={vi?'Xác nhận của khách hàng':'Customer approval reference'}/>}
         <select name="decision" defaultValue={m.recommendation}>{['Hire','Next round','No hire'].map(item=><option key={item} value={item}>{tr(item)}</option>)}</select>
         <Field name="reason" label="Reason"/>
       </Action>}
@@ -695,7 +706,7 @@ export function JobPlan({ d, j }) {
         x.history=[...(x.history||[]),x.resubmitted];
       })}><Field label="Reason" name="reason"/></Action>}
       {j.ceoMessage && <p className="notice">CEO · {j.ceoMessage.reason}</p>}
-      {d.access.has('resource_manager') && j.holdUntil>Date.now() && !j.holdExtension &&
+      {d.access.has('ta_manager') && j.holdUntil>Date.now() && !j.holdExtension &&
         <Action label="Extend hold" run={v=>d.write('Extend hold',db=>extendHold(db,db.jobs.find(x=>x.id===j.id),+v.days,d.access,v.reason))}>
           <Field name="days" label="Working days" type="number" min="1" max="2"/><Field name="reason" label="Reason"/>
         </Action>}
@@ -909,7 +920,17 @@ export function attention(d) {
   }
   for (const j of d.jobs) {
     if (j.ceoMessage && ((d.hm && j.requesterId===d.access.identity) || d.canReview('CPO'))) add('CEO',j.title,'demand',{modal:'job',id:j.id},j.ceoMessage.time);
-    if(j.holdUntil && j.holdUntil-Date.now()<=86400000 && (d.access.has('resource_manager') || d.canReview(j.gate))) add(j.holdUntil<=Date.now()?'Hold expired':'Hold expires soon',j.title,'positions',{modal:'job',id:j.id},j.holdUntil);
+    if(j.gate==='Approved' && gap(j)>0){
+      const grant=d.access.forJob(j);
+      for(let seat=1;seat<=(j.funded||j.qty);seat++){
+        if(j.taken?.includes(seat)||j.closedSeats?.includes(seat))continue;
+        const due=seatExpiry(j,seat), targets=reminder(due,date());
+        if(targets.length && (grant.can('ta') || (grant.can('endorse')&&j.requesterId===d.access.identity) ||
+          (targets.includes('CPO')&&grant.can('budget'))))
+          add(due<date()?'Seat approval expired':'Seat approval expires soon',j.title+' #'+seat,'positions',{modal:'job',id:j.id},due);
+      }
+    }
+    if(j.holdUntil && j.holdUntil-Date.now()<=86400000 && (d.access.has('ta_manager') || d.canReview(j.gate))) add(j.holdUntil<=Date.now()?'Hold expired':'Hold expires soon',j.title,'positions',{modal:'job',id:j.id},j.holdUntil);
     if (j.rateChange && d.canReview('CPO'))
       add('Selling rate changed', j.title, 'approvals', { modal: 'job', id: j.id }, j.rateChange.at);
     if (d.canReview('TA Manager') && timing(j, d.db.rules).late)
@@ -998,7 +1019,7 @@ export function attention(d) {
       add('Overdue', j.title, 'demand', { modal: 'job', id: j.id });
   if (d.access.can('verify'))
     for (const p of d.people)
-      if (p.proposal) add('Verify skills', p.name, 'skills', { modal: 'worker', id: p.id });
+      if (p.proposal && d.access.canAssess(p)) add('Verify skills', p.name, 'skills', { modal: 'worker', id: p.id });
   if (d.role === 'CPO')
     for (const [client, state] of Object.entries(d.db.grants))
       if (state === 'Requested') add('Request access', client, 'demand', { modal: 'access' });
@@ -1036,6 +1057,8 @@ export function attention(d) {
       d.access.field('offer') > 0
     )
       add('Approve offer', c.name, 'offers', { modal: 'candidate', id: c.id });
+    if (d.manage && c.stage==='Offer' && c.offer?.state==='Approved' && c.softHold?.followUp<=date() && d.position(c)?.commercialStatus!=='Signed')
+      add(c.softHold.until<date()?'Priority expired':'Follow up on pending contract',c.name,'offers',{modal:'candidate',id:c.id},c.softHold.until);
     if (c.stage === 'Offer' && c.offer?.state === 'Expired' && d.manage)
       add('Offer expired', c.name, 'offers', { modal: 'candidate', id: c.id });
     // Idle applications: the recruiter after 5 days, the TA Manager after 10.
@@ -1423,7 +1446,7 @@ export function Verification({ d, p }) {
               <dd>{p.proposal.evidence || '—'}</dd>
             </div>
           </dl>
-          {d.access.can('verify') && (
+          {d.access.canAssess(p) && (
             <div className="row">
               {['Verify skills', 'Return for revision'].map((op) => (
                 <button

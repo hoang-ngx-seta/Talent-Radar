@@ -16,11 +16,11 @@ it.each([
 ])('checks cost %s', (cost, verdict, ceo) => {
   const j = { ...data, cost };
   expect(scenario(j).verdict).toBe(verdict);
-  expect(reasons({}, j).length > 0).toBe(ceo);
-  expect(reasons({}, { ...j, selected: [], talentIds: ['c17'] })).toEqual(ceo ? ['Below margin target'] : []);
-  expect(reasons({}, { ...j, selected: [], monthly: null })).toContain('Incomplete term data');
+  expect(reasons({rules:{margin:30}}, j).length > 0).toBe(ceo);
+  expect(reasons({rules:{margin:30}}, { ...j, selected: [], talentIds: ['c17'] })).toEqual(ceo ? ['Below margin target'] : []);
+  expect(reasons({rules:{margin:30}}, { ...j, selected: [], monthly: null })).toContain('Incomplete term data');
 });
-it('sends margins below 30% to CEO with a rationale, routes higher margins to CEO as well', () => {
+it('sends margins below 30% to CEO with a rationale, lets CPO approve higher margins', () => {
   const db = seed(),
     j = db.jobs[6],
     v = { cost: 3000, status: 'Budgeted', funded: 1 };
@@ -31,7 +31,7 @@ it('sends margins below 30% to CEO with a rationale, routes higher margins to CE
   const next = structuredClone(db);
   transition(next, j.id, 'CPO', { ...v, cost: 2700,cpoNote:'Pilot' });
   assertWrite(db, next, policyFor(db, 'cpo'));
-  transition(next,j.id,'CEO',{reason:'Pilot'});expect(next.jobs[6]).toMatchObject({ filled: 1, gate: 'Approved', qty: 1 });
+  expect(next.jobs[6]).toMatchObject({ filled: 1, gate: 'Approved', qty: 1 });
   expect(next.jobs.at(-1)).toMatchObject({ qty: 2, selected: [], gate: 'TA Manager' });
 });
 it('lets CEO approve a subset with RBAC and keeps the remainder pending', () => {
@@ -94,7 +94,6 @@ it('handles N/A, contact-redacted talent matching and HM revision without losing
     title: 'UI lead',
     purpose: 'Pipeline',
     skills: 'Figma',
-    monthly: '4000',
   }))
     await userEvent.type(form.querySelector('[name=' + name + ']'), value);
   await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -108,7 +107,7 @@ it('handles N/A, contact-redacted talent matching and HM revision without losing
   await userEvent.click(form.querySelector('form button[type=submit]'));
   const db = JSON.parse(localStorage.getItem(key)),
     j = db.jobs.at(-1);
-  expect(j).toMatchObject({ client: 'N/A', hmTalent: ['c18'], hmRate: 4000, monthly: 4000 });
+  expect(j).toMatchObject({ client: 'N/A', hmTalent: ['c18'], hmRate: null, monthly: null });
   transition(db, j.id, 'TA Manager', {
     selected: [],
     reviewed: true,
@@ -163,7 +162,7 @@ it.each([true, false])('checks Talent Pool fallback authority and reapproval (%s
   step('cpo', (n) =>
     transition(n, j.id, 'CPO', { status: 'Budgeted', funded: 1, cost: 2500, fallback, escalate: true, cpoNote: 'Pilot' }),
   );
-  step('ceo', (n) => transition(n, j.id, 'CEO', {}));
+  step('ceo', (n) => transition(n, j.id, 'CEO', {reason:'Exception'}));
   expect(sourceCapacity(db.jobs[1])).toBe(false);
   step('ta_manager', (n) => changeSource(n, j.id, 'TA Manager', { ...proposal, from: 'c18' }));
   if (!fallback) {

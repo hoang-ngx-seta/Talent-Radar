@@ -1,3 +1,4 @@
+import {prepareInterview} from './offerFixture.js';
 import React from 'react';
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ function approved() {
   const db = seed();
   const j = {
     id: 'ok1',
+    delegation: {by:'ceo',to:'cpo',until:date(7),high:2500},
     workflow: true,
     qty: 1,
     filled: 0,
@@ -37,7 +39,7 @@ function approved() {
     reason: 'Timing',
   });
   transition(db, j.id, 'CPO', { funded: 1, cost: 3000, status: 'Budgeted' });
-  expect(j.gate).toBe('CEO');transition(db,j.id,'CEO',{});
+  expect(j.gate).toBe('Approved');
   return { db, j };
 }
 function offer(db, j, salary) {
@@ -55,7 +57,7 @@ function offer(db, j, salary) {
     consent: 'Granted',
   };
   db.candidates.push(c);
-  offerDecision(db, c.id, 'Draft', { salary, expires: date(3), start: date(8) }, 'Recruiter');
+  offerDecision(db, c.id, 'Draft', { salary, expires: date(3), start: date(8) }, 'TA Manager');
   return c;
 }
 function open(db, role, id = '') {
@@ -71,7 +73,7 @@ const pick = (name) =>
   );
 const pane = () => document.querySelector('.reviewSplit > .decPane');
 
-it('every request passes CEO review', () => {
+it('TC1 CPO approves a budgeted request at target', () => {
   expect(approved().j.gate).toBe('Approved');
 });
 
@@ -120,12 +122,12 @@ it('an offer cannot be sent while a client rate change is pending, and the recru
   expect(c.offer.state).toBe('Approved');
   proposeEdit(j, { description: 'New scope' }, 'Hiring Manager');
   reviewEdit(j, 'CPO', { monthly: 4123, reason: 'Client asked' }, db);
-  expect(() => offerDecision(db, c.id, 'Sent', {}, 'Recruiter')).toThrow(/rate change/);
+  expect(() => offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter')).toThrow(/rate change/);
   const seen = policyFor(db, 'recruiter').data.jobs.find((x) => x.id === j.id);
   expect(seen.amendment.rate).toBe(true);
   expect(JSON.stringify(seen)).not.toContain('4123');
   reviewEdit(j, 'CEO', { reject: true, reason: 'Keep the rate' }, db);
-  offerDecision(db, c.id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
   expect(c.offer.state).toBe('Sent');
 });
 

@@ -1,3 +1,4 @@
+import {hasOverhead,marginStatus,policyFor,approvalRoute} from './poPolicy.js';
 // Candidate flow rules: simulated AI CV-vs-JD scoring, offer routing, rejection
 // destinations, stuck alerts and internal transfers. Pure functions on the sandbox db.
 import { applyMove, date, samePerson, split, openStages } from './model.js';
@@ -214,32 +215,69 @@ export function salaryCheck(c, j) {
 export function marginAt(db, j, salary) {
   const rate = (Number(j.monthly) * (j.requiredPct ?? 100)) / 100;
   if (!(rate > 0) || !(salary > 0)) return null;
-  const overhead = Number(db.rules?.overhead ?? 20);
+  const policy = j.policySnapshot || policyFor(db,j);
+  if (!hasOverhead(policy)) return null;
+  const { overhead } = policy;
   const cost = salary * (1 + overhead / 100);
   const term = financials(j, { count: 1, total: cost, revenue: rate });
   return term.margin ?? (100 * (rate - cost)) / rate;
 }
 
 // Uncovered changes require a recommendation before the final decision.
-export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0) {
+export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0,charges={}) {
+  const policy=j.policySnapshot || policyFor(db,j);
+  if (!hasOverhead(policy))
+    return { route: 'blocked', status: 'unknown', margin: null, dm: null, cap };
   const months = financials(j, {}).costDuration || 1;
-  const gross = +salary + bonus / months / (1 + Number(db.rules?.overhead ?? 20) / 100);
+  const extra=Object.entries(charges).reduce((s,[k,v])=>s+(k==='allowance'?0:v),0);
+  const gross = +salary + (charges.allowance||0) + (bonus+extra) / months / (1 + Number(policy.overhead) / 100);
   const margin = marginAt(db, j, gross);
-  if (!bonus && cap && salary <= cap) return { route: 'recruiter', margin, cap };
+  const rate=Number(j.monthly)*(j.requiredPct??100)/100;
+  const directCost=+salary*(1+policy.overhead/100)+(charges.allowance||0);
+  const period=financials(j,{count:1,total:directCost,revenue:rate});
+  const revenue=period.revenue || rate;
+  const direct=directCost*months+bonus+(charges.earlyStart||0)+(charges.relocation||0);
+  const dm=revenue>0?100*(revenue-direct)/revenue:null;
+  const status=marginStatus(policy,margin,dm);
+  const outsideBudget = !cap || salary > cap || bonus > Number(j.bonusLimit || 0) ||
+    Object.entries(charges).some(([k,v]) => v > (j.chargeLimits?.[k] ?? 0));
+  const decision = approvalRoute(policy, margin, dm, outsideBudget);
+  const exception = decision === 'ceo';
+  if (decision === 'blocked') return { route: 'blocked', status, margin, dm, cap, exception };
   if (margin == null && !(j.investmentBudget > 0 || j.contractValue > 0))
     return { route: 'blocked', margin, cap };
   return {
-    route: 'cpo',
+    route: 'cpo', exception, status, dm,
     margin,
     cap,
   };
 }
 
+export function offerReview(db, j, c) {
+  const o = c.offer;
+  if (!j || o?.state !== 'Draft' || o.route === 'blocked') return o;
+  const current = offerRoute(db, j, o.requestedHigh ?? o.salary, terms(j, c.seat).high, o.bonus, o.charges);
+  return { ...o, ...current };
+}
+
 export const offerNeedsCEO = (o) => !!o?.recommendation;
+export function hasContractEvidence(j) {
+  const proof = j?.contractDecision;
+  return !!(proof?.reference?.trim() && proof.value === j.commercialStatus && proof.by &&
+    proof.confirmedBy && proof.by !== proof.confirmedBy &&
+    ((proof.value === 'Signed' && proof.reference === j.contractRef?.trim()) ||
+      (proof.value === 'Not applicable' && ['Internal','Strategic'].includes(j.demandType))));
+}
 export const pendingContract = (j) =>
-  j?.commercialStatus
-    ? !['Signed', 'Not applicable'].includes(j.commercialStatus)
-    : ['Pipeline', 'Backfill'].includes(j?.demandType);
+  !!j?.contractProposal || !['Signed','Not applicable'].includes(j?.commercialStatus);
+// Derive the operational status without losing the signed-off offer terms.
+export function offerStatus(j, o) {
+  if (o?.state !== 'Approved') return o?.state;
+  if (j?.commercialStatus === 'Lost') return 'Contract lost';
+  if(j.contractProposal || !j.commercialStatus || j.commercialStatus==='Unconfirmed')return 'Pending verification';
+  if (pendingContract(j)) return 'Pending contract';
+  return hasContractEvidence(j) ? o.state : 'Pending verification';
+}
 export const rateChangePending = (j) =>
   !!(j?.amendment && (j.amendment.rate || Object.hasOwn(j.amendment.changes || {}, 'monthly')));
 
@@ -418,9 +456,9 @@ export function confirmTransfer(db, id, pid) {
 
 export const handoffSteps = ['hr', 'pm', 'finance'];
 export const handoffOwners = {
-  hr: ['hr_operations'],
+  hr: ['ta_manager'],
   pm: ['hiring_manager'],
-  finance: ['finance'],
+  finance: ['cpo'],
 };
 export function commercialDate(db, id, access, day, reason) {
   const c = db.candidates.find((c) => c.id === id);
@@ -451,7 +489,8 @@ export function completeHandoff(db, id, step, roles, actor, day = date()) {
     !actor ||
     !handoffOwners[step]?.some((r) => roles?.includes(r)) ||
     c.handoff?.[step] ||
-    !day ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+    !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0,10) !== day ||
     day < a.start ||
     day > date() ||
     day > a.end
@@ -532,7 +571,9 @@ export function recordPay(db, target, j, salary, kind, by) {
 export function applyRateChange(db, j, previous, by) {
   if (j.gate !== 'Approved' || !(Number(j.monthly) > 0) || Number(previous) === Number(j.monthly))
     return;
-  const overhead = Number(db.rules?.overhead ?? 20);
+  const policy = j.policySnapshot || policyFor(db,j);
+  if (!hasOverhead(policy)) throw Error('Check financial policy.');
+  const { overhead } = policy;
   const max = Math.floor((Number(j.monthly) * (1 - targetGM(db) / 100)) / (1 + overhead / 100));
   j.salaryCeiling = max;
   if (Number(j.budget) > max) j.budget = max;
@@ -541,17 +582,17 @@ export function applyRateChange(db, j, previous, by) {
   for (const c of db.candidates.filter((x) => x.job === j.id && x.offer)) {
     const o = c.offer;
     if (!['Draft', 'Returned', 'Approved'].includes(o.state)) continue;
-    const { route, margin } = offerRoute(
+    const { route, margin, exception, dm, status } = offerRoute(
       db,
       j,
       o.salary,
       terms(j, c.seat).high || undefined,
-      o.bonus || 0,
+      o.bonus || 0,o.charges,
     );
-    o.margin = margin;
-    if (route === 'recruiter')
-      Object.assign(o, { route, state: 'Approved', approver: 'Within approved salary' });
-    else {
+    Object.assign(o,{margin,dm,status});
+    {
+      delete o.authority;
+      o.exception=exception;
       o.route = route;
       delete o.recommendation;
       if (o.state === 'Approved') {

@@ -1,16 +1,18 @@
 # Talent Radar V2 · Quyết định nghiệp vụ và tiêu chí nghiệm thu
 
-> Ưu tiên [quy tắc cập nhật ngày 21/12](WORKFLOW-UPDATE.vi.md) khi có khác biệt. Các tình huống nghiệm thu bao gồm cả phần chưa triển khai.
+> [Quyết định PO 22/12/2026](../../docs/po/16-quyet-dinh.md) thay thế quy định cũ về quyền, Offer, điều chuyển và ngân sách. Các mô tả demo trước ngày này chỉ dùng để đối chiếu lịch sử.
+
+> Ưu tiên [quy tắc cập nhật ngày 22/12](WORKFLOW-UPDATE.vi.md) khi có khác biệt. Các tình huống nghiệm thu bao gồm cả phần chưa triển khai.
 
 Ngày 21/12/2026 · Đối chiếu báo cáo “Đánh giá luồng Talent Radar V2” và bản làm việc feat/candidate-flow tại 6b5f263 có chỉnh sửa local. Tài liệu mô tả thiết kế mục tiêu. Các ca nghiệm thu bên dưới chưa phải kết quả chạy thử.
 
 ## Những quyết định chi phối toàn bộ luồng
 
-1. HM xác định nhu cầu. TAM đánh giá tính khả thi và lập phương án. Resource Manager điều phối người. COO quyết định khi xung đột delivery. CPO kiến nghị về ngân sách. CEO nhận cập nhật từ TAM đến CPO và duyệt cuối mọi yêu cầu tuyển dụng.
-2. Mỗi suất có mã ổn định xuyên suốt đổi nguồn, chia nhu cầu và rút trước ngày đi làm. Một suất chỉ có một cam kết còn hiệu lực. Phân bổ tối đa 100% cho từng khoảng thời gian.
+1. HM gửi nhu cầu. TAM lập phương án. CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ.
+2. Nếu CPO hoặc CEO duyệt dưới mức tối thiểu thì chờ HM xác nhận mới cấp mã suất. Mỗi suất chỉ có một cam kết hiệu lực. Phân bổ trên 100% áp dụng C13.
 3. Hồ sơ cá nhân, đơn ứng tuyển, Offer, nhân viên và phân bổ có vòng đời riêng. Hủy Demand không tự thu hồi Offer, chấm dứt việc làm hay xóa hồ sơ cá nhân.
 4. Người có thẩm quyền ra quyết định. Hệ thống hiển thị bằng chứng, tác động, phương án thay thế và lý do bị chặn. Quyết định lưu người thực hiện, người ủy quyền nếu có, thời gian, phạm vi, phiên bản trước/sau và lý do.
-5. V2 dùng phân công COO/CPO bên trên làm mặc định thiết kế. Cơ cấu SETA, hệ thống HRM đang dùng, công thức chi phí và chính sách dữ liệu thực tế chưa được xác minh.
+5. Dùng bảy vai trò trong C01. Các con số dưới đây chỉ minh họa chính sách. Tham số chính thức chờ xác nhận tại O01.
 
 ## 1. Nhu cầu và tài chính
 
@@ -25,13 +27,13 @@ TAM có thể yêu cầu làm rõ, trả HM, đề xuất thay thế hoặc trì
 3. Chi phí nội bộ dùng actual cost. Tuyển mới dùng lương gross dự kiến nhân hệ số chi phí do Finance quản lý. Cộng chi phí riêng dự án chưa có trong giá thành. Không cộng trùng overhead, phí một lần hoặc doanh thu giữa các dự án. Đối với tuyển mới full-time cho nhu cầu part-time, tính thêm Hiring GM từ toàn bộ chi phí tuyển và doanh thu cam kết của người đó, ghi nhận phần chưa phân bổ vào bench.
 4. Xét Demand GM và Hiring GM khi áp dụng. Dùng mức thẩm quyền cao nhất. Không làm tròn trước so sánh. Project GM cung cấp bối cảnh. GM cá nhân dưới sàn cần giải trình, âm cần CEO. V2 chỉ bù margin trong cùng Demand. Gộp nhiều Demand theo Staffing Plan để giai đoạn sau.
 
-| Biên trên chỉ số quyết định | Thẩm quyền tài chính khi cần duyệt |
+| Điều kiện trước khi làm tròn | Người quyết định |
 |---|---|
-| Từ 35% | CPO kiến nghị, CEO duyệt |
-| Từ 30% đến dưới 35% | CPO giải trình, CEO duyệt |
-| Dưới 30% hoặc ngoài ngân sách | CPO trình ngoại lệ, CEO quyết định |
+| GM và DM cùng đạt mục tiêu, trong ngân sách, không có ngoại lệ | CPO duyệt theo vai trò |
+| GM hoặc DM dưới mục tiêu, ngoài ngân sách hoặc CPO phản đối | CPO trình CEO quyết định |
+| Thiếu dữ liệu tính GM hoặc DM | Dừng duyệt, bổ sung dữ liệu |
 
-5. Lưu ngưỡng, chi phí, tỷ giá nếu có, phiên bản chính sách và dữ liệu đã duyệt. Offer tiêu chuẩn trong phạm vi đó do Recruiter gửi. Đổi nguồn, số người, giá bán, ngày, lương hoặc phúc lợi làm đổi chi phí thì tính lại theo chính sách hiện hành. Thay đổi điều kiện delivery do HM xác nhận, quy trình tuyển dụng do TAM xử lý, ngoại lệ chế độ do CPO duyệt. Những phê duyệt độc lập có thể chạy song song trên cùng phiên bản.
+5. Lưu ngưỡng, chi phí, tỷ giá và phiên bản chính sách. CPO duyệt khoảng thương lượng theo từng ứng viên. TA chỉ tự thương lượng trong khoảng và hạn mức đã duyệt.
 6. CEO có hai danh sách riêng cho theo dõi và chờ quyết định. Có thể hỏi trực tiếp, trả đúng bên sửa hoặc yêu cầu CPO xem xét lại kèm lý do và tạm dừng cam kết mới. Giữ hiệu lực cam kết cũ trong khi xử lý. Nếu CEO yêu cầu xem lại thì phải trình lại.
 
 ## 2. Từ mở tuyển đến đóng nhu cầu
@@ -44,10 +46,10 @@ Một Primary Recruiter điều phối, nhiều Supporting Recruiter, mỗi Appl
 |---|---|
 | Pause Recruitment | TAM/HM tạm dừng tuyển, giữ phân bổ hiện có |
 | Close Remaining Positions | HM đóng các suất trống chưa cam kết, giữ nguyên nhân sự đang làm |
-| Reduce Headcount | HM đề xuất, CPO kiến nghị lại số lượng và tài chính, CEO duyệt, COO xử lý ảnh hưởng delivery |
+| Reduce Headcount | HM đề xuất, CPO kiến nghị lại số lượng và tài chính, CEO duyệt, CEO xử lý ảnh hưởng delivery |
 | Cancel Demand | HM hủy khi chưa có cam kết. Có cam kết thì chuyển Cancellation Pending, chặn cam kết mới, đánh giá Offer, phân bổ, chi phí và ngày hiệu lực trước khi chốt |
 
-Gỡ giữ chỗ và hủy phân bổ tương lai phù hợp khi quyết định có hiệu lực. Với người đang làm, ghi ngày release và ngày kết thúc Billing riêng. Giữ lịch sử, tính lại công suất từng người, giao TAM phối hợp Resource Manager tìm dự án. Chỉ khôi phục phân bổ cũ khi còn hiệu lực, không xung đột và đủ xác nhận.
+Gỡ giữ chỗ và hủy phân bổ tương lai phù hợp khi quyết định có hiệu lực. Với người đang làm, ghi ngày release và ngày kết thúc Billing riêng. Giữ lịch sử, tính lại công suất từng người, giao TAM phối hợp TAM tìm dự án. Chỉ khôi phục phân bổ cũ khi còn hiệu lực, không xung đột và đủ xác nhận.
 
 Offer đã gửi hoặc đã nhận lời phải có người xử lý riêng dù Demand đã đóng. Ưu tiên dự án thay thế, tiếp nhận vào bench theo thẩm quyền hoặc thỏa thuận lại ngày bắt đầu. Thu hồi Offer đã nhận lời cần CPO đề xuất, HR/Legal rà soát và CEO duyệt. Không tự gửi thông báo thu hồi.
 
@@ -79,17 +81,17 @@ Offer Accepted tạo Pre-hire và dự báo nhân sự sắp đến. Cho phép c
 
 People có thể vận hành độc lập. Khi tích hợp, HRM/People quản lý ID và tình trạng nhân viên chính thức, PM quản lý phân bổ thực tế, Finance quản lý giá thành và đối soát. Talent Radar quản lý tuyển dụng, kế hoạch và dự báo. Tách trạng thái nghiệp vụ khỏi trạng thái đồng bộ, thử lại không tạo trùng. Người rút trước khi gia nhập không tính vào nghỉ việc.
 
-PM xác nhận ngày, tỷ lệ làm việc và ngày đủ điều kiện tính phí theo từng phân bổ. Nếu hợp đồng quy định rõ thì kích hoạt Billing theo điều kiện đã duyệt. AM xác nhận thay đổi thương mại, Finance đối soát hoặc xử lý sai lệch đơn giá. Chi phí bắt đầu sớm hơn Billing phải hiện trong GM. Theo dõi riêng doanh thu có nguy cơ bị ảnh hưởng và hóa đơn thực tế.
+TAM ghi nhận ngày đi làm theo bằng chứng HR. HM xác nhận tiếp nhận, sau đó ghi ngày vào dự án. Finance cung cấp số liệu để CPO đối soát. Ghi riêng ngày bắt đầu tính phí và chi phí trước ngày tính phí.
 
-13 mẫu vai trò gồm CEO, COO, CPO, AM, HM/PM, Resource Manager, Interviewer, TAM, Recruiter, HR Operations, Finance, Member, Super Admin. Quyền gắn với từng hành động, trường dữ liệu và phạm vi của từng lần giao vai trò. Không cộng quyền của dự án A sang dự án B. Skill Assessor là quyền theo chuyên môn. Super Admin không mặc nhiên có quyền quyết định nghiệp vụ. Ủy quyền có hạn và phạm vi, không làm mất yêu cầu đánh giá độc lập.
+Bảy vai trò gồm CEO, CPO, TA Manager, Recruiter, Hiring Manager, Member và Super Admin. Quyền phụ thuộc dự án, trường dữ liệu và thao tác. PM dùng quyền HM. Không tự duyệt.
 
 ## 5. Điều chuyển nội bộ
 
-Mọi nguồn khởi tạo dùng Employee ID đã xác minh. Nhân viên tự ứng tuyển được giữ kín với HM hiện tại đến khi bên nhận đồng ý và nhân viên xác nhận tiếp tục. TAM điều phối đánh giá, Resource Manager điều phối lịch. Chọn tiếp nhận trực tiếp, đánh giá phần thiếu hoặc đánh giá đầy đủ theo bằng chứng và yêu cầu khách hàng.
+Mọi nguồn khởi tạo dùng Employee ID đã xác minh. Nhân viên tự ứng tuyển được giữ kín với HM hiện tại đến khi bên nhận đồng ý và nhân viên xác nhận tiếp tục. TAM điều phối đánh giá, TAM điều phối lịch. Chọn tiếp nhận trực tiếp, đánh giá phần thiếu hoặc đánh giá đầy đủ theo bằng chứng và yêu cầu khách hàng.
 
 HM giao xác nhận khả năng release trước khi giữ người, chốt ngày bàn giao sau khi duyệt. Mặc định giữ 3 ngày làm việc, cảnh báo trước 1 ngày, có thể đề nghị gia hạn 1 lần tối đa 2 ngày làm việc với xác nhận của bên quản lý nguồn lực. Chuyển cấp không đặt lại hạn. Hết hạn trả công suất, phải xác nhận lại trước khi phân bổ. Hiệu lực ngân sách xét riêng.
 
-HM phản hồi trong 3 ngày làm việc, có thể đề xuất lịch bàn giao trong 30 ngày. Quá hạn, từ chối hoặc tranh chấp chuyển COO theo phân công mới. Không tự động release vì im lặng. CPO xử lý thay đổi lương, grade, chi phí và chính sách. Báo CEO khi vượt thẩm quyền. Chỉ bên giảm công suất và bên nhận cần xác nhận. Cùng PM thì xác nhận một lần, Resource Manager kiểm tra khi ảnh hưởng delivery. Bench không có bên giao.
+HM nguồn xác nhận thời gian và tỷ lệ bàn giao. CPO duyệt mọi điều chuyển sau khi đánh giá cả hai dự án. Tranh chấp trình CEO. Không tự động bàn giao vì im lặng. Bỏ qua HM nguồn nếu nhân sự hoàn toàn rảnh và không thuộc dự án.
 
 Kiểm tra từng khoảng thời gian, bao gồm các lượt giữ còn hạn. Tách Additional Effort có lý do, người duyệt và hạn kết thúc. Khi tranh chấp, dùng cam kết hợp đồng, ngày cần, phương án thay thế, nguyện vọng và tác động tài chính để phân xử. Không tự đổi cam kết. Kiểm tra khóa suất ngay lúc ghi dữ liệu, kể cả khi hai người thao tác đồng thời.
 
@@ -122,10 +124,10 @@ Không quy đổi thâm niên hoặc grade thành Level. Ngoại ngữ dùng tha
 
 | # | Ưu tiên | Tình huống và kết quả phải đạt |
 |---|---|---|
-| 01 | P1 | Tuyển ngoài trong ngân sách, khách đã ký, GM 42%. Sau khi CPO kiến nghị, yêu cầu phải chờ CEO duyệt. |
-| 02 | P1 | Với ngưỡng mặc định 35%, GM 29,99%, 30% và 34,99% cần giải trình. GM 35% vẫn phải qua CEO. |
-| 03 | P1 | Offer đúng trần nhưng thêm signing bonus ngoài dự toán phải tính lại tổng chi phí. Offer chuẩn không cần duyệt lặp. |
-| 04 | P1 | Điều chuyển bình thường đủ xác nhận không chờ CPO. Đổi grade chuyển CPO, xung đột delivery chuyển COO. |
+| 01 | P1 | GM 42% đạt mục tiêu, DM đạt và trong ngân sách. CPO duyệt, CEO theo dõi từ TAM. |
+| 02 | P1 | Với mục tiêu thử 35%, giữ DM đạt, GM 34,99% chuyển CEO, GM 35% trong ngân sách do CPO duyệt. Đổi vai trò hai chỉ số rồi kiểm tra lại. |
+| 03 | P1 | Thưởng đã dự toán trong quyền CPO không tự trình CEO. Ngoài dự toán cần CEO duyệt. |
+| 04 | P1 | HM nhận và HM giao xác nhận, CPO duyệt. CEO phân xử bất đồng. |
 | 05 | P1 | TAM được trả HM và báo bất đồng lên CPO. Thử từ chối hẳn bằng giao diện và hàm ghi đều bị chặn. |
 | 06 | P1 | Xin 5 duyệt 3, thử riêng từ chối, hoãn có hạn, trả TAM, trả HM cho 2 suất. Không dùng đề xuất lương cũ làm phê duyệt mới. Nếu tối thiểu 4, chưa tự mở tuyển 3. |
 | 07 | P1 | Xin 2 duyệt 1. Lịch sử và báo cáo ghi gốc 2, duyệt 1, dư 1, không cộng trùng. |
@@ -147,10 +149,10 @@ Không quy đổi thâm niên hoặc grade thành Level. Ngoại ngữ dùng tha
 | 23 | P0 | Pending, Withdrawn hoặc hết quyền cho mục đích tương ứng phải chặn chấm mới, chấm lại, điểm lưu sẵn và chuyển dữ liệu ra ngoài. |
 | 24 | P2 | Đặt Activity SLA 10 ngày, ngày 6 không báo thiếu cập nhật. Nếu quá Stage SLA, chỉ rõ lý do và người xử lý. Sửa ghi chú không đặt lại thời gian stage. |
 | 25 | P0 | Trước ngày đi làm không thể xác nhận Joined, Allocation thực tế hay Billing. Đã gia nhập và đủ điều kiện bắt buộc nhưng thiếu laptop vẫn ghi nhận người, giữ việc IT mở. |
-| 26 | P1 | PM xác nhận thực tế, AM xử lý ngày sai kế hoạch. Đối soát từng Allocation, không sinh doanh thu chỉ từ dấu hoàn thành checklist. |
+| 26 | P1 | PM xác nhận thực tế, CPO xử lý ngày sai kế hoạch. Đối soát từng Allocation, không sinh doanh thu chỉ từ dấu hoàn thành checklist. |
 | 27 | P0 | Cùng một người qua đề xuất TAM, nhân viên tự ứng tuyển hoặc Recruiter chọn Internal đều dùng cùng kiểm tra và một hồ sơ. |
 | 28 | P0 | PM A không xác nhận thay PM B. Cùng một PM hợp lệ chỉ xác nhận một lần, lưu danh tính, quyền và phạm vi. |
-| 29 | P0 | 50% + 50% hợp lệ. 100% + 1% bị chặn dù có lý do. Hai khoảng không trùng được phép, kiểm tra cả ngày biên và lượt giữ tương lai. |
+| 29 | P0 | 50% + 50% hợp lệ nếu không xung đột độc quyền. 100% + 1% cần ngoại lệ còn hạn và đủ xác nhận. |
 | 30 | P0 | Nhập người nội bộ trùng email phải chọn Employee ID đã xác minh. Không sinh bản ghi hire mới, chỉ onboarding dự án. |
 | 31 | P0 | Thử Offer Sent và Accepted chờ kiểm tra qua cả hai đường điều chuyển. Suất đã khóa không bị chiếm hoặc mất Offer. Gửi đồng thời chỉ một thao tác thành công. |
 | 32 | P1 | CPO vắng mặt, người có ủy quyền hợp lệ xử lý đúng phạm vi và thời hạn. Sửa JD nhỏ, xác minh Java và Billing chuẩn không chờ CPO. |

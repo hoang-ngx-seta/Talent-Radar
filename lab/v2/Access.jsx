@@ -41,7 +41,7 @@ function UserEditor({ db, user, list, save, close }) {
           email: v.email,
           person: v.person,
           roles: f.getAll('roles'),
-          roleProjects:Object.fromEntries(f.getAll('roles').map(id=>[id,f.getAll('project-'+id)]).filter(([,values])=>values.length)),
+          rateProjects:f.getAll('rateProjects'), roleProjects:Object.fromEntries(f.getAll('roles').map(id=>[id,f.getAll('project-'+id)]).filter(([,values])=>values.length)),
           scope,
           values: f.getAll('values'),
           disabled: !!v.disabled,
@@ -82,6 +82,11 @@ function UserEditor({ db, user, list, save, close }) {
             {unique(db.jobs.map(j=>j.project||j.client)).map(project=><option key={project}>{project}</option>)}
           </select>
         </label>)}
+        <label>HM / {tr('Client rate')}
+          <select multiple name="rateProjects" defaultValue={user?.rateProjects||[]}>
+            {unique(db.jobs.map(j=>j.project||j.client)).map(project=><option key={project}>{project}</option>)}
+          </select>
+        </label>
       </details>
       <div className="workpair">
         <label>
@@ -498,10 +503,7 @@ export function Access({ d }) {
               <strong>
                 {tr(section)} ({isUser ? directory.length : list.length})
               </strong>
-              <button type="button" className="primary" onClick={() => open({})}>
-                <Plus />
-                {tr(isUser ? 'Add user' : 'New role')}
-              </button>
+              {isUser && <button type="button" className="primary" onClick={() => open({})}><Plus />{tr('Add user')}</button>}
             </div>
             {isUser && !directory.length && (
               <p>{tr('No sample users yet.')}</p>

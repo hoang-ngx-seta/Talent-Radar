@@ -1,3 +1,5 @@
+import {seed} from './v2/model.js';
+import {rateAccess} from './offerFixture.js';
 import React from 'react';
 import { render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -122,6 +124,7 @@ it('TC6 keeps projects, dates and selections separate without changing panels', 
   expect(field('client').value).toBe('AVIA');
 });
 it('restores a grouped draft and submits only when both positions are valid', () => {
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(rateAccess(seed(),'Aeris')));
   let form = start();
   set('title', 'Platform Lead');
   set('city', 'Hà Nội');
@@ -197,6 +200,7 @@ it('requires evidence of level and experience for bonus points', () => {
   expect(fitProfile({ ...p, experience: { AWS: 2 } }, j).score).toBe(100);
 });
 it('forwards partial suggestions for TA review without counting them as assigned staff', () => {
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(rateAccess(seed(),'Aeris')));
   const form = start();
   set('title', 'Cloud developer');
   set('client', 'Aeris');

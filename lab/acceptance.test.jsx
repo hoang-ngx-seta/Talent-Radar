@@ -1,3 +1,4 @@
+import {prepareInterview} from './offerFixture.js';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -31,9 +32,9 @@ beforeEach(() => {
 });
 const terms = { salary: 2100, expires: date(2), start: date(3) };
 function issue(db, id = 'c2', extra = {}) {
-  offerDecision(db, id, 'Draft', { ...terms, ...extra }, 'Recruiter');
+  offerDecision(db, id, 'Draft', { ...terms, ...extra }, 'TA Manager');
   offerDecision(db, id, 'Approved', {}, 'CPO');
-  offerDecision(db, id, 'Sent', {}, 'Recruiter');
+  offerDecision(db, id, 'Sent', prepareInterview(db,id), 'Recruiter');
 }
 // Add-candidate flow: source and consent first, then the CV.
 async function startCandidate(source = 'New candidate') {
@@ -50,7 +51,7 @@ it('QA15/51: blocks direct send and self approval, keeps counters and requires n
   expect(() => offerDecision(db, 'c2', 'Sent', terms, 'Recruiter')).toThrow();
   issue(db);
   offerDecision(db, 'c2', 'Counter', {}, 'Recruiter');
-  offerDecision(db, 'c2', 'Draft', { ...terms, salary: 2800 }, 'Recruiter');
+  offerDecision(db, 'c2', 'Draft', { ...terms, salary: 2800 }, 'TA Manager');
   expect(() => offerDecision(db, 'c2', 'Approved', {}, 'Recruiter')).toThrow();
   expect(() => offerDecision(db, 'c2', 'Sent', {}, 'Recruiter')).toThrow();
   expect(db.candidates[2].versions[0].salary).toBe(2100);
@@ -105,6 +106,8 @@ it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the 
   const m = applyMove(db, 'j0', 'p0', 'Growth');
   expect(() => reviewMove(db, m.id, 'CPO', 'release')).toThrow();
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
+  expect(m.state).toBe('Policy review');
+  reviewMove(db,m.id,'CPO','policy');
   expect(gap(db.jobs[0])).toBe(2);
   expect(db.people[0].assignments[0].job).toBe('j0');
   // The seat went to an internal move: the applicant keeps their stage and loses the position.
@@ -113,12 +116,12 @@ it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the 
   expect(db.candidates[6].stage).toBe('Attached');
   expect(() => reviewMove(db, m.id, 'Member', 'withdraw')).toThrow();
 });
-it('QA20: migrates a legacy PMO review transfer to Approved', () => {
+it('QA20: migrates a legacy PMO review transfer to pending CPO review', () => {
   const db = seed(),
     m = applyMove(db, 'j0', 'p0', 'Growth');
   m.state = 'PMO review';
   upgrade(db);
-  expect(m.state).toBe('Approved');
+  expect(m.state).toBe('Policy review');
   expect(db.moves.some((x) => x.state === 'PMO review')).toBe(false);
 });
 it('QA21: refuses override for simultaneous assignments', () => {
@@ -407,7 +410,7 @@ it('QA39: scoring one booked round enables the offer transition in the UI', asyn
     offer: { salary: 1500 },
   });
 });
-it('QA19/20: bench transfer needs only receipt', async () => {
+it('QA19/20: bench transfer awaits CPO after receipt', async () => {
   const db = seed();
   applyMove(db, 'j0', 'p0', 'Growth');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
@@ -417,8 +420,8 @@ it('QA19/20: bench transfer needs only receipt', async () => {
   expect(screen.queryByRole('button',{name:'Approve release'})).toBeNull();
   await click('Approve receipt');
   const state = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
-  expect(state.moves[0].state).toBe('Approved');
-  expect(state.jobs[0].filled).toBe(3);
+  expect(state.moves[0].state).toBe('Policy review');
+  expect(state.jobs[0].filled).toBe(2);
   expect(state.log[0].role).toBe('Hiring Manager');
   expect(JSON.stringify(state)).not.toContain('PMO');
 });
@@ -459,10 +462,10 @@ it('Member proposals never change verified matching levels until a reviewer conf
   const read = () => JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).people[0];
   expect(read().levels.AWS).toBe(4);
   view.unmount();
-  history.replaceState({}, '', '/skills?role=cpo&modal=worker&id=p0&lang=en');
+  history.replaceState({}, '', '/skills?role=hiring_manager&modal=worker&id=p0&lang=en');
   render(React.createElement(App));
   await userEvent.click(screen.getByRole('button', { name: 'Verify skills' }));
-  expect(read()).toMatchObject({ id: 'p0', levels: { AWS: 1, Rust: 3 }, verified: 'CPO' });
+  expect(read()).toMatchObject({ id: 'p0', levels: { AWS: 1, Rust: 3 }, verified: 'Hiring Manager' });
 });
 
 it('QA49: removing either half of a shared seat reopens it and permits a replacement', () => {

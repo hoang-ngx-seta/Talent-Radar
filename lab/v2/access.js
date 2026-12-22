@@ -1,13 +1,15 @@
+import {closeMonth} from './reportPeriods.js';
+import { recordActuals } from './actuals.js';
 import { answerQuestion } from './workflow.js';
 import { matchingError } from './matchingRules.js';
 import { recordProject, scopedHistory } from './projectHistory.js';
 import { transfers } from './ta.js';
 import { defaultTargets } from './recruiting.js';
 import { jobFields } from './amendments.js';
-import { scenario, talent } from './decision.js';
+import { requestApproval, scenario, talent } from './decision.js';
 import { freeSources, terms } from './seats.js';
-import { pendingContract, matchable, rejectTo, rateChangePending } from './candidateFlow.js';
-import { gap, roles, scoped } from './model.js';
+import { completeHandoff, pendingContract, matchable, rejectTo, rateChangePending } from './candidateFlow.js';
+import { moveCapacity, reviewMove, settleOffer, receiveHire, date, gap, roles, scoped } from './model.js';
 export const ids = [
   'ceo',
   'cpo',
@@ -92,10 +94,10 @@ const standard = (id, i) => {
     manage: recruit,
     schedule: recruit,
     feedback: member || recruit || hm,
-    verify: hr,
+    verify: hm,
     verifyProject: hm,
     approveOffer: hr || ceo,
-    onboard: hr || ta,
+    onboard: ta, delivery: ceo, commercial: hr || ceo, reconcile: hr,
     endorse: hm,
     transfer: hr,
     ta,
@@ -108,9 +110,9 @@ const standard = (id, i) => {
     builtin: true,
     permissions: [...pages, ...Object.keys(actions).filter((k) => actions[k])],
     fields: {
-      // The hiring manager enters the client rate, so they can always read it back.
-      rate: hr ? 2 : ceo || hm ? 1 : 0,
-      // TAM and Recruiter work with candidate pay only; they see a pay level, not the ceiling.
+      // Project grants are checked separately for the hiring manager.
+      rate: hr ? 2 : ceo ? 1 : 0,
+      // The approved range is projected separately from budget and cost.
       budget: hr ? 2 : ceo ? 1 : 0,
       margin: hr || ceo ? 1 : 0,
       salary: hr ? 2 : ceo ? 1 : 0,
@@ -120,25 +122,12 @@ const standard = (id, i) => {
     },
   };
 };
-const specialRoles = [
-  ['coo', 'COO', ['mobility', 'positions', 'allocation', 'delivery']],
-  ['am', 'AM', ['positions', 'allocation', 'candidates', 'commercial']],
-  [
-    'resource_manager',
-    'Resource Manager',
-    ['bench', 'allocation', 'assign', 'mobility', 'positions'],
-  ],
-  ['interviewer', 'Interviewer', ['interviews', 'feedback']],
-  ['hr_operations', 'HR Operations', ['onboarding', 'onboard', 'candidates', 'mobility']],
-  ['finance', 'Finance', ['allocation', 'onboarding', 'candidates', 'reconcile']],
-].map(([id, name, permissions]) => ({ id, name, permissions, builtin: true, fields: {} }));
 export function roleList(db) {
-  const custom = db.accessRoles || [];
-  return [
-    ...ids.map((id, i) => custom.find((r) => r.id === id) || standard(id, i)),
-    ...specialRoles.filter((r) => !custom.some((x) => x.id === r.id)),
-    ...custom.filter((r) => !ids.includes(r.id)),
-  ];
+  return ids.map((id,i) => {
+    const base = standard(id,i);
+    const saved = db.accessRoles?.find(r => r.id === id);
+    return saved ? {...saved, name:base.name, builtin:true} : base;
+  });
 }
 export const users = (db) =>
   (db.directory || []).map((u, i) => ({
@@ -201,7 +190,7 @@ export function changeAccess(db, actor, op) {
     return {
       id: r.id,
       name: r.name.trim(),
-      builtin: ids.includes(r.id) || specialRoles.some((x) => x.id === r.id),
+      builtin: ids.includes(r.id),
       permissions: [...new Set(r.permissions)],
       fields: { ...r.fields },
     };
@@ -254,7 +243,7 @@ export function changeAccess(db, actor, op) {
       name,
       email: clean(op.email),
       roles: [...new Set(op.roles)],
-      roleProjects: structuredClone(op.roleProjects || {}),
+      roleProjects: structuredClone(op.roleProjects || {}), rateProjects: [...(op.rateProjects || [])],
       role: list.find((r) => r.id === op.roles[0]).name,
       scope: op.scope,
       values: op.values || [],
@@ -268,7 +257,7 @@ export function changeAccess(db, actor, op) {
     db.accessRoles = list.filter((r) => r.id !== id);
   } else {
     if (
-      !name ||
+      !existing || !name ||
       directory.some((u) => u.id === id) ||
       list.some((r) => r.id !== id && clean(r.name) === clean(name)) ||
       (existing?.builtin && existing.name !== name)
@@ -340,7 +329,6 @@ export function policyFor(db, identity) {
         db.candidates.some((c) => c.job === j.id && c.owner === (user?.name || 'Linh Pham')) ||
         submittedOpen(j)
       );
-    if (r.id === 'interviewer') return db.candidates.some((c) => c.job === j.id && panel(c));
     if (r.id === 'member')
       return (
         db.candidates.some((c) => c.job === j.id && panel(c)) ||
@@ -355,12 +343,11 @@ export function policyFor(db, identity) {
       return !projects?.length || projects.includes(j?.project || j?.client);
     });
   const forJob = (j) => {
-    if (!Object.keys(user?.roleProjects || {}).length) return { can, field, has };
     const grants = projectRoles(j);
     return {
       has: (id) => grants.some((r) => r.id === id),
       can: (key) => grants.some((r) => r.permissions.includes(key)),
-      field: (key) => Math.max(0, ...grants.map((r) => r.fields[key] || 0)),
+      field: (key) => Math.max(0, ...grants.map((r) => key==='rate' && r.id==='hiring_manager' ? Number(!!user?.rateProjects?.includes(j?.project || j?.client)) : r.fields[key] || 0)),
     };
   };
   const includesJob = (j) => {
@@ -398,7 +385,6 @@ export function policyFor(db, identity) {
       : [];
   const member = activeRoles.length === 1 && activeRoles[0].id === 'member';
   const panelOnly =
-    (activeRoles.length === 1 && has('interviewer')) ||
     member ||
     scope === 'self' ||
     (scope === 'default' &&
@@ -445,6 +431,7 @@ export function policyFor(db, identity) {
   const jobs = structuredClone(rawJobs);
   for (const j of jobs) {
     const { can, field, has } = forJob(j);
+    if(!field('budget')) strip(j,['bonusLimit','financialEvidence','transfers','savingsUsed','delegation','directMargin','chargeLimits']);
     if (!can('budget') && !can('exception'))
       strip(j, [
         'pipelineApproval',
@@ -518,12 +505,14 @@ export function policyFor(db, identity) {
       if (j.changeSource) j.changeSource = { gate: j.changeSource.gate };
     }
     if (!field('rate')) {
-      // HM enters the client rate and keeps seeing it; margin and cost stay hidden.
-      strip(j, has('hiring_manager') ? [] : ['monthly']);
-      if (!has('hiring_manager')) strip(j, ['hmRate', 'inputRate', 'fx']);
+      // Preserve the actual price only in the authorized view.
+      strip(j, ['monthly']);
+      strip(j, ['hmRate', 'inputRate', 'fx']);
     }
     // The approver's note discusses margin, so it follows the margin permission.
     if (!field('rate') || !field('margin')) strip(j, ['cpoNote']);
+    const approvedBands = field('offer') && (can('ta') || (has('recruiter') && roleCovers({id:'recruiter'},j))) &&
+      ['CEO','Approved'].includes(j.gate) && (j.recommendation || j.gate==='Approved' || rawJobs.find(x=>x.id===j.id)?.recommendation);
     if (!field('budget')) {
       strip(j, [
         'budget',
@@ -543,6 +532,11 @@ export function policyFor(db, identity) {
         delete e.changes;
         delete e.financeNote;
       }
+    }
+    if (approvedBands) {
+      const source=rawJobs.find(x=>x.id===j.id);
+      j.offerBands=Object.keys(source.sources || {1:'external'}).filter(k=>source.sources?.[k]!=='internal'&&!source.closedSeats?.includes(+k))
+        .map(k=>({seat:+k,low:terms(source,+k).low,high:terms(source,+k).high})).filter(x=>x.high>0);
     }
     if (!field('margin')) delete j.exceptions;
     if (!field('budget') || !field('margin')) delete j.cpoNote;
@@ -570,7 +564,7 @@ export function policyFor(db, identity) {
     projectRoles(rawJobs.find((j) => j.id === c.job)).some((r) => hiringRoles.includes(r)) &&
     (scope !== 'default' ||
       hiringRoles.some((r) => {
-        if (['interviewer', 'member'].includes(r.id)) return panel(c);
+        if (r.id==='member') return panel(c);
         const j = rawJobs.find((item) => item.id === c.job);
         if (
           r.id === 'recruiter' &&
@@ -626,6 +620,8 @@ export function policyFor(db, identity) {
       for (const m of [c, ...(c.previousMeetings || [])])
         if (m.invitation) strip(m.invitation, ['phone', 'email']);
     }
+    if (!can('budget') && !forJob(rawJobs.find((j) => j.id === c.job)).has('ta_manager'))
+      delete c.resolution;
     if (!field('expected')) strip(c, ['expected']);
     if (!can('interviews'))
       strip(c, [
@@ -640,10 +636,10 @@ export function policyFor(db, identity) {
       ]);
     if (!field('offer'))
       for (const offer of [c.offer, ...(c.versions || [])])
-        if (offer) strip(offer, ['salary', 'bonus', 'letter', 'counter']);
+        if (offer) strip(offer, ['salary', 'bonus', 'letter', 'counter','authority','requestedHigh','charges','reference']);
     if (!field('margin') || !field('budget'))
       for (const offer of [c.offer, ...(c.versions || [])])
-        if (offer) strip(offer, ['margin', 'cap', 'limit']);
+        if (offer) strip(offer, ['margin','dm', 'cap', 'limit','status','exception']);
   }
   const staffOnly =
     member ||
@@ -721,7 +717,28 @@ export function policyFor(db, identity) {
       return hasJob(m.job) && people.some((p) => p.id === m.pid);
     }),
   );
+  // A handover request grants access to one decision, never to the other team's directory.
+  const moveReviews = [];
+  if (scope === 'default' && can('mobility') && can('endorse') && has('hiring_manager')) {
+    for (const m of db.moves || []) {
+      const release = m.state === 'Release review' && m.releaseManagers?.[0] === identity;
+      const receive = m.state === 'Receiving review' && m.receiver === identity;
+      if ((!release && !receive) || moves.some(x => x.id === m.id)) continue;
+      const j = db.jobs.find(x => x.id === m.job);
+      const p = db.people.find(x => x.id === m.pid && !x.inactive);
+      if (!j || !p || (!release && !hasJob(j.id))) continue;
+      if (user?.roleProjects?.hiring_manager?.length && !hasJob(j.id)) continue;
+      moveReviews.push({
+        id: m.id, job: m.job, pid: m.pid, state: m.state,
+        receiver: receive ? identity : undefined, releaseManagers: release ? [identity] : [],
+        note: m.note, history: [], free: moveCapacity(db, p, j).free,
+        position: { title: j.title, client: j.client, requiredPct: j.requiredPct },
+        worker: { name: p.name, project: release ? p.project : '' },
+      });
+    }
+  }
   return {
+    moveReviews,
     role,
     identity,
     fullHistory,
@@ -733,12 +750,43 @@ export function policyFor(db, identity) {
     field,
     includesJob,
     forJob,
+    canAssess(p) {
+      if (
+        !p ||
+        !has('hiring_manager') ||
+        !can('verify') ||
+        !can('skills') ||
+        (user?.person || (member && person)) === p.id ||
+        !people.some((x) => x.id === p.id)
+      )
+        return false;
+      if (p.managerId === identity && !user?.roleProjects?.hiring_manager?.length) return true;
+      return rawJobs.some(
+        (j) =>
+          forJob(j).has('hiring_manager') &&
+          forJob(j).can('verify') &&
+          (j.requesterId === identity ||
+            (!j.requesterId && roleCovers({ id: 'hiring_manager' }, j))) &&
+          (p.job === j.id ||
+            p.assignments?.some(
+              (x) =>
+                x.job === j.id && (!x.start || x.start <= date()) && (!x.end || x.end >= date()),
+            )),
+      );
+    },
     person,
     openings,
     data: {
+      reportPeriods: (db.reportPeriods||[]).map(p=>({...p,rows:p.rows.filter(r=>{
+        const j=rawJobs.find(j=>j.id===r.id);
+        return j && ['ta','budget','exception'].some(k=>forJob(j).can(k));
+      })})).filter(p=>p.rows.length || has('cpo')),
+      actuals: (db.actuals || []).filter(
+        (r) => hasJob(r.job) && forJob(rawJobs.find((j) => j.id === r.job)).can('reconcile'),
+      ),
       market: (db.market || []).filter(
         (r) =>
-          can('budget') || has('hr_operations') || can('ta') || (can('exception') && r.publishedBy),
+          can('budget') || has('ta_manager') || can('ta') || (can('exception') && r.publishedBy),
       ),
       jobs,
       people,
@@ -758,6 +806,60 @@ export function assertWrite(db, next, a) {
     if (!ok) throw Error('Access denied.');
   };
   check(a.assigned.length);
+  for (const card of a.moveReviews || []) {
+    const before = db.moves.find(m => m.id === card.id);
+    const after = next.moves.find(m => m.id === card.id);
+    if (!changed(before, after)) continue;
+    const decision = after?.history?.at(-1);
+    check(decision && ['release', 'receive', 'reject'].includes(decision.action));
+    const copy = structuredClone(db);
+    reviewMove(copy, card.id, 'Hiring Manager', decision.action, decision.reason, false, a.identity);
+    const result = copy.moves.find(m => m.id === card.id);
+    if (result.state === 'Release review' && Math.abs(result.responseBy - after.responseBy) < 1000)
+      result.responseBy = after.responseBy;
+    check(!changed(copy, next));
+    return;
+  }
+  // A receiving HM can confirm a specific hire without access to the full employee record.
+  // Only accept the exact changes produced by that transition, including the UI timestamps.
+  const priorCandidates = new Map(db.candidates.map(c => [c.id, c]));
+  const allocation = next.candidates.find(c =>
+    c.handoff?.pm && !priorCandidates.get(c.id)?.handoff?.pm);
+  if (allocation) {
+    const old = priorCandidates.get(allocation.id);
+    const job = db.jobs.find(j => j.id === old?.job);
+    check(job && old?.stage === 'Hired' && old.handoff?.hr && a.includesJob(job) &&
+      a.data.candidates.some(c => c.id === old.id));
+    const grant = a.forJob(job);
+    check(grant.has('hiring_manager') && grant.can('endorse'));
+    const replay = structuredClone(db);
+    completeHandoff(replay, old.id, 'pm', ['hiring_manager'], a.identity, allocation.handoff.pm);
+    const expected = replay.candidates.find(c => c.id === old.id);
+    for (const key of ['updatedAt', 'activityAt']) {
+      if (allocation[key] !== undefined) expected[key] = allocation[key];
+    }
+    check(!changed(replay, next));
+    return;
+  }
+  const receipt=next.candidates.find(c=>c.onboarding?.receivedBy && !db.candidates.find(x=>x.id===c.id)?.onboarding?.receivedBy);
+  if(receipt){
+    const replay=structuredClone(db);
+    receiveHire(replay,receipt.id,a);
+    for(const p of replay.people){
+      const row=next.people.find(x=>x.id===p.id);
+      if(row && !db.people.some(x=>x.id===p.id)) p.assignments[0].id=row.assignments[0].id;
+      else if(row && p.id===receipt.workerId && p.assignments.length) p.assignments.at(-1).id=row.assignments.at(-1).id;
+    }
+    for (const c of replay.candidates){
+      const row=next.candidates.find(x=>x.id===c.id);
+      if(row && changed(db.candidates.find(x=>x.id===c.id),c)){
+        if(row.updatedAt!==undefined)c.updatedAt=row.updatedAt;
+        if(row.activityAt!==undefined)c.activityAt=row.activityAt;
+      }
+    }
+    check(!changed(replay,next));
+    return;
+  }
   for (const key of [
     'accessRoles',
     'directory',
@@ -767,25 +869,48 @@ export function assertWrite(db, next, a) {
     'catalog',
   ])
     if (changed(db[key], next[key])) check(a.can('settings'));
+  if(changed(db.reportPeriods,next.reportPeriods)){
+    const replay=structuredClone(db),period=next.reportPeriods?.at(-1);
+    closeMonth(replay,a,period?.month,period?.reason,date());
+    check(!changed(replay,next));
+    return;
+  }
+  if (changed(db.actuals, next.actuals)) {
+    const expected = structuredClone(db);
+    recordActuals(expected, a, next.actuals?.at(-1) || {}, date());
+    check(!changed(expected.actuals, next.actuals));
+  }
   if (changed(db.marketSources, next.marketSources)) check(a.can('budget'));
   if (changed(db.market, next.market)) {
     const old = db.market || [],
       rows = next.market || [];
-    if (rows.length === old.length + 1) {
-      const r = rows.at(-1);
+    if (rows.length > old.length) {
       check(
-        (a.can('ta') || a.has('hr_operations')) &&
-          !changed(old, rows.slice(0, -1)) &&
-          r.by === a.identity &&
-          !r.publishedBy &&
-          db.marketSources?.includes(r.source) &&
-          r.n >= 3 &&
-          r.low > 0 &&
-          r.low <= r.median &&
-          r.median <= r.high,
+        rows.length - old.length <= 500 &&
+          !changed(old, rows.slice(0, old.length)) &&
+          new Set(rows.map((r) => r.id)).size === rows.length,
       );
+      for (const r of rows.slice(old.length)) {
+        check(
+          (a.can('ta') || a.has('ta_manager')) &&
+            r.title?.trim() &&
+            r.grade?.trim() &&
+            r.city?.trim() &&
+            r.survey &&
+            r.survey <= date() &&
+            Number.isInteger(r.n) &&
+            Number.isFinite(r.high) &&
+            r.by === a.identity &&
+            !r.publishedBy &&
+            db.marketSources?.includes(r.source) &&
+            r.n >= 3 &&
+            r.low > 0 &&
+            r.low <= r.median &&
+            r.median <= r.high,
+        );
+      }
     } else {
-      check(a.has('hr_operations') && rows.length === old.length);
+      check(a.has('cpo') && rows.length === old.length);
       rows.forEach((r, i) => {
         const prior = old[i];
         if (changed(r, prior))
@@ -1082,9 +1207,8 @@ export function assertWrite(db, next, a) {
             a.can('plan') ||
               closesVacancies ||
               sourceTransfer ||
-              (old.gate === 'CEO' &&
+              (((old.gate === 'CEO' && a.can('exception')) || (old.gate === 'CPO' && a.can('budget'))) &&
                 row.gate === 'Approved' &&
-                a.can('exception') &&
                 row.qty <= old.qty &&
                 !diff(
                   'title',
@@ -1236,14 +1360,21 @@ export function assertWrite(db, next, a) {
           }
           check(!changed(row.questions, checkJob.questions));
         }
-        if (diff('finalDecision') && row.finalDecision) check(a.can('exception'));
+        if (diff('finalDecision') && row.finalDecision)
+          check(a.can('exception') || (old.gate === 'CPO' && row.gate === 'Approved' && a.can('budget')));
         if (diff('internalAudit')) check(a.can('ta'));
-        if (diff('commercialStatus') && old.gate !== 'Hiring Manager') check(a.can('commercial'));
+        if(diff('commercialStatus','contractDecision') && old.gate !== 'Hiring Manager')
+          check(a.forJob(old).can('commercial') && old.contractProposal?.by !== a.identity && old.contractProposal?.value === row.commercialStatus && row.contractDecision?.confirmedBy === a.identity);
+        if(diff('transfers','savingsUsed','seatExpiry','extensions')) check(a.has('ceo') || a.has('cpo'));
+        if(diff('contractProposal')) check(a.forJob(old).can('commercial') || a.forJob(old).can('endorse'));
         if (diff('reviewHold', 'ceoMessage')) check(a.can('exception'));
-        if (diff('holdExtension') && row.holdExtension) check(a.has('resource_manager'));
+        if (diff('holdExtension') && row.holdExtension) check(a.has('ta_manager'));
         if (diff('resubmitted')) check(a.can('budget'));
         if (['TA Manager', 'CPO'].includes(old.gate) && ['Declined', 'Approved'].includes(row.gate))
-          check(false);
+          check(old.gate === 'CPO' && row.gate === 'Approved' && a.can('budget') &&
+            row.finalDecision?.role === 'CPO' && row.recommendation?.by === a.identity &&
+            ![old.requesterId, old.submittedBy].includes(a.identity) &&
+            requestApproval(db, row, row.recommendation.opposed).route === 'cpo');
         if (diff('pipelineApproval') && row.pipelineApproval) check(false);
         if (old.delegate?.id === a.identity && diff('gate'))
           check(old.delegate.job === row.id && old.delegate.until > Date.now());
@@ -1284,6 +1415,22 @@ export function assertWrite(db, next, a) {
           );
           continue;
         }
+        if (
+          (diff('resolution') && (row.resolution?.review || row.resolution?.closed)) ||
+          (diff('offer') && row.offer?.state === 'Cancelled')
+        ) {
+          const replay = structuredClone(db);
+          settleOffer(
+            replay,
+            row.id,
+            base,
+            row.resolution?.closed?.reference || row.resolution?.review?.reference,
+          );
+          const expected = replay.candidates.find((x) => x.id === row.id);
+          check(
+            !changed({ ...expected, updatedAt: row.updatedAt, activityAt: row.activityAt }, row),
+          );
+        }
         if (!old.erased && row.erased) {
           check(a.can('manage') && writable('contact'));
           const replay = structuredClone(db);
@@ -1306,7 +1453,7 @@ export function assertWrite(db, next, a) {
           check(
             a.can('manage') && a.can('candidates') && ['Attached', 'Screening'].includes(old.stage),
           );
-        if (diff('onboarding') && old.stage === 'Hired')
+        if (diff('onboarding') && old.stage === 'Hired' && !(row.resolution?.closed && row.offer?.state==='Cancelled' && a.can('budget')))
           check(a.can('onboard') && a.can('onboarding'));
         if (diff('notes')) check(a.can('manage') || a.has('hiring_manager'));
         if (diff('expected')) check(writable('expected'));
@@ -1314,7 +1461,7 @@ export function assertWrite(db, next, a) {
         if (diff('meeting', 'link', 'roomId')) check(a.can('schedule') && a.can('interviews'));
         if (diff('feedback', 'cards')) check(a.can('feedback') || a.can('schedule'));
         if (diff('reviewVersion') && !row.reviewVersion) check(a.can('ta') || a.can('endorse'));
-        if (diff('waivers', 'decisions')) {
+        if (diff('waivers', 'decisions','customerApproval')) {
           const job = db.jobs.find((j) => j.id === old.job);
           check(
             a.can('endorse') &&
@@ -1336,8 +1483,10 @@ export function assertWrite(db, next, a) {
           );
         if (diff('offer') && row.offer?.salary !== old.offer?.salary)
           check(writable('offer') && a.can('offers'));
-        // An offer within the approved salary is approved on creation; no approver is involved.
-        const auto = row.offer?.route === 'recruiter' && row.offer.version !== old.offer?.version;
+        const auto = old.offer?.state==='Counter' && !!old.offer.authority && row.offer?.version===old.offer.version+1 &&
+          row.offer.salary>=old.offer.authority.low && row.offer.salary<=old.offer.authority.high &&
+          row.offer.bonus<=old.offer.authority.bonus && JSON.stringify(row.offer.authority)===JSON.stringify(old.offer.authority) && a.can('manage');
+        if (diff('offer') && row.offer?.state==='Draft' && old.offer?.state!=='Draft') check(a.can('ta') || (a.can('exception') && old.offer?.state==='Approved' && job.amendment?.gate==='CEO'));
         // The author may take back their own undecided offer; nobody else's, and never a decided one.
         const recalled =
           row.offer?.state === 'Returned' &&
@@ -1368,7 +1517,7 @@ export function assertWrite(db, next, a) {
           row.offer?.state === 'Approved' &&
           old.offer?.state === 'Draft'
         )
-          check(a.can('exception') && old.offer.recommendation);
+          check(old.offer.recommendation ? a.can('exception') && old.offer.recommendation.actor!==a.identity : a.can('budget') && !old.offer.exception);
         if (recalled) check(writable('offer') && a.can('offers'));
         if (
           diff('offer') &&
@@ -1395,8 +1544,8 @@ export function assertWrite(db, next, a) {
         if (old && diff('state') && !['Cancelled', 'Withdrawn'].includes(row.state))
           check(
             (a.can('delivery') &&
-              old.state === 'Delivery review' &&
-              row.state === 'Release review') ||
+              (old.state === 'Delivery review' || (old.state==='Release review' && old.responseBy<=Date.now())) &&
+              ['Release review', 'Policy review', 'Declined'].includes(row.state)) ||
               (a.can('endorse') &&
                 a.identity ===
                   (old.state === 'Release review'
@@ -1423,12 +1572,35 @@ export function assertWrite(db, next, a) {
                     a.forJob(j).field('salary') === 2,
                 )),
           );
-        if (old && diff('skills', 'levels')) check(a.can('verify') && a.can('skills'));
+        if (old && diff('managerId')) check(a.can('settings'));
+        if (
+          old &&
+          diff(
+            'skills',
+            'levels',
+            'skillEvidence',
+            'verified',
+            'assessed',
+            'assessments',
+            'evidence',
+          )
+        ) {
+          check(a.canAssess(old));
+          if (diff('skills', 'levels'))
+            check(
+              row.evidence?.trim() &&
+                Object.values(row.levels).every(
+                  (n) => n === null || (Number.isInteger(n) && n >= 1 && n <= 5),
+                ),
+            );
+        }
+        if (old && diff('proposal'))
+          check(row.proposal ? a.member && a.person === old.id : a.canAssess(old));
         if (
           old &&
           diff('assignments', 'allocationHistory') &&
           (a.can('reconcile') || a.can('commercial')) &&
-          !a.can('assign')
+          !a.can('assign') && !a.can('budget') && !a.can('exception')
         ) {
           const stripApprovals = (assignments) =>
             assignments.map((record) => {

@@ -1,3 +1,4 @@
+import {prepareInterview,approvedExample} from './offerFixture.js';
 import { it, expect } from 'vitest';
 import {
   seed,
@@ -53,10 +54,11 @@ it.each([
   [7001, 'CEO'],
   [7000, 'CEO'],
   [6501, 'CEO'],
-  [6500, 'CEO'],
-  [5800, 'CEO'],
+  [6500, 'Approved'],
+  [5800, 'Approved'],
 ])('routes unrounded cost %s with CPO rationale below 35%', (cost, gate) => {
   const { db, j } = request();
+  db.rules={...db.rules,margin:35};
   if (cost > 6500) expect(() => approve(db, j, cost)).toThrow('Reason');
   expect(approve(db, j, cost, { cpoNote: cost > 6500 ? 'Pilot' : '' })).toBe(gate);
 });
@@ -65,7 +67,7 @@ it.each(['TA Manager', 'Hiring Manager', 'Deferred', 'Declined'])(
   (remainder) => {
     const { db, j } = request();
     approve(db, j, 5000, { funded: 3, partialReason: 'Budget', remainder, deferUntil: date(3) });
-    transition(db,j.id,'CEO',{});
+    expect(j.finalDecision.role).toBe('CPO');
     expect(j.qty).toBe(3);
     expect(db.jobs.at(-1)).toMatchObject({
       gate: remainder,
@@ -79,7 +81,7 @@ it.each(['TA Manager', 'Hiring Manager', 'Deferred', 'Declined'])(
 it('requires HM confirmation below minimum and denies TA rejection', () => {
   const { db, j } = request();
   j.minPeople = 4;
-  approve(db,j,5000,{funded:3,partialReason:'Limit'});expect(transition(db,j.id,'CEO',{})).toBe('Hiring Manager');
+  approve(db,j,5000,{funded:3,partialReason:'Limit'});expect(j.gate).toBe('Hiring Manager');
   expect(j.qty).toBe(5);
   j.gate = 'TA Manager';
   expect(() => transition(db, j.id, j.gate, { decision: 'decline', reason: 'No' })).toThrow(
@@ -94,7 +96,7 @@ it('retains the original hold on escalation, allows one extension and returns ex
   const until = (j.holdUntil = Date.now() + 5000);
   approve(db, j, 2900, { escalate: true, cpoNote: 'Risk' });
   expect(j.holdUntil).toBe(until);
-  const rm = policyFor(db, 'resource_manager');
+  const rm = policyFor(db, 'ta_manager');
   extendHold(db, j, 2, rm, 'Client meeting');
   expect(() => extendHold(db, j, 1, rm, 'More')).toThrow();
   j.holdUntil = Date.now() - 1;
@@ -112,9 +114,9 @@ it('keeps CEO questions separate from commitments and routes directly back to HM
   expect(j.gate).toBe('Hiring Manager');
 });
 it('prices a signing bonus using the active floor while retaining approved terms', () => {
-  const db = { rules: { margin: 40, overhead: 0 } },
+  const db = { rules: { ...seed().rules, margin: 40, overhead: 0 } },
     j = { monthly: 10000, budget: 6000, status: 'Budgeted' };
-  expect(offerRoute(db, j, 6000).route).toBe('recruiter');
+  expect(offerRoute(db, j, 6000).route).toBe('cpo');
   expect(offerRoute(db, j, 6000, 6000, 1).route).toBe('cpo');
   expect(sourceNeedsCEO(db, j, 6001)).toBe(true);
 });
@@ -127,12 +129,14 @@ function opening() {
     seat: 1,
     offer: { state: 'Approved', route:'recruiter', salary: 2000, expires: date(), start: date(), checks: true },
   });
-  const act = (state) => offerDecision(db, c.id, state, {}, 'Recruiter');
+  approvedExample(c);
+  const evidence=prepareInterview(db,c.id);
+  const act = (state) => offerDecision(db, c.id, state, evidence, 'Recruiter');
   return { db, j, c, act };
 }
 it('rechecks pipeline limits at send, including the authorized write', () => {
   const { db, j, act } = opening();
-  j.demandType = 'Pipeline';
+  j.demandType = 'Pipeline'; j.commercialStatus='Pipeline';
   expect(() => act('Sent')).toThrow('Pending contract');
   j.pipelineApproval = { by: 'CEO', until: date(-1), seats: 1, amount: 2000, fallback: 'Bench' };
   expect(() => act('Sent')).toThrow('Pending contract');
@@ -253,7 +257,7 @@ it('starts billing only after arrival and actual PM confirmation', () => {
   expect(() => finishOnboarding(db, c.id, { documents: true })).toThrow();
   c.onboarding.start = date();
   finishOnboarding(db, c.id, { documents: true });
-  const bill = () => completeHandoff(db, c.id, 'finance', ['finance'], 'f');
+  const bill = () => completeHandoff(db, c.id, 'finance', ['cpo'], 'f');
   expect(bill).toThrow();
   completeHandoff(db, c.id, 'pm', ['hiring_manager'], j.requesterId || 'hiring_manager');
   bill();
@@ -285,13 +289,13 @@ it('limits delegation by job and expiry', () => {
     { id: 'cover', name: 'Cover', roles: ['cpo'], scope: 'project', values: ['Aeris'] },
   ];
   const next = structuredClone(db);
-  approve(next, next.jobs[6], 5800, { actor: 'Cover' });
+  approve(next, next.jobs[6], 5800, { actor: 'Cover', identity: 'cover' });
   assertWrite(db, next, policyFor(db, 'cover'));
   expect(next.jobs[6].history.at(-1).delegatedBy).toBe('cpo');
   j.delegate.until = Date.now() - 1000;
   expect(() => assertWrite(db, next, policyFor(db, 'cover'))).toThrow();
 });
-it('keeps a self application private until employee confirmation and routes a disputed release to COO', () => {
+it('keeps a self application private until employee confirmation and routes a disputed release to CEO', () => {
   const db = seed(),
     p = db.people[0],
     j = db.jobs[0];
@@ -312,7 +316,7 @@ it('keeps a self application private until employee confirmation and routes a di
   expect(() => review('receiving', 'Hiring Manager', 'release')).toThrow();
   review('original', 'Hiring Manager', 'reject');
   expect(m.state).toBe('Delivery review');
-  review('coo', 'COO', 'resolve');
+  review('ceo', 'CEO', 'resolve');
   expect(p.assignments).toHaveLength(1);
   review('original', 'Hiring Manager', 'release');
   expect(p.assignments.at(-1).pct).toBe(50);

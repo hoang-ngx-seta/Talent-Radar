@@ -1,3 +1,4 @@
+import {capacityException,offerExpenses,expenseKeys} from './poPolicy.js';
 import { expiry, portfolio } from './commitments.js';
 import { pendingInternal } from './workflow.js';
 import { workdays } from './requests/matching.js';
@@ -6,6 +7,7 @@ import {
   permitted,
   offerNeedsCEO,
   pendingContract,
+  hasContractEvidence,
   offerRoute,
   rateChangePending,
   pauseSiblings,
@@ -33,15 +35,8 @@ export const interviewRound = (c) => Math.min(3, (c.previousMeetings?.length || 
 // Display key for a stage, with the visible interview round (V1..V3).
 export const stageKey = (c) =>
   c.pool ? 'Talent Pool' : c.stage === 'Interview' ? `Interview V${interviewRound(c)}` : c.stage;
-export const date = (days = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, '0'),
-    String(d.getDate()).padStart(2, '0'),
-  ].join('-');
-};
+import { date } from './seatDates.js';
+export { date };
 export const fmt = (d) =>
   d
     ? new Date(`${d.slice(0, 10)}T12:00`).toLocaleDateString('en-GB', {
@@ -115,6 +110,7 @@ export function seed() {
     grade: grade || ['Senior', 'Middle', 'Lead', 'Junior'][i % 4],
     // Sample monthly cost by grade, so an internal pick arrives with its cost filled in.
     assessed: date(-90),
+    ...(i === 0 ? { managerId: 'hiring_manager' } : {}),
     monthlyCost: [2900, 2100, 3600, 1400][i % 4],
     experience: Object.fromEntries(split(skills).map((s, k) => [s, Math.max(1, 6 - (i % 4) - k)])),
     load: 0,
@@ -203,7 +199,12 @@ export function seed() {
       events: ['Application received'],
     };
   });
-  const db = upgrade({ jobs, people, candidates, log: [], version: 1 });
+  // Explicit sandbox configuration. Never fill these in when upgrading a tenant.
+  for (const job of jobs) job.delegation = { by: 'ceo', to: 'cpo', until: date(90), high: job.high || job.budget };
+  const db = upgrade({ jobs, people, candidates, log: [], version: 1, rules: {
+    margin: 30, targetDM: 30, minimumGM: 0, minimumDM: 0, overhead: 20,
+    expiryDays: { urgent: 14, backfill: 30, strategic: 90, signed: 60, pending: 30 },
+  } });
   // The two sample requests already waiting for review have prior decisions.
   db.decisions = jobs
     .filter((j) => ['j6', 'j7'].includes(j.id))
@@ -343,6 +344,8 @@ export function upgrade(db) {
   db.following ??= [];
   for (const j of db.jobs) {
     j.funded ??= j.qty;
+    if (!j.commercialStatus && ['Pipeline', 'Backfill'].includes(j.demandType))
+      j.commercialStatus = j.demandType === 'Pipeline' ? 'Pipeline' : 'Unconfirmed';
     if (!Array.isArray(j.support)) delete j.support;
     if (j.gate === 'Approved')
       j.approvedAt ??= j.history?.find((h) => h.gate === 'Approved')?.time || Date.now();
@@ -354,21 +357,14 @@ export function upgrade(db) {
   for (const c of db.candidates) migrate(c);
   for (const m of db.moves) {
     if (m.state === 'Rejected') m.state = 'Declined';
-    if (m.state === 'PMO review') {
-      const j = db.jobs.find((x) => x.id === m.job),
-        p = db.people.find((x) => x.id === m.pid);
-      try {
-        commitMove(db, m, j, p, 'Migrated', true);
-      } catch {
-        m.state = 'Cancelled';
-      }
-    }
+    if (m.state === 'PMO review') m.state='Policy review';
     m.status = titleStatus(m.status);
   }
   for (const c of db.candidates) {
     const j = db.jobs.find((j) => j.id === c.job);
     if (!c.owner && j?.owner && openStages.includes(c.stage)) c.owner = j.owner;
-    if (j?.sources && c.seat && !closed(c) && !applicationSeats(j, c).includes(c.seat))
+    if (j?.sources && c.seat && !closed(c) && !['Sent','Accepted'].includes(c.offer?.state) &&
+        !(expiry(j,c.seat) < date()) && !applicationSeats(j, c).includes(c.seat))
       delete c.seat;
     if (j && !c.pool && !c.seat) {
       const seats = j.sources ? applicationSeats(j, c) : openSeats(j);
@@ -590,7 +586,7 @@ export function book(db, pid, { job, project, pct, start, end, role, work, skill
   const window = capacityWindow(p, start, end, holdsFor(db.jobs, pid, job));
   if (window.free < pct && window.segments.some((x) => x.held))
     throw Error('This match is no longer available.');
-  if (window.peak + pct > 100) throw Error('Capacity exceeds 100%.');
+  const permit=capacityException(db,p,j,start,end,pct,window.peak);
   const id = crypto.randomUUID();
   const used = (skills || j?.skills || []).filter((s) => p.skills.includes(s));
   p.assignments.push({
@@ -598,6 +594,7 @@ export function book(db, pid, { job, project, pct, start, end, role, work, skill
     bookedAt: date(),
     job,
     project: j?.client || project.trim(),
+    ...(permit?{capacityApproval:permit.id}:{}),
     pct,
     start,
     end,
@@ -887,7 +884,7 @@ export function finishOnboarding(db, id, tasks) {
     !c.onboarding.start ||
     (j.endDate && c.onboarding.start > j.endDate) ||
     c.onboarding.start > date() ||
-    c.onboarding.noShow ||
+    c.onboarding.noShow || c.resolution?.withdrawal ||
     !tasks.documents ||
     c.origin === 'Internal' ||
     db.people.some((p) => !p.inactive && samePerson(c, p))
@@ -943,6 +940,7 @@ export function finishOnboarding(db, id, tasks) {
     Object.assign(prior, {
       ...p,
       id: prior.id,
+      assignments: [...(prior.assignments || []), ...p.assignments],
       periods: [...(prior.periods || []), { start: p.ready }],
       inactive: false,
     });
@@ -957,7 +955,7 @@ export function finishOnboarding(db, id, tasks) {
     c.workerId = p.id;
   }
 }
-export function withdrawHire(db, id, reason) {
+export function withdrawHire(db, id, reason, settling = false) {
   const c = db.candidates.find((x) => x.id === id);
   const job = db.jobs.find((x) => x.id === c?.job);
   if (
@@ -968,9 +966,15 @@ export function withdrawHire(db, id, reason) {
     c.onboarding?.status !== 'Pending'
   )
     throw Error('This application is no longer open.');
+  const expired = expiry(job, c.seat) < date();
+  if (!settling && (expired || job.gate === 'Cancellation Pending') && c.offer?.state === 'Accepted') {
+    if (c.resolution) throw Error('Review outstanding commitments.');
+    c.resolution = {withdrawal: reason.trim(), owner:'TA Manager', due:date(1)};
+    return;
+  }
   resumeSiblings(db, id);
   for (const x of db.candidates)
-    if (x.job === job.id && x.standby) {
+    if (!expired && job.gate === 'Approved' && x.job === job.id && x.standby) {
       delete x.standby;
       if (!job.sources || applicationSeats(job, x).includes(c.seat)) x.seat = c.seat;
       x.reconfirm = true;
@@ -998,7 +1002,7 @@ export const samePerson = (a, b) =>
 export function openSeats(j) {
   const unavailable = new Set([...(j.taken || []), ...(j.closedSeats || [])]);
   return Array.from({ length: Math.ceil(gap(j)) + unavailable.size }, (_, i) => i + 1).filter(
-    (k) => !unavailable.has(k),
+    (k) => !unavailable.has(k) && !(expiry(j,k) < date()),
   );
 }
 export function freeSeat(j) {
@@ -1087,7 +1091,7 @@ export function closeJob(db, id, state, reason) {
       offers: committed.map((x) => x.id),
       allocations: allocations.map(({ a }) => a.id),
     };
-    for (const c of committed) c.resolution = { owner: 'CPO', due: date(1) };
+    for (const c of committed) c.resolution ??= { owner: 'TA Manager', due: date(1) };
     return;
   }
   j.gate = state;
@@ -1102,6 +1106,52 @@ export function closeJob(db, id, state, reason) {
       m.state = 'Cancelled';
       cancelBookings(m);
     }
+}
+export function settleOffer(db, id, a, reference) {
+  const c = db.candidates.find((x) => x.id === id),
+    j = db.jobs.find((x) => x.id === c?.job);
+  const ref = reference?.trim();
+  if (
+    !ref ||
+    !a.data.candidates.some((x) => x.id === id) ||
+    !((j?.gate === 'Cancellation Pending' && j.cancellation?.offers.includes(id)) ||
+      (j && c.resolution?.withdrawal && c.stage === 'Hired' && c.onboarding?.status === 'Pending')) ||
+    !['Sent', 'Accepted'].includes(c.offer?.state) ||
+    c.resolution?.closed
+  )
+    throw Error('Review outstanding commitments.');
+  const grant = a.forJob(j);
+  const previous = c.resolution?.review;
+  if (!previous) {
+    if (!grant.has('ta_manager')) throw Error('Access denied.');
+    c.resolution = {
+      ...c.resolution,
+      review: {
+        by: a.identity,
+        reference: ref,
+        at: date(),
+        version: c.offer.version,
+        state: c.offer.state,
+      },
+    };
+    return;
+  }
+  if (
+    !grant.can('budget') ||
+    previous.by === a.identity ||
+    previous.version !== c.offer.version ||
+    previous.state !== c.offer.state
+  )
+    throw Error('Access denied.');
+  if (c.stage === 'Hired') withdrawHire(db, id, ref, true);
+  else if (c.stage === 'Offer') {
+    resumeSiblings(db, id);
+    c.stage = 'Withdrawn';
+    c.since = date();
+  } else throw Error('Access denied.');
+  c.offer.state = 'Cancelled';
+  c.resolution.closed = { by: a.identity, reference: ref, at: date() };
+  c.events.unshift('Offer cancelled');
 }
 export function finalizeCancellation(db, id, actor, billingEnd) {
   const j = db.jobs.find((x) => x.id === id);
@@ -1203,9 +1253,11 @@ function commitMove(db, m, j, p, reason = '', override = false) {
     (j.sources && !freeSources(j, 'open').includes(m.seat))
   )
     throw Error('Seat reserved by offer.');
-  if (!(pct > 0 && pct <= 100) || moveCapacity(db, p, j).free < pct)
-    throw Error('Capacity exceeds 100%.');
-  m.override = false;
+  const window=moveCapacity(db,p,j);
+  if (!(pct > 0 && pct <= 100) || (window.free<pct && window.segments.some(s=>s.held))) throw Error('Capacity exceeds 100%.');
+  const permit=capacityException(db,p,j,start,j.endDate||forever,pct,window.peak);
+  m.override = !!permit;
+  if(permit)m.capacityApproval=permit.id;
   m.state = 'Approved';
   m.assignment = crypto.randomUUID();
   p.assignments.push({
@@ -1238,7 +1290,7 @@ export function reviewMove(
   action,
   reason = '',
   override = false,
-  person = role === 'Member' ? 'p0' : 'hiring_manager',
+  person = role === 'Member' ? 'p0' : role==='CPO'?'cpo':role==='CEO'?'ceo':'hiring_manager',
 ) {
   const m = db.moves.find((x) => x.id === id);
   if (!m || !pendingMove(m)) throw Error('Access denied.');
@@ -1253,12 +1305,13 @@ export function reviewMove(
   const manager = step === 'release' ? m.releaseManagers?.[0] : m.receiver || j.requesterId;
   const actor = person;
   if (
-    role === 'COO' &&
-    action === 'resolve' &&
+    role === 'CEO' &&
+    ['resolve','declineDispute'].includes(action) &&
     (m.state === 'Delivery review' || (m.state === 'Release review' && m.responseBy <= Date.now()))
   ) {
     if (!reason.trim()) throw Error('Reason required');
-    m.state = 'Release review';
+    m.state = action === 'resolve' ? (m.releaseManagers?.length ? 'Release review' : 'Policy review') : 'Declined';
+    if(m.state==='Declined')cancelBookings(m);
     m.responseBy = holdDeadline(db.rules?.holidays);
     m.history.push({ role, actor, action, reason, at: date(), job: j.id });
     return;
@@ -1272,21 +1325,23 @@ export function reviewMove(
         : step === 'policy'
           ? role === 'CPO'
           : role === 'Hiring Manager' && person === (manager || 'hiring_manager');
-    if (!valid || ![step, 'reject'].includes(action) || j.gate !== 'Approved')
+    if (step==='policy' && m.history.some(h=>h.actor===actor && h.role==='Hiring Manager')) throw Error('Access denied.');
+    if (!step || !valid || ![step, 'reject'].includes(action) || j.gate !== 'Approved')
       throw Error('Access denied.');
     if (action === 'reject') {
       if (!reason.trim()) throw Error('Reason');
-      m.state = step === 'release' ? 'Delivery review' : 'Declined';
+      m.state = ['release','policy'].includes(step) ? 'Delivery review' : 'Declined';
     } else {
+      if (locked(db,j,m.seat)) throw Error('Seat reserved by offer.');
       available = moveCapacity(db, p, j).free;
+      if (step==='receive' && !m.releaseManagers?.length && available < (j.requiredPct??100)) capacityException(db,p,j,j.due>date()?j.due:date(),j.endDate||forever,j.requiredPct??100,moveCapacity(db,p,j).peak);
       if (step === 'receive' && m.releaseManagers?.length) m.state = 'Member confirmation';
       else if (step === 'confirm' || (step === 'release' && m.releaseManagers.length > 1)) {
         if (step === 'release') m.releaseManagers.shift();
         m.state = 'Release review';
         m.responseBy = holdDeadline(db.rules?.holidays);
       } else if (
-        step !== 'policy' &&
-        (m.gradeChange || m.payChange || (j.grade && p.grade && j.grade !== p.grade))
+        step !== 'policy'
       )
         m.state = 'Policy review';
       else commitMove(db, m, j, p, reason, false);
@@ -1375,14 +1430,14 @@ export function readyForOffer(c, j) {
       rounds.at(-1).recommendation === 'Hire',
   );
 }
-// Only offers covered by the original decision can skip review.
-function routeOf(db, j, salary, cap, bonus) {
-  if (!cap && !bonus) return {};
-  const { route, margin } = offerRoute(db, j, salary, cap, bonus);
-  return route === 'recruiter'
-    ? { route, margin, state: 'Approved', approver: 'Within approved salary' }
-    : { route, margin };
+// C04. Only an explicit, unexpired mandate for this candidate can cover a counteroffer.
+function withinMandate(o,data) {
+  const a=o?.authority;
+  return o?.state==='Counter' && a && expenseKeys.every(k=>+(data[k]||0)<=(a.charges?.[k]||0)) && +data.salary>=a.low && +data.salary<=a.high &&
+    +(data.bonus||0)<=a.bonus && data.expires<=o.expires &&
+    ['start','contract','location','schedule','benefits','checks'].every(k=>(data[k]||'')===(o[k]||''));
 }
+
 export function offerDecision(db, id, state, data = {}, role) {
   const c = db.candidates.find((c) => c.id === id),
     j = db.jobs.find((j) => j.id === c?.job),
@@ -1395,13 +1450,18 @@ export function offerDecision(db, id, state, data = {}, role) {
   const limit = terms(j, c.seat).high;
   const approve = ['CPO', 'CEO'].includes(role),
     manage = ['TA Manager', 'Recruiter'].includes(role);
-  if (state === 'Approved' && o?.state === 'Approved' && o.route === 'recruiter') return;
+  if (data.version != null && +data.version !== o?.version) throw Error('Offer version changed.');
   if (state === 'Approved' || state === 'Returned') {
     if (o?.expires < date()) throw Error('Offer expired');
     if (!approve || o?.state !== 'Draft' || role === o.author) throw Error('Access denied.');
-    if (o.route === 'blocked' || (offerNeedsCEO(o) ? role !== 'CEO' : role !== 'CPO'))
+    if ((state === 'Approved' && o.route === 'blocked') || (offerNeedsCEO(o) ? role !== 'CEO' : role !== 'CPO'))
       throw Error('Access denied.');
-    if (state === 'Approved' && role === 'CPO') {
+    if (data.actor && [o.authorId,o.recommendation?.actor].includes(data.actor)) throw Error('Access denied.');
+    const ceiling = Number(data.high || o.requestedHigh || o.salary);
+    const check = state === 'Approved' ? offerRoute(db,j,ceiling,limit,o.bonus,o.charges) : null;
+    if (state === 'Approved' && check.route === 'blocked') throw Error('Check financial policy.');
+    if (state === 'Approved' && role === 'CPO' &&
+        check.exception) {
       o.recommendation = {
         at: Date.now(),
         actor: data.actor || role,
@@ -1411,7 +1471,12 @@ export function offerDecision(db, id, state, data = {}, role) {
       c.events.unshift('CPO → CEO');
       return;
     }
-    if (state === 'Approved' && !data.reason?.trim()) throw Error('Reason required');
+    if (state === 'Approved') {
+      if ((role==='CEO' || check.status==='explain') && !data.reason?.trim()) throw Error('Reason required');
+      const high=Number(data.high || o.requestedHigh || o.salary);
+      if (!Number.isFinite(high) || high<o.salary || (role==='CPO' && high>limit)) throw Error('Check the budget.');
+      o.authority={low:o.salary,high,bonus:o.bonus||0,charges:o.charges,by:data.actor||role.toLowerCase()};
+    }
     if (state === 'Returned' && !data.reason?.trim()) throw Error('Reason');
     Object.assign(o, { state, approver: role, decided: date(), reason: data.reason });
   } else if (!manage) throw Error('Access denied.');
@@ -1434,6 +1499,11 @@ export function offerDecision(db, id, state, data = {}, role) {
       data.start < data.expires
     )
       throw Error('Check the offer dates and salary.');
+    const high=Number(data.high||data.salary);
+    if (!Number.isFinite(high) || high < +data.salary) throw Error('Check the budget.');
+    const charges=offerExpenses(data);
+    const covered=withinMandate(o,data);
+    if (!covered && role!=='TA Manager') throw Error('TA Manager approval required.');
     if (o) {
       c.versions ??= [];
       c.versions.push(structuredClone(o));
@@ -1446,9 +1516,9 @@ export function offerDecision(db, id, state, data = {}, role) {
       salary: Number(data.salary),
       bonus: Number(data.bonus || 0),
       overLimit: !!(j.workflow && limit && +data.salary > limit),
-      ...(j.workflow || !j.sources
-        ? routeOf(db, j, +data.salary, limit, Number(data.bonus || 0))
-        : {}),
+      charges,requestedHigh:covered?o.authority.high:high, authorId:data.actor||role,
+      ...offerRoute(db,j,covered?o.authority.high:high,limit,Number(data.bonus||0),charges),
+      ...(covered?{state:'Approved',authority:o.authority,approver:o.approver,recommendation:o.recommendation}:{}),
       expires: data.expires,
       start: data.start,
       checks: !!data.checks,
@@ -1476,11 +1546,16 @@ export function offerDecision(db, id, state, data = {}, role) {
       throw Error('Seat or person already committed.');
     if (pendingInternal(db, j).length) throw Error('Internal availability changed. Return to TA.');
     if (pendingContract(j)) throw Error('Pending contract');
+    if (!hasContractEvidence(j)) throw Error('Contract reference required.');
+    if (offerRoute(db,j,o.authority?.high,limit,o.bonus,o.charges).route === 'blocked')
+      throw Error('Check financial policy.');
     if (expiry(j, c.seat) < date()) throw Error('Approval expired');
-    if (o.route === 'recruiter' && (!(limit >= o.salary) || o.bonus))
-      throw Error('Check the budget.');
-    if (o.route !== 'recruiter' && !(o.approver === 'CEO' && o.recommendation))
-      throw Error('CEO approval required');
+    if (!(o.authority && expenseKeys.every(k=>(o.charges?.[k]||0)<=(o.authority.charges?.[k]||0)) && o.salary>=o.authority.low && o.salary<=o.authority.high && (o.bonus||0)<=o.authority.bonus &&
+      ((o.approver==='CPO' && o.authority.high<=limit && !offerRoute(db,j,o.authority.high,limit,o.bonus,o.charges).exception) ||
+       (o.approver==='CEO' && o.recommendation)))) throw Error('Check the budget.');
+    if (!readyForOffer(c,j) || c.decisions?.at(-1)?.decision!=='Hire' || c.decisions.at(-1).actor!==(j.decisionOwner||j.requesterId||'hiring_manager')) throw Error('HM approval required.');
+    if (j.customerApprovalRequired && !c.customerApproval?.reference) throw Error('Customer approval required.');
+    if (!data.reference?.trim() || data.version!==o.version) throw Error('Check offer version and sending evidence.');
     const increase = o.approver === 'CEO' ? Math.max(0, o.salary - (limit || 0)) : 0;
     if (increase && db.rules?.payrollLimit && portfolio(db, date()).free < increase)
       throw Error('Check the budget.');
@@ -1504,12 +1579,16 @@ export function offerDecision(db, id, state, data = {}, role) {
     }
     delete c.softHold;
     o.state = state;
+    o.reference=data.reference.trim();
     o.sent = date();
     o.letter = [
       c.name,
       j.title,
       j.client,
       `${o.salary} USD`,
+      o.charges?.allowance ? 'Monthly allowance USD '+o.charges.allowance:null,
+      o.charges?.earlyStart ? 'Early start USD '+o.charges.earlyStart:null,
+      o.charges?.relocation ? 'Relocation USD '+o.charges.relocation:null,
       o.bonus ? 'Signing bonus USD ' + o.bonus : null,
       o.start,
       o.expires,
@@ -1536,6 +1615,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       throw Error('Duplicate acceptance');
     o.state = state;
     o.reason = data.reason;
+    if (c.resolution?.review && !c.resolution.closed) delete c.resolution.review;
     o.responded = date();
     if (state === 'Accepted') pauseSiblings(db, id);
     if (state === 'Accepted' && !o.checks) advance(db, id, 'Hired');
@@ -1553,7 +1633,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       o.state = 'Failed';
       advance(db, id, 'Rejected');
       c.rejection = data.reason;
-      c.disposition = { owner: 'HR Operations', due: date(1), reason: 'Checks' };
+      c.disposition = { owner: 'TA Manager', due: date(1), reason: 'Checks' };
     } else advance(db, id, 'Hired');
   } else throw Error('An offer is required.');
   c.events.unshift(state);
@@ -1627,4 +1707,24 @@ export function decideInterview(m, j, actor, decision, reason) {
   ];
   m.recommendation = decision;
   m.result = decision === 'No hire' ? 'fail' : 'pass';
+}
+
+export function recordArrival(db,id,access,start,reference,tasks) {
+  const c=db.candidates.find(x=>x.id===id),j=db.jobs.find(x=>x.id===c?.job);
+  if(!j || !access.includesJob(j) || !access.forJob(j).has('ta_manager') || !access.forJob(j).can('onboard') ||
+    c.stage!=='Hired' || c.onboarding?.status!=='Pending' || c.onboarding.noShow || c.resolution?.withdrawal || !reference?.trim() ||
+    !tasks.documents || !start || start>date() || (j.endDate && start>j.endDate)) throw Error('Verify documents and arrival on or after the start date.');
+  c.onboarding.arrival={by:access.identity,reference:reference.trim(),start,
+    tasks:Object.fromEntries(Object.keys(onboardingTasks).map(k=>[k,!!tasks[k]]))};
+}
+export function receiveHire(db,id,access){
+  const c=db.candidates.find(x=>x.id===id),j=db.jobs.find(x=>x.id===c?.job),arrival=c?.onboarding?.arrival;
+  if(!arrival || !j || !access.includesJob(j) || !access.forJob(j).can('endorse') ||
+    access.identity!==(j.requesterId||'hiring_manager') || access.identity===arrival.by)
+    throw Error('Access denied.');
+  const planned=c.onboarding.start;
+  c.onboarding.start=arrival.start;
+  finishOnboarding(db,id,arrival.tasks);
+  Object.assign(c.onboarding,{planned,receivedBy:access.identity,completed:arrival.start,receivedAt:date()});
+  c.handoff.hr=arrival.start;
 }
