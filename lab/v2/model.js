@@ -1212,17 +1212,7 @@ export function applyMove(db, job, pid, note) {
     .map(a=>({assignment:a.id,project:a.project,pct:a.pct,end:a.end,
       manager:a.managerId || db.jobs.find(x=>x.id===a.job)?.requesterId || db.organization?.[a.project]?.managerId}));
   const releaseManagers = [
-    ...new Set(
-      (p.assignments || [])
-        .filter((a) => a.end >= date() && a.start <= (j.endDate || forever) && a.job !== job)
-        .map(
-          (a) =>
-            a.managerId ||
-            db.jobs.find((x) => x.id === a.job)?.requesterId ||
-            db.organization?.[a.project]?.managerId ||
-            'hiring_manager',
-        ),
-    ),
+    ...new Set(handovers.map(h=>h.manager).filter(Boolean)),
   ].filter((x) => x !== receiver);
   const m = {
     id: crypto.randomUUID(),

@@ -4,6 +4,17 @@ export function assignedRecruiter(a,j) {
   return !!(name && a.includesJob(j) && a.forJob(j).has('recruiter') &&
     a.forJob(j).can('manage') && (j.owner===name || j.support?.includes(name)));
 }
+export function pendingQuestions(j){
+  const answered=new Set((j.history||[]).filter(h=>h.kind==='answer').map(h=>h.question));
+  return (j.history||[]).filter(h=>h.kind==='clarify' && !answered.has(h.time));
+}
+export function answer(j,a,question,reason,at=Date.now()){
+  if(j.gate!=='TA Manager'||!a.includesJob(j)||!a.forJob(j).can('endorse')||
+    a.identity!==j.requesterId||!reason?.trim()||!pendingQuestions(j).some(h=>h.time===question))
+    throw Error('Access denied.');
+  j.history.push({kind:'answer',question,reason:reason.trim(),actor:a.identity,
+    role:'Hiring Manager',gate:j.gate,time:at});
+}
 export function feedback(j,a,kind,reason,at=Date.now()){
   if(j.gate!=='TA Manager'||!j.requesterId||!assignedRecruiter(a,j)||
      !['clarify','returnHM'].includes(kind) || (kind==='returnHM'&&j.dispute?.trim()))
