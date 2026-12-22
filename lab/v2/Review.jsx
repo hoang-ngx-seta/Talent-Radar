@@ -8,7 +8,7 @@ import { different } from './evaluation.js';
 import { SourceReview } from './SourceReview.jsx';
 import { Brief } from './Brief.jsx';
 import { Picks, RequestForm } from './Intake.jsx';
-import { startPool, sourceCapacity, proposal, scenario } from './decision.js';
+import { startPool, sourceCapacity, proposal, scenario, requestApproval } from './decision.js';
 import { delegates } from './access.js';
 import React from 'react';
 import { useLanguage } from './i18n.js';
@@ -270,6 +270,7 @@ export function Review({ d, j }) {
   });
   const external = j.qty - selected.length;
   const draft = role === 'CPO' ? proposal(j, values) : { ...j, funded: +values.funded };
+  const route = role === 'CPO' ? requestApproval(d.db, draft, values.oppose).route : null;
   const flags = exceptions(d.db, draft);
   const f = scenario(draft);
   const own = d.canReview(role);
@@ -505,7 +506,7 @@ export function Review({ d, j }) {
         </Action>
       )}
       {own && role === 'CPO' && (
-        <Action label="Send to CEO" run={submit} disabled={unpriced}>
+        <Action label={route === 'ceo' ? 'Send to CEO' : 'Approve request'} run={submit} disabled={unpriced || route === 'blocked'}>
           <h2>{tr('Funding')}</h2>
           <div className="workpair">
             <label>

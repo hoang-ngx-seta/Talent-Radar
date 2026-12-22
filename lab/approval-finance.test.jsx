@@ -36,7 +36,7 @@ it('uses billed MM for revenue and allocated MM for mixed staffing cost', () => 
   expect(reasons({}, j)).toEqual([]);
   expect(reasons({}, { ...j, months: 4 })).toContain('Below margin target');
 });
-it('retains individual limits through CEO approval even when target is met', () => {
+it('retains individual limits through direct CPO approval', () => {
   const db = seed(),
     j = db.jobs.find((j) => j.id === 'j6');
   Object.assign(j, {
@@ -55,8 +55,8 @@ it('retains individual limits through CEO approval even when target is met', () 
     costRows: [{ high: 2000 }, { high: 2050 }, { high: 2100 }],
   });
   const saved = next.jobs.find((j) => j.id === 'j6');
-  expect(saved.gate).toBe('CEO');
+  expect(saved.finalDecision.role).toBe('CPO');
   assertWrite(db, next, policyFor(db, 'cpo'));
-  const prior=structuredClone(next);transition(next,saved.id,'CEO',{});assertWrite(prior,next,policyFor(prior,'ceo'));expect(saved.gate).toBe('Approved');
+  expect(saved.gate).toBe('Approved');
   expect([1, 2, 3].map((i) => terms(saved, i).high)).toEqual([2000, 2050, 2100]);
 });

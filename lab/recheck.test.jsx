@@ -41,7 +41,7 @@ function setup(qty = 2) {
     escalate: true,
     cpoNote: 'Pilot',
   });
-  transition(db, j.id, 'CEO', {});
+  transition(db, j.id, 'CEO', {reason:'Pilot approved'});
   return { db, j };
 }
 it.each([1, 2])('uses the new cost and offer ceiling on exactly one seat for %s', (qty) => {
@@ -181,7 +181,7 @@ it('holds internal capacity until return and ignores the removed spend cap', () 
   transition(db, j.id, 'TA Manager', { ...proposal, selected: [p], talentIds: [] });
   expect(matches(db, { ...j, id: 'other' }).some((x) => x.id === p)).toBe(false);
   transition(db, j.id, 'CPO', { funded: 1, cost: 2000, status: 'Budgeted', partialReason:'One funded seat',envelope: 1750 });
-  expect(j.gate).toBe('CEO');transition(db,j.id,'CEO',{reason:'Confirmed'});expect(j.gate).toBe('Approved');
+  expect(j.gate).toBe('Approved');
   expect(j.envelope).toBeNull();
 });
 it('retains the approved JD and rate until authorized and hides financial history from TA', () => {
@@ -379,10 +379,8 @@ it('walks one mixed request through five views and the recruiter inbox without m
   await userEvent.click(within(dialog).getByRole('button', { name: 'Set per person' }));
   await enter({ 'high-0':'2000','high-1':'2200', cpoNote:'Review allocation' });
   await submit();
-  expect(saved().jobs.at(-1).gate).toBe('CEO');
-  dialog = review('ceo');
-  expect(dialog.textContent).toContain('37%');
-  await submit();
+  expect(saved().jobs.at(-1).gate).toBe('Approved');
+  expect(saved().jobs.at(-1).finalDecision.role).toBe('CPO');
   expect(saved().jobs.at(-1).sources).toEqual({ 1: 'c18', 2: 'open' });
   dialog = open(saved(), '/overview?role=sample-mai&modal=notifications&lang=en');
   expect(dialog.textContent).toContain('Contact shortlisted candidates');

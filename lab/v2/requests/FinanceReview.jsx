@@ -1,7 +1,8 @@
 import React from 'react';
 import { JobSummary } from '../JobSummary.jsx';
 import { limits, lines } from '../approvalFinance.js';
-import { shortlist } from '../decision.js';
+import { policyFor } from '../poPolicy.js';
+import { shortlist, requestApproval } from '../decision.js';
 import { Candidates } from './Tables.jsx';
 import { percent, usd } from './DecisionParts.jsx';
 import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
@@ -90,6 +91,8 @@ export function FinanceReview({ common, section, select }) {
 
 function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff }) {
   const x = limits(db, draft, f);
+  const decision = requestApproval(db, draft, v.oppose);
+  const targetDM = policyFor(db, draft).targetDM;
   const [each, setEach] = React.useState(false);
   const num = (n) => n.toLocaleString(l.locale, { maximumFractionDigits: 2 });
   const pc = (n) =>
@@ -428,6 +431,14 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
         </>
       ),
     },
+    {
+      key: 'directMargin',
+      name: t('Biên trực tiếp (DM)', 'Direct margin (DM)'),
+      total: pc(decision.dm),
+      hint: decision.route === 'blocked'
+        ? note(l.tr('Check financial policy.'), true)
+        : note(t('Mục tiêu ', 'Target ') + pc(targetDM), decision.dm < targetDM),
+    },
     x.revenue != null &&
       x.total != null && {
         key: 'term',
@@ -661,7 +672,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
               ? t('Lý do trình CEO (bắt buộc)', 'Reason for the CEO (required)')
               : t('Ghi chú', 'Note'),
             'area',
-            { required: v.oppose || needsCEO || (gm!=null && gm<35) },
+            { required: v.oppose || needsCEO },
           )}
         </div>
       )}

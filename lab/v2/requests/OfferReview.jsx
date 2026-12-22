@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../i18n.js';
-import { delegatedOffer, offerDecision } from '../model.js';
-import { offerNeedsCEO } from '../candidateFlow.js';
+import { offerDecision } from '../model.js';
+import { offerNeedsCEO, offerReview } from '../candidateFlow.js';
 import { policyFor, hasFinancialPolicy, hasOverhead } from '../poPolicy.js';
 import { terms } from '../seats.js';
 import { Compare, DecisionBar, Margin, usd } from './DecisionParts.jsx';
@@ -28,8 +28,8 @@ export function pendingOffers({ candidates, access, allowed, live }) {
 export function OfferReview({ d, c }) {
   const { lang, locale, fullDate, tr } = useLanguage();
   const t = (vi, en) => (lang === 'vi' ? vi : en);
-  const o = c.offer,
-    j = d.db.jobs.find((x) => x.id === c.job) || {},
+  const j = d.db.jobs.find((x) => x.id === c.job) || {},
+    o = offerReview(d.db, j, c),
     limit = terms(j, c.seat).high,
     policy = j.policySnapshot || policyFor(d.db,j),
     overhead = hasOverhead(policy) ? policy.overhead : NaN,
@@ -39,7 +39,7 @@ export function OfferReview({ d, c }) {
     floor = hasFinancialPolicy(policy) ? policy.targetGM : null,
     approvedCost = limit && hasOverhead(policy) ? Math.round((limit * (100 + overhead)) / 100) : null;
   const escalate = !d.access.has('ceo') &&
-    (o.exception || !delegatedOffer(j, d.access.identity, o.requestedHigh ?? o.salary));
+    o.exception;
   const decide = (state, v = {}) =>
     d.write(
       [state === 'Approved' ? (escalate ? 'Send to CEO' : 'Offer approved') : 'Offer returned for revision', c.name],

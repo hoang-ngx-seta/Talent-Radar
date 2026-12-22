@@ -82,14 +82,14 @@ test('C02 C04 C06 require independent sign-off and the current offer version', a
   }
 });
 
-test('US03 CEO funds 2 of 5, minimum 3, only requesting HM can release seats once', async () => {
+test('TC6 US03 CEO funds 2 of 5, minimum 3, only requesting HM can release seats once', async () => {
   const { transition } = await import('../lab/v2/workflow.js');
   const db = seed(), j = db.jobs[6];
   db.directory = ['receiving','other'].map(id=>({id,name:id,roles:['hiring_manager'],scope:'all'}));
   Object.assign(j,{selected:[],checked:[],talentIds:[],qty:5,minPeople:3,monthly:10000,
     skills:['Unique'],requesterId:'receiving',low:1000,high:3000,
     seatPlan:Array.from('ABCDE',id=>({id,kind:'new'}))});
-  transition(db,j.id,'CPO',{status:'Budgeted',funded:5,costRows:j.seatPlan.map(()=>({high:2200})),actor:'budget'});
+  transition(db,j.id,'CPO',{status:'Budgeted',funded:5,costRows:j.seatPlan.map(()=>({high:2200})),actor:'budget',oppose:true,cpoNote:'Review scope'});
   transition(db,j.id,'CEO',{funded:2,partialReason:'Budget',actor:'executive',remainder:'TA Manager'});
   assert.equal(j.gate,'Hiring Manager');
   assert.equal(j.conditionalApproval.decision.count,2);

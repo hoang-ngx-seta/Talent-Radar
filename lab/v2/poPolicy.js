@@ -84,6 +84,12 @@ export function marginStatus(policy, gm, dm) {
   if (metrics.some(([k, n]) => Number.isFinite(n) && n < policy['minimum' + k])) return 'exception';
   return metrics.some(([k, n]) => n < policy['target' + k]) ? 'explain' : 'target';
 }
+// Each flow supplies its own costs. Missing inputs never qualify for approval.
+export function approvalRoute(policy, gm, dm, exception = false) {
+  const status = marginStatus(policy, gm, dm);
+  if (status === 'unknown') return 'blocked';
+  return status === 'target' && !exception ? 'cpo' : 'ceo';
+}
 export function expiryDays(db, j) {
   const key =
     j.urgent || j.priority === 'Urgent'

@@ -54,8 +54,8 @@ it.each([
   [7001, 'CEO'],
   [7000, 'CEO'],
   [6501, 'CEO'],
-  [6500, 'CEO'],
-  [5800, 'CEO'],
+  [6500, 'Approved'],
+  [5800, 'Approved'],
 ])('routes unrounded cost %s with CPO rationale below 35%', (cost, gate) => {
   const { db, j } = request();
   db.rules={...db.rules,margin:35};
@@ -67,7 +67,7 @@ it.each(['TA Manager', 'Hiring Manager', 'Deferred', 'Declined'])(
   (remainder) => {
     const { db, j } = request();
     approve(db, j, 5000, { funded: 3, partialReason: 'Budget', remainder, deferUntil: date(3) });
-    transition(db,j.id,'CEO',{});
+    expect(j.finalDecision.role).toBe('CPO');
     expect(j.qty).toBe(3);
     expect(db.jobs.at(-1)).toMatchObject({
       gate: remainder,
@@ -81,7 +81,7 @@ it.each(['TA Manager', 'Hiring Manager', 'Deferred', 'Declined'])(
 it('requires HM confirmation below minimum and denies TA rejection', () => {
   const { db, j } = request();
   j.minPeople = 4;
-  approve(db,j,5000,{funded:3,partialReason:'Limit'});expect(transition(db,j.id,'CEO',{})).toBe('Hiring Manager');
+  approve(db,j,5000,{funded:3,partialReason:'Limit'});expect(j.gate).toBe('Hiring Manager');
   expect(j.qty).toBe(5);
   j.gate = 'TA Manager';
   expect(() => transition(db, j.id, j.gate, { decision: 'decline', reason: 'No' })).toThrow(
@@ -289,7 +289,7 @@ it('limits delegation by job and expiry', () => {
     { id: 'cover', name: 'Cover', roles: ['cpo'], scope: 'project', values: ['Aeris'] },
   ];
   const next = structuredClone(db);
-  approve(next, next.jobs[6], 5800, { actor: 'Cover' });
+  approve(next, next.jobs[6], 5800, { actor: 'Cover', identity: 'cover' });
   assertWrite(db, next, policyFor(db, 'cover'));
   expect(next.jobs[6].history.at(-1).delegatedBy).toBe('cpo');
   j.delegate.until = Date.now() - 1000;

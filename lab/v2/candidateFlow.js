@@ -1,4 +1,4 @@
-import {hasOverhead,marginStatus,policyFor} from './poPolicy.js';
+import {hasOverhead,marginStatus,policyFor,approvalRoute} from './poPolicy.js';
 // Candidate flow rules: simulated AI CV-vs-JD scoring, offer routing, rejection
 // destinations, stuck alerts and internal transfers. Pure functions on the sandbox db.
 import { applyMove, date, samePerson, split, openStages } from './model.js';
@@ -239,8 +239,11 @@ export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0,char
   const direct=directCost*months+bonus+(charges.earlyStart||0)+(charges.relocation||0);
   const dm=revenue>0?100*(revenue-direct)/revenue:null;
   const status=marginStatus(policy,margin,dm);
-  const exception= !cap || salary>cap || bonus>Number(j.bonusLimit || 0) || status==='exception' || Object.entries(charges).some(([k,v])=>v>(j.chargeLimits?.[k]??0));
-  if (status === 'unknown') return { route: 'blocked', status, margin, dm, cap, exception };
+  const outsideBudget = !cap || salary > cap || bonus > Number(j.bonusLimit || 0) ||
+    Object.entries(charges).some(([k,v]) => v > (j.chargeLimits?.[k] ?? 0));
+  const decision = approvalRoute(policy, margin, dm, outsideBudget);
+  const exception = decision === 'ceo';
+  if (decision === 'blocked') return { route: 'blocked', status, margin, dm, cap, exception };
   if (margin == null && !(j.investmentBudget > 0 || j.contractValue > 0))
     return { route: 'blocked', margin, cap };
   return {
@@ -248,6 +251,13 @@ export function offerRoute(db, j, salary, cap = salaryCeiling(j), bonus = 0,char
     margin,
     cap,
   };
+}
+
+export function offerReview(db, j, c) {
+  const o = c.offer;
+  if (!j || o?.state !== 'Draft' || o.route === 'blocked') return o;
+  const current = offerRoute(db, j, o.requestedHigh ?? o.salary, terms(j, c.seat).high, o.bonus, o.charges);
+  return { ...o, ...current };
 }
 
 export const offerNeedsCEO = (o) => !!o?.recommendation;

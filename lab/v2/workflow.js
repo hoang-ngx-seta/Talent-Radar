@@ -8,7 +8,7 @@ import { roster } from './recruiting.js';
 import { internalProfiles } from './internalMatch.js';
 import { different, historyEntry } from './evaluation.js';
 import { initSeats } from './seats.js';
-import { proposal, reasons, scenario, validPool, band } from './decision.js';
+import { requestApproval, proposal, reasons, scenario, validPool, band } from './decision.js';
 import { allocate, date } from './model.js';
 export const demandTypes = ['Confirmed', 'Pipeline', 'Strategic', 'Internal', 'Backfill'];
 export const finance = (role) => ['CPO', 'CEO'].includes(role);
@@ -104,10 +104,16 @@ export function confirmDelivery(db, id, identity, reason) {
     gate: 'Approved',
     time: Date.now(),
   });
-  x.gate = 'CEO';
+  const approver = saved.decision.role || 'CEO';
+  x.gate = approver;
   delete x.conditionalApproval;
   delete x.proposedCount;
-  transition(copy, id, 'CEO', {
+  transition(copy, id, approver, {
+    ...(approver === 'CPO' ? {
+      status: x.status, cost: x.cost, budget: x.budget, approvedLow: x.approvedLow,
+      internalCost: x.internalCost, costRows: x.costRows, cpoNote: x.cpoNote,
+      identity: x.recommendation?.by, fallback: x.fallback, delayDays: x.delayDays,
+    } : {}),
     ...saved.reserve,
     funded: saved.decision.count,
     actor: saved.decision.actor,
@@ -117,6 +123,8 @@ export function confirmDelivery(db, id, identity, reason) {
     deferUntil: saved.until,
     seatIds: saved.seatIds,
   });
+  if (x.gate !== 'Approved') throw Error('Check financial policy.');
+  x.history = x.history.slice(0, -1);
   x.finalDecision = saved.decision;
   Object.assign(db, copy);
 }
@@ -124,7 +132,8 @@ export function transition(db, id, role, v) {
   const j = db.jobs.find((x) => x.id === id);
   if (!j?.workflow || j.gate !== role || !['TA Manager', 'CEO', 'CPO'].includes(role))
     throw Error('Access denied.');
-  if (v.actor && ['CPO','CEO'].includes(role) && [j.requesterId,j.submittedBy,role==='CEO'?j.recommendation?.by:null].includes(v.actor)) throw Error('Access denied.');
+  if (['CPO','CEO'].includes(role) && [v.identity, v.actor].some(actor => actor &&
+    [j.requesterId, j.submittedBy, role === 'CEO' ? j.recommendation?.by : null].includes(actor))) throw Error('Access denied.');
   const update = { ...j, delegate: null };
   if (
     !(
@@ -298,7 +307,7 @@ export function transition(db, id, role, v) {
       const term = limits(db, update, f);
       const margin = term.margin ?? f.margin;
       if (
-        (margin == null ||
+        (requestApproval(db, update).route === 'blocked' || margin == null ||
           margin < term.targetGM ||
           (f.revenue &&
             v.costRows?.some(
@@ -313,7 +322,7 @@ export function transition(db, id, role, v) {
       update.recommendation = {
         count: update.funded,
         opposed: !!v.oppose,
-        by: v.identity || v.actor,
+        by: v.identity || v.actor || 'cpo',
         reason: update.cpoNote,
         actor: v.actor,
         at: Date.now(),
@@ -340,8 +349,10 @@ export function transition(db, id, role, v) {
     if (role === 'CEO' && j.rejectedPlans?.[update.funded])
       throw Error('Outside funded headcount.');
     validPool(db, j, (j.talentIds || []).slice(0, scenario(update).pool));
-    update.gate = role === 'CPO' ? 'CEO' : 'Approved';
-    if (role === 'CEO') {
+    const decision = requestApproval(db, update, v.oppose);
+    if (decision.route === 'blocked') throw Error('Check financial policy.');
+    update.gate = role === 'CPO' && decision.route === 'ceo' ? 'CEO' : 'Approved';
+    if (update.gate === 'Approved') {
       if (
         update.costRows &&
         (update.costRows.length < update.funded ||
@@ -360,18 +371,16 @@ export function transition(db, id, role, v) {
       }
       const f = scenario(update);
       const gm = limits(db, update, f).margin ?? f.margin;
-      const override =
-        j.recommendation?.opposed ||
+      const override = role === 'CEO' && (j.recommendation?.opposed ||
         update.funded > (j.recommendation?.count ?? j.funded) ||
-        j.status === 'Unbudgeted' ||
-        (gm != null && gm < (j.targetGM ?? policyFor(db,j).targetGM));
-      update.reason = v.ceoReason?.trim() || v.reason?.trim() || v.partialReason?.trim() || '';
+        j.status === 'Unbudgeted' || decision.route === 'ceo');
+      update.reason = (role === 'CPO' && update.cpoNote) || v.ceoReason?.trim() || v.reason?.trim() || v.partialReason?.trim() || '';
       if (override && !update.reason) throw Error('Reason required');
       update.finalDecision = {
         count: update.funded,
         actor: v.actor,
         at: Date.now(),
-        gm,
+        gm, dm: decision.dm, role,
         override: !!override,
         reason: update.reason,
       };
@@ -406,7 +415,8 @@ export function transition(db, id, role, v) {
       )
         throw Error('Check remaining seats.');
       if (update.funded < (j.minPeople || 1) && !j.deliveryConfirmed) {
-        Object.assign(j, {
+        Object.assign(j, role === 'CPO' ? update : {}, {
+          finalDecision: undefined,
           gate: 'Hiring Manager',
           reason,
           proposedCount: update.funded,
@@ -627,7 +637,7 @@ export const gateLabel = (j) =>
       : j.taAccepted
         ? 'TAM preparing proposal'
         : 'TA review',
-    CPO: 'Awaiting CPO recommendation',
+    CPO: 'Awaiting CPO approval',
     CEO: 'Awaiting CEO approval',
   })[j.gate] || j.gate;
 

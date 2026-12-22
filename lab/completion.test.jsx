@@ -61,7 +61,7 @@ it('keeps an unconfirmed legacy replacement blocked until CPO confirms the contr
   offerDecision(next, c.id, 'Sent', prepareInterview(next,c.id), 'Recruiter');
   expect(next.candidates[2].offer.state).toBe('Sent');
 });
-it('carries one HM request through TAM, CPO, CEO, offer, acceptance and onboarding', () => {
+it('carries one HM request through TAM, CPO, offer, acceptance and onboarding', () => {
   const db = seed(),
     j = {
       id: 'end-to-end',
@@ -89,8 +89,7 @@ it('carries one HM request through TAM, CPO, CEO, offer, acceptance and onboardi
     talentIds: [],
   });
   transition(db, j.id, 'CPO', { funded: 1, status: 'Budgeted', cost: 2300 });
-  expect(j.gate).toBe('CEO');
-  transition(db, j.id, 'CEO', {});
+  expect(j.gate).toBe('Approved');
   const c = {
     id: 'new-hire',
     job: j.id,

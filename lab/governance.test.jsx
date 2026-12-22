@@ -59,7 +59,7 @@ it('blocks both kinds of CPO final decision, permits an explained override with 
 });
 it('splits costs, seat identities and vacancy references together', () => {
   const { db, j, cpo, ceo } = setup();
-  cpo();
+  cpo({escalate:true,cpoNote:'Review seat selection'});
   const old = structuredClone(db);
   ceo({ funded: 1, seatIds: ['C'], partialReason: 'Backfill first', remainder: 'Declined' });
   assertWrite(old, db, policyFor(old, 'ceo'));
@@ -68,10 +68,24 @@ it('splits costs, seat identities and vacancy references together', () => {
   expect(db.jobs.at(-1).seatPlan.map((s) => s.id)).toEqual(['A', 'B']);
   expect(db.jobs.at(-1).vacancy).toBe('');
 });
+it('TC6 preserves a direct CPO decision through HM confirmation without creating a CEO approval', () => {
+  const { db, j, cpo } = setup();
+  j.minPeople = 3;
+  const initial = structuredClone(db);
+  cpo({funded:2, partialReason:'Budget', actor:'cpo'});
+  assertWrite(initial, db, policyFor(initial, 'cpo'));
+  expect(j.gate).toBe('Hiring Manager');
+  const old = structuredClone(db);
+  confirmDelivery(db, j.id, 'hiring_manager', 'Staged delivery');
+  assertWrite(old, db, policyFor(old, 'hiring_manager'));
+  expect(db.jobs[6].finalDecision.role).toBe('CPO');
+  expect(db.jobs[6].qty).toBe(2);
+  expect(db.jobs[6].history.at(-1).role).toBe('Hiring Manager');
+});
 it('keeps the CEO decision until the requesting HM confirms below minimum', () => {
   const { db, j, cpo, ceo } = setup();
   j.minPeople = 3;
-  cpo();
+  cpo({escalate:true,cpoNote:'Minimum'});
   ceo({ funded: 2, partialReason: 'Budget', actor: 'CEO' });
   expect(j.conditionalApproval.decision.count).toBe(2);
   expect(() => confirmDelivery(db, j.id, 'other', 'x')).toThrow();
@@ -151,14 +165,14 @@ it('avoids charging the same salary twice and keeps conditional amounts out of u
 });
 it('rolls back the entire team if any row is invalid', () => {
   const { j, db, cpo } = setup();
-  cpo();
+  cpo({escalate:true,cpoNote:'Team approval'});
   j.requestGroup = 'team';
   const other = { ...structuredClone(j), id: 'line2' };
   db.jobs.push(other);
   const a = policyFor(db, 'ceo');
   expect(() => reviewTeam(db, 'team', { j6: { funded: 3 }, line2: { funded: 7 } }, a)).toThrow();
   expect(j.gate).toBe('CEO');
-  reviewTeam(db, 'team', { j6: { funded: 3 }, line2: { funded: 3 } }, a);
+  reviewTeam(db, 'team', { j6: { funded: 3, reason:'Team' }, line2: { funded: 3, reason:'Team' } }, a);
   expect(db.jobs.filter((x) => x.requestGroup === 'team').map((x) => x.gate)).toEqual([
     'Approved',
     'Approved',
@@ -224,12 +238,11 @@ it('requires an independent publisher and dates reports from survey time', () =>
   expect(marketReference(db, req).median).toBe(1500);
   expect(marketAge('2025-01-31', '2026-08-01')).toBe('Expired');
 });
-it('reserves the final approval for the CEO even on high-margin budgeted requests', () => {
-  const { db, cpo, ceo } = setup();
-  cpo();
+it('allows only the CPO to approve high-margin budgeted requests', () => {
+  const { db, cpo } = setup();
   const old = structuredClone(db);
-  ceo();
-  for (const actor of ['coo', 'cpo', 'ta_manager'])
+  cpo();
+  for (const actor of ['ceo', 'ta_manager', 'recruiter'])
     expect(() => assertWrite(old, db, policyFor(old, actor))).toThrow();
-  assertWrite(old, db, policyFor(old, 'ceo'));
+  assertWrite(old, db, policyFor(old, 'cpo'));
 });

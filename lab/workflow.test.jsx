@@ -69,7 +69,7 @@ it('assigns internal candidates once, before opening remaining vacancies', () =>
 it('respects the configured margin threshold and demand type', () => {
   for (const rules of [{ margin: 30 }, { types: ['Pipeline'] }]) {
     const { db, j, step } = setup();
-    db.rules = rules;
+    db.rules = {...db.rules, ...rules};
     step('TA Manager', proposal);
     step('CPO', { ...budget, cost: 2500, monthly: 3000 });
     expect(j.gate).toBe('CEO');

@@ -39,7 +39,7 @@ function approved() {
     reason: 'Timing',
   });
   transition(db, j.id, 'CPO', { funded: 1, cost: 3000, status: 'Budgeted' });
-  expect(j.gate).toBe('CEO');transition(db,j.id,'CEO',{});
+  expect(j.gate).toBe('Approved');
   return { db, j };
 }
 function offer(db, j, salary) {
@@ -73,7 +73,7 @@ const pick = (name) =>
   );
 const pane = () => document.querySelector('.reviewSplit > .decPane');
 
-it('every request passes CEO review', () => {
+it('TC1 CPO approves a budgeted request at target', () => {
   expect(approved().j.gate).toBe('Approved');
 });
 
