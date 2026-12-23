@@ -1,3 +1,4 @@
+import {restoreHiringPlan} from './hiringLimits.js';
 import {forecast} from './forecast.js';
 import {fallbackAllowed,portfolio,approvedPayroll} from './commitments.js';
 import { matchable } from './candidateFlow.js';
@@ -152,6 +153,11 @@ export function validPool(db, j, ids) {
 }
 
 export function sourceCapacity(j) {
+  if (j.quantityPlan) {
+    const restored=structuredClone(j);
+    restoreHiringPlan(restored);
+    return sourceCapacity(restored);
+  }
   if (!j.workflow || !j.approvedSources) return true;
   if (j.sources) return freeSources(j, 'open').length > 0;
   return j.approvedSources.open > 0 && j.filled < j.qty && !j.talentIds?.length;

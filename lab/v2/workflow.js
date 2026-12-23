@@ -63,7 +63,7 @@ export function seatOrder(j, ids) {
     plan.length !== j.qty ||
     ids.some((id) => !plan.some((s) => s.id === id))
   )
-    throw Error('Check remaining seats.');
+    throw Error('Check remaining positions.');
   // Named assignments cannot silently become anonymous positions.
   if (
     plan
@@ -370,7 +370,7 @@ export function transition(db, id, role, v) {
         update.approvedLow = j.low;
       }
       if (v.seatIds) {
-        if (v.seatIds.length !== update.funded) throw Error('Check remaining seats.');
+        if (v.seatIds.length !== update.funded) throw Error('Check remaining positions.');
         Object.assign(update, seatOrder(update, v.seatIds));
       }
       const f = scenario(update);
@@ -417,7 +417,7 @@ export function transition(db, id, role, v) {
         !['Declined', 'Deferred', 'TA Manager', 'Hiring Manager'].includes(destination) ||
         (destination === 'Deferred' && !(until > date()))
       )
-        throw Error('Check remaining seats.');
+        throw Error('Check remaining positions.');
       if (update.funded < (j.minPeople || 1) && !j.deliveryConfirmed) {
         Object.assign(j, role === 'CPO' ? update : {}, {
           finalDecision: undefined,

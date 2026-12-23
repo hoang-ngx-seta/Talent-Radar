@@ -1,3 +1,5 @@
+import {hiringLimit, selectApprovedTerms, restoreHiringPlan} from './hiringLimits.js';
+import {committedOffer} from './hiringGroups.js';
 import {capacityException,offerExpenses,expenseKeys} from './poPolicy.js';
 import { expiry, portfolio } from './commitments.js';
 import { pendingInternal } from './workflow.js';
@@ -348,6 +350,7 @@ export function upgrade(db) {
   db.grants ??= {};
   db.following ??= [];
   for (const j of db.jobs) {
+    restoreHiringPlan(j,db);
     j.funded ??= j.qty;
     if (!j.commercialStatus && ['Pipeline', 'Backfill'].includes(j.demandType))
       j.commercialStatus = j.demandType === 'Pipeline' ? 'Pipeline' : 'Unconfirmed';
@@ -615,7 +618,7 @@ export function book(db, pid, { job, project, pct, start, end, role, work, skill
     const seat = seats.find((k) => !locked(db, j, k) && !(expiry(j, k) < date()));
     if (!seat) {
       p.assignments.pop();
-      throw Error('Seat reserved by offer.');
+      throw Error('Headcount committed to an offer.');
     }
     j.filled = round(j.filled + (j.sources || j.requiredPct ? 1 : pct / 100));
     if (before > Math.ceil(gap(j))) {
@@ -726,22 +729,12 @@ export function locked(db, j, seat, except) {
     (c) =>
       c.job === j.id &&
       c.id !== except &&
-      c.stage === 'Offer' &&
-      ['Sent', 'Accepted'].includes(c.offer?.state) &&
+      committedOffer(c) &&
       (c.seat == null || c.seat === seat),
   );
 }
-// Seats promised to people who already hold a sent or accepted offer.
-export const heldSeats = (db, j, except) =>
-  db.candidates.filter(
-    (x) =>
-      x.job === j.id &&
-      x.id !== except &&
-      x.stage === 'Offer' &&
-      ['Sent', 'Accepted'].includes(x.offer?.state),
-  ).length;
-export const canOffer = (db, j, except) =>
-  !!j && !j.reviewHold && j.gate === 'Approved' && gap(j) - heldSeats(db, j, except) >= 1;
+export const heldSeats = (db, j, except) => hiringLimit(db,j,except).committed;
+export const canOffer = (db, j, except) => !!j && !j.reviewHold && hiringLimit(db,j,except).sendable > 0;
 // A position is optional until the offer. Screening and interviews run without one.
 export function attachJob(db, id, jobId) {
   const c = db.candidates.find((x) => x.id === id);
@@ -834,7 +827,7 @@ export function advance(db, id, stage, data = {}) {
     if (!j) throw Error('Choose a position before the offer.');
     if (c.origin === 'Internal' || !permitted(c) || c.reconfirm || c.reviewVersion)
       throw Error('Check application eligibility.');
-    if (!canOffer(db, j, c.id)) throw Error('This position has no open seat.');
+    if (!canOffer(db, j, c.id)) throw Error('Approved headcount already committed.');
     if (!readyForOffer(c, j)) throw Error('Complete all interview scorecards first.');
   }
   if (stage === 'Rejected') {
@@ -868,6 +861,13 @@ export function startOffer(db, id, data, role) {
   if (!(Number(data.salary) > 0)) throw Error('Enter the offer amount.');
   if (data.job && data.job !== c.job) attachJob(db, id, data.job);
   if (!c.job) throw Error('Choose a position before the offer.');
+  if(data.approvalGroup){
+    const job=db.jobs.find(j=>j.id===c.job);
+    const group=hiringLimit(db,job,id).groups.find(g=>g.members.includes(+data.approvalGroup));
+    const source=job.talentIds?.includes(c.poolOrigin)?c.poolOrigin:'open';
+    if(!group?.available.length || group.source!==source) throw Error('Outside funded headcount.');
+    c.seat=group.available[0];
+  }
   advance(db, id, 'Offer');
   offerDecision(db, id, 'Draft', data, role);
 }
@@ -913,8 +913,8 @@ export function finishOnboarding(db, id, tasks) {
         !db.candidates.some((y) => y.job === j.id && y.onboarding?.status === 'Pending'))
     ) {
       delete x.standby;
-      x.disposition = { owner: 'TA Manager', due: date(1), reason: 'Seat filled' };
-      detach(x, db.jobs.find((job) => job.id === x.job) || j, 'Seat filled');
+      x.disposition = { owner: 'TA Manager', due: date(1), reason: 'Position filled' };
+      detach(x, db.jobs.find((job) => job.id === x.job) || j, 'Position filled');
     }
   }
   c.events.unshift('Onboarding completed');
@@ -983,7 +983,7 @@ export function withdrawHire(db, id, reason, settling = false) {
       delete x.standby;
       if (!job.sources || applicationSeats(job, x).includes(c.seat)) x.seat = c.seat;
       x.reconfirm = true;
-      x.events.unshift('Seat reopened');
+      x.events.unshift('Position reopened');
     }
   job.filled = round(job.filled - 1);
   job.taken = job.taken?.filter((k) => k !== c.seat);
@@ -1025,9 +1025,11 @@ export function resizeOpenings(db, id, qty, seat, reason) {
     throw Error('Outside funded headcount.');
   const seats = openSeats(j),
     n = j.qty - qty;
-  if (seat && locked(db, j, seat)) throw Error('Seat reserved by offer.');
+  if (n > 0 && qty < j.filled + heldSeats(db,j)) throw Error('Headcount committed to an offer.');
+  if (seat && locked(db, j, seat)) throw Error('Headcount committed to an offer.');
   if (seat && (!seats.includes(seat) || n !== 1 || !reason?.trim())) throw Error('Reason');
-  const closing = seat ? [seat] : seats.slice().reverse().slice(0, Math.max(0, n));
+  const closing = seat ? [seat] : seats.filter(k=>!locked(db,j,k)).reverse().slice(0, Math.max(0, n));
+  if (n > closing.length) throw Error('Outside funded headcount.');
   const apps = db.candidates.filter((c) => c.job === id && closing.includes(c.seat) && !closed(c));
   const moves = db.moves.filter((m) => m.job === id && closing.includes(m.seat) && pendingMove(m));
   if (!seat && (apps.length || moves.length)) throw Error('Transfer active applications first.');
@@ -1065,12 +1067,12 @@ function settle(db, j, seat, winner) {
       if (!gap(j) && db.candidates.some((x) => x.id === winner)) {
         c.standby = { winner, at: date(), followUp: [7, 14, 30].map((n) => date(n)) };
         c.events.unshift('Standby');
-      } else if (!gap(j)) detach(c, j, 'Seat filled');
+      } else if (!gap(j)) detach(c, j, 'Position filled');
       else if (seat === c.seat) {
         // The position still needs people: keep the application and move it to a free opening.
         const [next] = applicationSeats(j, c);
         if (next) c.seat = next;
-        else detach(c, j, 'Seat filled');
+        else detach(c, j, 'Position filled');
       }
     }
 }
@@ -1251,7 +1253,7 @@ function commitMove(db, m, j, p, reason = '', override = false) {
     !openSeats(j).includes(m.seat) ||
     (j.sources && !freeSources(j, 'open').includes(m.seat))
   )
-    throw Error('Seat reserved by offer.');
+    throw Error('Headcount committed to an offer.');
   const window=moveCapacity(db,p,j);
   if (!(pct > 0 && pct <= 100) || (window.free<pct && window.segments.some(s=>s.held))) throw Error('Capacity exceeds 100%.');
   const permit=capacityException(db,p,j,start,j.endDate||forever,pct,window.peak);
@@ -1339,7 +1341,7 @@ export function reviewMove(
           r.pct===a.pct && r.end===a.end && r.day===j.due && r.requestedPct===(j.requiredPct??100)))))
           throw Error('Manager confirmation required.');
       }
-      if (locked(db,j,m.seat)) throw Error('Seat reserved by offer.');
+      if (locked(db,j,m.seat)) throw Error('Headcount committed to an offer.');
       available = moveCapacity(db, p, j).free;
       if (step==='receive' && !m.releaseManagers?.length && available < (j.requiredPct??100)) capacityException(db,p,j,j.due>date()?j.due:date(),j.endDate||forever,j.requiredPct??100,moveCapacity(db,p,j).peak);
       if (step === 'receive' && m.releaseManagers?.length) m.state = 'Member confirmation';
@@ -1456,6 +1458,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     ['Sent', 'Accepted'].includes(o?.state) && ['Paused', 'Cancellation Pending'].includes(j?.gate);
   if (c?.stage !== 'Offer' || (!resolving && j?.gate !== 'Approved') || gap(j) < 1)
     throw Error('This application is no longer open.');
+  if (state === 'Draft' || state === 'Sent') selectApprovedTerms(db,j,c,state === 'Sent' || o?.state === 'Counter');
   checkSeat(j, c);
   const limit = terms(j, c.seat).high;
   const approve = ['CPO', 'CEO'].includes(role),
@@ -1544,18 +1547,17 @@ export function offerDecision(db, id, state, data = {}, role) {
       throw Error('Check consent and approved offer terms.');
     if (j.reviewHold || j.contentReview || j.pendingAddendum) throw Error('Review pending.');
     if (rateChangePending(j)) throw Error('A client rate change is awaiting approval.');
-    if (!canOffer(db, j, c.id)) throw Error('This position has no open seat.');
+    if (!canOffer(db, j, c.id)) throw Error('Approved headcount already committed.');
     if (
       locked(db, j, c.seat, id) ||
       db.candidates.some(
         (x) =>
           x !== c &&
           samePerson(c, x) &&
-          ['Sent', 'Accepted'].includes(x.offer?.state) &&
-          ['Offer', 'Hired'].includes(x.stage),
+          (committedOffer(x) || (x.stage==='Hired' && x.offer?.state==='Accepted')),
       )
     )
-      throw Error('Seat or person already committed.');
+      throw Error('Headcount or person already committed.');
     if (pendingInternal(db, j).length) throw Error('Internal availability changed. Return to TA.');
     if (pendingContract(j)) throw Error('Pending contract');
     if (!hasContractEvidence(j)) throw Error('Contract reference required.');
@@ -1579,7 +1581,7 @@ export function offerDecision(db, id, state, data = {}, role) {
           (x) =>
             x.job === j.id &&
             x.id !== id &&
-            ['Sent', 'Accepted'].includes(x.offer?.state) &&
+            (committedOffer(x) || x.offer?.state==='Accepted') &&
             x.onboarding?.status !== 'Withdrawn',
         )
         .reduce((n, x) => n + x.offer.salary, o.salary) >

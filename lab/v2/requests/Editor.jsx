@@ -1,3 +1,5 @@
+import {hiringGroups} from '../hiringGroups.js';
+import {groupLabel} from '../hiringLimits.js';
 import { marketReference } from '../governance.js';
 import { returnedBy, seatOrder } from '../workflow.js';
 import { FinanceReview } from './FinanceReview.jsx';
@@ -63,7 +65,7 @@ export function Editor({
   const section = app?.financeSection || page;
   const select = app?.selectFinance || changePage;
   const patch = (o) => {
-    set((prev) => ({ ...prev, ...o }));
+    set((prev) => ({ ...prev, ...(Object.hasOwn(o,'funded')?{seatIds:undefined}:{}), ...o }));
     warn('');
   };
   const onlyInternal = cpo && j.selected?.length > 0 && +v.funded === j.selected.length;
@@ -453,34 +455,29 @@ export function Editor({
             CPO / {j.recommendation?.opposed ? t('Không đồng ý', 'Opposed') : j.funded} /{' '}
             {j.cpoNote}
           </strong>
-          {j.seatPlan?.length > 1 && (
-            <fieldset>
-              <legend>{t('Suất được duyệt', 'Approved seats')}</legend>
-              {j.seatPlan.map((s, index) => {
-                const selected = v.seatIds || j.seatPlan.slice(0, +v.funded).map((x) => x.id);
-                return (
-                  <label className="pick" key={s.id}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(s.id)}
-                      disabled={
-                        index < j.selected.length + (j.talentIds?.length || 0) ||
-                        (selected.length === 1 && selected.includes(s.id))
-                      }
-                      onChange={(e) => {
-                        const ids = e.target.checked
-                          ? [...selected, s.id]
-                          : selected.filter((x) => x !== s.id);
-                        patch({ seatIds: ids, funded: ids.length });
-                      }}
-                    />
-                    #{index + 1} {s.vacancy || t('Tuyển mới', 'New hire')}{' '}
-                    {j.costRows?.[index]?.high}
-                  </label>
-                );
+          {!action && j.seatPlan?.length > 1 && (() => {
+            const groups=hiringGroups({...j,funded:j.seatPlan.length});
+            if(groups.length<2)return null;
+            const selected=v.seatIds || j.seatPlan.slice(0,+v.funded).map(x=>x.id);
+            const required=j.selected.length+(j.talentIds?.length||0);
+            return <details className="seatPicker">
+              <summary>{t('Số người duyệt theo nhóm','Approved headcount by group')} · {v.funded}/{j.qty}</summary>
+              {groups.map(g=>{
+                const ids=g.members.map(n=>j.seatPlan[n-1].id);
+                const minimum=g.members.filter(n=>n<=required).length;
+                return <label key={ids[0]}>{groupLabel(g,l.lang==='vi')}
+                  <input type="number" min={minimum} max={ids.length}
+                    value={ids.filter(id=>selected.includes(id)).length}
+                    onChange={e=>{
+                      const count=e.target.valueAsNumber;
+                      if(!Number.isInteger(count)||count<minimum||count>ids.length)return;
+                      const next=[...selected.filter(id=>!ids.includes(id)),...ids.slice(0,count)];
+                      if(next.length)patch({seatIds:next,funded:next.length});
+                    }}/>
+                </label>;
               })}
-            </fieldset>
-          )}
+            </details>;
+          })()}
           {!!j.selected.length && (
             <details>
               <summary>{t('Dự phòng khi điều chuyển thất bại', 'Transfer fallback')}</summary>
@@ -529,7 +526,7 @@ export function Editor({
         check('oppose', t('Không đồng ý và trình CEO', 'Oppose and submit to CEO'))}
       {!action && (cpo || i === 3) && +v.funded < j.qty && (
         <section className="widePanel">
-          {field('remainder', t('Xử lý phần dư', 'Remaining seats'), [
+          {field('remainder', t('Xử lý phần dư', 'Remaining positions'), [
             '',
             'TA Manager',
             'Hiring Manager',
@@ -748,11 +745,11 @@ export function Editor({
             <strong>
               {
                 {
-                  approvePlan: t('Duyệt ', 'Approve ') + v.funded + t(' vị trí', ' seats'),
+                  approvePlan: t('Duyệt ', 'Approve ') + v.funded + t(' vị trí', ' positions'),
                   rejectPlan:
                     t('Từ chối ', 'Decline ') +
                     v.funded +
-                    t(' vị trí', ' seats') +
+                    t(' vị trí', ' positions') +
                     (Object.keys(j.rejectedPlans || {}).length ===
                     j.qty - Math.max(1, j.selected?.length || 0)
                       ? t(' / Sẽ từ chối toàn bộ yêu cầu', ' / This declines the entire request')

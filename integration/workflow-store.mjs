@@ -1,7 +1,8 @@
+import { hiringSnapshot } from '../lab/v2/hiringLimits.js';
 import {feedback,endorse,answer} from '../lab/v2/staffingReview.js';
 import { completeHandoff } from '../lab/v2/candidateFlow.js';
 import { contractDecision } from '../lab/v2/poPolicy.js';
-import { moveSaving, extendSeat } from '../lab/v2/commitments.js';
+import { moveSaving, extendApproval, extendSeat } from '../lab/v2/commitments.js';
 import { date, recordArrival, receiveHire } from '../lab/v2/model.js';
 // Server-only adapter. Supply the authenticated directory ID from the host session,
 // never an ID or role from the request body. One database per tenant.
@@ -25,7 +26,7 @@ export function workflowStore(path, initial) {
   if (initial)
     sql
       .prepare('INSERT OR IGNORE INTO workforce VALUES(1,?,?)')
-      .run(initial.revision ?? 0, JSON.stringify(initial));
+      .run(initial.revision ?? 0, JSON.stringify(hiringSnapshot(initial)));
   function read(identity) {
     const row = sql.prepare('SELECT * FROM workforce WHERE id=1').get();
     if (!row) throw Error('Missing workforce data');
@@ -72,7 +73,7 @@ export function workflowStore(path, initial) {
         const job = next.jobs.find(
           (j) =>
             j.id ===
-            (['answer','feedback','endorse','review', 'confirmDelivery', 'contract', 'extendSeat', 'moveSaving'].includes(type) ? id : c?.job),
+            (['answer','feedback','endorse','review', 'confirmDelivery', 'contract', 'extendSeat', 'extendApproval', 'moveSaving'].includes(type) ? id : c?.job),
         );
         if (!job || !a.includesJob(job)) throw Error('Access denied.');
         const grant = a.forJob(job);
@@ -120,6 +121,9 @@ export function workflowStore(path, initial) {
         } else if (type === 'moveSaving') {
           if (command.from?.job !== job.id) throw Error('Access denied.');
           moveSaving(next, a, command, date());
+        } else if (type === 'extendApproval') {
+          if(!Number.isInteger(command.group))throw Error('Check approval expiry.');
+          extendApproval(job,a,command.group,command.until,command.reason,date());
         } else if (type === 'extendSeat') {
           extendSeat(job, a, command.seat, command.until, command.reason, date());
         } else if (type === 'offer') {
@@ -170,7 +174,7 @@ export function workflowStore(path, initial) {
         next.revision = revision + 1;
         sql
           .prepare('UPDATE workforce SET revision=?, body=? WHERE id=1')
-          .run(next.revision, JSON.stringify(next));
+          .run(next.revision, JSON.stringify(hiringSnapshot(next)));
         sql.exec('COMMIT');
         return next.revision;
       } catch (error) {

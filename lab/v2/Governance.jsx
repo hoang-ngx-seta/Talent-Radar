@@ -1,7 +1,9 @@
+import {hiringGroups} from './hiringGroups.js';
+import {hiringLimit,groupLabel} from './hiringLimits.js';
 import './followUps.css';
 import { contractDecision, contractStates } from './poPolicy.js';
 import React, { useState } from 'react';
-import { portfolio, expiry, extendSeat, moveSaving } from './commitments.js';
+import { portfolio, expiry, extendApproval, moveSaving } from './commitments.js';
 import { answerQuestion, profileKey, pendingInternal } from './workflow.js';
 import { settleOffer, date, receiveHire } from './model.js';
 import { useLanguage } from './i18n.js';
@@ -85,7 +87,7 @@ export function Coverage({ d }) {
             )}
           </h4>
           <p>
-            {t('Còn giữ cho suất mở', 'Open seats')} {b.base} / {t('Đã cam kết', 'Committed')}{' '}
+            {t('Ngân sách còn dành cho tuyển dụng', 'Open positions')} {b.base} / {t('Đã cam kết', 'Committed')}{' '}
             {b.committed} / {t('Giữ khi thương lượng', 'Negotiation holds')} {b.held} /{' '}
             {t('Giữ dự phòng', 'Reserved')} {b.reserved} / {t('Có điều kiện', 'Conditional')}{' '}
             {b.conditional}
@@ -531,7 +533,7 @@ export function FollowUps({ d, jobs = d.jobs, tasks }) {
                       a,
                       {
                         from: { job: j.id, seat: +values.origin },
-                        to: { job: values.target, seat: +values.destination },
+                        to: JSON.parse(values.destination),
                         amount: +values.amount,
                         reason: values.reason,
                         reference: values.reference,
@@ -543,22 +545,21 @@ export function FollowUps({ d, jobs = d.jobs, tasks }) {
               }}
             >
               <label>
-                {t('Suất nguồn', 'Source seat')}
-                <input type="number" min="1" name="origin" required />
-              </label>
-              <label>
-                {t('Vị trí nhận', 'Target position')}
-                <select name="target">
-                  {targets.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.title}
-                    </option>
-                  ))}
+                {t('Nhân sự đã đối soát','Source hire')}
+                <select name="origin" required>
+                  {d.db.candidates.filter(c=>c.job===j.id && c.offer?.state==='Accepted' &&
+                    c.onboarding?.status==='Completed' && c.handoff?.pm).map(c=>
+                    <option key={c.id} value={c.seat}>{c.name}</option>)}
                 </select>
               </label>
               <label>
-                {t('Suất nhận', 'Target seat')}
-                <input type="number" min="1" name="destination" required />
+                {t('Vị trí nhận','Target position')}
+                <select name="destination" required>
+                  {targets.flatMap(x=>hiringLimit(d.db,x).groups.filter(g=>g.available.length).map(g=>
+                    <option key={x.id+'-'+g.available[0]} value={JSON.stringify({job:x.id,seat:g.available[0]})}>
+                      {x.title} / {groupLabel(g,t(true,false))}
+                    </option>))}
+                </select>
               </label>
               <label>
                 {t('USD mỗi tháng', 'USD per month')}
@@ -587,7 +588,7 @@ export function FollowUps({ d, jobs = d.jobs, tasks }) {
       if (seats.length)
         add(
           'renew',
-          t('Gia hạn suất', 'Extend seat'),
+          t('Gia hạn phê duyệt', 'Extend approval'),
           <form
             key={'renew-' + j.id}
             className="row"
@@ -595,28 +596,30 @@ export function FollowUps({ d, jobs = d.jobs, tasks }) {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               d.write(
-                'Extend seat',
-                (db) =>
-                  extendSeat(
+                'Extend approval',
+                (db) => {
+                  extendApproval(
                     db.jobs.find((x) => x.id === j.id),
                     a,
-                    +f.get('seat'),
+                    Number(f.get('group')),
                     f.get('until'),
                     f.get('reason'),
                     date(),
-                  ),
+                  );
+                },
                 close,
               );
             }}
           >
             <label>
-              {j.title} / {t('Suất', 'Seat')}
-              <select name="seat">
-                {seats.map((k) => (
-                  <option key={k} value={k}>
-                    {k} / {expiry(j, +k)}
-                  </option>
-                ))}
+              {j.title} / {t('Điều kiện duyệt','Approval terms')}
+              <select name="group" required>
+                {hiringGroups(j).map((g,index)=>{
+                  const due=g.members.filter(n=>seats.includes(String(n)));
+                  return due.length>0 && <option key={due[0]} value={index}>
+                    {groupLabel({...g,quantity:due.length},t(true,false))}
+                  </option>;
+                })}
               </select>
             </label>
             <label>
@@ -627,7 +630,7 @@ export function FollowUps({ d, jobs = d.jobs, tasks }) {
               {t('Lý do', 'Reason')}
               <input name="reason" required />
             </label>
-            <button>{t('Gia hạn suất', 'Extend seat')}</button>
+            <button>{t('Gia hạn phê duyệt', 'Extend approval')}</button>
           </form>,
         );
     }

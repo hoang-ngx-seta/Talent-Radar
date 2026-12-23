@@ -124,11 +124,11 @@ test('US16 stage legacy references separately, retry without inventing approvals
   }finally{s.close();}
 });
 
-test('US07 two TA sessions submit the last seat, US14 scoped snapshots omit GM',async()=>{
+test('TC6 US07 two TA sessions submit the final approved offer, US14 scoped snapshots omit GM',async()=>{
   const {date,offerDecision}=await import('../lab/v2/model.js');
   const {prepareInterview}=await import('../lab/offerFixture.js');
   const db=seed(),j=db.jobs[2],c=db.candidates[2];
-  j.qty=j.filled+1;j.owner='TA';c.owner='TA';
+  j.qty=j.filled+1;j.funded=j.qty;j.owner='TA';c.owner='TA';
   prepareInterview(db,c.id);
   offerDecision(db,c.id,'Draft',{salary:1900,expires:date(2),start:date(3)},'TA Manager');
   offerDecision(db,c.id,'Approved',{actor:'cpo'},'CPO');

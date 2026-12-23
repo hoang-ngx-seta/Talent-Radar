@@ -1,5 +1,7 @@
 # Recruitment · 36 quyết định PO
 
+[Số người còn cần tuyển và số Offer có thể gửi thêm](recruitment-headcount.md)
+
 Áp dụng cho bảy vai trò hiện có. Bảng này thay thế phần mâu thuẫn trong C01–C15. Mã 01.1–09.4 dùng chung cho PRD, code, ca QA và biên bản UAT. Kết quả trong bảng là kỳ vọng, chưa phải nghiệm thu.
 
 ```mermaid
@@ -21,7 +23,7 @@ flowchart TD
  E -->|Duyệt| S{Đủ mức tối thiểu?}
  A --> S
  S -->|Không| B[Chờ HM xác nhận]
- B -->|Đồng ý| O[Cấp suất]
+ B -->|Đồng ý| O[Mở tuyển theo số lượng duyệt]
  S -->|Có| O
  O --> N[HM nhận xác nhận từng người]
  N --> L[Kiểm tra ý kiến nhân viên và bàn giao]
@@ -30,7 +32,7 @@ flowchart TD
  V --> D[TAM trình Offer theo cùng quy tắc tài chính]
  D --> G{Đã duyệt và đủ điều kiện gửi?}
  G -->|Chưa| W[Giữ chặn và ghi lý do]
- G -->|Có| Y[Gửi Offer và khóa suất]
+ G -->|Có| Y[Gửi Offer và cập nhật số cam kết]
 ```
 
 
@@ -43,18 +45,18 @@ flowchart TD
 | 01.1 | TA sửa lỗi chữ. HM quyết định nội dung chuyên môn. Đổi kỹ năng, cấp bậc hoặc ngày cần người thì TAM đánh giá lại. Nếu ảnh hưởng tài chính, CPO duyệt trong quyền, CEO quyết định ngoại lệ. | Sửa mô tả không đổi chi phí → HM xử lý, không trình CEO. |
 | 01.2 | Lưu JD theo phiên bản. Chấm lại CV mới, TA rà hồ sơ đã lọc, giữ lịch và báo hội đồng. HM xem lại kết quả cũ, bổ sung phỏng vấn nếu cần. | Đổi cấp bậc → giữ phiếu cũ, chỉ rà người bị ảnh hưởng. |
 | 01.3 | Trong lúc chờ, tiếp tục tuyển theo JD hiện hành. Chặn đăng bản mới và trình hoặc gửi Offer bị ảnh hưởng. Giữ cam kết đã gửi, báo TAM và CPO. | Một hồ sơ bị ảnh hưởng → hồ sơ khác vẫn tiếp tục. |
-| 01.4 | Đổi khách hàng, dự án, nghề hoặc công nghệ chính thì tạo yêu cầu mới có liên kết. Tăng người chỉ duyệt phần tăng. Giảm người phải rà cam kết. Lưu lịch sử đổi hình thức tuyển. | Tăng 3 lên 5 → trình thêm 2 suất. |
+| 01.4 | Đổi khách hàng, dự án, nghề hoặc công nghệ chính thì tạo yêu cầu mới có liên kết. Tăng người chỉ duyệt phần tăng. Giảm người phải rà cam kết. Lưu lịch sử đổi hình thức tuyển. | Tăng 3 lên 5 → trình duyệt thêm 2 người. |
 
-## 02 · Đổi nguồn và giữ suất
+## 02 · Đổi nguồn và kiểm soát số lượng
 
 Điểm kiểm tra [decision.js](../../lab/v2/decision.js)
 
 | Mã | Quyết định | QA và UAT |
 |---|---|---|
 | 02.1 | TAM đổi Talent Pool ↔ tuyển ngoài trong phương án đã duyệt. Đổi giữa nội bộ và tuyển ngoài cần CPO rà chi phí, kể cả chi phí bench. Nhận người nội bộ áp dụng 07–08. CEO xử lý ngoại lệ. | Đổi nguồn trong ngân sách, GM và DM đạt → không ép trình CEO. |
-| 02.2 | Cho phép tìm, phỏng vấn và trình nhiều phương án song song. Cảnh báo khi trùng suất. Gửi Offer hoặc duyệt điều chuyển chính thức sẽ khóa suất. | Hai cam kết tranh suất cuối → chỉ nhận một. Đối soát xong mới mở lại. |
+| 02.2 | Cho phép tìm và phỏng vấn nhiều ứng viên. Khi ghi Offer hoặc điều chuyển, kiểm tra lại số lượng còn được cam kết theo Job và nhóm điều kiện. | Nếu chỉ còn được tuyển một người, hai TA gửi cùng lúc thì chỉ một lần gửi thành công. |
 | 02.3 | Có người nội bộ phù hợp thì báo TAM, HM so sánh, CPO rà chi phí. Tạm chặn gửi Offer đã duyệt đến khi TAM và HM xác nhận lại. | Offer đã gửi → giữ nguyên cam kết. |
-| 02.4 | CPO chọn không dự phòng, dự phòng có điều kiện hoặc giữ sẵn ngân sách. Khi kích hoạt kiểm tra lại hạn, tiền khả dụng và biên lợi nhuận. | Kích hoạt phương án thay thế → cùng suất chỉ tính tiền một lần. |
+| 02.4 | CPO chọn không dự phòng, dự phòng có điều kiện hoặc giữ sẵn ngân sách. Khi kích hoạt kiểm tra lại hạn, tiền khả dụng và biên lợi nhuận. | Kích hoạt phương án thay thế → chỉ tính chi phí một lần cho cùng nhu cầu. |
 
 ## 03 · Dự án trọn gói
 
@@ -63,8 +65,8 @@ flowchart TD
 | Mã | Quyết định | QA và UAT |
 |---|---|---|
 | 03.1 | Tính GM, DM toàn dự án. Theo dõi ngân sách từng job và chi phí từng người. Tính doanh thu từng hợp đồng một lần. | Hợp đồng 8.000, hai job cùng kỳ tốn 3.000 mỗi job → GM 25%. |
-| 03.2 | Tách kế hoạch gốc, cam kết, thực chi và dự báo hoàn thành. Dùng dự báo để duyệt. Cùng suất và kỳ chỉ tính một lần theo thực chi, cam kết rồi dự toán còn lại. | Tuyển chưa đủ → vẫn tính dự toán suất trống. |
-| 03.3 | CPO chỉ chuyển khoản tiết kiệm đã đối soát sau ngày đi làm trong quyền được giao. Giữ tổng tiền và định biên, kiểm tra hai biên, ghi nguồn, đích, lý do và báo CEO. | Suất trống hoặc mới nhận Offer → không được dùng làm tiết kiệm. |
+| 03.2 | Tách kế hoạch gốc, cam kết, thực chi và dự báo hoàn thành. Dùng dự báo để duyệt. Trong mỗi kỳ, tính thực chi trước, sau đó cộng cam kết chưa chi và dự toán cho số người còn thiếu. | Tuyển chưa đủ → vẫn tính dự toán cho số người còn thiếu. |
+| 03.3 | CPO chỉ chuyển khoản tiết kiệm đã đối soát sau ngày đi làm trong quyền được giao. Giữ tổng tiền và định biên, kiểm tra hai biên, ghi nguồn, đích, lý do và báo CEO. | Chưa tuyển đủ hoặc ứng viên mới nhận Offer → không được dùng làm tiết kiệm. |
 | 03.4 | Tách doanh thu xác nhận và đang đàm phán. Chỉ dùng phần xác nhận để duyệt. CEO xử lý ngoại lệ tài chính. Chặn gửi nếu phụ thuộc phụ lục chưa ký. | Hợp đồng 100.000, dự kiến thêm 20.000 → căn cứ vẫn là 100.000. |
 
 ## 04 · Ngân sách vận hành và đầu tư
@@ -75,7 +77,7 @@ flowchart TD
 |---|---|---|
 | 04.1 | Ba nhóm theo doanh thu, vận hành và đầu tư. Cấu hình mục đích riêng với hình thức tuyển mới hoặc thay thế. Hai nhóm sau hiển thị GM, DM không áp dụng. | Vị trí HR không cần đơn giá bán. |
 | 04.2 | CPO duyệt trong kế hoạch, ngân sách và định biên. Vượt một điều kiện thì trình CEO. Thiếu căn cứ phải bổ sung. | Đủ tiền nhưng vượt định biên → CEO. |
-| 04.3 | Theo dõi công ty → đơn vị hoặc dự án → job → suất. Tổng hợp chi phí từ dưới lên. Kiểm tra giới hạn từng cấp. | Đã giữ ngân sách cho suất → không cộng thêm khi ứng viên nhận lời. |
+| 04.3 | Theo dõi công ty → đơn vị hoặc dự án → Job → nhóm điều kiện. Tổng hợp chi phí từ dưới lên. Kiểm tra giới hạn từng cấp. | Đã tính dự toán cho một người → không cộng thêm khi ứng viên nhận lời. |
 | 04.4 | Tuyển chiến lược phải có mục tiêu, HM, ngân sách và ngày rà soát. Nhắc trước hạn, đánh giá khi đến hạn, chuyển chi phí khi vào dự án. | Hết kỳ đầu tư → không tự chấm dứt việc làm. |
 
 ## 05 · Duyệt Offer
@@ -143,7 +145,7 @@ flowchart TD
 | 03.4, 05.1 | CEO duyệt tài chính không mở chặn hợp đồng. O02 vẫn mở. Nội bộ phải xác nhận không áp dụng hợp đồng. |
 | 05.2, 05.4 | Khi duyệt tính theo trần, khi gửi tính theo giá trị thực và kiểm tra còn trong phạm vi duyệt. |
 | 07.1, 08.1 | Không có dự án nguồn vẫn cần HM nhận. Trùng HM lưu cả hai trách nhiệm. CPO duyệt phải khác người. |
-| 07.4, 08.4 | Hạn giữ người, hạn suất và hạn phản hồi độc lập. Không tự gia hạn khi chuyển bước. |
+| 07.4, 08.4 | Hạn giữ người, hạn phê duyệt tuyển dụng và hạn phản hồi độc lập. Không tự gia hạn khi chuyển bước. |
 | 09.1, 09.3 | Sự kiện xuất hiện ngay trong Talent Radar. Tesa và email có thể tổng hợp theo cấu hình. |
 
 Ghi kết quả UAT theo mã, phiên bản build, vai trò, dữ liệu thử, kết quả thực tế, bằng chứng đã che thông tin cá nhân và người xác nhận.

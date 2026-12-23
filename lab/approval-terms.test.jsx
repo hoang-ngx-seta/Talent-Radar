@@ -174,7 +174,7 @@ it('TC3b headcount is typed in the money table and there is no separate terms ta
   expect(cells(ledger.querySelector('[data-row=rate]'))[2]).toBe('$8,000');
   expect(ledger.querySelector('[data-row=cost]').textContent).toContain('$3,860');
   expect(ledger.querySelector('[data-row=margin]').textContent).toContain('51,8%');
-  expect(ledger.querySelector('[data-row=rate]').textContent).toContain('1 suất còn lại cần phương án xử lý');
+  expect(ledger.querySelector('[data-row=rate]').textContent).toContain('1 người còn lại cần phương án xử lý');
   const source = panel.querySelector('.finActions [name=status]');
   fireEvent.change(source, { target: { value: 'Unbudgeted' } });
   expect(panel.querySelector('.finActions').textContent).toContain('Cần CEO duyệt');

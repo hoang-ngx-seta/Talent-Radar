@@ -234,7 +234,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
             </span>
             <progress value={filled} max={total} aria-label={tr('Progress')} />
             <span>
-              {tr('Seats open')} <b>{total - filled}</b>
+              {tr('Still needed')} <b>{total - filled}</b>
             </span>
             <span>
               {tr('Roles at risk')} <b>{atRisk}</b>
