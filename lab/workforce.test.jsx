@@ -14,7 +14,7 @@ beforeEach(() => {
 const button = (name) => screen.getByRole('button', { name });
 const click = (name) => userEvent.click(button(name));
 const role = (id) => userEvent.selectOptions(screen.getByLabelText('Test role'), id);
-it('passes a new request from TA through both approvers and assigns exactly one available person', async () => {
+it('TC4 passes a new request from TA through both approvers and assigns exactly one available person', async () => {
   render(React.createElement(App));
   await click('Positions');
   await click('New staffing request');
@@ -48,7 +48,11 @@ it('passes a new request from TA through both approvers and assigns exactly one 
   await role('ceo');
   await click(/^Approvals \d/);
   await click(/UX researcher/);
-  await userEvent.type(document.querySelector('[name=ceoReason]'),'Approved risk');await click('Approve position');
+  const summary = screen.getByText('CPO recommendation').parentElement;
+  for (const item of ['Strategic project', 'Monthly cost', 'GM', 'DM']) expect(summary.textContent).toContain(item);
+  expect(document.querySelector('[name=ceoReason], [name=partialReason]')).toBeNull();
+  expect(screen.queryByText('Transfer fallback')).toBeNull();
+  await click('Approve position');
   await role('ta_manager');
   await click('Positions');
   await click(/UX researcher/);

@@ -1,6 +1,6 @@
 import {endorsed} from './staffingReview.js';
 import {policyFor,expiryDays,hasFinancialPolicy} from './poPolicy.js';
-import { contingency, approvedPayroll, portfolio } from './commitments.js';
+import { approvedPayroll, portfolio } from './commitments.js';
 import { holdDeadline } from './capacity.js';
 import { recordPay, rescoreJob } from './candidateFlow.js';
 import { price, limits } from './approvalFinance.js';
@@ -115,10 +115,8 @@ export function confirmDelivery(db, id, identity, reason) {
       internalCost: x.internalCost, costRows: x.costRows, cpoNote: x.cpoNote,
       identity: x.recommendation?.by, fallback: x.fallback, delayDays: x.delayDays,
     } : {}),
-    ...saved.reserve,
     funded: saved.decision.count,
     actor: saved.decision.actor,
-    ceoReason: saved.decision.reason,
     partialReason: saved.reason,
     remainder: saved.destination,
     deferUntil: saved.until,
@@ -378,8 +376,8 @@ export function transition(db, id, role, v) {
       const override = role === 'CEO' && (j.recommendation?.opposed ||
         update.funded > (j.recommendation?.count ?? j.funded) ||
         j.status === 'Unbudgeted' || decision.route === 'ceo');
-      update.reason = (role === 'CPO' && update.cpoNote) || v.ceoReason?.trim() || v.reason?.trim() || v.partialReason?.trim() || '';
-      if (override && !update.reason) throw Error('Reason required');
+      // The CPO recommendation and the CEO decision have distinct authors.
+      update.reason = role === 'CEO' ? '' : update.cpoNote || v.reason?.trim() || v.partialReason?.trim() || '';
       update.finalDecision = {
         count: update.funded,
         actor: v.actor,
@@ -408,11 +406,11 @@ export function transition(db, id, role, v) {
   update.history = [...(j.history || []), historyEntry(j, update, role, v.actor, update.reason)];
   if (update.gate === 'Approved') {
     const asked = j.qty;
-    const reason = v.partialReason?.trim() || v.reason?.trim() || j.partialReason || update.cpoNote;
+    const reason = role === 'CEO' ? '' : v.partialReason?.trim() || v.reason?.trim() || j.partialReason || update.cpoNote;
     const destination = v.remainder || j.remainder || 'TA Manager';
     const until = v.deferUntil || j.deferUntil;
     if (update.funded < asked) {
-      if (!reason) throw Error('Reason required');
+      if (role !== 'CEO' && !reason) throw Error('Reason required');
       if (
         !['Declined', 'Deferred', 'TA Manager', 'Hiring Manager'].includes(destination) ||
         (destination === 'Deferred' && !(until > date()))
@@ -425,11 +423,6 @@ export function transition(db, id, role, v) {
           reason,
           proposedCount: update.funded,
           conditionalApproval: {
-            reserve: {
-              reserveMode: v.reserveMode,
-              reserveAmount: v.reserveAmount,
-              reserveSeats: v.reserveSeats,
-            },
             seatIds: v.seatIds,
             decision: update.finalDecision,
             destination,
@@ -464,7 +457,7 @@ export function transition(db, id, role, v) {
       count:update.funded, kinds:Array.from({length:update.funded},(_,i)=>update.seatPlan?.[i]?.kind ||
         (update.kind==='backfill' && i >= (update.backfillCount ?? update.qty)?'new':update.kind)) };
     update.marketSnapshot = j.marketReference || null;
-    update.contingency = contingency(update, v, date());
+    // Existing reservations remain on the original request. Never create one here.
     const remaining = update.qty - update.funded;
     const restSeats = update.seatPlan?.slice(update.funded);
     Object.assign(update, seatInfo(update.seatPlan?.slice(0, update.funded)));

@@ -40,9 +40,13 @@ function proposal(high = '2350') {
 }
 const click = (text) => fireEvent.click(screen.getByRole('button', { name: text }));
 const change = (key, value) => fireEvent.change(screen.getByLabelText(key), { target: { value } });
-const chooseRemainder = () => {
+const chooseRemainder = (role = 'CPO') => {
   change('Xử lý phần dư', 'TA Manager');
-  change('Lý do duyệt một phần', 'Rà soát nhu cầu');
+  if (role === 'CPO') change('Lý do duyệt một phần', 'Rà soát nhu cầu');
+  else {
+    expect(screen.queryByLabelText('Lý do duyệt một phần')).toBeNull();
+    expect(screen.queryByText('Dự phòng khi điều chuyển thất bại')).toBeNull();
+  }
 };
 it('imports and preserves a JD between roles', async () => {
   render(<Preview />);
@@ -110,7 +114,7 @@ it('routes two remaining seats back to TAM after partial CEO approval', () => {
   click('CEO');
   click('Xem 1 vị trí');
   expect(screen.getByText('40%')).toBeTruthy();
-  chooseRemainder();
+  chooseRemainder('CEO');
   click('Duyệt 1 vị trí');
   click('Xác nhận');
   click('Xem 2 vị trí còn lại');
@@ -208,7 +212,7 @@ it('rejecting a plan does not reject other plans', () => {
   click('Xác nhận');
   expect(screen.getByText('Vượt hạn mức')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Duyệt 3 vị trí' })).toBeNull();
-  chooseRemainder();
+  chooseRemainder('CEO');
   click('Duyệt 2 vị trí');
   click('Xác nhận');
   expect(screen.getByText('Đã phê duyệt')).toBeTruthy();
