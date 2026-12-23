@@ -745,11 +745,11 @@ export function Editor({
                 })}
                 {field(
                   'revisedPct',
-                  t('Effort mỗi người (%)', 'Effort per person (%)'),
+                  t('Phân bổ mỗi người (%)', 'Effort per person (%)'),
                   'number',
                   { min: 1, max: 100 },
                 )}
-                <small>{t('Tổng cần giữ', 'Required total')} · {(j.qty * (j.requiredPct ?? 100)) / 100} FTE</small>
+                <small>{(j.qty * (j.requiredPct ?? 100)) / 100} FTE</small>
               </div>
             )}
             {ta && action === 'returnHM' && (
