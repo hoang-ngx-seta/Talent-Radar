@@ -1,4 +1,5 @@
 import {policyFor as financePolicy} from './poPolicy.js';
+import { limits } from './approvalFinance.js';
 import { internalRanking } from './internalMatch.js';
 import { MatchList } from './JobSummary.jsx';
 import { usd } from './money.js';
@@ -235,28 +236,57 @@ export function Rules({ d }) {
     </section>
   );
 }
-export function ApprovalSummary({ db, j, draft, access, compact = false }) {
-  const { lang, locale } = useLanguage();
+export function ApprovalSummary({ db, j, draft, access, flags }) {
+  const { lang, locale, tr } = useLanguage();
   const vi = lang === 'vi';
   const proposal = j.recommendation;
-  const note = proposal?.reason || j.cpoNote;
+  const notes = [...new Set([proposal?.reason, j.cpoNote].filter(Boolean))];
   const financial = access?.field?.('margin') > 0 && access.field('budget') > 0
     ? requestApproval(db, draft) : null;
   const pct = n => n == null ? '—' : n.toLocaleString(locale, { maximumFractionDigits: 2 }) + '%';
+  const count = proposal?.count ?? j.funded ?? j.qty;
+  const monthly = financial && scenario(draft);
+  if (flags) {
+    const reasons = flags.map(flag => {
+      if (flag === 'Requested by CPO')
+        return vi ? 'Người đề xuất yêu cầu duyệt' : 'Requested by the proposer';
+      if (flag !== 'Below margin target') return tr(flag);
+      if (!financial) return vi ? 'Biên lợi nhuận dưới mục tiêu' : 'Margin below target';
+      const target = pct(limits(db, draft, monthly).targetGM);
+      return vi ? `Biên lợi nhuận gộp dưới mức yêu cầu ${target}` : `Gross margin below the ${target} target`;
+    });
+    return (
+      <div className="approvalSummary">
+        <strong>{vi ? 'Đề xuất phê duyệt' : 'Approval proposal'}</strong>
+        {proposal?.opposed && <p className="approvalWarning">{vi ? 'Không đồng ý với phương án' : 'The proposer objects'}</p>}
+        <dl className="approvalFigures">
+          <div><dt>{vi ? 'Số vị trí' : 'Positions'}</dt><dd>{count}</dd></div>
+          {financial && <>
+            <div><dt>{vi ? 'Chi phí hàng tháng' : 'Monthly cost'}</dt><dd>{usd(monthly.total)}</dd></div>
+            <div><dt>{vi ? 'Biên lợi nhuận gộp' : 'Gross margin'}</dt><dd>{pct(financial.gm)}</dd></div>
+            <div><dt>{vi ? 'Biên lợi nhuận trực tiếp' : 'Direct margin'}</dt><dd>{pct(financial.dm)}</dd></div>
+          </>}
+        </dl>
+        <div className="approvalBasis">
+          {reasons.length > 0 && <p className="approvalWarning">{reasons.join(' · ')}</p>}
+          {!flags.includes('Unbudgeted') && <p>{tr(j.status || '—')}</p>}
+        </div>
+        {notes.length > 0 && <details className="approvalNotes">
+          <summary>{vi ? 'Giải trình của người đề xuất' : 'Proposer’s explanation'}</summary>
+          {notes.map(note => <p key={note}>{note}</p>)}
+        </details>}
+      </div>
+    );
+  }
   return (
     <div className="approvalSummary">
       <strong>{vi ? 'Đề xuất của CPO' : 'CPO recommendation'}</strong>
       <p>{proposal?.opposed && (vi ? 'Không đồng ý · ' : 'Opposed · ')}
-        {proposal?.count ?? j.funded ?? j.qty} {vi ? 'vị trí' : 'positions'}
+        {count} {vi ? 'vị trí' : 'positions'}
       </p>
-      {note && (compact ? (
-        <details>
-          <summary>{vi ? 'Giải trình của CPO' : 'CPO explanation'}</summary>
-          <p>{note}</p>
-        </details>
-      ) : <p>{note}</p>)}
+      {notes[0] && <p>{notes[0]}</p>}
       {financial && <dl className="jobFacts">
-        <div><dt>{vi ? 'Chi phí tháng' : 'Monthly cost'}</dt><dd>{usd(scenario(draft).total)}</dd></div>
+        <div><dt>{vi ? 'Chi phí tháng' : 'Monthly cost'}</dt><dd>{usd(monthly.total)}</dd></div>
         <div><dt>GM</dt><dd>{pct(financial.gm)}</dd></div>
         <div><dt>DM</dt><dd>{pct(financial.dm)}</dd></div>
       </dl>}

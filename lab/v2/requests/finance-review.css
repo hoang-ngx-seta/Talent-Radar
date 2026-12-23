@@ -715,27 +715,51 @@ table.optionTable tbody th .proposedTag {
   gap: 8px;
   min-width: 0;
 }
-.decisionContext .approvalSummary,
-.decisionContext .approvalSummary .jobFacts,
-.decisionContext .approvalSummary .jobFacts > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin: 0;
+.decisionContext .approvalSummary {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
 }
-.decisionContext .approvalSummary .jobFacts > div { gap: 4px; }
-.decisionContext .approvalSummary :is(p, dd) { margin: 0; }
-.decisionContext .approvalSummary p + p {
-  order: 1;
-  flex-basis: 100%;
-  color: #52617a;
-}
-.decisionContext .ceoDiscussion {
+.decisionContext .approvalSummary > details {
   margin: 0;
   padding: 0;
   border: 0;
   gap: 8px;
+}
+.decisionContext .approvalFigures {
+  display: grid;
+  grid-template-columns: .65fr 1fr 1fr 1.2fr;
+  gap: 10px 16px;
+  margin: 0;
+}
+.approvalFigures dt, .approvalBasis, .approvalNotes { font-size: 13px; color: #52617a; }
+.approvalFigures dd {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.approvalBasis {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.approvalSummary :is(.approvalBasis, .approvalNotes) p, .approvalSummary .approvalWarning { margin: 0; }
+.approvalSummary .approvalWarning {
+  color: #924900;
+  font-weight: 500;
+}
+.approvalSummary .approvalNotes summary {
+  color: #405575;
+  font-weight: 500;
+  padding: 0;
+}
+.approvalSummary .approvalNotes[open] summary { margin-bottom: 6px; }
+@container (max-width: 680px) {
+  .decisionContext .approvalFigures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .decisionContext summary {
   width: fit-content;
@@ -755,5 +779,5 @@ table.optionTable tbody th .proposedTag {
 .requestWorkspace .finBody table.decPairs :is(th, td) { padding-block: 6px; }
 @container (max-width: 560px) {
   .requestDialog .requestWorkspace article.finBody { padding-inline: 12px; }
-  .decisionContext .approvalSummary .jobFacts { font-size: 13px; }
+  .decisionContext .approvalFigures dd { font-size: 16px; }
 }

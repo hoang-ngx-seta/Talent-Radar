@@ -30,21 +30,18 @@ it('uses the same shortlist in the actual create and approval dialogs', () => {
     expect(panel.queryByText('Ngân sách · USD/tháng')).toBeNull();
   }
 });
-it('TC1 keeps CEO discussion and partial approval inside the decision scroll area', () => {
+it('TC1 keeps return available without a separate discussion in CEO approval', () => {
   localStorage.clear();
   const panel = open('ceo', 'j7');
   const body = panel.getByRole('tabpanel');
-  const discussion = body.querySelector('.ceoDiscussion');
-  expect(discussion.open).toBe(false);
-  fireEvent.click(discussion.querySelector('summary'));
-  fireEvent.change(panel.getByLabelText('Câu hỏi'), { target: { value: 'Ngày cần người?' } });
+  expect(body.querySelector('.ceoDiscussion')).toBeNull();
+  expect(panel.getByLabelText('Trả về')).toBeTruthy();
   fireEvent.change(panel.getByLabelText('Số người được duyệt'), { target: { value: '1' } });
   expect(body.contains(panel.getByLabelText('Xử lý phần dư'))).toBe(true);
   expect(panel.getAllByText('Biên dự kiến dưới 30%, cần CEO duyệt.')).toHaveLength(1);
   fireEvent.click(panel.getByRole('tab', { name: 'Nhân sự' }));
   expect(body.querySelector('.decisionContext').hidden).toBe(true);
   fireEvent.click(panel.getByRole('tab', { name: 'Quyết định' }));
-  expect(panel.getByLabelText('Câu hỏi').value).toBe('Ngày cần người?');
   expect(panel.getByLabelText('Số người được duyệt').value).toBe('1');
   expect(body.contains(panel.getByRole('button', {name:'Duyệt 1 người'}))).toBe(false);
 });
@@ -83,15 +80,16 @@ it('TC7 separates gaps from unknowns and clears only the confirmed draft group',
   expect(row.querySelector('[data-kind=met]').textContent).toContain('AWS');
   expect(row.querySelector('[data-kind=gap]').textContent).toContain('Thiếu Go');
   expect(row.querySelector('[data-kind=verify]').textContent).toContain('Kinh nghiệm AWS');
-  // TC3: the person drawer shows the score, the reasons and the history as tables.
+  // TC3: keep gaps visible and disclose the score calculation on demand.
   fireEvent.click(row.querySelector('.jdName'));
   const drawer = document.querySelector('dialog.jdDrawer');
   const heads = (name) =>
     [...drawer.querySelectorAll(`table[aria-label="${name}"] thead th`)].map((x) => x.textContent);
   expect(drawer.querySelector('.personDetail h3').textContent).toMatch(/Điểm phù hợp \d+%/);
-  expect(heads('Đối chiếu yêu cầu')).toEqual(['Phù hợp', 'Chưa phù hợp', 'Cần xác minh']);
+  expect(drawer.querySelector('.personFit details').open).toBe(false);
+  expect(drawer.querySelector('.personChecks').textContent).toContain('Kinh nghiệm AWS');
   expect(drawer.querySelector('.personChecks').textContent).toContain('Thiếu Go');
-  expect(heads('Kỹ năng')).toEqual(['Kỹ năng', 'Mức', 'Số năm', 'Yêu cầu']);
+  expect(heads('Kỹ năng')).toEqual(['Kỹ năng', 'Mức hiện tại', 'Mức yêu cầu', 'Số năm']);
   expect(drawer.querySelector('table[aria-label="Kỹ năng"] tbody').textContent).toContain('Bắt buộc');
   expect(heads('Lịch sử phân bổ')).toEqual(['Dự án', '%', 'Từ', 'Đến']);
   expect(drawer.querySelector('table[aria-label="Lịch sử phân bổ"] tbody').textContent).toBe(
@@ -139,7 +137,12 @@ it('lets the CEO approve fewer people, or decline the whole request, and keeps t
   fireEvent.change(panel.getByLabelText('Xử lý phần dư'),{target:{value:'TA Manager'}});
   expect(panel.queryByLabelText('Lý do duyệt một phần')).toBeNull();
   expect(panel.queryByLabelText('Giải trình của CEO khi có ngoại lệ')).toBeNull();
-  expect(panel.getByText('Đề xuất của CPO')).toBeTruthy();
+  const summary = panel.getByText('Đề xuất phê duyệt').parentElement;
+  expect([...summary.querySelectorAll('dt')].map(el => el.textContent)).toEqual([
+    'Số vị trí', 'Chi phí hàng tháng', 'Biên lợi nhuận gộp', 'Biên lợi nhuận trực tiếp',
+  ]);
+  expect(summary.querySelector('.approvalNotes').open).toBe(false);
+  expect(summary.querySelector('.approvalBasis').textContent).toContain('Trong ngân sách');
   fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 người' }));
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.find((x) => x.id === 'j7')).toMatchObject({ gate: 'Approved', qty: 1 });

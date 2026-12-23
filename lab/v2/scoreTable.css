@@ -1,0 +1,28 @@
+.scoreBreakdown { min-width: 0; margin-block: 8px 12px }
+.scoreBreakdown table, .jdPopup .scoreBreakdown table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+.scoreBreakdown table :is(th,td) {
+  padding: 10px 12px;
+  border-bottom: 1px solid #e2e7ed;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+  text-align: left;
+}
+.scoreBreakdown thead th { background: #f5f7fa; color: #475872 }
+.scoreBreakdown tbody th { font-weight: 600; color: #202b3b }
+.scoreBreakdown table tr > :last-child { width: 30%; text-align: right; font-variant-numeric: tabular-nums }
+.scoreBreakdown td strong { color: #263bc1 }
+.scoreBreakdown small { display: block; margin-top: 8px; font-size: 13px }
+.matchSkills { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 12px }
+.matchSkills > div { display: grid; align-content: start; gap: 4px }
+@media (max-width: 520px) {
+  .scoreBreakdown table :is(th,td) { padding: 9px 6px; font-size: 13px }
+}
+.matchSkills:empty { display: none }

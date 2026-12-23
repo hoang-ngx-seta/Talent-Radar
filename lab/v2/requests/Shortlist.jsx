@@ -209,7 +209,7 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
           internal={current.internal}
           origin={source(current)}
           free={current.free}
-          score={current.fit.score}
+          fit={current.fit}
           verdict={verdict(current)}
           need={requirements}
           close={() => inspect('')}

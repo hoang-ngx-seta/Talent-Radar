@@ -47,18 +47,27 @@ export function fitProfile(p, j) {
   });
   const free = p.free || p.available;
   const factors = [
-    [40, j.skills.length, matched.length],
-    [20, years.length, years.filter(Boolean).length],
-    [15, j.grade ? 1 : 0, +!!gradeOk],
-    [15, j.due ? 1 : 0, free && free <= j.due ? 1 : 0],
-    [10, j.bonus?.length, bonus.length],
-  ].filter((x) => x[1]);
-  const score = Math.round(
-    (100 * factors.reduce((n, [w, total, met]) => n + (w * met) / total, 0)) /
-      factors.reduce((n, [w]) => n + w, 0),
-  );
+    ['required', 40, j.skills.length, matched.length],
+    ['experience', 20, years.length, years.filter(Boolean).length],
+    ['grade', 15, j.grade ? 1 : 0, +!!gradeOk],
+    ['availability', 15, j.due ? 1 : 0, free && free <= j.due ? 1 : 0],
+    ['preferred', 10, j.bonus?.length, bonus.length],
+  ].filter(([, , count]) => count);
+  const totalWeight = factors.reduce((sum, [, w]) => sum + w, 0);
+  const breakdown = factors.map(([key, w, count, met]) => {
+    const weight = 100 * w / totalWeight;
+    const fraction = met / count;
+    return { key, weight, fraction, points: weight * fraction, count, met };
+  });
+  // Round once, preserving the original order of operations at half points.
+  const score = totalWeight ? Math.round(
+    100 * factors.reduce((n, [, w, count, met]) => n + (w * met) / count, 0) / totalWeight,
+  ) : 0;
   return {
-    score: score || 0,
+    score,
+    breakdown,
+    grade,
+    requiredGrade: j.grade,
     matched,
     missing: [...new Set(missing)],
     verify: [...new Set(verify)],

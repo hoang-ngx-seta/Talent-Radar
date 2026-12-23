@@ -623,12 +623,6 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   min-height: 320px;
 }
 .workspace > main:has(> .reviewSplit) > .ceoMonitor { gap: 0; }
-.requestWorkspace .approvalSummary > details {
-  padding: 0;
-  border: none;
-  margin: 0;
-}
-.requestWorkspace .approvalSummary > details[open] { flex-basis: 100%; }
 @media (max-width: 720px) {
   .reviewSplit > .decPane .decBar input { order: -1; }
   .reviewSplit > .decPane .decBar strong { white-space: normal; }

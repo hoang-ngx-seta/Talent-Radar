@@ -48,8 +48,8 @@ it('TC4 passes a new request from TA through both approvers and assigns exactly 
   await role('ceo');
   await click(/^Approvals \d/);
   await click(/UX researcher/);
-  const summary = screen.getByText('CPO recommendation').parentElement;
-  for (const item of ['Strategic project', 'Monthly cost', 'GM', 'DM']) expect(summary.textContent).toContain(item);
+  const summary = screen.getByText('Approval proposal').parentElement;
+  for (const item of ['Strategic project', 'Monthly cost', 'Gross margin', 'Direct margin']) expect(summary.textContent).toContain(item);
   expect(document.querySelector('[name=ceoReason], [name=partialReason]')).toBeNull();
   expect(screen.queryByText('Transfer fallback')).toBeNull();
   await click('Approve position');

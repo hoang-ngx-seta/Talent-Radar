@@ -169,13 +169,6 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   );
   const bare = (k, label, type, opts) => field(k, '', type, { 'aria-label': label, ...opts });
 
-  const why = flags.map((r) =>
-    r === 'Below margin target'
-      ? t(`Biên lợi nhuận dưới ${pc(x.targetGM)}`, `Margin below ${pc(x.targetGM)}`)
-      : r === 'Requested by CPO'
-        ? t('CPO chủ động trình CEO', 'Sent up by the CPO')
-        : l.tr(r),
-  );
 
   const rateLabel = t('Giá bán cho khách / tháng', 'Client rate / month'),
     payLabel = t('Lương offer tối đa / tháng', 'Maximum offer salary / month'),
@@ -532,28 +525,6 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   return (
     <div className="decPane">
       {j.reason && <blockquote>{j.reason}</blockquote>}
-      {!cpo && (
-        <table className="decTable decPairs" aria-label={t('Căn cứ trình CEO', 'Why this reached the CEO')}>
-          <tbody>
-            {why.length > 0 && (
-              <tr className="decWhy">
-                <th scope="row">{t('Cần CEO duyệt vì', 'Needs the CEO because')}</th>
-                <td>{why.join(', ')}</td>
-              </tr>
-            )}
-            {j.cpoNote && j.recommendation?.reason && j.cpoNote !== j.recommendation.reason && (
-              <tr>
-                <th scope="row">{t('Lý do của CPO', 'CPO reason')}</th>
-                <td>{j.cpoNote}</td>
-              </tr>
-            )}
-            <tr>
-              <th scope="row">{budgetLabel}</th>
-              <td>{l.tr(j.status || '—')}</td>
-            </tr>
-          </tbody>
-        </table>
-      )}
 
       <h3>{t('Chọn phương án', 'Choose an option')}</h3>
       <table className="decTable optionTable" aria-label={t('Chọn phương án', 'Choose an option')}>

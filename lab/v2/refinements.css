@@ -1020,51 +1020,46 @@ table.catalogTable td.rowActions button {
   min-height: 76px;
 }
 
-/* Person drawer: facts as a 50/50 label-over-value grid, then plain tables. */
-.personDetail {
-  display: grid;
-  gap: 24px;
-}
+/* Person drawer shared by the shortlist and approval screens. */
+.personDetail,
 .personDetail section {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  overflow-wrap: anywhere;
 }
+.personDetail section { gap: 8px; }
+.personDetail :is(h3, p, dl, dd) { margin: 0; }
 .personDetail h3 {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin: 0;
   font-size: 14px;
   font-weight: 600;
 }
-.personDetail h3 b {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--brand, #2437d6);
-}
-.personDetail p {
-  margin: 0;
-  color: #52617a;
-}
-.personFacts {
+.personDetail h3 b { font-size: 19px; color: var(--accent); }
+.personDetail p, .personDetail dt { color: #52617a; font-size: 13px; }
+.personDetail .personIdentity { color: var(--ink); font-size: 14px; }
+.personFacts dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 24px;
-  margin: 0;
+  gap: 8px 16px;
+  margin-top: 10px;
 }
-.personFacts > div {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
+.personFacts dd { font-weight: 600; }
+.personFit {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
 }
-.personFacts dt {
-  font-size: 12px;
+.personFit details { padding: 0; border: none; }
+.personFit summary { cursor: pointer; color: #405575; font-size: 13px; font-weight: 500; }
+.personChecks [data-kind=gap] strong { color: #a03429; }
+.personChecks [data-kind=verify] strong { color: #81520c; }
+.personDetail th small {
+  display: block;
   color: #52617a;
-}
-.personFacts dd {
-  margin: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 400;
 }
 .jdPopup .personDetail table {
   width: 100%;
@@ -1074,9 +1069,9 @@ table.catalogTable td.rowActions button {
 }
 .jdPopup .personDetail :is(th, td) {
   width: auto;
-  padding: 9px 12px;
+  padding: 7px 9px;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
   white-space: normal;
   border-bottom: 1px solid #edf0f4;
 }
@@ -1096,24 +1091,9 @@ table.catalogTable td.rowActions button {
 .jdPopup .personDetail tbody td {
   color: var(--ink);
 }
-.jdPopup .personChecks {
-  table-layout: fixed;
-}
-.jdPopup .personChecks thead [data-kind='met'] {
-  color: #14624e;
-}
-.jdPopup .personChecks thead [data-kind='gap'] {
-  color: #a03429;
-}
-.jdPopup .personChecks thead [data-kind='verify'] {
-  color: #81520c;
-}
-.personChecks ul {
-  display: grid;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+@media (max-width: 520px) {
+  .jdPopup .personDetail :is(th, td) { padding: 6px 5px; }
+  .jdPopup .personDetail table { min-width: 0; }
 }
 
 /* Matching people: source filter, reasons shown in the row, blocked rows muted. */

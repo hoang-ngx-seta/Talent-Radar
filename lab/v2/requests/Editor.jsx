@@ -1,4 +1,3 @@
-import { ExecutiveDiscussion } from './Approval.jsx';
 import { ApprovalSummary } from '../Review.jsx';
 import { marketReference } from '../governance.js';
 import { returnedBy, seatOrder } from '../workflow.js';
@@ -350,11 +349,10 @@ export function Editor({
   }
   const reviewControls = (
     <>
-      {!action && i === 3 && (
+      {i === 3 && (finance || !action) && (
         <section className="widePanel approvalOverview">
-          <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} compact={finance} />
-          {app?.role === 'CEO' && <ExecutiveDiscussion key={j.id} d={app} j={j}/>}
-          {j.seatPlan?.length > 1 && (
+          <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} flags={finance ? flags : undefined} />
+          {!action && j.seatPlan?.length > 1 && (
             <details className="seatPicker">
               <summary>{t('Suất được duyệt', 'Approved seats')} · {v.funded}/{j.seatPlan.length}</summary>
               <fieldset>

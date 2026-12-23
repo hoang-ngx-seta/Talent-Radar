@@ -185,7 +185,7 @@ it('previews the JD in a dialog and keeps private fields out of the matching dra
   fireEvent.click(form.querySelector('.jdName'));
   const drawer = document.querySelector('.jdDrawer');
   expect(drawer.textContent).not.toContain('@');
-  expect(drawer.querySelector('table')).toBeTruthy();
+  expect(drawer.querySelector('.scoreBreakdown').textContent).toContain('Required skills');
 });
 it('prorates the full allocation independently from billing', () => {
   expect(term('2032-02-01', '2032-02-15')).toBeCloseTo(10 / 22);
@@ -424,4 +424,19 @@ it('validates skipped panels on click, End and arrow keys', () => {
   set('endDate','2032-01-09');
   fireEvent.keyDown(tabs[1], {key:'End'});
   expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+});
+it('explains the score with only applicable criteria and rounds once', () => {
+  const fit = fitProfile({ skills: ['Java'], levels: { Java: 3 }, grade: 'Senior' },
+    { skills: ['Java', 'Go'], grade: 'Senior' });
+  expect(fit.breakdown.map(x => x.key)).toEqual(['required', 'grade']);
+  expect(fit.breakdown[0].points).toBeCloseTo(100 * 20 / 55);
+  expect(fit.score).toBe(64);
+  expect(fitProfile({skills: []}, {skills: []}).breakdown).toEqual([]);
+});
+it('scores availability separately when the grade matches but the person starts late', () => {
+  const fit = fitProfile(
+    { skills: [], grade: 'Senior', free: '2027-01-05' },
+    { skills: [], grade: 'Senior', due: '2027-01-04' },
+  );
+  expect(fit.breakdown.map(x => [x.key, x.points])).toEqual([['grade', 50], ['availability', 0]]);
 });

@@ -96,7 +96,7 @@ export function internalMatch(p, job, db = {}, today = date()) {
   if (p.inactive) reasons.push('inactive');
   const band = !total || !skills.length || p.inactive || score < rules.potential ? 'unmet' :
     reasons.length ? 'potential' : 'ready';
-  return { score, band, reasons, free, requiredPct, held, start, end, missing, verify, gradeOk,
+  return { score, band, reasons, grade, requiredGrade:job.grade, free, requiredPct, held, start, end, missing, verify, gradeOk,
     required, preferred, breakdown, projects:relevant };
 }
 
