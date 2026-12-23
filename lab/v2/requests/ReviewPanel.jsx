@@ -222,7 +222,7 @@ export function Dossier({ j, v, t, l, f, ta, cpo, staff, pool, db, app }) {
           <summary>{t('Các vị trí cùng yêu cầu', 'Related positions')}</summary>
           <div className="jobSheet">
             <table>
-              <thead><tr><th>{l.tr('Position')}</th><th>{t('Số lượng', 'Seats')}</th><th>{l.tr('Current step')}</th></tr></thead>
+              <thead><tr><th>{l.tr('Position')}</th><th>{t('Số lượng', 'Headcount')}</th><th>{l.tr('Current step')}</th></tr></thead>
               <tbody>{db.jobs.filter((x) => x.requestGroup === j.requestGroup).map((x) => (
                 <tr key={x.id}><td>{x.title}</td><td>{x.qty}</td><td>{l.tr(gateLabel(x))}</td></tr>
               ))}</tbody>

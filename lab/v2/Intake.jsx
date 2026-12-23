@@ -940,7 +940,7 @@ export function RequestForm({ d, original }) {
             <Field
               name="qty"
               onChange={preview}
-              label="Seats needed"
+              label="People needed"
               type="number"
               defaultValue={kind === 'backfill' ? 1 : original?.qty || 1}
               min={1}
@@ -1150,7 +1150,7 @@ export function RequestForm({ d, original }) {
                   {tr('Request external recruitment')} ({qty - selected.length - talents.length})
                 </label>
               )}
-              <small>{tr('Unassigned seats go to TA for review.')}</small>
+              <small>{tr('Unassigned positions go to TA for review.')}</small>
               <Field
                 name="hmReason"
                 label="Proposal rationale"

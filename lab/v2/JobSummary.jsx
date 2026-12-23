@@ -412,7 +412,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     if (key === 'costRows')
       return value.length === 1
         ? usd(Math.round(r0(value)))
-        : value.map((r, i) => tr('Seat') + ' ' + (i + 1) + ': ' + usd(Math.round(r.cost))).join(', ');
+        : Object.entries(Object.groupBy(value,r=>Math.round(r.cost))).map(([cost,rows])=>rows.length+' × '+usd(+cost)).join(', ');
     if (['monthly', 'budget'].includes(key) && Number.isFinite(+value)) return usd(+value);
     if (Array.isArray(value)) return value.map(tr).join(', ') || '—';
     if (

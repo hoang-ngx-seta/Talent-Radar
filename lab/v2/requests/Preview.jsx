@@ -282,7 +282,7 @@ export function Preview() {
                 >
                   {t(
                     'Xem ' + remaining.qty + ' vị trí còn lại',
-                    'Review ' + remaining.qty + ' remaining seats',
+                    'Review ' + remaining.qty + ' remaining positions',
                   )}
                 </button>
               )}

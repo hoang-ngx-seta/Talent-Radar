@@ -786,7 +786,7 @@ export function Builder({ d, original }) {
                 },
               )}
               {v.kind === 'backfill' && <>
-                {+v.qty>1 && field('backfillCount',t('Số suất thay thế','Replacement seats'),'number',{min:1,max:v.qty,required:true})}
+                {+v.qty>1 && field('backfillCount',t('Số người cần tuyển thay thế','Replacement headcount'),'number',{min:1,max:v.qty,required:true})}
                 {field('vacancy',+v.backfillCount>1?t('Mã vị trí, cách nhau bằng dấu phẩy','Vacancy IDs, comma separated'):tr('Vacant position ID'),'text',{required:true})}
                 {field('vacancyReason',t('Lý do thay thế','Replacement reason'))}
                 {field('leaveDate',t('Ngày rời vị trí','Release date'),'date')}
@@ -811,7 +811,7 @@ export function Builder({ d, original }) {
               {['Internal','Strategic'].includes(v.demandType)?<>
                 {field('costCenter','Cost Center')}{field('investmentOwner',t('Chủ ngân sách','Investment owner'))}
                 {field('planRef',t('Mã kế hoạch','Plan ID'))}
-                {field('planSeats',t('Định biên','Planned seats'),'number',{min:1})}
+                {field('planSeats',t('Định biên','Planned headcount'),'number',{min:1})}
                 {field('planStatus',t('Trạng thái kế hoạch','Plan status'),[['',t('Chưa xác nhận','Unconfirmed')],['Approved',t('Đã duyệt','Approved')],['Outside',t('Ngoài kế hoạch','Outside plan')]])}
                 {field('investmentBudget',t('Ngân sách kỳ đầu tư (USD)','Investment budget (USD)'),'number',{min:1})}
                 {field('reviewDate',t('Ngày đánh giá lại','Review date'),'date')}

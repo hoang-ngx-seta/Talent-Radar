@@ -19,7 +19,7 @@ Talent Radar giúp SETA quyết định khi nào nên điều chuyển nhân vi�
 
 | Phân hệ | Mục đích |
 | --- | --- |
-| A. Tuyển dụng | Theo dõi từng suất tuyển từ lúc đề xuất đến khi ứng viên đi làm |
+| A. Tuyển dụng | Theo dõi số người cần tuyển theo Job từ lúc đề xuất đến khi ứng viên đi làm |
 | B. Quản lý nhân viên (EMS) | Quản lý năng lực, phân bổ công việc, hiệu suất và chi phí nhân sự |
 | C. Thị trường lao động | So sánh lương, phúc lợi, nhu cầu tuyển dụng và nguồn ứng viên |
 
@@ -37,6 +37,6 @@ Trong 3–5 năm, SETA hướng tới hoàn thiện EMS và cung cấp riêng d�
 
 ## Cách đo hiệu quả
 
-Trong số các suất đã duyệt và đến hạn, bao nhiêu phần trăm có người đáp ứng đúng hạn, đạt yêu cầu chuyên môn và mục tiêu tài chính?
+Trong tổng số người được duyệt tuyển và đến hạn, bao nhiêu phần trăm đã nhận việc đúng hạn, đạt yêu cầu chuyên môn và mục tiêu tài chính?
 
 SETA theo dõi riêng số dự kiến và kết quả thực tế. Mục tiêu cụ thể sẽ dựa trên số liệu ban đầu.

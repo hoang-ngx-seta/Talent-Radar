@@ -9,7 +9,7 @@ Ngày 21/12/2026 · Đối chiếu báo cáo “Đánh giá luồng Talent Radar
 ## Những quyết định chi phối toàn bộ luồng
 
 1. HM gửi nhu cầu. TAM lập phương án. CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ.
-2. Nếu CPO hoặc CEO duyệt dưới mức tối thiểu thì chờ HM xác nhận mới cấp mã suất. Mỗi suất chỉ có một cam kết hiệu lực. Phân bổ trên 100% áp dụng C13.
+2. Nếu CPO hoặc CEO duyệt dưới mức tối thiểu thì chờ HM xác nhận mới mở tuyển. Kiểm tra tổng số người đã bố trí và Offer còn hiệu lực trước khi gửi thêm. Phân bổ trên 100% áp dụng C13.
 3. Hồ sơ cá nhân, đơn ứng tuyển, Offer, nhân viên và phân bổ có vòng đời riêng. Hủy Demand không tự thu hồi Offer, chấm dứt việc làm hay xóa hồ sơ cá nhân.
 4. Người có thẩm quyền ra quyết định. Hệ thống hiển thị bằng chứng, tác động, phương án thay thế và lý do bị chặn. Quyết định lưu người thực hiện, người ủy quyền nếu có, thời gian, phạm vi, phiên bản trước/sau và lý do.
 5. Dùng bảy vai trò trong C01. Các con số dưới đây chỉ minh họa chính sách. Tham số chính thức chờ xác nhận tại O01.
@@ -22,7 +22,7 @@ TAM có thể yêu cầu làm rõ, trả HM, đề xuất thay thế hoặc trì
 
 ### Thứ tự kiểm tra trước khi cam kết
 
-1. Kiểm tra đúng người, còn suất, chưa tạm dừng, dữ liệu đủ và phù hợp phiên bản duyệt. Dự án chưa ký vẫn có thể tìm nguồn và phỏng vấn nếu đủ điều kiện. Giữ trạng thái chờ ký và chặn gửi Offer cho đến khi hợp đồng được xác nhận. PO và anh Hùng sẽ chốt điều kiện mở chặn.
+1. Kiểm tra đúng người, còn được phép gửi Offer, chưa tạm dừng, dữ liệu đủ và phù hợp phiên bản duyệt. Dự án chưa ký vẫn có thể tìm nguồn và phỏng vấn nếu đủ điều kiện. Giữ trạng thái chờ ký và chặn gửi Offer cho đến khi hợp đồng được xác nhận. PO và anh Hùng sẽ chốt điều kiện mở chặn.
 2. Tính GM = (tổng doanh thu cam kết − tổng chi phí cùng kỳ) / tổng doanh thu cam kết. Dùng Contract GM khi có kỳ xác định, gồm cả thời gian chuẩn bị và chi phí một lần. Gia hạn dự kiến hiển thị riêng. Hợp đồng mở có thể dùng Monthly GM kèm cảnh báo. Doanh thu thiếu hoặc bằng 0 không được coi là đạt. Nhu cầu nội bộ/chiến lược đi theo ngân sách riêng.
 3. Chi phí nội bộ dùng actual cost. Tuyển mới dùng lương gross dự kiến nhân hệ số chi phí do Finance quản lý. Cộng chi phí riêng dự án chưa có trong giá thành. Không cộng trùng overhead, phí một lần hoặc doanh thu giữa các dự án. Đối với tuyển mới full-time cho nhu cầu part-time, tính thêm Hiring GM từ toàn bộ chi phí tuyển và doanh thu cam kết của người đó, ghi nhận phần chưa phân bổ vào bench.
 4. Xét Demand GM và Hiring GM khi áp dụng. Dùng mức thẩm quyền cao nhất. Không làm tròn trước so sánh. Project GM cung cấp bối cảnh. GM cá nhân dưới sàn cần giải trình, âm cần CEO. V2 chỉ bù margin trong cùng Demand. Gộp nhiều Demand theo Staffing Plan để giai đoạn sau.
@@ -45,7 +45,7 @@ Một Primary Recruiter điều phối, nhiều Supporting Recruiter, mỗi Appl
 | Hành động | Phạm vi và xử lý |
 |---|---|
 | Pause Recruitment | TAM/HM tạm dừng tuyển, giữ phân bổ hiện có |
-| Close Remaining Positions | HM đóng các suất trống chưa cam kết, giữ nguyên nhân sự đang làm |
+| Close Remaining Positions | HM giảm phần nhu cầu chưa cam kết, giữ nguyên nhân sự đang làm |
 | Reduce Headcount | HM đề xuất, CPO kiến nghị lại số lượng và tài chính, CEO duyệt, CEO xử lý ảnh hưởng delivery |
 | Cancel Demand | HM hủy khi chưa có cam kết. Có cam kết thì chuyển Cancellation Pending, chặn cam kết mới, đánh giá Offer, phân bổ, chi phí và ngày hiệu lực trước khi chốt |
 
@@ -59,13 +59,13 @@ Một Person có nhiều CV, nguồn và Application. Tên và ngày sinh trùng
 
 Interviewer nộp phiếu độc lập. Hiring Decision Owner mặc định là HM, có thể ủy quyền theo Demand. Ý kiến chia rẽ cần lý do chốt. Nếu toàn bộ No Hire, HM muốn tuyển phải có đánh giá chuyên môn độc lập. Không sửa phiếu gốc. Chỉ HM được miễn phiếu không thiết yếu đã quá hạn, ghi lý do và bảo đảm đủ bằng chứng cho mọi tiêu chí bắt buộc.
 
-| Mốc | Suất tuyển và đơn liên quan |
+| Mốc | Số lượng và hồ sơ liên quan |
 |---|---|
 | Offer nháp hoặc chờ duyệt | Cảnh báo xung đột, TAM điều phối nếu nhiều vị trí cùng muốn tuyển |
-| Offer Sent | Khóa suất và chặn Offer chính thức thứ hai cho cùng người. Các đánh giá khác có thể tiếp tục có điều phối |
-| Offer Accepted | Giữ khóa, tạm dừng đơn khác của cùng người, lưu nguyên nhân, ID Offer, bước cũ, chủ xử lý và hạn xem xét |
-| Đủ người nhận lời | Pending Onboarding. Ứng viên dự phòng giữ liên kết và kết quả, không chiếm suất. TAM điều chỉnh số lượng và theo dõi ở ngày 7, 14, 30 |
-| Rút, từ chối, hết hạn | Xử lý xong cam kết rồi giải phóng suất. Khôi phục đơn hợp lệ chỉ khi đúng nguyên nhân tạm dừng. Xác nhận lại nguyện vọng trước khi tiếp tục liên hệ |
+| Offer Sent | Tính thêm một Offer còn hiệu lực và chặn Offer chính thức thứ hai cho cùng người. Các đánh giá khác có thể tiếp tục có điều phối |
+| Offer Accepted | Tiếp tục tính một cam kết, tạm dừng đơn khác của cùng người, lưu nguyên nhân, ID Offer, bước cũ, chủ xử lý và hạn xem xét |
+| Đủ người nhận lời | Pending Onboarding. Ứng viên dự phòng giữ liên kết và kết quả, không tính vào số đã cam kết. TAM điều chỉnh số lượng và theo dõi ở ngày 7, 14, 30 |
+| Rút, từ chối, hết hạn | Tính lại số được gửi thêm. Nếu đã nhận lời rồi rút, đối soát trước khi cập nhật. Khôi phục đơn hợp lệ chỉ khi đúng nguyên nhân tạm dừng. Xác nhận lại nguyện vọng trước khi tiếp tục liên hệ |
 | Trượt kiểm tra hoặc hủy dự án | Xác định phạm vi ảnh hưởng. HR xử lý vấn đề cần xác minh, không tự động loại toàn bộ đơn. Giữ kín thông tin nhạy cảm |
 | Onboarded hoặc bắt đầu phân bổ nội bộ | Ghi nhận đáp ứng thực tế, đóng các đơn không còn phù hợp, kết thúc Standby khi đủ người |
 
@@ -93,7 +93,7 @@ HM giao xác nhận khả năng release trước khi giữ người, chốt ngà
 
 HM nguồn xác nhận thời gian và tỷ lệ bàn giao. CPO duyệt mọi điều chuyển sau khi đánh giá cả hai dự án. Tranh chấp trình CEO. Không tự động bàn giao vì im lặng. Bỏ qua HM nguồn nếu nhân sự hoàn toàn rảnh và không thuộc dự án.
 
-Kiểm tra từng khoảng thời gian, bao gồm các lượt giữ còn hạn. Tách Additional Effort có lý do, người duyệt và hạn kết thúc. Khi tranh chấp, dùng cam kết hợp đồng, ngày cần, phương án thay thế, nguyện vọng và tác động tài chính để phân xử. Không tự đổi cam kết. Kiểm tra khóa suất ngay lúc ghi dữ liệu, kể cả khi hai người thao tác đồng thời.
+Kiểm tra từng khoảng thời gian, bao gồm các lượt giữ còn hạn. Tách Additional Effort có lý do, người duyệt và hạn kết thúc. Khi tranh chấp, dùng cam kết hợp đồng, ngày cần, phương án thay thế, nguyện vọng và tác động tài chính để phân xử. Không tự đổi cam kết. Kiểm tra số lượng còn được cam kết ngay lúc ghi dữ liệu, kể cả khi hai người thao tác đồng thời.
 
 ## 6. Khung năng lực và thời hạn bằng chứng
 
@@ -129,7 +129,7 @@ Không quy đổi thâm niên hoặc grade thành Level. Ngoại ngữ dùng tha
 | 03 | P1 | Thưởng đã dự toán trong quyền CPO không tự trình CEO. Ngoài dự toán cần CEO duyệt. |
 | 04 | P1 | HM nhận và HM giao xác nhận, CPO duyệt. CEO phân xử bất đồng. |
 | 05 | P1 | TAM được trả HM và báo bất đồng lên CPO. Thử từ chối hẳn bằng giao diện và hàm ghi đều bị chặn. |
-| 06 | P1 | Xin 5 duyệt 3, thử riêng từ chối, hoãn có hạn, trả TAM, trả HM cho 2 suất. Không dùng đề xuất lương cũ làm phê duyệt mới. Nếu tối thiểu 4, chưa tự mở tuyển 3. |
+| 06 | P1 | Xin 5 duyệt 3, thử riêng từ chối, hoãn có hạn, trả TAM, trả HM cho 2 người. Không dùng đề xuất lương cũ làm phê duyệt mới. Nếu tối thiểu 4, chưa tự mở tuyển 3. |
 | 07 | P1 | Xin 2 duyệt 1. Lịch sử và báo cáo ghi gốc 2, duyệt 1, dư 1, không cộng trùng. |
 | 08 | P0 | Hold hết hạn có cảnh báo cạnh quyết định. Ngân sách có thể được duyệt riêng, không tạo phân bổ khi chưa xác nhận lại. |
 | 09 | P1 | Chuyển CPO lên CEO sát hạn, giữ nguyên hạn đầu, tính đúng cuối tuần và ngày nghỉ. |
@@ -141,7 +141,7 @@ Không quy đổi thâm niên hoặc grade thành Level. Ngoại ngữ dùng tha
 | 15 | P0 | Hủy vị trí tương lai của người có 50% ở dự án khác. Giữ nguyên dự án khác, trả 50% khả dụng, lưu lịch sử. Đóng phần thiếu không release người đang làm. |
 | 16 | P2 | Hai Recruiter xử lý hai đơn. Đổi Primary không đổi chủ từng đơn, không đếm hai lượt tuyển cùng một người. |
 | 17 | P1 | Hire và Next Round đều pass. Decision Owner chốt kèm lý do. Thử toàn bộ No Hire và thiếu phiếu bắt buộc để kiểm tra chặn ngoại lệ sai quyền. |
-| 18 | P1 | Người nhận suất cuối rút trước ngày đi làm. Suất mở lại một lần, người dự phòng còn kết quả và liên kết, không tự gửi Offer. |
+| 18 | P1 | Ứng viên cuối cùng rút trước ngày đi làm. Sau đối soát, tính lại số Offer có thể gửi thêm đúng một lần, người dự phòng còn kết quả và liên kết, không tự gửi Offer. |
 | 19 | P0 | Kiểm tra bốn nhánh tuyển xong, loại tại Offer, trượt kiểm tra và hủy vị trí. Mỗi đơn bị tạm dừng được đóng, khôi phục hoặc giao xử lý có hạn đúng nguyên nhân. |
 | 20 | P0 | Đủ người, hủy vị trí, trượt kiểm tra đều có quyết định xử lý hồ sơ theo phạm vi đồng ý. Không gán Rejected cho lý do thuộc vị trí. |
 | 21 | P0 | Đưa hồ sơ Pending vào Pool hoặc Contacted không được tạo Granted. Hồ sơ hết hạn không tiếp tục được gợi ý. |
@@ -154,11 +154,11 @@ Không quy đổi thâm niên hoặc grade thành Level. Ngoại ngữ dùng tha
 | 28 | P0 | PM A không xác nhận thay PM B. Cùng một PM hợp lệ chỉ xác nhận một lần, lưu danh tính, quyền và phạm vi. |
 | 29 | P0 | 50% + 50% hợp lệ nếu không xung đột độc quyền. 100% + 1% cần ngoại lệ còn hạn và đủ xác nhận. |
 | 30 | P0 | Nhập người nội bộ trùng email phải chọn Employee ID đã xác minh. Không sinh bản ghi hire mới, chỉ onboarding dự án. |
-| 31 | P0 | Thử Offer Sent và Accepted chờ kiểm tra qua cả hai đường điều chuyển. Suất đã khóa không bị chiếm hoặc mất Offer. Gửi đồng thời chỉ một thao tác thành công. |
+| 31 | P0 | Thử Offer Sent và Accepted chờ kiểm tra qua cả hai đường điều chuyển. Điều chuyển không được làm mất hiệu lực của Offer hay khiến tổng số người vượt mức đã duyệt. Gửi đồng thời chỉ một thao tác thành công. |
 | 32 | P1 | CPO vắng mặt, người có ủy quyền hợp lệ xử lý đúng phạm vi và thời hạn. Sửa JD nhỏ, xác minh Java và Billing chuẩn không chờ CPO. |
 
 ### Thứ tự thực hiện và giới hạn đối chiếu
 
-1. Chuẩn hóa định danh, quyền theo phạm vi, lịch sử quyết định và khóa suất. Đối soát hồ sơ trùng, Offer mắc kẹt và phân bổ của vị trí đã hủy trước khi chuyển đổi. Không tự gộp hồ sơ hoặc hủy cam kết cũ.
+1. Chuẩn hóa định danh, quyền theo phạm vi, lịch sử quyết định và giới hạn số người đã cam kết. Đối soát hồ sơ trùng, Offer mắc kẹt và phân bổ của vị trí đã hủy trước khi chuyển đổi. Không tự gộp hồ sơ hoặc hủy cam kết cũ.
 2. Ưu tiên kiểm tra các ca P0 với dữ liệu mẫu. Sau đó hoàn thiện tài chính, phê duyệt, onboarding, xác minh kỹ năng và SLA. Cập nhật đồng bộ sơ đồ, Settings, nội dung thông báo và kiểm thử.
 3. Với #22, đã thấy logic lọc khác nhau nhưng chưa tái hiện chính xác màn hình Jamie biến mất. Với #23, đã thử hàm tính điểm theo quy tắc, chưa có bằng chứng gửi CV sang dịch vụ AI ngoài. Những thử nghiệm hàm nghiệp vụ không xác nhận trạng thái hệ thống production.

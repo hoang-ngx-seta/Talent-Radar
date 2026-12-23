@@ -12,9 +12,9 @@ import './finance-review.css';
 function ProjectTotals({db,draft,t}) {
   if (!['Internal','Strategic'].includes(draft.demandType) && draft.pricingModel!=='Fixed Price') return null;
   const x=requestApproval(db,draft);
-  if (!x.total) return <p role="status">{t('Kiểm tra kế hoạch, số suất, kỳ chi phí và ngân sách','Check plan, seats, cost period and budget')}</p>;
+  if (!x.total) return <p role="status">{t('Kiểm tra kế hoạch, số người, kỳ chi phí và ngân sách','Check plan, headcount, cost period and budget')}</p>;
   return <details open>
-    <summary>{x.count} {t('suất','seats')} · {x.gm==null?'GM / DM —':'GM '+x.gm.toFixed(2)+'% · DM '+x.dm.toFixed(2)+'%'}</summary>
+    <summary>{x.count} {t('người','people')} · {x.gm==null?'GM / DM —':'GM '+x.gm.toFixed(2)+'% · DM '+x.dm.toFixed(2)+'%'}</summary>
     <table className="decTable"><thead><tr>
     {[t('Kế hoạch','Plan'),t('Cam kết','Committed'),t('Thực chi','Actual'),t('Dự báo','Forecast')].map(name=><th key={name}>{name}</th>)}
     </tr></thead><tbody><tr>{['baseline','committed','actual','total'].map(k=><td key={k}>{usd(x[k])}</td>)}</tr></tbody></table>
@@ -244,8 +244,8 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
       : j.qty > count && count > 0
       ? note(
           t(
-            `${j.qty - count} suất còn lại cần phương án xử lý`,
-            `${j.qty - count} remaining seats need a decision`,
+            `${j.qty - count} người còn lại cần phương án xử lý`,
+            `${j.qty - count} remaining positions need a decision`,
           ),
         )
       : j.partial &&

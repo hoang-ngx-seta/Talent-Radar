@@ -20,7 +20,7 @@ export const requestType = (j, t) =>
       : j.changeSource
         ? t('Đổi nguồn', 'Source change')
         : j.parent
-          ? t('Phần còn lại', 'Remaining seats')
+          ? t('Phần còn lại', 'Remaining positions')
           : t('Tuyển mới', 'New request');
 
 export function ApprovalList({ d, Table, l }) {
@@ -189,7 +189,7 @@ export function ApprovalList({ d, Table, l }) {
             tr('Project'),
             t('Loại', 'Type'),
             t('Cần trước', 'Required by'),
-            t('Số người', 'Seats'),
+            t('Số người', 'Headcount'),
             ...(money
               ? [
                   t('Giá bán / tháng', 'Rate / month'),

@@ -1,3 +1,4 @@
+import {committedOffer,hiringGroups} from './hiringGroups.js';
 import { terms } from './seats.js';
 import { plus } from './capacity.js';
 
@@ -155,7 +156,7 @@ export function moveSaving(db, access, input, today) {
     (source === target && from.seat === to.seat) ||
     db.candidates.some(
       (x) =>
-        x.job === target.id && x.seat === to.seat && ['Sent', 'Accepted'].includes(x.offer?.state),
+        x.job === target.id && x.seat === to.seat && committedOffer(x,today),
     ) ||
     !check?.reference ||
     check.high !== next ||
@@ -210,4 +211,15 @@ export function extendSeat(j, access, seat, until, reason, today) {
     throw Error('Check approval expiry.');
   (j.extensions ??= []).push({ by: access.identity, seat, until, previous, reason, day: today });
   (j.seatExpiry ??= {})[seat] = until;
+}
+
+// Apply an extension to the remaining quantity under identical terms only.
+export function extendApproval(job,access,groupIndex,until,reason,today) {
+  const group=hiringGroups(job)[groupIndex];
+  const remaining=group?.members.filter(n=>!job.taken?.includes(n));
+  if (!remaining?.length || group.closed) throw Error('Check approval expiry.');
+  const draft=structuredClone(job);
+  for(const n of remaining) extendSeat(draft,access,n,until,reason,today);
+  job.extensions=draft.extensions;
+  job.seatExpiry=draft.seatExpiry;
 }

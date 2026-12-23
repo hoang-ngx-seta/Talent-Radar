@@ -312,7 +312,7 @@ function Progress({ ctx }) {
                           j.status === 'risk'
                             ? t(
                                 'Còn tối đa 7 ngày, chưa đủ người xác nhận',
-                                'Due within 7 days with unconfirmed seats',
+                                'Due within 7 days with unconfirmed positions',
                               )
                             : status
                         }
@@ -465,7 +465,7 @@ function Hiring({ ctx }) {
                 total(1),
                 seats
                   ? t('Theo ngày bố trí hoặc tuyển', 'By booking or hire date')
-                  : t('Đã đủ số lượng được duyệt', 'All approved seats filled'),
+                  : t('Đã đủ số lượng được duyệt', 'All approved positions filled'),
               ],
               [
                 t('Đúng hạn', 'On time'),
@@ -492,7 +492,7 @@ function Hiring({ ctx }) {
                       ),
                     )
                   : '—',
-                t('Từ lúc gửi đến khi đủ người', 'Submission to all seats filled'),
+                t('Từ lúc gửi đến khi đủ người', 'Submission to all positions filled'),
               ],
             ]}
           />
@@ -712,7 +712,7 @@ function Team({ ctx }) {
                 <Hint
                   text={t(
                     'Tính riêng từng kỹ năng. Thiếu nếu không đủ người đạt cấp độ và sẵn sàng toàn thời gian cho các yêu cầu đã duyệt trong 3 tháng tới.',
-                    'Shortfall counts approved seats without a qualified full-time match through the next three months, independently per skill.',
+                    'Shortfall counts approved positions without a qualified full-time match through the next three months, independently per skill.',
                   )}
                 />
               </h2>

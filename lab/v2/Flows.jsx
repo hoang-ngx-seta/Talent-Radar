@@ -1,6 +1,8 @@
+import {hiringLimit,groupLabel} from './hiringLimits.js';
+import {committedOffer,hiringGroups} from './hiringGroups.js';
 import {holdDeadline} from './capacity.js';
 import {reminder} from './poPolicy.js';
-import {expiry as seatExpiry} from './commitments.js';
+
 import {verifySkills} from './evidence.js';
 import {extendHold,decideExtension} from './workflow.js';
 import { permitted } from './candidateFlow.js';
@@ -521,7 +523,7 @@ export function Board({ d, rows, positions = false }) {
                 <small>
                   {positions ? fmt(r.due) : fmt(r.applied)}
                   <br />
-                  {positions ? `${gap(r)} ${tr('seats open')}` : tr(r.source)}
+                  {positions ? `${gap(r)} ${tr('positions open')}` : tr(r.source)}
                 </small>
               </button>
             ))}
@@ -680,8 +682,19 @@ export function Profile({ d, c }) {
     </section>
   );
 }
+export function HiringQuantities({job,db}) {
+  const {lang}=useLanguage();
+  const vi=lang==='vi';
+  const {remaining,sendable,groups}=hiringLimit(db,job);
+  return <div className="notice">
+    <strong>{vi?'Còn cần tuyển':'Still needed'} {remaining}</strong>
+    {' / '}{vi?'Có thể gửi thêm Offer':'Additional offers allowed'} {sendable}
+    {groups.length>1 && <ul>{groups.map(g=><li key={g.members[0]}>{groupLabel(g,vi)}</li>)}</ul>}
+  </div>;
+}
+
 export function JobPlan({ d, j }) {
-  const { tr } = useLanguage();
+  const { tr, lang } = useLanguage();
   const can = d.plan;
   const owns=d.hm && d.access.identity===(j.requesterId||'hiring_manager');
   return (
@@ -695,6 +708,7 @@ export function JobPlan({ d, j }) {
       />
       {j.linkedRequest && d.jobs.some(x=>x.id===j.linkedRequest) &&
         <button onClick={()=>d.open('job',j.linkedRequest)}>{tr('Original request')} · {j.linkedRequest}</button>}
+      {j.gate==='Approved' && <HiringQuantities job={j} db={d.db}/>}
       <RecruitmentPlan d={d} j={j} />
       {j.contentReview && <details open><summary>JD · {tr(j.contentReview.gate)}</summary>
         {Object.entries(j.contentReview.changes).map(([key,value])=><p key={key}>{tr(key)} · {String(value)}</p>)}
@@ -835,7 +849,7 @@ export function JobPlan({ d, j }) {
               <Field
                 key={j.qty}
                 name="qty"
-                label="Seats needed"
+                label="People needed"
                 type="number"
                 defaultValue={j.qty}
               />
@@ -860,24 +874,11 @@ export function JobPlan({ d, j }) {
                 <label>
                   {tr('Opening')}
                   <select required name="seat">
-                    {openSeats(j).map((k) => (
-                      <option key={k} value={k}>
-                        {tr('Seat')} {k}{' '}
-                        {[
-                          ...d.candidates
-                            .filter(
-                              (c) =>
-                                c.job === j.id &&
-                                c.seat === k &&
-                                !closed(c),
-                            )
-                            .map((c) => c.name),
-                          ...d.db.moves
-                            .filter((m) => m.job === j.id && m.seat === k && pendingMove(m))
-                            .map((m) => d.db.people.find((x) => x.id === m.pid)?.name),
-                        ].join(', ') || tr('Open')}
-                      </option>
-                    ))}
+                    {hiringLimit(d.db,j).groups.map(g=>{
+                      const k=g.members.find(n=>openSeats(j).includes(n) && !d.db.candidates.some(c=>
+                        c.job===j.id && c.seat===n && committedOffer(c)));
+                      return k && <option key={k} value={k}>{groupLabel(g,lang==='vi')}</option>;
+                    })}
                   </select>
                 </label>
                 <small>
@@ -946,12 +947,12 @@ export function attention(d) {
     if (j.ceoMessage && ((d.hm && j.requesterId===d.access.identity) || d.canReview('CPO'))) add('CEO',j.title,'demand',{modal:'job',id:j.id},j.ceoMessage.time);
     if(j.gate==='Approved' && gap(j)>0){
       const grant=d.access.forJob(j);
-      for(let seat=1;seat<=(j.funded||j.qty);seat++){
-        if(j.taken?.includes(seat)||j.closedSeats?.includes(seat))continue;
-        const due=seatExpiry(j,seat), targets=reminder(due,date());
+      for(const group of hiringGroups(j)){
+        if(group.closed||group.members.every(n=>j.taken?.includes(n)))continue;
+        const due=group.until, targets=reminder(due,date());
         if(targets.length && (grant.can('ta') || (grant.can('endorse')&&j.requesterId===d.access.identity) ||
           (targets.includes('CPO')&&grant.can('budget'))))
-          add(due<date()?'Seat approval expired':'Seat approval expires soon',j.title+' #'+seat,'positions',{modal:'job',id:j.id},due);
+          add(due<date()?'Hiring approval expired':'Hiring approval expires soon',j.title+' / '+due,'positions',{modal:'job',id:j.id},due);
       }
     }
     if(j.holdUntil && j.holdUntil-Date.now()<=86400000 && (d.access.has('ta_manager') || d.canReview(j.gate))) add(j.holdUntil<=Date.now()?'Hold expired':'Hold expires soon',j.title,'positions',{modal:'job',id:j.id},j.holdUntil);

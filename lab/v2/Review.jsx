@@ -87,7 +87,7 @@ export function Rules({ d }) {
         }}
       >
         <div className="workpair">
-          <details><summary>{lang==='vi'?'Hiệu lực suất tuyển (ngày)':'Seat validity (days)'}</summary>
+          <details><summary>{lang==='vi'?'Hiệu lực phê duyệt (ngày)':'Approval validity (days)'}</summary>
             {['urgent','backfill','strategic','signed','pending'].map(key=>
               <Field key={key} name={'days'+key} min="1" type="number" label={lang==='vi'?{urgent:'Tuyển gấp',backfill:'Thay thế',strategic:'Chiến lược',signed:'Đã ký',pending:'Chưa ký'}[key]:key} defaultValue={d.db.rules?.expiryDays?.[key] ?? ""}/>)}
           </details>
@@ -374,7 +374,7 @@ export function Review({ d, j }) {
           </Action>
         </details>
       )}
-      {j.parent && <small>{tr('Remaining seats after partial approval')}</small>}
+      {j.parent && <small>{tr('Remaining positions after partial approval')}</small>}
       {j.reason && (
         <dl className="jobFacts returnNote">
           <div>
@@ -428,10 +428,10 @@ export function Review({ d, j }) {
         </button>
       )}
       {role === 'Approved' &&
-        j.offerBands?.map((b) => (
+        Object.values(Object.groupBy(j.offerBands || [], b=>[b.low,b.high].join('/'))).map(([b,...others]) => (
           <p key={b.seat || 'base'} className="notice">
             {tr('Approved salary')}
-            {b.seat ? ' ' + tr('Seat') + ' ' + b.seat : ''}:{' '}
+            {others.length ? ' × '+(others.length+1) : ''}:{' '}
             <b>
               {usd(b.low)} – {usd(b.high)}
             </b>
@@ -529,7 +529,7 @@ export function Review({ d, j }) {
             />
           </div>
           {values.funded < j.qty && (
-            <small>{tr('Remaining seats stay with CPO for review.')}</small>
+            <small>{tr('Remaining positions stay with CPO for review.')}</small>
           )}
           {f.outside > 0 && (
             <div className="workpair">
@@ -646,7 +646,7 @@ export function Review({ d, j }) {
             {...value('funded')}
           />
           {values.funded < j.qty && (
-            <small>{tr('Remaining seats stay with CPO for review.')}</small>
+            <small>{tr('Remaining positions stay with CPO for review.')}</small>
           )}
         </Action>
       )}
