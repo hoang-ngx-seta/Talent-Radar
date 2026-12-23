@@ -644,15 +644,12 @@ export function executiveReview(db, id, action, reason, access, recipient = 'HM'
     !j ||
     !access.can('exception') ||
     !access.includesJob(j) ||
-    !['question', 'review', 'resume'].includes(action)
+    !access.forJob(j).can('exception') ||
+    action !== 'question' ||
+    !['HM', 'TAM', 'CPO'].includes(recipient)
   )
     throw Error('Access denied.');
   if (!reason?.trim()) throw Error('Reason required');
-  if (action === 'resume') {
-    if (!j.reviewHold || !(j.resubmitted?.time >= j.reviewHold.time))
-      throw Error('CPO review required.');
-    delete j.reviewHold;
-  }
   const event = {
     role: 'CEO',
     actor: access.identity,
@@ -661,15 +658,11 @@ export function executiveReview(db, id, action, reason, access, recipient = 'HM'
     time: Date.now(),
     action,
   };
+  event.recipient = recipient;
+  event.id = crypto.randomUUID();
   j.history = [...(j.history || []), event];
-  if (action === 'question') {
-    if (!['HM', 'TAM', 'CPO'].includes(recipient)) throw Error('Access denied.');
-    event.recipient = recipient;
-    event.id = crypto.randomUUID();
-    j.questions = [...(j.questions || []), { ...event }];
-  }
+  j.questions = [...(j.questions || []), { ...event }];
   j.ceoMessage = event;
-  if (action === 'review') j.reviewHold = event;
 }
 
 export function extendHold(db, j, days, access, reason) {

@@ -96,6 +96,7 @@ it('07.1 / 07.4 distinct HM endorsement, extension effective only after CPO',()=
 });
 it('08.1 same manager records both responsibilities, missing manager blocks',()=>{
  const db=seed(),p=db.people[0],j=db.jobs[0];
+ j.reviewHold={time:1};
  j.requiredPct=50;
  book(db,p.id,{project:'Other',start:date(),pct:50});
  const move=applyMove(db,j.id,p.id,'Available');
@@ -129,7 +130,7 @@ it('01.1–01.3 HM reviews description and preserves sent evidence',()=>{
  expect(c.offer.letter).toBe('Original');
  assertWrite(old,db,a);
 });
-it('05.4 / 09.2 rate improves, approval stays valid, CEO review blocks send',()=>{
+it('05.4 / 09.2 rate improves, approval stays valid, historical review does not block send',()=>{
  const db=seed(),c=db.candidates[2],j=db.jobs[2];
  prepareInterview(db,c.id);
  offerDecision(db,c.id,'Draft',{salary:1900,start:date(),expires:date()},'TA Manager');
@@ -137,6 +138,17 @@ it('05.4 / 09.2 rate improves, approval stays valid, CEO review blocks send',()=
  const prior=j.monthly; j.monthly=8000;
  applyRateChange(db,j,prior,'cpo');
  expect(c.offer.state).toBe('Approved');
- executiveReview(db,j.id,'review','Recheck',policyFor(db,'ceo'));
- expect(()=>offerDecision(db,c.id,'Sent',{version:1,reference:'A'},'Recruiter')).toThrow();
+ const access=policyFor(db,'ceo');
+ for(const action of ['review','resume'])
+  expect(()=>executiveReview(db,j.id,action,'Recheck',access)).toThrow();
+ j.reviewHold={time:1};
+ const send=()=>offerDecision(db,c.id,'Sent',{version:1,reference:'A'},'Recruiter');
+ for(const key of ['pendingAddendum','contentReview']){
+  j[key]=true;
+  expect(send).toThrow('Review pending');
+  delete j[key];
+ }
+ send();
+ expect(c.offer.state).toBe('Sent');
+ expect(j.reviewHold.time).toBe(1);
 });
