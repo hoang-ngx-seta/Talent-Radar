@@ -141,6 +141,21 @@ it('an offer cannot be sent while a client rate change is pending, and the recru
   expect(c.offer.state).toBe('Sent');
 });
 
+it('TC3 shows blocked offer warnings above all costs and keeps the decision bar separate', () => {
+  const { db, j } = approved();
+  const c = offer(db, j, 2800);
+  c.offer.charges = { allowance: 50, relocation: 500, referral: 100 };
+  c.offer.route = 'blocked';
+  open(db, 'cpo');
+  pick('An Nguyen');
+  const table = pane().querySelector('table');
+  expect(table.previousElementSibling.getAttribute('role')).toBe('alert');
+  expect(table.textContent).toContain('Di chuyển');
+  expect(table.textContent.indexOf('(GM)')).toBeGreaterThan(0);
+  expect(table.textContent.indexOf('(GM)')).toBeLessThan(table.textContent.indexOf('Di chuyển'));
+  expect(pane().lastElementChild.classList.contains('decBar')).toBe(true);
+});
+
 it('offers and rate changes are decided from the same approval inbox', () => {
   const { db, j } = approved();
   offer(db, j, 2800);

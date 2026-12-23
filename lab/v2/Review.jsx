@@ -235,7 +235,7 @@ export function Rules({ d }) {
     </section>
   );
 }
-export function ApprovalSummary({ db, j, draft, access }) {
+export function ApprovalSummary({ db, j, draft, access, compact = false }) {
   const { lang, locale } = useLanguage();
   const vi = lang === 'vi';
   const proposal = j.recommendation;
@@ -249,7 +249,12 @@ export function ApprovalSummary({ db, j, draft, access }) {
       <p>{proposal?.opposed && (vi ? 'Không đồng ý · ' : 'Opposed · ')}
         {proposal?.count ?? j.funded ?? j.qty} {vi ? 'vị trí' : 'positions'}
       </p>
-      {note && <p>{note}</p>}
+      {note && (compact ? (
+        <details>
+          <summary>{vi ? 'Giải trình của CPO' : 'CPO explanation'}</summary>
+          <p>{note}</p>
+        </details>
+      ) : <p>{note}</p>)}
       {financial && <dl className="jobFacts">
         <div><dt>{vi ? 'Chi phí tháng' : 'Monthly cost'}</dt><dd>{usd(scenario(draft).total)}</dd></div>
         <div><dt>GM</dt><dd>{pct(financial.gm)}</dd></div>

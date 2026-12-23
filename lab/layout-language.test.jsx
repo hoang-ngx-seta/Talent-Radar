@@ -5,6 +5,29 @@ import { fileURLToPath } from 'node:url';
 import { fireEvent, render, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { App } from './v2/main.jsx';
+import { seed, upgrade, date } from './v2/model.js';
+
+it('TC4 TAM can navigate tabs by keyboard without losing the proposal', () => {
+  const data = seed();
+  data.jobs.push({ id: 'tabs', title: 'Cloud', client: 'Aeris', skills: ['AWS'], workflow: true,
+    gate: 'TA Manager', qty: 2, filled: 0, requesterId: 'hiring_manager', monthly: 4000,
+    due: date(20), history: [{ role: 'Hiring Manager', time: Date.now() }] });
+  upgrade(data);
+  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(data));
+  history.replaceState({}, '', '/approvals?role=ta_manager&modal=job&id=tabs&lang=vi');
+  const view = render(<App />);
+  const tabs = document.querySelectorAll('dialog .jobTabs [role=tab]');
+  fireEvent.keyDown(tabs[0], { key: 'End' });
+  expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+  const input = document.querySelector('dialog .reviewProposal [name=low]');
+  fireEvent.change(input, { target: { value: '1234' } });
+  fireEvent.keyDown(tabs[2], { key: 'ArrowLeft' });
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+  fireEvent.keyDown(tabs[1], { key: 'ArrowRight' });
+  expect(document.querySelector('dialog .reviewProposal [name=low]').value).toBe('1234');
+  view.unmount();
+  localStorage.clear();
+});
 
 // Layout must not depend on which language is shown: controls whose label is
 // translated need a width of their own, or everything beside them moves.

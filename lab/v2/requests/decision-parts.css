@@ -317,3 +317,33 @@ table.decSheet tr.decWhy td {
   padding: 8px 12px;
   font-size: 13px;
 }
+
+.reviewSplit > .decPane {
+  min-height: 0;
+  padding: 12px 16px 0;
+  scroll-padding-bottom: 90px;
+}
+.reviewSplit > .decPane,
+.reviewSplit > .decPane > .decPane,
+.reviewSplit > .decPane > section.decPane { gap: 10px; }
+.reviewSplit > .decPane :is(h2, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.reviewSplit > .decPane .decBar {
+  z-index: 1;
+  margin-inline: -16px;
+  padding: 10px 16px;
+}
+.reviewSplit > .decPane table.decTable :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 721px) {
+  .reviewSplit > .decPane table.decTable :is(th, td) { padding: 6px 10px; }
+}
+@media (max-width: 720px) {
+  .reviewSplit > .decPane table.decTable tr { padding-block: 6px; gap: 3px; }
+  .reviewSplit > .decPane .decBar input { flex: 1 1 100%; min-width: 0; }
+  .reviewSplit > .decPane { scroll-padding-bottom: 150px; }
+}

@@ -56,6 +56,9 @@ export function OfferReview({ d, c }) {
   return (
     <div className="decPane">
       <h2>{c.name + ': offer'}</h2>
+      {o.route === 'blocked' && <p role="alert">{t('Kiểm tra chính sách GM, DM và dữ liệu chi phí trước khi trình lại.', 'Check the margin policy and costs before resubmitting.')}</p>}
+      {d.access.has('cpo') && o.route!=='blocked' &&
+        <p>{t('Trần theo điều kiện tài chính','Financial ceiling')} · {usd(permittedCeiling(d.db,j,c))}</p>}
       <Compare
         label={t('Offer cần duyệt', 'Offer to approve')}
         columns={[t('Khoản', 'Term'), t('Đã duyệt', 'Approved'), t('Offer này', 'This offer')]}
@@ -86,6 +89,19 @@ export function OfferReview({ d, c }) {
             usd(limit),
             usd(o.requestedHigh || o.salary),
           ],
+          [
+            t('Biên lợi nhuận gộp (GM)', 'Gross margin (GM)'),
+            <Margin
+              value={floor != null && rate && approvedCost ? (100 * (rate - approvedCost)) / rate : null}
+              floor={floor}
+              locale={locale}
+            />,
+            floor == null ? t('Thiếu chính sách', 'Policy missing') : margin == null ? (
+              o.status==='budget'?t('Không áp dụng','Not applicable'):t('Chưa có giá bán', 'No client rate')
+            ) : (
+              <Margin value={margin} floor={floor} locale={locale} />
+            ),
+          ],
           ...Object.entries(o.charges || {})
             .filter(([, amount]) => amount > 0)
             .map(([key, amount]) => [
@@ -106,19 +122,6 @@ export function OfferReview({ d, c }) {
             t('Lãi gộp / tháng', 'Gross profit / month'),
             usd(rate && approvedCost ? rate - approvedCost : null),
             usd(rate && Number.isFinite(cost) ? Math.round(rate - cost) : null),
-          ],
-          [
-            t('Biên lợi nhuận gộp (GM)', 'Gross margin (GM)'),
-            <Margin
-              value={floor != null && rate && approvedCost ? (100 * (rate - approvedCost)) / rate : null}
-              floor={floor}
-              locale={locale}
-            />,
-            floor == null ? t('Thiếu chính sách', 'Policy missing') : margin == null ? (
-              o.status==='budget'?t('Không áp dụng','Not applicable'):t('Chưa có giá bán', 'No client rate')
-            ) : (
-              <Margin value={margin} floor={floor} locale={locale} />
-            ),
           ],
           ...[
             [
@@ -150,9 +153,6 @@ export function OfferReview({ d, c }) {
           ].filter(([, value]) => value),
         ]}
       />
-      {o.route === 'blocked' && <p role="alert">{t('Kiểm tra chính sách GM, DM và dữ liệu chi phí trước khi trình lại.', 'Check the margin policy and costs before resubmitting.')}</p>}
-      {d.access.has('cpo') && o.route!=='blocked' &&
-        <p>{t('Trần theo điều kiện tài chính','Financial ceiling')} · {usd(permittedCeiling(d.db,j,c))}</p>}
       <DecisionBar
         approveDisabled={o.route === 'blocked'}
         approveLabel={tr(escalate ? 'Send to CEO' : 'Approve offer')}

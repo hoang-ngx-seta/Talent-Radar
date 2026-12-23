@@ -352,7 +352,7 @@ export function Editor({
     <>
       {!action && i === 3 && (
         <section className="widePanel approvalOverview">
-          <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} />
+          <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} compact={finance} />
           {app?.role === 'CEO' && <ExecutiveDiscussion key={j.id} d={app} j={j}/>}
           {j.seatPlan?.length > 1 && (
             <details className="seatPicker">
@@ -505,7 +505,19 @@ export function Editor({
       ) : (
         <>
           {app && ta && (
-            <div className="reviewShortcuts jobTabs" role="tablist">
+            <div className="reviewShortcuts jobTabs" role="tablist"
+              aria-label={t('Đề xuất nhân sự', 'Staffing proposal')}
+              onKeyDown={e => {
+                if (e.target.getAttribute('role') !== 'tab' ||
+                    !['Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+                e.preventDefault();
+                const tabs = [...e.currentTarget.querySelectorAll('[role=tab]')];
+                const index = tabs.indexOf(e.target);
+                const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+                  : (index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+                tabs[next].focus();
+                tabs[next].click();
+              }}>
               {[
                 ['request', t('Yêu cầu', 'Request')],
                 ['people', t('Nhân sự', 'People')],
@@ -517,7 +529,10 @@ export function Editor({
                   role="tab"
                   aria-selected={pane === id}
                   tabIndex={pane === id ? 0 : -1}
-                  onClick={() => setPane(id)}
+                  onClick={e => {
+                    setPane(id);
+                    e.currentTarget.closest('form').querySelector('article').scrollTop = 0;
+                  }}
                 >
                   {label}
                 </button>

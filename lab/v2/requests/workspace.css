@@ -567,3 +567,69 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   font-weight: 600;
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.1);
 }
+
+/* Keep current request details ahead of the full approval trail. */
+.requestWorkspace article[data-pane="request"] .jobSummary > .approvalLog {
+  order: 1;
+}
+@media (max-width: 720px) {
+  .reviewRail:has(.reviewRows > button:only-child) > input:placeholder-shown:not(:focus) {
+    display: none;
+  }
+  .reviewRail .reviewRows button {
+    padding: 7px 10px;
+    gap: 3px;
+  }
+  .reviewRail .reviewRows button:only-child {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .reviewRows button:only-child .railMeta {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .requestWorkspace .finBody .decPane table.decPairs tr {
+    grid-template-columns: 38% minmax(0, 1fr);
+    gap: 8px;
+    padding-block: 6px;
+    align-items: baseline;
+  }
+  .requestWorkspace .finBody .decPane table.decPairs :is(th, td) {
+    padding: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Reserve the actual height of the navigation above the inbox. */
+.workspace:has(> main > .reviewSplit) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+}
+.workspace > main:has(> .reviewSplit) {
+  display: flex;
+  flex-direction: column;
+  margin-block: 0;
+  width: 100%;
+  min-height: 0;
+  gap: 10px;
+  padding-block: 10px;
+}
+.workspace > main:has(> .reviewSplit) > .reviewSplit {
+  flex: 1;
+  height: auto;
+  min-height: 320px;
+}
+.workspace > main:has(> .reviewSplit) > .ceoMonitor { gap: 0; }
+.requestWorkspace .approvalSummary > details {
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+.requestWorkspace .approvalSummary > details[open] { flex-basis: 100%; }
+@media (max-width: 720px) {
+  .reviewSplit > .decPane .decBar input { order: -1; }
+  .reviewSplit > .decPane .decBar strong { white-space: normal; }
+}

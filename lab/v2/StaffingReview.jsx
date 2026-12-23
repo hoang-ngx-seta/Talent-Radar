@@ -21,7 +21,8 @@ export function StaffingReview({d}){
     const times=responseTimes(j);
     return (ta?[null]:hm?(j.selected||[]).filter(id=>!endorsed(j,id)):[]).map(id=>{
       const person=d.access.data.people.find(p=>p.id===id);
-      return <form className="panel" key={j.id+'-'+id} onSubmit={e=>{
+      const questions = ta ? (j.history || []).filter(h => h.kind === 'clarify') : [];
+      return <form className="panel staffingDecision" key={j.id+'-'+id} onSubmit={e=>{
         e.preventDefault();
         const kind=e.nativeEvent.submitter?.value;
         if(!kind)return;
@@ -34,10 +35,13 @@ export function StaffingReview({d}){
       }}>
         <h3>{j.title} · {j.client}</h3>
         {ta && <p>{vi?'Số lần trả về':'Returns'} · {times.returns}</p>}
-        {ta && (j.history||[]).filter(h=>h.kind==='clarify').map(q=>{
-          const reply=j.history.find(h=>h.kind==='answer' && h.question===q.time);
-          return <p key={q.time}>TA · {q.reason}<br/>HM · {reply?.reason||(vi?'Chờ trả lời':'Awaiting reply')}</p>;
-        })}
+        {questions.length > 0 && <details open={asks.length > 0}>
+          <summary>{vi ? 'Trao đổi với HM' : 'HM discussion'} ({questions.length})</summary>
+          {questions.map(q => {
+            const reply = j.history.find(h => h.kind === 'answer' && h.question === q.time);
+            return <p key={q.time}>TA · {q.reason}<br/>HM · {reply?.reason || (vi ? 'Chờ trả lời' : 'Awaiting reply')}</p>;
+          })}
+        </details>}
         {id && <p>{person?.name||id} · {j.skills.join(', ')}</p>}
         <label>{ta?(vi?'Câu hỏi hoặc lý do và nội dung cần sửa':'Question or required corrections'):
           (vi?'Căn cứ đánh giá theo JD':'Evidence of fit')}<textarea required name="note"/></label>
