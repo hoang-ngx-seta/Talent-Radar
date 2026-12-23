@@ -12,7 +12,7 @@ Chưa chạy UAT. [Kịch bản demo và kiểm tra kỹ thuật](17-recruitment
 | --- | --- |
 | PO và Finance | Chốt công thức, ngưỡng, làm tròn và dữ liệu chuẩn. Chỉ chạy thử các phần đã đủ điều kiện |
 | IT | Kiểm tra quyền trên máy chủ, hai phiên đồng thời, tách dữ liệu doanh nghiệp, bảo vệ CV và khôi phục bản sao lưu |
-| TAM | Đối chiếu 100% yêu cầu đang tuyển, mã suất, ngân sách và Offer hiệu lực theo từng nguyên tệ. Lưu mọi sai lệch |
+| TAM | Đối chiếu 100% yêu cầu đang tuyển, số lượng theo nhóm, ngân sách và Offer hiệu lực theo từng nguyên tệ. Lưu mọi sai lệch |
 | HR, TA, TAM, HM, CPO, CEO | Chạy US01–10 và US16–17. Chạy US14 trên các kênh đang dùng. Dùng hộp thư thử, kiểm cả khi thiếu bằng chứng hoặc chưa ký |
 | PO | Chỉ đề xuất vận hành khi các ca về phân quyền, ngân sách, gửi Offer và cam kết đều đạt. Lưu quyết định, người duyệt và thời điểm |
 
@@ -21,7 +21,7 @@ Chưa chạy UAT. [Kịch bản demo và kiểm tra kỹ thuật](17-recruitment
 | Mốc | Hành động |
 | --- | --- |
 | Chuyển đổi | Ngừng nhập nguồn cũ theo giờ chốt. Đối chiếu thay đổi từ lần nhập thử |
-| Sự cố | Dừng thao tác liên quan nếu lộ dữ liệu, sai cam kết, trùng suất hoặc sai thẩm quyền. Lưu bằng chứng |
+| Sự cố | Dừng thao tác liên quan nếu lộ dữ liệu, sai cam kết, vượt số lượng đã duyệt hoặc sai thẩm quyền. Lưu bằng chứng |
 | Mở lại | Đối chiếu Offer đã gửi. Phục hồi, áp dụng thay đổi theo mã sự kiện, kiểm tra trùng và xác nhận số dư |
 
 ## Kiểm thử bổ sung theo đợt phát hành

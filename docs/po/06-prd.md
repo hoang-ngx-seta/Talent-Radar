@@ -21,18 +21,18 @@ flowchart TD
   E -->|Từ chối| Z[Dừng và ghi lý do]
   E -->|Đồng ý| D{Loại hồ sơ}
   P --> D
-  D -->|Yêu cầu| H[Xét số người tối thiểu trước khi cấp suất]
+  D -->|Yêu cầu| H[Xét số người tối thiểu trước khi mở tuyển]
   D -->|Offer| T[TA thương lượng và kiểm tra điều kiện gửi]
 ```
 
 | Mã | Yêu cầu chức năng | Điều kiện bàn giao |
 |---|---|---|
 | P01 | Tạo và sửa bản nháp, nộp, trả về, bổ sung, lưu từng phiên bản | Xem được ai yêu cầu sửa gì, ai nộp lại và nội dung thay đổi |
-| P02 | Duyệt nguồn, tài chính, số suất, hiệu lực và mức tối thiểu | Chờ HM xác nhận nếu duyệt dưới mức tối thiểu. Sau đó mới cấp mã suất |
+| P02 | Duyệt nguồn, tài chính, số người, hiệu lực và mức tối thiểu | Chờ HM xác nhận nếu duyệt dưới mức tối thiểu. Sau đó mới mở tuyển theo số lượng đã duyệt |
 | P03 | Lưu hồ sơ, CV, nguồn, đơn ứng tuyển và kết quả do HM hoặc khách hàng xác nhận | Mỗi đơn có kết quả riêng. Chỉ người được cấp quyền mở CV |
-| P04 | Tạo và duyệt Offer theo suất, lưu bằng chứng gửi và phản hồi | Tra được người gửi, ngày gửi và đúng bản ứng viên đã nhận |
+| P04 | Tạo và duyệt Offer theo Job và điều kiện được duyệt, lưu bằng chứng gửi và phản hồi | Tra được người gửi, ngày gửi và đúng bản ứng viên đã nhận |
 | P05 | Hủy, thay đổi, hết hạn, giải phóng và đối chiếu cam kết | Hiện được lý do chặn, số tiền còn giữ và việc cần xử lý |
-| P06 | Xác nhận ngày đi làm, cập nhật trạng thái từng suất và báo cáo | Liên kết một người qua nhiều vai trò. Truy ngược từ số liệu đến hồ sơ theo quyền |
+| P06 | Xác nhận ngày đi làm, cập nhật số người đã đi làm và báo cáo | Liên kết một người qua nhiều vai trò. Truy ngược từ số liệu đến hồ sơ theo quyền |
 
 ## Phần mở rộng
 

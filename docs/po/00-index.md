@@ -1,5 +1,7 @@
 # Talent Radar · Bộ tài liệu PO
 
+[Số người còn cần tuyển và số Offer có thể gửi thêm](recruitment-headcount.md)
+
 [Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
 
 **Recruitment R1** · [Sơ đồ, demo với TA và hướng dẫn cho dev, QA](17-recruitment-r1.md)
@@ -8,7 +10,7 @@
 
 Bản thảo ngày 22/12/2026. Trang 01 đã có trên Confluence ở chế độ nháp.
 
-R1 theo dõi từng suất tuyển từ khi HM gửi yêu cầu đến khi TAM ghi ngày đi làm theo xác nhận của HR.
+R1 theo dõi số người cần tuyển theo Job từ khi HM gửi yêu cầu đến khi TAM ghi ngày đi làm theo xác nhận của HR.
 
 | Cần xem | Mở trang | Người dùng chính |
 | --- | --- | --- |

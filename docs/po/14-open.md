@@ -12,9 +12,9 @@ Cả 13 vấn đề đang chờ xác nhận. Người phụ trách dưới đây
 | O02 | Điều kiện gửi Offer khi hợp đồng chưa ký | PO, anh Hùng | Trước khi cho phép ngoại lệ | Lưu kết quả duyệt nhưng chặn gửi Offer |
 | O03 | Pháp nhân tham gia đợt đầu, ngôn ngữ mặc định, đơn vị tiền báo cáo | PO, Finance | Cấu hình R1 | Hỗ trợ Anh/Việt và VND/USD. Đề xuất mặc định tiếng Anh |
 | O04 | SSO, tài khoản, tổ chức và người có quyền xác nhận trạng thái hợp đồng | IT, PO, phụ trách thương mại | Pilot R1 | Xác minh quyền từng người trước khi cấp tài khoản |
-| O05 | Kiểm kê yêu cầu đang tuyển, ngân sách, Offer, CV gốc, OneDrive/SharePoint và công cụ HR dùng trên máy cá nhân | HR, TAM, IT | Chuyển dữ liệu R1–R2 | Đánh dấu hồ sơ cần xác minh và đối soát từng suất trước khi chuyển |
+| O05 | Kiểm kê yêu cầu đang tuyển, ngân sách, Offer, CV gốc, OneDrive/SharePoint và công cụ HR dùng trên máy cá nhân | HR, TAM, IT | Chuyển dữ liệu R1–R2 | Đánh dấu hồ sơ cần xác minh và đối soát số lượng từng nhóm trước khi chuyển |
 | O06 | Quyền truy cập CV, thời hạn giữ, sử dụng AI, chia sẻ, yêu cầu xóa và trường hợp giữ lại | HR, IT, pháp chế | Trước khi dùng CV thật ở R1 | Chỉ thử dữ liệu giả lập nếu chưa đủ kiểm soát |
-| O07 | Mốc tính đúng hạn, cách đếm suất bị hủy, kỳ đánh giá và mục tiêu cho vị trí nội bộ | PO, Finance | Trước khi chốt KPI và các mốc ngày ở R1 | Lưu đủ các mốc. Kỳ 90 ngày là đề xuất |
+| O07 | Mốc tính đúng hạn, cách tính phần nhu cầu đã hủy, kỳ đánh giá và mục tiêu cho vị trí nội bộ | PO, Finance | Trước khi chốt KPI và các mốc ngày ở R1 | Lưu đủ các mốc. Kỳ 90 ngày là đề xuất |
 | O08 | Số ngày hiệu lực, giới hạn quá tải và phạm vi ủy quyền cho CPO | CPO, CEO | UAT R1 | Không tự gia hạn. 14/30/60/90 ngày là minh họa |
 | O09 | Số CV, lịch sử liên hệ, dữ liệu trùng, khả năng xuất, bàn giao giữa các TA và mẫu CV gửi khách hàng | HR, TA | R2 | Chạy mẫu nhỏ, giữ nguồn, chưa nhập hàng loạt |
 | O10 | Mẫu phỏng vấn, nơi lưu nhận xét, Microsoft 365/Outlook/Teams, quyền tạo lịch | HM, HR, IT | R3 | R1 ghi nhận kết quả thủ công |

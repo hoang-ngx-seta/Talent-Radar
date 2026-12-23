@@ -31,8 +31,8 @@ flowchart TD
   E -->|Duyệt| QTY
   E -->|Từ chối| X[Lưu lý do và dừng]
   QTY -->|Dưới số tối thiểu| M[HM xác nhận phương án]
-  M --> S[Cấp suất]
-  QTY -->|Đủ mức tối thiểu| S[Cấp suất]
+  M --> S[Mở tuyển theo số lượng duyệt]
+  QTY -->|Đủ mức tối thiểu| S[Mở tuyển theo số lượng duyệt]
   S --> I[HM nhận đánh giá nhân viên]
   I -->|Có HM nguồn khác| N[Nhân viên xác nhận] --> R{HM nguồn}
   R -->|Tranh chấp| D{CEO xử lý}
@@ -54,11 +54,11 @@ flowchart TD
   V -->|Đủ| Y[Ghi bằng chứng gửi và nhận lời]
   Y --> U[TAM ghi ngày đi làm] --> J[HM tiếp nhận và ghi ngày vào dự án]
   J --> K[CPO ghi ngày tính phí]
-  K --> Q[Đối soát suất và nghĩa vụ trước khi đóng]
+  K --> Q[Đối soát số lượng và nghĩa vụ trước khi đóng]
   C --> Q
 ```
 
-Có thể tìm song song từ hai nguồn. Mỗi cam kết dùng một suất riêng. CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ. Không cần ủy quyền riêng từng job. Chưa ký hợp đồng thì chặn gửi.
+Có thể tìm song song từ hai nguồn. Mỗi người chỉ được tính một lần trong số lượng đã cam kết của Job. CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ. Không cần ủy quyền riêng từng job. Chưa ký hợp đồng thì chặn gửi.
 
 | QA thử trên cả yêu cầu và Offer | Mong đợi |
 |---|---|
@@ -67,7 +67,7 @@ Có thể tìm song song từ hai nguồn. Mỗi cam kết dùng một suất ri
 | Ngoài ngân sách, vượt trần hoặc thưởng ngoài dự toán | CEO quyết định ngoại lệ |
 | Thiếu mục tiêu, tỷ lệ chi phí hoặc dữ liệu tính biên | Dừng duyệt và yêu cầu bổ sung |
 | Sai dự án hoặc tự duyệt | Từ chối thao tác |
-| Duyệt dưới số người tối thiểu | Chưa cấp suất cho đến khi HM xác nhận |
+| Duyệt dưới số người tối thiểu | Chưa mở tuyển cho đến khi HM xác nhận |
 | Offer đổi phiên bản, hết hạn hoặc chờ ký | Giữ chặn gửi |
 
 ## Kịch bản ngồi cùng TA
@@ -76,11 +76,11 @@ Có thể tìm song song từ hai nguồn. Mỗi cam kết dùng một suất ri
 |---|---|---|
 | 01 · Yêu cầu | HM nhập JD, kỹ năng, số người và hình thức tuyển. TAM chọn nguồn và đề xuất lương. CPO duyệt khi đạt mục tiêu trong ngân sách. CEO duyệt ngoại lệ. | GM 42%, DM đạt và trong ngân sách thì CPO duyệt. Phản đối thì trình CEO. Kiểm tra lịch sử, người duyệt và thời điểm. |
 | 02 · Bổ sung | TAM trả Backend Engineer về HM. HM sửa địa điểm và trình lại. | Không có nút từ chối ở bước TAM. Thiếu lý do phải dừng. HM không có quyền giá bán vẫn sửa được JD. |
-| 03 · Duyệt một phần | Cần 5, tối thiểu 3, CEO duyệt 2. HM ghi phương án và xác nhận. | Trước khi HM xác nhận chưa cấp suất. Sau xác nhận có đúng 2 suất. Phần còn lại về TAM. |
+| 03 · Duyệt một phần | Cần 5, tối thiểu 3, CEO duyệt 2. HM ghi phương án và xác nhận. | Trước khi HM xác nhận chưa mở tuyển. Sau xác nhận được tuyển đúng 2 người. Phần còn lại về TAM. |
 | 04 · Nội bộ | Quang Le đã đồng ý. HM nguồn từ chối có lý do → CEO yêu cầu đổi lịch → HM nguồn đồng ý → CPO chốt. | Chưa chuyển người khi có tranh chấp. Chỉ hiện yêu cầu cho HM nguồn sau khi nhân viên xác nhận. Cùng HM thì ghi nhận cả hai trách nhiệm một lần. Thiếu HM nguồn thì chờ bổ sung. Chỉ bỏ qua khi nhân viên hoàn toàn rảnh và không thuộc dự án. |
 | 05 · Tuyển ngoài | Alex Le → sàng lọc → phỏng vấn theo lịch mẫu. Chấm 4/5, nhập căn cứ, chọn đạt và tuyển. Kết thúc vòng rồi trình 1.500 USD. | Thiếu đồng ý xử lý CV thì dừng sàng lọc. Thiếu phiếu bắt buộc thì dừng trình Offer. HM chốt tuyển trước khi gửi. |
 | 06 · Chờ ký | CPO duyệt khoảng lương của Ben Vu. TAM mở Offer. | Hiện chờ ký, không cho ghi nhận gửi. Thiếu mã hợp đồng phải chờ xác minh. |
-| 07 · Đã ký | CPO duyệt 1.900–2.000 USD. TAM ghi mã gửi DEMO-01 rồi ghi nhận ứng viên đồng ý. | Kiểm tra phiên bản, hạn và suất. Hai tab cùng tranh suất cuối chỉ một lần gửi được ghi. Chưa đến ngày thì không cho xác nhận đi làm. |
+| 07 · Đã ký | CPO duyệt 1.900–2.000 USD. TAM ghi mã gửi DEMO-01 rồi ghi nhận ứng viên đồng ý. | Kiểm tra phiên bản, thời hạn và số lượng. Khi chỉ còn được gửi thêm một Offer, hai tab gửi đồng thời thì chỉ một lần gửi được ghi. Chưa đến ngày thì không cho xác nhận đi làm. |
 | 08 · Nhận việc | TAM ghi chứng từ HR-01 ngày 01/03. HM tiếp nhận, ghi vào dự án 05/03. CPO tính phí từ 15/03 theo chứng từ Finance. | Có mã nhân viên sau khi HM tiếp nhận. Ba ngày được lưu độc lập. Kiểm tra kỳ công và bản sửa. |
 
 ## Đối chiếu kỹ thuật
@@ -90,7 +90,7 @@ Có thể tìm song song từ hai nguồn. Mỗi cam kết dùng một suất ri
 | Phần việc | Mã nguồn | Ca cần chạy |
 |---|---|---|
 | Yêu cầu và ngân sách | requests/IntakePanel.jsx, workflow.js, approvalFinance.js | US01–03 · trả về, CEO, duyệt một phần |
-| Hai nguồn cùng tuyển | Flows.jsx, model.js, seats.js, commitments.js | US04, US07 · giữ suất, tranh chấp và trùng cam kết |
+| Hai nguồn cùng tuyển | Flows.jsx, model.js, hiringGroups.js, hiringLimits.js, commitments.js | US04, US07 · kiểm tra số lượng, tranh chấp và trùng cam kết |
 | CV và phỏng vấn | CandidateReview.jsx, candidateFlow.js, Flows.jsx | Đồng ý, trùng hồ sơ, bằng chứng, phiếu bắt buộc và kết luận HM |
 | Offer và đóng yêu cầu | Planning.jsx, requests/OfferReview.jsx, poPolicy.js, model.js | US05–08, US17 · hợp đồng, vượt quyền, hủy và rút sau khi nhận lời |
 | Nhận việc và báo cáo | HiringSteps.jsx, candidateFlow.js, reportPeriods.js | US09–10 · ngày thực tế, vào dự án, tính phí, trùng bảng công |
@@ -103,7 +103,7 @@ node --test integration/workflow-store.test.mjs
 
 ### Khi có lỗi
 
-Ghi mã ca, mã yêu cầu, mã suất, phiên bản Offer, người thao tác, dự án, mốc thời gian, kết quả mong đợi và ảnh đã che dữ liệu cá nhân. Khi hủy, TAM đối chiếu từng nghĩa vụ, CPO xác nhận. Suất hết hạn không tự mở lại.
+Ghi mã ca, mã yêu cầu, số lượng theo nhóm, phiên bản Offer, người thao tác, dự án, mốc thời gian, kết quả mong đợi và ảnh đã che dữ liệu cá nhân. Khi hủy, TAM đối chiếu từng nghĩa vụ, CPO xác nhận. Phê duyệt hết hạn không tự mở lại.
 
 ### Giới hạn bản demo
 

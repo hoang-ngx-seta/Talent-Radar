@@ -15,7 +15,7 @@ Cột căn cứ dẫn đến 71 câu hỏi đã trao đổi với PO. V là tầ
 | Q05 | B7–11 | CPO duyệt chuyển khi PM nguồn đồng thuận. CEO phân xử. CEO thay COO trong thiết kế cũ. Tách phân bổ, giờ thực tế và tỷ lệ tính phí |
 | Q06 | B12–16 | CPO duyệt yêu cầu và khoảng lương Offer khi GM và DM cùng đạt mục tiêu, trong ngân sách và không có ngoại lệ. CEO theo dõi từ TAM và chỉ quyết định ngoại lệ. Không cần giấy ủy quyền riêng cho từng yêu cầu. Phân quyền tới trường và phạm vi |
 | Q07 | B17–20 | Tùy chỉnh vòng phỏng vấn, dùng phiếu đánh giá, HM kết luận. CPO duyệt Offer trong phạm vi, CEO duyệt ngoại lệ |
-| Q08 | B21–24 | Điều chuyển ngân sách trong ủy quyền. Một cam kết mỗi suất. Đánh giá tác động trước hủy, không tự gia hạn |
+| Q08 | B21–24 | Điều chuyển ngân sách trong ủy quyền. Tổng cam kết nằm trong số lượng đã duyệt. Đánh giá tác động trước hủy, không tự gia hạn |
 | Q09 | B25–26 | A–P bắt buộc theo lộ trình. CEO có tổng quan, quyết định chờ xử lý và rủi ro |
 | Q10 | S1–4, S34 | R1 theo dõi đến ngày đi làm và duyệt Offer trên hệ thống. Chuyển dữ liệu theo từng đợt |
 | Q11 | S5–14 | Một người có thể có nhiều CV và đơn cùng mã người. Kiểm tra trước khi gộp, giữ lịch sử liên hệ, quyền riêng tư và đóng góp của từng TA |

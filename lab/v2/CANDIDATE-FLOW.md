@@ -8,7 +8,7 @@ Tài liệu này mô tả một hồ sơ ứng viên đi từ lúc được tạ
 
 - Vị trí (JD) không bắt buộc cho tới bước Offer. Sàng lọc và phỏng vấn chạy được khi hồ sơ chưa có JD, hoặc gắn vào một JD chưa được duyệt.
 - Mỗi hồ sơ gắn tối đa một JD và đổi được trước Offer. Đổi JD không tạo hồ sơ mới.
-- Vào Offer phải chọn một JD đã duyệt còn chỗ trống và nhập mức offer.
+- Vào Offer phải chọn một JD đã duyệt còn có thể gửi Offer và nhập mức đề nghị.
 - Hồ sơ chỉ đi tới bước liền sau. Lùi một bước phải ghi lý do.
 
 ## Sơ đồ
@@ -36,9 +36,9 @@ flowchart LR
 | --- | --- | --- | --- |
 | Mới | Recruiter | Kiểm tra trùng theo email hoặc số điện thoại. Có JD thì chấm điểm khớp CV với JD | Ứng viên ngoài đã đồng ý xử lý dữ liệu. Người nội bộ được miễn |
 | Sàng lọc | Recruiter | Lưu nhận xét, kỹ năng đã xác minh, ngày có thể đi làm, lương mong muốn, kết luận | Như trên. Hệ thống không bắt kết luận phải là đi tiếp |
-| Phỏng vấn | Recruiter, hội đồng | 1 đến 3 vòng theo JD, một vòng khi chưa có JD. Mỗi người trong hội đồng nộp phiếu | Chọn JD đã duyệt còn chỗ, nhập mức offer, đạt đủ số vòng của JD, đủ phiếu, vòng cuối có khuyến nghị tuyển |
-| Offer | Recruiter, CPO, CEO | Xem phần Offer bên dưới | Offer được chấp nhận. Nếu có kiểm tra lý lịch thì kết quả đạt hoặc được miễn. Chỗ còn trống |
-| Đã tuyển | Tuyển dụng, Hiring Manager, CPO | Vị trí giảm một chỗ. Bàn giao ba bước, rồi tiếp nhận năm việc | Hết luồng |
+| Phỏng vấn | Recruiter, hội đồng | 1 đến 3 vòng theo JD, một vòng khi chưa có JD. Mỗi người trong hội đồng nộp phiếu | Chọn JD đã duyệt còn có thể gửi Offer, nhập mức offer, đạt đủ số vòng của JD, đủ phiếu, vòng cuối có khuyến nghị tuyển |
+| Offer | Recruiter, CPO, CEO | Xem phần Offer bên dưới | Offer được chấp nhận. Nếu có kiểm tra lý lịch thì kết quả đạt hoặc được miễn. Việc tuyển thêm người này vẫn nằm trong số lượng đã duyệt |
+| Đã tuyển | Tuyển dụng, Hiring Manager, CPO | Tăng số đã tuyển một người và ngừng tính Offer của người đó trong số cam kết đang chờ. Bàn giao ba bước, rồi tiếp nhận năm việc | Hết luồng |
 
 Tên bước trong code là `Attached`, `Screening`, `Interview`, `Offer`, `Hired`. `Attached` hiển thị là "Mới".
 
@@ -55,7 +55,7 @@ Vị trí và mức offer được nhập ngay lúc chuyển sang Offer (`startO
 
 Trước khi gửi, đối chiếu C06. Khi chưa xác minh hợp đồng, chờ ký hoặc dự án hoãn, chỉ giữ kết quả duyệt tài chính. Lưu bằng chứng gửi theo đúng phiên bản.
 
-- Offer đã gửi giữ một chỗ của vị trí. Người đến sau được báo hết chỗ lúc chọn vị trí (`canOffer`).
+- Offer đã gửi còn hiệu lực và Offer đã nhận lời chưa chuyển Đã tuyển đều làm giảm số Offer có thể gửi thêm. Hệ thống kiểm tra khi chọn Job và kiểm tra lại khi gửi. Xem [cách tính và ví dụ](../../docs/po/recruitment-headcount.md).
 - Giá bán cho khách đang chờ đổi thì offer đã duyệt chưa gửi được.
 - Ứng viên từ chối: Recruiter đưa hồ sơ về bước Phỏng vấn và gỡ JD để offer vị trí khác mà không phỏng vấn lại, hoặc đóng hồ sơ.
 
