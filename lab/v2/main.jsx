@@ -19,7 +19,7 @@ import { Resources } from './Resources.jsx';
 import './resources.css';
 import { Journey, Handoff } from './HiringSteps.jsx';
 import { nextStep } from './hiringSteps.js';
-import { ApprovalList,ExecutiveMonitor } from './requests/Approval.jsx';
+import { ApprovalList, ExecutiveMonitor, ExecutiveDiscussion } from './requests/Approval.jsx';
 import { pendingOffers } from './requests/OfferReview.jsx';
 import { TAQueue, ReleaseTasks, TATasks } from './TA.jsx';
 import HiringOverview from './HiringOverview.jsx';
@@ -2256,6 +2256,7 @@ function Content(d) {
   const f = route.filter;
   if (page === 'approvals' && !live && role === 'TA Manager' && d.canReview('TA Manager'))
     return (
+      role === 'CEO' && route.section === 'monitor' ? null :
       <ReviewInbox key={d.access.identity} d={d}>
         <TAQueue d={d} />
       </ReviewInbox>
@@ -2263,12 +2264,12 @@ function Content(d) {
 
   if (page === 'approvals' && !live && ['CPO', 'CEO'].includes(role))
     return <>
-      <div className="radarLine radarNav">
+      {role === 'CEO' ? <ExecutiveMonitor d={d} l={l}/> : <div className="radarLine radarNav">
         {[[null,tr('Approvals')],['decisions',lang==='vi'?'Giám sát tuyển dụng':'Decision history']].map(([id,name])=>
           <button key={name} aria-pressed={(route.section||null)===id} onClick={()=>nav('approvals',{section:id})}>{name}</button>)}
-      </div>
-      {role==='CEO' && <ExecutiveMonitor d={d} l={l}/>}
+      </div>}
       {route.section==='decisions'?<Decisions key={route.event || d.access.identity} d={d}/>:
+      role === 'CEO' && route.section === 'monitor' ? null :
       <ReviewInbox key={d.access.identity} d={d}>
         <ApprovalList d={d} Table={Table} l={l} />
       </ReviewInbox>}
@@ -3104,6 +3105,7 @@ function Panel(d) {
       'Staffing request',
       <div className="staffingDetail">
         <h2>{j.title}</h2>
+        {!live && d.role === 'CEO' && <ExecutiveDiscussion key={j.id} d={d} j={j}/>}
         <JobTabs
           panes={[
             [

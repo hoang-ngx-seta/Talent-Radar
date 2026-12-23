@@ -574,7 +574,7 @@ export function book(db, pid, { job, project, pct, start, end, role, work, skill
     throw Error('Check dates, effort and project.');
   if (job) {
     // Say which rule stopped the allocation, so the person can fix it.
-    if (j?.gate !== 'Approved' || j.reviewHold) throw Error('This match is no longer available.');
+    if (j?.gate !== 'Approved') throw Error('This match is no longer available.');
     if ((j.sources || j.requiredPct) && pct !== (j.requiredPct ?? 100))
       throw Error('Check approved effort.');
     if (
@@ -741,7 +741,7 @@ export const heldSeats = (db, j, except) =>
       ['Sent', 'Accepted'].includes(x.offer?.state),
   ).length;
 export const canOffer = (db, j, except) =>
-  !!j && !j.reviewHold && j.gate === 'Approved' && gap(j) - heldSeats(db, j, except) >= 1;
+  !!j && j.gate === 'Approved' && gap(j) - heldSeats(db, j, except) >= 1;
 // A position is optional until the offer. Screening and interviews run without one.
 export function attachJob(db, id, jobId) {
   const c = db.candidates.find((x) => x.id === id);
@@ -1206,7 +1206,7 @@ export function applyMove(db, job, pid, note) {
   )
     throw Error('This match is no longer available.');
   const seat = (j.sources ? freeSources(j, 'open') : openSeats(j)).find((k) => !locked(db, j, k));
-  if (!seat || p.inactive || j.reviewHold) throw Error('This match is no longer available.');
+  if (!seat || p.inactive) throw Error('This match is no longer available.');
   const receiver = j.requesterId || 'hiring_manager';
   const handovers=(p.assignments||[]).filter(a=>a.end>=date() && a.start<=(j.endDate||forever) && a.job!==job)
     .map(a=>({assignment:a.id,project:a.project,pct:a.pct,end:a.end,
@@ -1247,7 +1247,6 @@ function commitMove(db, m, j, p, reason = '', override = false) {
   if (
     expiry(j, m.seat) < date() ||
     locked(db, j, m.seat) ||
-    j.reviewHold ||
     !openSeats(j).includes(m.seat) ||
     (j.sources && !freeSources(j, 'open').includes(m.seat))
   )
@@ -1513,7 +1512,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     if (!Number.isFinite(high) || high < +data.salary) throw Error('Check the budget.');
     const charges=offerExpenses(data);
     const covered=withinMandate(o,data);
-    if (j.reviewHold || j.contentReview || c.reviewVersion) throw Error('Review pending.');
+    if (j.contentReview || c.reviewVersion) throw Error('Review pending.');
     if (!covered && role!=='TA Manager') throw Error('TA Manager approval required.');
     if (o) {
       c.versions ??= [];
@@ -1542,7 +1541,7 @@ export function offerDecision(db, id, state, data = {}, role) {
   } else if (state === 'Sent' && o?.state === 'Approved' && o.expires >= date()) {
     if (!permitted(c) || c.reviewVersion || c.standby || c.reconfirm || o.route === 'blocked')
       throw Error('Check consent and approved offer terms.');
-    if (j.reviewHold || j.contentReview || j.pendingAddendum) throw Error('Review pending.');
+    if (j.contentReview || j.pendingAddendum) throw Error('Review pending.');
     if (rateChangePending(j)) throw Error('A client rate change is awaiting approval.');
     if (!canOffer(db, j, c.id)) throw Error('This position has no open seat.');
     if (

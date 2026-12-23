@@ -1,3 +1,4 @@
+import { ExecutiveDiscussion } from './Approval.jsx';
 import { ApprovalSummary } from '../Review.jsx';
 import { marketReference } from '../governance.js';
 import { returnedBy, seatOrder } from '../workflow.js';
@@ -440,6 +441,7 @@ export function Editor({
       {ta && j.dispute && <p className="notice">HM / {j.dispute}</p>}
       {!action && i === 3 && (
         <section className="widePanel">
+          {app?.role === 'CEO' && <ExecutiveDiscussion key={j.id} d={app} j={j}/>}
           <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} />
           {j.seatPlan?.length > 1 && (
             <fieldset>
