@@ -759,8 +759,13 @@ export function Builder({ d, original }) {
                 min: 1,
 
               })}
-              {field('requiredPct',t('Phân bổ mỗi người (%)','Effort per person (%)'),'number',{min:1,max:100,required:true})}
-              <small>{+v.qty * +(v.requiredPct || 100)/100} FTE</small>
+              <div className="effortField">
+                {field('requiredPct',t('Effort mỗi người (%)','Effort per person (%)'),'number',{min:1,max:100,required:true})}
+                <output aria-label={t('Tổng FTE','Total FTE')}>
+                  {+v.qty > 0 && +(v.requiredPct ?? 100) > 0 && +(v.requiredPct ?? 100) <= 100
+                    ? +(+v.qty * +(v.requiredPct ?? 100) / 100).toFixed(2) + ' FTE' : '—'}
+                </output>
+              </div>
               {+v.qty>1 && field('staffing',t('Điều kiện triển khai','Staffing requirement'),[['',t('Chọn','Choose')],'Flexible','Minimum','All'],{required:true})}
               {+v.qty>1 && v.staffing==='Minimum' && field('minPeople',t('Số người tối thiểu','Minimum people'),'number',{min:1,max:v.qty,required:true})}
               {field(
@@ -786,7 +791,7 @@ export function Builder({ d, original }) {
                 },
               )}
               {v.kind === 'backfill' && <>
-                {+v.qty>1 && field('backfillCount',t('Số suất thay thế','Replacement seats'),'number',{min:1,max:v.qty,required:true})}
+                {+v.qty>1 && field('backfillCount',t('Số người cần tuyển thay thế','Replacement headcount'),'number',{min:1,max:v.qty,required:true})}
                 {field('vacancy',+v.backfillCount>1?t('Mã vị trí, cách nhau bằng dấu phẩy','Vacancy IDs, comma separated'):tr('Vacant position ID'),'text',{required:true})}
                 {field('vacancyReason',t('Lý do thay thế','Replacement reason'))}
                 {field('leaveDate',t('Ngày rời vị trí','Release date'),'date')}
@@ -811,12 +816,12 @@ export function Builder({ d, original }) {
               {['Internal','Strategic'].includes(v.demandType)?<>
                 {field('costCenter','Cost Center')}{field('investmentOwner',t('Chủ ngân sách','Investment owner'))}
                 {field('planRef',t('Mã kế hoạch','Plan ID'))}
-                {field('planSeats',t('Định biên','Planned seats'),'number',{min:1})}
+                {field('planSeats',t('Định biên','Planned headcount'),'number',{min:1})}
                 {field('planStatus',t('Trạng thái kế hoạch','Plan status'),[['',t('Chưa xác nhận','Unconfirmed')],['Approved',t('Đã duyệt','Approved')],['Outside',t('Ngoài kế hoạch','Outside plan')]])}
                 {field('investmentBudget',t('Ngân sách kỳ đầu tư (USD)','Investment budget (USD)'),'number',{min:1})}
                 {field('reviewDate',t('Ngày đánh giá lại','Review date'),'date')}
               </>:<>
-                <label><input type="checkbox" checked={!!v.customerApprovalRequired} onChange={e=>patch({customerApprovalRequired:e.target.checked})}/>{t('Cần khách hàng xác nhận ứng viên','Customer approval required')}</label>
+                <label className="requestCheck"><input type="checkbox" checked={!!v.customerApprovalRequired} onChange={e=>patch({customerApprovalRequired:e.target.checked})}/>{t('Khách hàng cần xác nhận ứng viên','Customer approval required')}</label>
                 {field('commercialStatus',t('Trạng thái hợp đồng','Contract status'),[['',t('Theo loại nhu cầu','From demand type')],['Unconfirmed',t('Chưa xác nhận','Unconfirmed')],'Pipeline','Negotiating','Verbal Confirmation','Pending Signature','Signed','Lost'])}
                 {field('pricingModel',t('Mô hình thương mại','Pricing model'),['Time & Material','Fixed Price','Dedicated Team','Staff Augmentation','Hybrid'])}
                 {['Fixed Price','Dedicated Team','Hybrid'].includes(v.pricingModel) && field('contractValue',t('Tổng giá trị hợp đồng (USD)','Total contract value (USD)'),'number',{min:1})}
@@ -840,9 +845,9 @@ export function Builder({ d, original }) {
                   ['',t('Không yêu cầu','No requirement')],
                   ...[3,6,12,24,36].map(n=>[String(n),n+t(' tháng qua',' months ago or less')]),
                 ])}
-                <label><input type="checkbox" checked={!!v.similarProjects}
+                <label className="requestCheck"><input type="checkbox" checked={!!v.similarProjects}
                   onChange={e=>patch({similarProjects:e.target.checked})} />
-                  {t('Đánh giá dự án có kỹ năng tương tự','Assess projects using similar skills')}
+                  {t('Xét dự án có kỹ năng tương tự','Assess projects using similar skills')}
                 </label>
               </div>
             </details>

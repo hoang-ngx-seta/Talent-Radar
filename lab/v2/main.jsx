@@ -1,3 +1,4 @@
+import { hiringSnapshot } from './hiringLimits.js';
 import {ActualsPanel} from './ActualsPanel.jsx';
 import { HiringReport } from './HiringReport.jsx';
 import {Market,Coverage,HiringMilestones,FollowUps} from './Governance.jsx';
@@ -723,7 +724,7 @@ function App() {
         time: new Date().toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }),
         timestamp: Date.now(),
       });
-      localStorage.setItem(key, JSON.stringify(next));
+      localStorage.setItem(key, JSON.stringify(hiringSnapshot(next)));
       D(next);
       after();
       M(msg);
@@ -1640,7 +1641,7 @@ function Outlook({
         )}
         <div className="chartKey" aria-live="polite">
           {[
-            [total, 'Seats requested'],
+            [total, 'Requested headcount'],
             [filled, 'Staffed'],
             [matches, 'Internal matches'],
             [missing, 'Still needed'],
@@ -2150,7 +2151,7 @@ function JobFilters({ d }) {
           onChange={(e) => filt('filter', e.target.value)}
         >
           <option value="">{tr('All requests')}</option>
-          <option value="gap">{tr('Unfilled seats')}</option>
+          <option value="gap">{tr('Unfilled positions')}</option>
           <option value="urgent">{tr('Gaps due within 14 days')}</option>
           {page !== 'approvals' && <option value="paused">{tr('Paused')}</option>}
           {page !== 'approvals' && <option value="cancelled">{tr('Cancelled')}</option>}

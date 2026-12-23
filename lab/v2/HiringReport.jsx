@@ -87,11 +87,11 @@ export function HiringReport({ d }) {
   );
   return (
     <details className="panel flow">
-      <summary>{t('Suất đã duyệt theo hình thức tuyển', 'Approved seats by hiring type')}</summary>
+      <summary>{t('Số người được duyệt theo hình thức tuyển', 'Approved headcount by hiring type')}</summary>
       <small>
         {t(
-          'Theo phạm vi được xem. Dấu — chỉ dữ liệu chưa có. Số suất không phải số người đã nhận việc.',
-          'Within your access. A dash marks missing data. Counts approved seats, not starts.',
+          'Theo phạm vi được xem. Dấu — chỉ dữ liệu chưa có. Báo cáo đếm số người được duyệt tuyển.',
+          'Within your access. A dash marks missing data. Counts approved positions, not starts.',
         )}
       </small>
       <label>

@@ -159,7 +159,7 @@ export function NewRequest({ d }) {
         </label>
       ))}
       <div className="workpair">
-        <Field label="Seats needed" name="qty" type="number" min={1} max={9} defaultValue={1} />
+        <Field label="People needed" name="qty" type="number" min={1} max={9} defaultValue={1} />
         <Field label="Required by" name="due" type="date" min={date()} defaultValue={date(14)} />
       </div>
       <div className="workpair">

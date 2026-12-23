@@ -1,3 +1,4 @@
+import {hiringLimit,groupLabel} from './hiringLimits.js';
 import {ExpenseFields} from './Planning.jsx';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
@@ -143,6 +144,9 @@ export function Journey({ d, c, j, rejectForm }) {
     attachJobs = d.jobs.filter(
       (g) => g.id !== c.job && ['Approved', 'TA Manager', 'CPO', 'CEO'].includes(g.gate),
     );
+  const chosenJob=offerJobs.find(g=>g.id===offerJob);
+  const choices=chosenJob ? hiringLimit(d.db,chosenJob,c.id).groups.filter(g=>
+    g.available.length && g.source===(chosenJob.talentIds?.includes(c.poolOrigin)?c.poolOrigin:'open')) : [];
   const actor = d.rec ? 'Recruiter' : 'TA Manager';
   const run = (label, fn, after) => {
     setError('');
@@ -309,7 +313,7 @@ export function Journey({ d, c, j, rejectForm }) {
           <p className="notice">
             {t(
               'Chưa có vị trí nào đã duyệt và còn chỗ trống để offer.',
-              'No approved position has an open seat for an offer.',
+              'No approved position has available headcount for an offer.',
             )}
           </p>
         ) : (
@@ -343,6 +347,15 @@ export function Journey({ d, c, j, rejectForm }) {
                 ))}
               </select>
             </label>
+            {choices.length>1 && <label>
+              {t('Điều kiện đã duyệt','Approved terms')}
+              <select name="approvalGroup" key={offerJob} required defaultValue="">
+                <option value="" disabled>—</option>
+                {choices.map(g=><option key={g.members[0]} value={g.members[0]}>
+                  {groupLabel({...g,quantity:g.available.length},lang==='vi')}
+                </option>)}
+              </select>
+            </label>}
             <ExpenseFields/>
             <div className="payInput">
               <Field

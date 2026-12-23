@@ -1513,7 +1513,7 @@ export function assertWrite(db, next, a) {
               a.can('exception') ||
               a.can('plan') ||
               a.can('schedule') ||
-              (a.can('endorse') && row.stage === 'Rejected' && row.rejection === 'Seat filled'),
+              (a.can('endorse') && row.stage === 'Rejected' && row.rejection === 'Position filled'),
           );
         if (diff('offer') && row.offer?.salary !== old.offer?.salary)
           check(writable('offer') && a.can('offers'));

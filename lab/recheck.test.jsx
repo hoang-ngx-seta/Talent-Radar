@@ -383,7 +383,7 @@ it('walks one mixed request through five views and the recruiter inbox without m
   await submit();
   expect(saved().jobs.at(-1).gate).toBe('Approved');
   expect(saved().jobs.at(-1).finalDecision.role).toBe('CPO');
-  expect(saved().jobs.at(-1).sources).toEqual({ 1: 'c18', 2: 'open' });
+  expect(saved().jobs.at(-1).quantityPlan.groups.map(g=>[g.terms.sources,g.quantity])).toEqual([['c18',1],['open',1]]);
   dialog = open(saved(), '/overview?role=sample-mai&modal=notifications&lang=en');
   expect(dialog.textContent).toContain('Contact shortlisted candidates');
   await userEvent.click(
@@ -393,6 +393,6 @@ it('walks one mixed request through five views and the recruiter inbox without m
   await userEvent.click(
     [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Create application'),
   );
-  expect(saved().candidates.at(-1)).toMatchObject({ job: id, seat: 1, poolOrigin: 'c18' });
+  expect(saved().candidates.at(-1)).toMatchObject({ job: id, groupId: 0, poolOrigin: 'c18' });
   expect(sourceCapacity(saved().jobs.at(-1))).toBe(true);
 });

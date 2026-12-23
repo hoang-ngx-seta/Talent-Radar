@@ -111,7 +111,7 @@ it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the 
   expect(gap(db.jobs[0])).toBe(2);
   expect(db.people[0].assignments[0].job).toBe('j0');
   // The seat went to an internal move: the applicant keeps their stage and loses the position.
-  expect(db.candidates[0]).toMatchObject({ stage: 'Interview', detached: { reason: 'Seat filled' } });
+  expect(db.candidates[0]).toMatchObject({ stage: 'Interview', detached: { reason: 'Position filled' } });
   expect(db.candidates[0].job).toBeUndefined();
   expect(db.candidates[6].stage).toBe('Attached');
   expect(() => reviewMove(db, m.id, 'Member', 'withdraw')).toThrow();

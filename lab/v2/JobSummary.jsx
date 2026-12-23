@@ -1,3 +1,4 @@
+import { ScoreTable } from './ScoreTable.jsx';
 import { ScoreHint } from './ScoreHint.jsx';
 import { Facts, Metrics } from './ProfileUI.jsx';
 import React from 'react';
@@ -101,12 +102,6 @@ export function MatchDetails({ person }) {
   const { lang, fullDate } = useLanguage();
   const t = (vi,en) => lang === 'vi' ? vi : en;
   const m = person.match;
-  const labels = {
-    required:t('Kỹ năng bắt buộc','Required skills'), experience:t('Kinh nghiệm','Experience'),
-    projects:t('Dự án tương tự','Similar projects'), domain:t('Lĩnh vực','Domain'),
-    grade:t('Cấp bậc','Grade'), preferred:t('Kỹ năng ưu tiên','Preferred skills'),
-    recency:t('Độ gần đây','Recency'),
-  };
   const reasons = {
     skills:t('Thiếu kỹ năng hoặc cấp độ','Missing skills or level') + ' · ' + m.missing.join(', '),
     evidence:t('Cần xác minh','Verify') + ' · ' + m.verify.join(', '),
@@ -130,18 +125,16 @@ export function MatchDetails({ person }) {
         <strong>{m.band === 'ready' ? t('Có thể đề xuất bố trí','Available for proposal')
           : m.band === 'potential' ? t('Xem xét lịch và điều kiện còn thiếu','Review schedule and outstanding conditions')
           : t('Tìm người khác cho vị trí này','Consider another person for this position')}</strong>
-        <p>{t('Điểm theo tiêu chí','Points by criterion')}</p>
-        {m.breakdown.map(x=><div key={x.key} className="radarLine">
-          <span>{labels[x.key]}</span>
-          <b>{+x.points.toFixed(1)} / {+x.weight.toFixed(1)}</b>
-        </div>)}
-        {[...m.required,...m.preferred].map(x=><p key={x.skill}>
-          {x.skill} · {t('Cấp','Level')} {x.level ?? '—'} / {x.requiredLevel}
-          {x.years > 0 && ' · ' + x.days + t(' ngày đã xác minh, cần ',' verified days, requires ') + x.years + t(' năm',' years')}
-          {x.last && ' · ' + t('Gần nhất ','Last used ') + fullDate(x.last)}
-        </p>)}
-        <strong>{t('Dự án đã xác minh','Verified projects')}</strong>
-        {!m.projects.length && <p>{t('Chưa có căn cứ dự án liên quan','No relevant project evidence')}</p>}
+        <ScoreTable fit={m} t={t} />
+        <div className="matchSkills">
+          {[...m.required,...m.preferred].filter(x => x.years > 0 || x.last).map(x=><div key={x.skill}>
+            <strong>{x.skill}</strong>
+            {x.years > 0 && <span>{x.days + t(' ngày đã xác minh, cần ',' verified days, requires ') + x.years + t(' năm',' years')}</span>}
+            {x.last && <span>{t('Gần nhất ','Last used ') + fullDate(x.last)}</span>}
+          </div>)}
+        </div>
+        {m.projects.length > 0 ? <strong>{t('Dự án đã xác minh','Verified projects')}</strong>
+          : <span>{t('Chưa có dự án liên quan đã xác minh','No verified relevant projects')}</span>}
         {m.projects.map(e=><p key={e.id}>{e.project} · {e.role} · {e.domain}
           <br/>{fullDate(e.start)} – {fullDate(e.end)} · {e.overlap.join(', ')}
           <br/>{e.evidence}</p>)}
@@ -157,8 +150,7 @@ export function MatchList({ ranking }) {
     band, rows: ranking.filter(p=>p.match.band===band),
   }));
   return <details className="forecastSettings" data-matches="internal">
-    <summary>{t('Đánh giá nội bộ','Internal assessment')} · {groups[0].rows.length} {t('đáp ứng ngay','ready')}
-      {' · '}{groups[1].rows.length} {t('tiềm năng','potential')}</summary>
+    <summary>{t('Đánh giá nội bộ','Internal assessment')}</summary>
     {groups.map(({band,rows})=>rows.length > 0 && <details key={band} open={band!=='unmet'}>
       <summary>{bandName(t,band)} ({rows.length})</summary>
       {rows.map(p=><MatchDetails key={p.id} person={p}/>)}
@@ -412,7 +404,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     if (key === 'costRows')
       return value.length === 1
         ? usd(Math.round(r0(value)))
-        : value.map((r, i) => tr('Seat') + ' ' + (i + 1) + ': ' + usd(Math.round(r.cost))).join(', ');
+        : Object.entries(Object.groupBy(value,r=>Math.round(r.cost))).map(([cost,rows])=>rows.length+' × '+usd(+cost)).join(', ');
     if (['monthly', 'budget'].includes(key) && Number.isFinite(+value)) return usd(+value);
     if (Array.isArray(value)) return value.map(tr).join(', ') || '—';
     if (

@@ -94,7 +94,7 @@ it('lets an application move before the position is approved and stops it at the
   });
   advance(db, 'n1', 'Screening');
   advance(db, 'n1', 'Interview');
-  expect(() => advance(db, 'n1', 'Offer')).toThrow('This position has no open seat.');
+  expect(() => advance(db, 'n1', 'Offer')).toThrow('Approved headcount already committed.');
 });
 it('needs no position until the offer, then needs the position and the amount', () => {
   const db = seed();
@@ -143,7 +143,7 @@ it('holds the last seat for a sent offer', () => {
   startOffer(db, 'a', offer, 'TA Manager');
   expect(canOffer(db, j, 'b')).toBe(true);
   db.candidates[0].offer.state = 'Sent';
-  expect(() => startOffer(db, 'b', offer, 'Recruiter')).toThrow('This position has no open seat.');
+  expect(() => startOffer(db, 'b', offer, 'Recruiter')).toThrow('Approved headcount already committed.');
 });
 it('changes the position on the same application and rescores the fit', () => {
   const db = seed(),

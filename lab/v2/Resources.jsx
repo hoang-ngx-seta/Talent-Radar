@@ -778,7 +778,7 @@ export function CheckWindow({ d, p, j, start, end, effort, change }) {
         </p>
       ) : j?.sources && effort !== 100 ? (
         <p className="warning">
-          {t('Yêu cầu này chỉ nhận phân bổ 100%.', 'This request requires a full seat.')}
+          {t('Yêu cầu này chỉ nhận phân bổ 100%.', 'This request requires a full-time placement.')}
         </p>
       ) : (
         max > 0 &&
@@ -812,7 +812,7 @@ export function CheckWindow({ d, p, j, start, end, effort, change }) {
         <p className="warning">
           {t(
             'Khi vị trí này có đủ người, hệ thống sẽ đóng các hồ sơ ứng tuyển và yêu cầu điều chuyển đang chờ cho vị trí đó.',
-            'Filling this seat closes pending applications and transfers for it.',
+            'Filling this position closes pending applications and transfers for it.',
           )}
         </p>
       )}

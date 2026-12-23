@@ -315,7 +315,7 @@ export function Economics(props) {
           {j.qty - f.count}{' '}
           {t(
             'vị trí còn lại cần phương án xử lý.',
-            'remaining seats need a decision.',
+            'remaining positions need a decision.',
           )}
         </p>
       )}
@@ -369,7 +369,7 @@ export function Decision({ t, j, f, l, db, patch, act, action, app }) {
                 plan = scenario({ ...j, funded: n }),
                 gm=app?financials(j,plan).margin:plan.margin,
                 reason = j.rejectedPlans?.[n],
-                qty = n + t(' vị trí', n === 1 ? ' seat' : ' seats');
+                qty = n + t(' vị trí', n === 1 ? ' position' : ' positions');
               return (
                 <tr key={n} data-active={n === f.count}>
                   <th scope="row">

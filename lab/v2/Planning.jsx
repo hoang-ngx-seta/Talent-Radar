@@ -561,7 +561,7 @@ export function Forecast({ d }) {
             <dd>{number(approved)}</dd>
           </div>
           <div>
-            <dt>{tr('Seats pending approval')}</dt>
+            <dt>{tr('Pending headcount')}</dt>
             <dd>{number(pending)}</dd>
           </div>
           <div>
@@ -576,7 +576,7 @@ export function Forecast({ d }) {
           <p>
             {lang === 'vi'
               ? 'Một người là một người làm toàn thời gian. Nhu cầu dự kiến bằng số vị trí đã duyệt còn trống cộng số vị trí chờ duyệt nhân với khả năng được duyệt.'
-              : 'One person is one full-time employee. Expected demand adds approved vacancies to pending seats weighted by approval probability.'}
+              : 'One person is one full-time employee. Expected demand adds approved vacancies to pending positions weighted by approval probability.'}
           </p>
           {commercial && (
             <p>
@@ -993,7 +993,7 @@ export function Offer({ d, c }) {
             <li>{t('Phiên bản','Version')} {o.version} / {t('Hạn','Expiry')} {o.expires}</li>
             {o.start>d.position(c).due && <li>{t('Ngày đi làm muộn hơn ngày cần người','Starts after required date')}</li>}
             {o.authority && o.salary>=o.authority.high*0.95 && <li>{t('Gần trần thương lượng','Near negotiation limit')}</li>}
-            {d.position(c).approvalUntil<=date(7) && <li>{t('Kiểm tra hạn của suất tuyển','Review seat expiry')}</li>}
+            {d.position(c).approvalUntil<=date(7) && <li>{t('Kiểm tra hạn phê duyệt','Review approval expiry')}</li>}
           </ul>
           {(pendingContract(d.position(c)) || !hasContractEvidence(d.position(c))) ? <section className="notice">
           <strong>{tr(offerStatus(d.position(c),o))}</strong>
@@ -1299,12 +1299,12 @@ export function Checklist({ d, c }) {
         <select name="event">{o.noShow?<><option value="arrived">{lang==='vi'?'Đã có mặt':'Arrived'}</option><option value="confirmed">{lang==='vi'?'Xác nhận không gia nhập':'Confirmed no-show'}</option></>:<option value="verify">{lang==='vi'?'Chờ xác minh':'Pending verification'}</option>}</select>
         <Field label="Reason" name="reason"/></Action>
       </details>}
-      {c.resolution?.withdrawal && <p>{lang==='vi'?'Chờ đối soát trước khi giải phóng suất':'Awaiting settlement before release'}</p>}
+      {c.resolution?.withdrawal && <p>{lang==='vi'?'Chờ đối soát trước khi cập nhật số lượng':'Awaiting settlement before release'}</p>}
       {!d.live && can && !o.noShow && !c.resolution?.withdrawal && (
         <details>
           <summary>{tr('Withdraw before start')}</summary>
           <Action
-            label="Release reserved seat"
+            label="Reconcile withdrawal"
             danger
             run={(v) => d.write(['Withdrawn', c.name], (n) => withdrawHire(n, c.id, v.reason))}
           >

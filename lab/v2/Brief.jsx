@@ -104,7 +104,7 @@ export function Brief({ d, j, draft }) {
           </dl>
           {j.sourceChanges?.map((v) => (
             <p key={v.seat}>
-              {tr('Seat')} {v.seat}: {v.owner}, {money(v.low)} – {money(v.high)}, {tr('Monthly cost')}{' '}
+              {v.owner}, {money(v.low)} – {money(v.high)}, {tr('Monthly cost')}{' '}
               {money(v.cost || j.cost)}
               <br />
               {v.reason} {v.note}
@@ -145,7 +145,7 @@ export function Brief({ d, j, draft }) {
                 )}
               <p>
                 <b>{tr(draft.status)}</b> / {f.count} {tr('of')} {j.qty}{' '}
-                {tr('Seats needed').toLowerCase()}
+                {tr('People needed').toLowerCase()}
               </p>
               <dl className="jobFacts">
                 {metrics('Internal matches', f.internal)}
@@ -154,7 +154,7 @@ export function Brief({ d, j, draft }) {
               </dl>
               {j.qty > f.count && (
                 <p>
-                  {tr('Remaining seats stay with CPO for review.')} <b>{j.qty - f.count}</b>
+                  {tr('Remaining positions stay with CPO for review.')} <b>{j.qty - f.count}</b>
                 </p>
               )}
               {f.pool > 0 && (
