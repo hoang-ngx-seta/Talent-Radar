@@ -1389,7 +1389,7 @@ export function assertWrite(db, next, a) {
           check(a.forJob(old).can('commercial') && old.contractProposal?.by !== a.identity && old.contractProposal?.value === row.commercialStatus && row.contractDecision?.confirmedBy === a.identity);
         if(diff('transfers','savingsUsed','seatExpiry','extensions')) check(a.has('ceo') || a.has('cpo'));
         if(diff('contractProposal')) check(a.forJob(old).can('commercial') || a.forJob(old).can('endorse'));
-        if (diff('reviewHold', 'ceoMessage')) check(a.can('exception'));
+        if (diff('ceoMessage')) check(a.forJob(old).can('exception'));
         if (old.gate===row.gate && diff('holdUntil'))check(a.has('cpo') && diff('holdExtension') && row.holdExtension?.decision?.approve);
         if (diff('holdExtension') && row.holdExtension) {
           const result=row.holdExtension.decision;
@@ -1400,7 +1400,7 @@ export function assertWrite(db, next, a) {
           } else check(a.has('ta_manager') && !old.holdExtension && !diff('holdUntil') &&
             row.holdExtension.by===a.identity);
         }
-        if (diff('resubmitted')) check(a.can('budget'));
+        if (diff('reviewHold', 'resubmitted')) check(false);
         if (['TA Manager', 'CPO'].includes(old.gate) && ['Declined', 'Approved'].includes(row.gate))
           check(old.gate === 'CPO' && row.gate === 'Approved' && a.can('budget') &&
             row.finalDecision?.role === 'CPO' && row.recommendation?.by === a.identity &&

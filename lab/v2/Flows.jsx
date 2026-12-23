@@ -703,12 +703,7 @@ export function JobPlan({ d, j }) {
             <Field label="Reason" name="reason"/><label><input type="checkbox" name="reject"/>{tr('Decline')}</label>
           </Action>}
       </details>}
-      {d.access.can('budget') && j.reviewHold && <Action label="Resubmit to CEO" run={v=>d.write('Resubmit to CEO',db=>{
-        const x=db.jobs.find(x=>x.id===j.id);
-        x.resubmitted={actor:d.access.identity,time:Date.now(),reason:v.reason,role:'CPO',gate:x.gate};
-        x.history=[...(x.history||[]),x.resubmitted];
-      })}><Field label="Reason" name="reason"/></Action>}
-      {j.ceoMessage && <p className="notice">CEO · {j.ceoMessage.reason}</p>}
+      {d.role !== 'CEO' && j.ceoMessage?.action === 'question' && <p className="notice">CEO · {j.ceoMessage.reason}</p>}
       {d.access.forJob(j).has('cpo') && j.holdExtension && !j.holdExtension.decision && j.holdUntil>Date.now() &&
         <details open><summary>{tr('Extend hold')} · {j.holdExtension.reason}</summary>
         <DecisionBar approveLabel={tr('Approve')} rejectLabel={tr('Decline')} reason="required" reasonLabel={tr('Reason')}

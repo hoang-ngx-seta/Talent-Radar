@@ -1,9 +1,11 @@
+import './ceo-monitor.css';
+import { useLanguage } from '../i18n.js';
 import {Teams} from '../Governance.jsx';
 import { executiveReview } from '../workflow.js';
 import React from 'react';
 import { useFilterTypes } from '../filters.jsx';
 import { date, dueLabel } from '../model.js';
-import { proposal, reasons, scenario, sourceCost } from '../decision.js';
+import { proposal, reasons, requestApproval, scenario, sourceCost } from '../decision.js';
 import { price } from '../approvalFinance.js';
 import { initialValues } from './submission.js';
 import { financials } from '../evaluation.js';
@@ -227,59 +229,80 @@ export function ApprovalList({ d, Table, l }) {
   );
 }
 
+const canMonitor = (d, j) =>
+  j.workflow && d.access.includesJob(j) && d.access.forJob(j).can('exception');
+
 export function ExecutiveMonitor({ d, l }) {
   const t = (vi, en) => (l.lang === 'vi' ? vi : en);
-  const { tr } = l;
-  return (
-    <>
-      {' '}
-      {d.access?.can('exception') && (
-        <details className="flow">
-          <summary>{t('CEO theo dõi từ TAM đến CPO', 'CEO monitoring from TA to CPO')}</summary>
-          {d.jobs
-            .filter(
-              (j) =>
-                j.workflow &&
-                ['TA Manager', 'CPO','CEO', 'Approved'].includes(j.gate) &&
-                d.search(j.title, j.client),
-            )
-            .map((j) => (
-              <form
-                key={j.id}
-                className="row"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const reason = new FormData(e.currentTarget).get('reason');
-                  const action = e.nativeEvent.submitter.value; const recipient=new FormData(e.currentTarget).get('recipient');
-                  d.write(
-                    'CEO',
-                    (db) => executiveReview(db, j.id, action, reason, d.access,recipient),
-                    () => {},
-                  );
-                }}
-              >
-                {j.gate==='CEO'?<span>{j.title} / {j.client}</span>:<button type="button" className="link" onClick={() => d.open('job', j.id)}>
-                  {j.title} / {j.client}
-                </button>}
-                {j.questions?.map(q=><small key={q.id}>{q.recipient} / {q.reason} / {q.answer?.text||'…'}</small>)}
-                <span>
-                  {tr(j.gate)} {j.ceoMessage?.reason}
-                </span>
-                <input
-                  required
-                  name="reason"
-                  aria-label={tr('Reason')}
-                  placeholder={tr('Reason')}
-                />
-                <select name="recipient" aria-label={t('Người nhận','Recipient')}><option>HM</option><option>TAM</option><option>CPO</option></select><button value="question">{t('Hỏi thêm','Ask')}</button>
-                {j.reviewHold && j.resubmitted?.time >= j.reviewHold.time && (
-                  <button value="resume">{t('Cho phép tiếp tục', 'Resume commitments')}</button>
-                )}
-                <button value="review">{t('Yêu cầu CPO xem lại', 'Request CPO review')}</button>
-              </form>
-            ))}
-        </details>
-      )}
-    </>
-  );
+  const status = {
+    'TA Manager': t('Chờ TAM xử lý', 'Pending TAM review'),
+    CPO: t('Chờ CPO duyệt', 'Pending CPO approval'),
+    Approved: t('Đã duyệt', 'Approved'),
+  };
+  const pending = new Set(d.pending.map(j => j.id));
+  const jobs = d.jobs.filter(j => status[j.gate] && !pending.has(j.id) && canMonitor(d, j));
+  const section = d.route.section;
+  const headings = [t('Vị trí', 'Position'), t('Khách hàng', 'Client'), t('Số lượng', 'Headcount'),
+    'GM', 'DM', t('Trạng thái', 'Status')];
+  const percent = new Intl.NumberFormat(l.lang === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 });
+  const margin = n => Number.isFinite(n) ? percent.format(n) + '%' : '—';
+  const rows = jobs.filter(j => d.search(j.title, j.client));
+  return <div className="ceoMonitor">
+    <nav className="radarLine radarNav">
+      <button aria-pressed={!section} onClick={() => d.nav('approvals')}>
+        {t('Chờ tôi duyệt', 'Awaiting my approval')} ({d.pending.length + d.offersPending.length})
+      </button>
+      <button aria-pressed={section === 'monitor'} onClick={() => d.nav('approvals', {section:'monitor'})}>
+        {t('Theo dõi', 'Monitoring')} ({jobs.length})
+      </button>
+      <button className="link" aria-pressed={section === 'decisions'} onClick={() => d.nav('approvals', {section:'decisions'})}>
+        {t('Lịch sử quyết định', 'Decision history')}
+      </button>
+    </nav>
+    {section === 'monitor' && <>
+      {d.query('Find a position or account')}
+      {rows.length ? <table aria-label={t('Theo dõi tuyển dụng', 'Recruitment monitoring')}>
+        <thead><tr>{headings.map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map(j => {
+          const grant = d.access.forJob(j);
+          const visible = ['margin','budget','rate'].every(k => grant.field(k) > 0);
+          const { gm, dm } = visible ? requestApproval(d.db, j) : {};
+          const open = () => d.open('job', j.id);
+          return <tr key={j.id} onClick={open}>
+            <td><button type="button" className="link" onClick={e => {e.stopPropagation(); open();}}>{j.title}</button></td>
+            {[j.client, j.qty, margin(gm), margin(dm), status[j.gate]].map((value, i) =>
+              <td key={headings[i+1]} data-label={headings[i+1]}>{value ?? '—'}</td>)}
+          </tr>;
+        })}</tbody>
+      </table> : <p>{jobs.length ? t('Không tìm thấy yêu cầu phù hợp.', 'No matching requests.')
+        : t('Chưa có yêu cầu để theo dõi.', 'No requests to monitor.')}</p>}
+    </>}
+  </div>;
+}
+
+export function ExecutiveDiscussion({ d, j }) {
+  const { lang } = useLanguage();
+  const t = (vi, en) => lang === 'vi' ? vi : en;
+  const [recipient, sendTo] = React.useState('HM');
+  const [question, type] = React.useState('');
+  if (!canMonitor(d, j)) return null;
+  const send = () => d.write('CEO',
+    db => executiveReview(db, j.id, 'question', question, d.access, recipient),
+    () => type(''));
+  return <details className="ceoDiscussion">
+    <summary>{t('Trao đổi', 'Discussion')} ({j.questions?.length || 0})</summary>
+    {j.questions?.map(q => <div key={q.id}>
+      <p><strong>CEO → {q.recipient}</strong> · {q.reason}</p>
+      <p>{q.answer?.text || t('Chờ trả lời', 'Awaiting reply')}</p>
+    </div>)}
+    <label>{t('Người nhận', 'Recipient')}
+      <select value={recipient} onChange={e => sendTo(e.target.value)}>
+        <option>HM</option><option>TAM</option><option>CPO</option>
+      </select>
+    </label>
+    <label>{t('Câu hỏi', 'Question')}
+      <textarea rows={2} value={question} onChange={e => type(e.target.value)}/>
+    </label>
+    <button type="button" disabled={!question.trim()} onClick={send}>{t('Gửi câu hỏi', 'Send question')}</button>
+  </details>;
 }

@@ -1,0 +1,28 @@
+.ceoMonitor, .ceoDiscussion[open] {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  container-type: inline-size;
+}
+.ceoMonitor nav { flex-wrap: wrap; }
+.ceoMonitor nav .link { margin-inline-start: auto; }
+.ceoMonitor .search { max-width: 100%; }
+.ceoMonitor table { width: 100%; border-collapse: collapse; background: white; }
+.ceoMonitor :is(th, td) { padding: 14px 16px; text-align: left; font-size: 14px; }
+.ceoMonitor tbody tr { cursor: pointer; border-bottom: 1px solid #e2e7ef; }
+.ceoMonitor tbody tr:is(:hover, :focus-within) { background: #f2f5ff; }
+.ceoMonitor td button.link { text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.ceoDiscussion { margin-block: 12px; padding: 14px 16px; border: 1px solid #e2e7ef; border-radius: 8px; }
+.ceoDiscussion summary { cursor: pointer; font-weight: 600; }
+.ceoDiscussion label { display: grid; gap: 6px; }
+.ceoDiscussion p { margin: 4px 0; overflow-wrap: anywhere; }
+.ceoDiscussion button { justify-self: start; }
+@container (max-width: 720px) {
+  .ceoMonitor nav .link { margin-inline-start: 0; }
+  .ceoMonitor :is(table, tbody, tr, td) { display: block; min-width: 0; white-space: normal; }
+  .ceoMonitor thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .ceoMonitor tr { padding: 10px 16px; }
+  .ceoMonitor td { padding: 6px 0; overflow-wrap: anywhere; }
+  .ceoMonitor td[data-label] { display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+  .ceoMonitor td[data-label]::before { content: attr(data-label); color: #52627a; }
+}
