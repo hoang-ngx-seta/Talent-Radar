@@ -4,6 +4,15 @@ import { expect, it, vi } from 'vitest';
 import { seed } from './v2/model.js';
 import { App } from './v2/main.jsx';
 
+it('TC2 keeps project totals behind the decision tabs for fixed-price approval', () => {
+  const panel = open(db => {
+    db.jobs.find(j => j.id === 'j6').pricingModel = 'Fixed Price';
+  });
+  expect(panel.querySelector('.finHeader table')).toBeNull();
+  const context = panel.querySelector('.finBody .decisionContext');
+  expect(context.querySelector('.projectTotals:not([open]), [role=status]')).toBeTruthy();
+});
+
 const open = (change) => {
   window.scrollTo = vi.fn();
   localStorage.clear();

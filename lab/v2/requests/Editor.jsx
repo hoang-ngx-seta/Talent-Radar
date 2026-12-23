@@ -348,6 +348,64 @@ export function Editor({
       warn(l.tr(err.message));
     }
   }
+  const reviewControls = (
+    <>
+      {!action && i === 3 && (
+        <section className="widePanel approvalOverview">
+          <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} />
+          {app?.role === 'CEO' && <ExecutiveDiscussion key={j.id} d={app} j={j}/>}
+          {j.seatPlan?.length > 1 && (
+            <details className="seatPicker">
+              <summary>{t('Suất được duyệt', 'Approved seats')} · {v.funded}/{j.seatPlan.length}</summary>
+              <fieldset>
+                <legend>{t('Suất được duyệt', 'Approved seats')}</legend>
+                {j.seatPlan.map((s, index) => {
+                  const selected = v.seatIds || j.seatPlan.slice(0, +v.funded).map((x) => x.id);
+                  return (
+                    <label className="pick" key={s.id}>
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(s.id)}
+                        disabled={
+                          index < j.selected.length + (j.talentIds?.length || 0) ||
+                          (selected.length === 1 && selected.includes(s.id))
+                        }
+                        onChange={(e) => {
+                          const ids = e.target.checked
+                            ? [...selected, s.id]
+                            : selected.filter((x) => x !== s.id);
+                          patch({ seatIds: ids, funded: ids.length });
+                        }}
+                      />
+                      #{index + 1} {s.vacancy || t('Tuyển mới', 'New hire')}{' '}
+                      {j.costRows?.[index]?.high}
+                    </label>
+                  );
+                })}
+              </fieldset>
+            </details>
+          )}
+        </section>
+      )}
+      {!action &&
+        cpo &&
+        !finance &&
+        check('oppose', t('Không đồng ý và trình CEO', 'Oppose and submit to CEO'))}
+      {!action && (cpo || i === 3) && +v.funded < j.qty && (
+        <section className="widePanel remainingSeats">
+          {field('remainder', t('Xử lý phần dư', 'Remaining seats'), [
+            '',
+            'TA Manager',
+            'Hiring Manager',
+            'Deferred',
+            'Declined',
+          ])}
+          {v.remainder === 'Deferred' && field('deferUntil', t('Hoãn đến', 'Defer until'), 'date')}
+          {cpo && field('partialReason', t('Lý do duyệt một phần', 'Partial approval reason'))}
+        </section>
+      )}
+    </>
+  );
   return (
     <form
       onInvalidCapture={(e) => {
@@ -439,59 +497,11 @@ export function Editor({
         </label>
       )}
       {ta && j.dispute && <p className="notice">HM / {j.dispute}</p>}
-      {!action && i === 3 && (
-        <section className="widePanel">
-          {app?.role === 'CEO' && <ExecutiveDiscussion key={j.id} d={app} j={j}/>}
-          <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} />
-          {j.seatPlan?.length > 1 && (
-            <fieldset>
-              <legend>{t('Suất được duyệt', 'Approved seats')}</legend>
-              {j.seatPlan.map((s, index) => {
-                const selected = v.seatIds || j.seatPlan.slice(0, +v.funded).map((x) => x.id);
-                return (
-                  <label className="pick" key={s.id}>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(s.id)}
-                      disabled={
-                        index < j.selected.length + (j.talentIds?.length || 0) ||
-                        (selected.length === 1 && selected.includes(s.id))
-                      }
-                      onChange={(e) => {
-                        const ids = e.target.checked
-                          ? [...selected, s.id]
-                          : selected.filter((x) => x !== s.id);
-                        patch({ seatIds: ids, funded: ids.length });
-                      }}
-                    />
-                    #{index + 1} {s.vacancy || t('Tuyển mới', 'New hire')}{' '}
-                    {j.costRows?.[index]?.high}
-                  </label>
-                );
-              })}
-            </fieldset>
-          )}
-        </section>
-      )}
-      {!action &&
-        cpo &&
-        !finance &&
-        check('oppose', t('Không đồng ý và trình CEO', 'Oppose and submit to CEO'))}
-      {!action && (cpo || i === 3) && +v.funded < j.qty && (
-        <section className="widePanel">
-          {field('remainder', t('Xử lý phần dư', 'Remaining seats'), [
-            '',
-            'TA Manager',
-            'Hiring Manager',
-            'Deferred',
-            'Declined',
-          ])}
-          {v.remainder === 'Deferred' && field('deferUntil', t('Hoãn đến', 'Defer until'), 'date')}
-          {cpo && field('partialReason', t('Lý do duyệt một phần', 'Partial approval reason'))}
-        </section>
-      )}
+      {!finance && reviewControls}
       {finance ? (
-        <FinanceReview common={{ ...common, staff, pool }} section={section} select={select} />
+        <FinanceReview common={{ ...common, staff, pool }} section={section} select={select}>
+          {reviewControls}
+        </FinanceReview>
       ) : (
         <>
           {app && ta && (

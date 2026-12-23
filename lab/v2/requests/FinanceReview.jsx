@@ -13,14 +13,18 @@ function ProjectTotals({db,draft,t}) {
   if (!['Internal','Strategic'].includes(draft.demandType) && draft.pricingModel!=='Fixed Price') return null;
   const x=requestApproval(db,draft);
   if (!x.total) return <p role="status">{t('Kiểm tra kế hoạch, số suất, kỳ chi phí và ngân sách','Check plan, seats, cost period and budget')}</p>;
-  return <details open>
+  return <details className="projectTotals">
     <summary>{x.count} {t('suất','seats')} · {x.gm==null?'GM / DM —':'GM '+x.gm.toFixed(2)+'% · DM '+x.dm.toFixed(2)+'%'}</summary>
     <table className="decTable"><thead><tr>
     {[t('Kế hoạch','Plan'),t('Cam kết','Committed'),t('Thực chi','Actual'),t('Dự báo','Forecast')].map(name=><th key={name}>{name}</th>)}
     </tr></thead><tbody><tr>{['baseline','committed','actual','total'].map(k=><td key={k}>{usd(x[k])}</td>)}</tr></tbody></table>
   </details>;
 }
-export function FinanceReview({ common, section, select }) {
+export function FinanceReview({ common, section, select, children }) {
+  const body = React.useRef(null);
+  React.useLayoutEffect(() => {
+    body.current.scrollTop = 0;
+  }, [section]);
   const { t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff, pool } =
     common;
   const tabs = [
@@ -33,11 +37,6 @@ export function FinanceReview({ common, section, select }) {
     <>
       <div className="finHeader">
         <h2>{j.title}</h2>
-        {j.selected?.some(id=>!endorsed(j,id)) && <p role="alert">{t('Cần HM nhận xác nhận từng người trước khi duyệt', 'Receiving HM confirmation required for each person')}</p>}
-        <ProjectTotals {...{db,draft,t}}/>
-        {j.dispute && <p>HM / {j.dispute}</p>}
-        {j.marketReference && <small>{j.marketReference.source} / P50 {j.marketReference.median} USD / {j.marketReference.survey}</small>}
-        {j.investmentBudget>0 && <small>{j.costCenter} / {j.investmentOwner} / {j.investmentBudget} USD / {j.reviewDate}</small>}
         {app.discardEdit && (
           <button type="button" onClick={app.discardEdit}>
             {t('Bỏ thay đổi', 'Discard edits')}
@@ -76,11 +75,19 @@ export function FinanceReview({ common, section, select }) {
         ))}
       </div>
       <article
-        key={section}
+        ref={body}
         role="tabpanel"
         aria-label={tabs.find(([id]) => id === section)?.[1]}
         className="finBody"
       >
+        <div className="decisionContext" hidden={section !== 'finance'}>
+          {j.selected?.some(id=>!endorsed(j,id)) && <p role="alert">{t('Cần HM nhận xác nhận từng người trước khi duyệt', 'Receiving HM confirmation required for each person')}</p>}
+          <ProjectTotals {...{db,draft,t}}/>
+          {j.dispute && <p>HM / {j.dispute}</p>}
+          {j.marketReference && <small>{j.marketReference.source} / P50 {j.marketReference.median} USD / {j.marketReference.survey}</small>}
+          {j.investmentBudget>0 && <small>{j.costCenter} / {j.investmentOwner} / {j.investmentBudget} USD / {j.reviewDate}</small>}
+          {children}
+        </div>
         {section === 'finance' ? (
           <DecisionTab
             {...{ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff }}
@@ -534,7 +541,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
                 <td>{why.join(', ')}</td>
               </tr>
             )}
-            {j.cpoNote && (
+            {j.cpoNote && j.recommendation?.reason && j.cpoNote !== j.recommendation.reason && (
               <tr>
                 <th scope="row">{t('Lý do của CPO', 'CPO reason')}</th>
                 <td>{j.cpoNote}</td>

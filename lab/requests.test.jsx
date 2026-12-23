@@ -30,6 +30,24 @@ it('uses the same shortlist in the actual create and approval dialogs', () => {
     expect(panel.queryByText('Ngân sách · USD/tháng')).toBeNull();
   }
 });
+it('TC1 keeps CEO discussion and partial approval inside the decision scroll area', () => {
+  localStorage.clear();
+  const panel = open('ceo', 'j7');
+  const body = panel.getByRole('tabpanel');
+  const discussion = body.querySelector('.ceoDiscussion');
+  expect(discussion.open).toBe(false);
+  fireEvent.click(discussion.querySelector('summary'));
+  fireEvent.change(panel.getByLabelText('Câu hỏi'), { target: { value: 'Ngày cần người?' } });
+  fireEvent.change(panel.getByLabelText('Số người được duyệt'), { target: { value: '1' } });
+  expect(body.contains(panel.getByLabelText('Xử lý phần dư'))).toBe(true);
+  expect(panel.getAllByText('Biên dự kiến dưới 30%, cần CEO duyệt.')).toHaveLength(1);
+  fireEvent.click(panel.getByRole('tab', { name: 'Nhân sự' }));
+  expect(body.querySelector('.decisionContext').hidden).toBe(true);
+  fireEvent.click(panel.getByRole('tab', { name: 'Quyết định' }));
+  expect(panel.getByLabelText('Câu hỏi').value).toBe('Ngày cần người?');
+  expect(panel.getByLabelText('Số người được duyệt').value).toBe('1');
+  expect(body.contains(panel.getByRole('button', {name:'Duyệt 1 người'}))).toBe(false);
+});
 const answer = async (yes) => {
   const box = await waitFor(() => {
     const el = document.querySelector('.askBox');

@@ -244,7 +244,7 @@ export function ApprovalSummary({ db, j, draft, access }) {
     ? requestApproval(db, draft) : null;
   const pct = n => n == null ? '—' : n.toLocaleString(locale, { maximumFractionDigits: 2 }) + '%';
   return (
-    <div>
+    <div className="approvalSummary">
       <strong>{vi ? 'Đề xuất của CPO' : 'CPO recommendation'}</strong>
       <p>{proposal?.opposed && (vi ? 'Không đồng ý · ' : 'Opposed · ')}
         {proposal?.count ?? j.funded ?? j.qty} {vi ? 'vị trí' : 'positions'}
