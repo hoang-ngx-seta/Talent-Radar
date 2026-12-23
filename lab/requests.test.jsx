@@ -119,11 +119,18 @@ it('lets the CEO approve fewer people, or decline the whole request, and keeps t
   panel = open('ceo', 'j7');
   fireEvent.change(panel.getByLabelText('Số người được duyệt'), { target: { value: '1' } });
   fireEvent.change(panel.getByLabelText('Xử lý phần dư'),{target:{value:'TA Manager'}});
-  fireEvent.change(panel.getByLabelText('Lý do duyệt một phần'),{target:{value:'Ưu tiên nội bộ'}});
+  expect(panel.queryByLabelText('Lý do duyệt một phần')).toBeNull();
+  expect(panel.queryByLabelText('Giải trình của CEO khi có ngoại lệ')).toBeNull();
+  expect(panel.getByText('Đề xuất của CPO')).toBeTruthy();
   fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 người' }));
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.find((x) => x.id === 'j7')).toMatchObject({ gate: 'Approved', qty: 1 });
-  expect(saved.jobs.find((x) => x.parent === 'j7')).toMatchObject({ gate: 'TA Manager', qty: 1 });
+  const remaining = saved.jobs.find((x) => x.parent === 'j7');
+  expect(remaining).toMatchObject({ gate: 'TA Manager', qty: 1 });
+  open('ta_manager', remaining.id);
+  expect(document.querySelector('dialog')).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem(key)).jobs.find(x => x.id === remaining.id))
+    .toMatchObject({ parent: 'j7', gate: 'TA Manager', qty: 1 });
 });
 it('stores the original JD and the extracted fields across a real HM to TAM reload', async () => {
   localStorage.clear();

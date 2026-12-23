@@ -44,18 +44,28 @@ function setup() {
   const ceo = (extra = {}) => transition(db, j.id, 'CEO', extra);
   return { db, j, cpo, ceo };
 }
-it('blocks both kinds of CPO final decision, permits an explained override with higher headcount', () => {
+it('TC1 keeps the CPO objection when the CEO approves more seats without a comment', () => {
   const { db, j, cpo, ceo } = setup();
   expect(() => cpo({ decision: 'decline', reason: 'No' })).toThrow();
   expect(() => cpo({ oppose: true })).toThrow();
   cpo({ funded: 2, oppose: true, cpoNote: 'Two at most' });
   expect(j.gate).toBe('CEO');
-  expect(() => ceo({ funded: 3 })).toThrow('Reason');
   const old = structuredClone(db);
-  ceo({ funded: 3, ceoReason: 'New scope' });
+  ceo({ funded: 3, actor: 'CEO' });
+  expect(j.recommendation.reason).toBe('Two at most');
+  expect(j.finalDecision).toMatchObject({actor:'CEO', reason:'', at:expect.any(Number), gm:expect.any(Number), dm:expect.any(Number)});
   assertWrite(old, db, policyFor(old, 'ceo'));
   expect(j.recommendation.count).toBe(2);
   expect(j.finalDecision).toMatchObject({ override: true, count: 3 });
+});
+it.each(['return', 'decline'])('TC3 requires a reason for CEO %s', decision => {
+  const {j,cpo,ceo} = setup();
+  cpo({oppose:true,cpoNote:'Risk'});
+  expect(() => ceo({decision,reason:'  '})).toThrow('Reason required');
+  expect(j.gate).toBe('CEO');
+  ceo({decision,reason:'Review budget'});
+  expect(j.gate).toBe(decision === 'return' ? 'CPO' : 'Declined');
+  expect(j.reason).toBe('Review budget');
 });
 it('splits costs, seat identities and vacancy references together', () => {
   const { db, j, cpo, ceo } = setup();
@@ -82,11 +92,12 @@ it('TC6 preserves a direct CPO decision through HM confirmation without creating
   expect(db.jobs[6].qty).toBe(2);
   expect(db.jobs[6].history.at(-1).role).toBe('Hiring Manager');
 });
-it('keeps the CEO decision until the requesting HM confirms below minimum', () => {
+it('TC2 ignores legacy reserves and keeps the CEO decision until the requesting HM confirms below minimum', () => {
   const { db, j, cpo, ceo } = setup();
   j.minPeople = 3;
   cpo({escalate:true,cpoNote:'Minimum'});
-  ceo({ funded: 2, partialReason: 'Budget', actor: 'CEO' });
+  ceo({ funded: 2, actor: 'CEO', reserveMode:'reserved', reserveAmount:600, reserveSeats:1 });
+  expect(j.conditionalApproval.reserve).toBeUndefined();
   expect(j.conditionalApproval.decision.count).toBe(2);
   expect(() => confirmDelivery(db, j.id, 'other', 'x')).toThrow();
   const old = structuredClone(db);
@@ -94,6 +105,7 @@ it('keeps the CEO decision until the requesting HM confirms below minimum', () =
   assertWrite(old, db, policyFor(old, 'hiring_manager'));
   expect(db.jobs[6].gate).toBe('Approved');
   expect(db.jobs[6].finalDecision.actor).toBe('CEO');
+  expect(db.jobs[6].contingency).toBeFalsy();
   expect(() => confirmDelivery(db, j.id, 'hiring_manager', 'repeat')).toThrow();
 });
 it('routes concurrent questions individually and leaves the gate intact', () => {

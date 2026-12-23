@@ -1,3 +1,4 @@
+import { ApprovalSummary } from '../Review.jsx';
 import { marketReference } from '../governance.js';
 import { returnedBy, seatOrder } from '../workflow.js';
 import { FinanceReview } from './FinanceReview.jsx';
@@ -285,14 +286,9 @@ export function Editor({
             transition(next, j.id, j.gate, {
               funded: n,
               actor,
-              reserveMode: v.reserveMode,
-              reserveAmount: v.reserveAmount,
-              reserveSeats: v.reserveSeats,
               seatIds: v.seatIds,
-              ceoReason: v.ceoReason,
               remainder: v.remainder,
               deferUntil: v.deferUntil,
-              partialReason: v.partialReason,
             });
         } else if (action === 'assign') {
           const u = reviewers.find((u) => u.id === reviewer);
@@ -332,15 +328,10 @@ export function Editor({
                 ? {
                     funded: Number(v.funded),
                     actor,
-                    reserveMode: v.reserveMode,
-                    reserveAmount: v.reserveAmount,
-                    reserveSeats: v.reserveSeats,
                     seatIds: v.seatIds,
                     identity:app?.access.identity,
-                    ceoReason: v.ceoReason,
                     remainder: v.remainder,
                     deferUntil: v.deferUntil,
-                    partialReason: v.partialReason,
                   }
                 : { ...values, actor, identity: app?.access.identity },
           );
@@ -449,10 +440,7 @@ export function Editor({
       {ta && j.dispute && <p className="notice">HM / {j.dispute}</p>}
       {!action && i === 3 && (
         <section className="widePanel">
-          <strong>
-            CPO / {j.recommendation?.opposed ? t('Không đồng ý', 'Opposed') : j.funded} /{' '}
-            {j.cpoNote}
-          </strong>
+          <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} />
           {j.seatPlan?.length > 1 && (
             <fieldset>
               <legend>{t('Suất được duyệt', 'Approved seats')}</legend>
@@ -481,46 +469,6 @@ export function Editor({
               })}
             </fieldset>
           )}
-          {!!j.selected.length && (
-            <details>
-              <summary>{t('Dự phòng khi điều chuyển thất bại', 'Transfer fallback')}</summary>
-              <label>
-                {t('Dự phòng', 'Contingency')}
-                <select
-                  onChange={(e) => patch({ reserveMode: e.target.value })}
-                  value={v.reserveMode || ''}
-                >
-                  <option value="">—</option>
-                  <option value="reserved">
-                    {t('Giữ ngân sách 30 ngày', 'Reserve for 30 days')}
-                  </option>
-                  <option value="conditional">
-                    {t('Có điều kiện 60 ngày', 'Conditional for 60 days')}
-                  </option>
-                </select>
-              </label>
-              {v.reserveMode && (
-                <>
-                  {field(
-                    'reserveAmount',
-                    t('Ngân sách dự phòng tháng (USD)', 'Monthly contingency (USD)'),
-                    'number',
-                    { min: 1 },
-                  )}
-                  {field('reserveSeats', t('Số suất dự phòng', 'Fallback seats'), 'number', {
-                    min: 1,
-                    max: j.selected.length,
-                  })}
-                </>
-              )}
-            </details>
-          )}
-          {field(
-            'ceoReason',
-            t('Giải trình của CEO khi có ngoại lệ', 'CEO rationale for exceptions'),
-            'area',
-            { required: false },
-          )}
         </section>
       )}
       {!action &&
@@ -537,7 +485,7 @@ export function Editor({
             'Declined',
           ])}
           {v.remainder === 'Deferred' && field('deferUntil', t('Hoãn đến', 'Defer until'), 'date')}
-          {field('partialReason', t('Lý do duyệt một phần', 'Partial approval reason'))}
+          {cpo && field('partialReason', t('Lý do duyệt một phần', 'Partial approval reason'))}
         </section>
       )}
       {finance ? (
@@ -797,11 +745,11 @@ export function Editor({
                 })}
                 {field(
                   'revisedPct',
-                  t('Phân bổ mỗi người (%)', 'Effort per person (%)'),
+                  t('Effort mỗi người (%)', 'Effort per person (%)'),
                   'number',
                   { min: 1, max: 100 },
                 )}
-                <small>{(j.qty * (j.requiredPct ?? 100)) / 100} FTE</small>
+                <small>{t('Tổng cần giữ', 'Required total')} · {(j.qty * (j.requiredPct ?? 100)) / 100} FTE</small>
               </div>
             )}
             {ta && action === 'returnHM' && (

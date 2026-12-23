@@ -235,6 +235,30 @@ export function Rules({ d }) {
     </section>
   );
 }
+export function ApprovalSummary({ db, j, draft, access }) {
+  const { lang, locale } = useLanguage();
+  const vi = lang === 'vi';
+  const proposal = j.recommendation;
+  const note = proposal?.reason || j.cpoNote;
+  const financial = access?.field?.('margin') > 0 && access.field('budget') > 0
+    ? requestApproval(db, draft) : null;
+  const pct = n => n == null ? '—' : n.toLocaleString(locale, { maximumFractionDigits: 2 }) + '%';
+  return (
+    <div>
+      <strong>{vi ? 'Đề xuất của CPO' : 'CPO recommendation'}</strong>
+      <p>{proposal?.opposed && (vi ? 'Không đồng ý · ' : 'Opposed · ')}
+        {proposal?.count ?? j.funded ?? j.qty} {vi ? 'vị trí' : 'positions'}
+      </p>
+      {note && <p>{note}</p>}
+      {financial && <dl className="jobFacts">
+        <div><dt>{vi ? 'Chi phí tháng' : 'Monthly cost'}</dt><dd>{usd(scenario(draft).total)}</dd></div>
+        <div><dt>GM</dt><dd>{pct(financial.gm)}</dd></div>
+        <div><dt>DM</dt><dd>{pct(financial.dm)}</dd></div>
+      </dl>}
+    </div>
+  );
+}
+
 export function Review({ d, j }) {
   const { tr, fmt, locale } = useLanguage(),
     role = j.gate;
@@ -636,7 +660,7 @@ export function Review({ d, j }) {
       )}
       {own && role === 'CEO' && (
         <Action label="Approve position" run={submit}>
-          <Field name="ceoReason" label="Reason" required={false} />
+          <ApprovalSummary db={d.db} j={j} draft={draft} access={d.access} />
           <Field
             type="number"
             name="funded"
