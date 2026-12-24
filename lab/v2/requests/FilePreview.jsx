@@ -56,7 +56,7 @@ export function FilePreview({ file, t }) {
     link(u);
     return () => URL.revokeObjectURL(u);
   }, [file, pdf]);
-  const fields = Object.entries(readJD(file.text || ''));
+  const fields = Object.entries(file.parsed || readJD(file.text || ''));
   const names = {
     title: 'Position title',
     client: 'Project',
@@ -107,7 +107,7 @@ export function FilePreview({ file, t }) {
                 {fields.map(([k, v]) => (
                   <tr key={k}>
                     <th scope="row">{tr(names[k] || k)}</th>
-                    <td>{v}</td>
+                    <td>{v} {file.parsing?.sources[k]==='AI' && <small>· AI</small>}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1187,7 +1187,8 @@ export function Attention({ d, access = false }) {
 }
 
 export function Analytics({ d, apps, Table }) {
-  const { tr, fmt, locale } = useLanguage();
+  const { tr, fmt, locale, lang } = useLanguage();
+  const applicationsLabel = lang==='vi' ? 'Đơn ứng tuyển' : 'Applications';
   const report = metrics(apps, d.jobs);
   const pct = (a, b) => (b ? `${Math.round((a * 100) / b)}%` : '—');
   const duration = (n) => (n == null ? '—' : `${n} ${tr(n === 1 ? 'day' : 'days')}`);
@@ -1206,7 +1207,7 @@ export function Analytics({ d, apps, Table }) {
         <div className="title">
           <h2>{tr('Hiring funnel')}</h2>
           <span>
-            {tr('In progress')} {active.length}
+            {tr('Candidates')} {report.people} / {applicationsLabel} {report.applications} / {tr('In progress')} {active.length}
           </span>
         </div>
         <div className="reportIntro">
@@ -1306,7 +1307,8 @@ export function Analytics({ d, apps, Table }) {
           <Table
             head={[
               title,
-              'Applications',
+              'Candidates',
+              applicationsLabel,
               'Hired',
               'Hire rate',
               'Time to hire',
@@ -1316,6 +1318,7 @@ export function Analytics({ d, apps, Table }) {
             rows={items.map((r) => [
               r.name,
               tr(r.name),
+              r.people,
               r.applications,
               r.hires,
               pct(r.hires, r.applications),

@@ -7,9 +7,13 @@ Tài liệu này mô tả một hồ sơ ứng viên đi từ lúc được tạ
 ## Nguyên tắc
 
 - Vị trí (JD) không bắt buộc cho tới bước Offer. Sàng lọc và phỏng vấn chạy được khi hồ sơ chưa có JD, hoặc gắn vào một JD chưa được duyệt.
-- Mỗi hồ sơ gắn tối đa một JD và đổi được trước Offer. Đổi JD không tạo hồ sơ mới.
+- Một người có thể ứng tuyển nhiều JD trước Offer. Chọn nhiều JD lúc tạo hoặc mở một đơn và chọn **Thêm JD**. Mỗi đơn mới có điểm, lịch, phiếu và trạng thái riêng. **Đổi vị trí** cập nhật người phụ trách theo Job đích. Khi đã phỏng vấn, HM của Job mới phải xem lại phiếu và chốt tuyển trước Offer, kể cả khi đã gỡ JD cũ.
+- Ở màn Ứng viên, bấm dòng có nhiều vị trí để xem từng đơn trong bộ lọc. Danh sách Job chỉ hiện số liệu tổng hợp. Mở Job để xem JD và tab Ứng viên.
+- Từ khi lập Offer, hệ thống tạm dừng các đơn khác của người đó. Khi lùi bước, kết thúc Offer bị từ chối hoặc hủy Offer, cần xác nhận lại sự quan tâm trước khi tiếp tục. Khi Đã tuyển, các đơn được tạm dừng bởi Offer này chuyển sang Đã rút và vẫn giữ lịch sử. Xem [bảng trường dữ liệu](../../docs/po/21-recruitment-fields.md).
 - Vào Offer phải chọn một JD đã duyệt còn có thể gửi Offer và nhập mức đề nghị.
 - Hồ sơ chỉ đi tới bước liền sau. Lùi một bước phải ghi lý do.
+
+- Khi xác nhận không đến làm, các đơn đủ điều kiện được mở lại và chờ TA xác nhận nguyện vọng sau khi hoàn tất đối soát. Lịch từng bị hủy vẫn giữ trạng thái hủy.
 
 ## Sơ đồ
 
@@ -57,7 +61,7 @@ Trước khi gửi, đối chiếu C06. Khi chưa xác minh hợp đồng, chờ
 
 - Offer đã gửi còn hiệu lực và Offer đã nhận lời chưa chuyển Đã tuyển đều làm giảm số Offer có thể gửi thêm. Hệ thống kiểm tra khi chọn Job và kiểm tra lại khi gửi. Xem [cách tính và ví dụ](../../docs/po/recruitment-headcount.md).
 - Giá bán cho khách đang chờ đổi thì offer đã duyệt chưa gửi được.
-- Ứng viên từ chối: Recruiter đưa hồ sơ về bước Phỏng vấn và gỡ JD để offer vị trí khác mà không phỏng vấn lại, hoặc đóng hồ sơ.
+- Ứng viên từ chối: Recruiter đưa hồ sơ về bước Phỏng vấn và gỡ JD để xem xét vị trí khác, hoặc đóng hồ sơ. HM của JD mới phải xác nhận lại kết quả và các vòng còn thiếu phải được hoàn tất.
 
 ## Khi hồ sơ rời luồng hoặc mất vị trí
 

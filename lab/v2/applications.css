@@ -1,0 +1,37 @@
+.applicationSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.applicationSummary[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+.dataTable .applicationChild td {
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+.dataTable .applicationChild td:first-child {
+  padding-inline-start: 32px;
+}
+.dataTable .applicationChild:hover td {
+  background: color-mix(in srgb, #46847b 10%, transparent);
+}
+.applicationPicker {
+  display: grid;
+  gap: 8px;
+  max-height: 18rem;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #ccd6dd;
+  border-radius: 8px;
+}
+.applicationPicker label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.applicationPicker input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}

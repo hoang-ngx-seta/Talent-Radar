@@ -3,7 +3,8 @@ import React, { useState, useRef } from 'react';
 import { Upload } from 'lucide-react';
 import { resumeText } from '../insights.js';
 import { Candidates } from './Tables.jsx';
-import { choices, regions } from '../Intake.jsx';
+import {hybrid} from '../hybrid.js';
+import { choices, settings, normalizeFields, ParseStatus } from '../Intake.jsx';
 import { matches } from '../workflow.js';
 import { talent } from '../decision.js';
 import { gap, split } from '../model.js';
@@ -94,7 +95,7 @@ export function submitHM(db, j, v, t) {
 export function Attachment({ file, t }) {
   return file ? <FilePreview file={file} t={t} /> : null;
 }
-export function UploadJD({ v, patch, t, l, busy, wait }) {
+export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
   const ref = useRef(null),
     [error, warn] = useState(''),
     pending = v.pending,
@@ -113,15 +114,18 @@ export function UploadJD({ v, patch, t, l, busy, wait }) {
       const text = await resumeText({
         name: file.name,
         text: () => file.text(),
-        arrayBuffer: () => bytes,
-      });
+        arrayBuffer: () => bytes.slice(0),
+      },'jd');
       if (!text.trim()) throw Error('Parsing unavailable. Enter details manually or use TXT.');
       const data = new Uint8Array(bytes);
       let raw = '';
       for (let n = 0; n < data.length; n += 8192)
         raw += String.fromCharCode(...data.subarray(n, n + 8192));
       const attachment = { name: file.name, text, bytes: btoa(raw) };
-      const parsed = readJD(text);
+      const {values,...meta}=await hybrid('jd',text,readJD(text));
+      const parsed=normalizeFields(db,values);
+      attachment.parsed=parsed;
+      attachment.parsing=meta;
       if (v.attachment || Object.keys(parsed).some((k) => String(v[k] ?? '').trim()))
         preview(attachment);
       else apply(false, attachment, parsed);
@@ -137,7 +141,7 @@ export function UploadJD({ v, patch, t, l, busy, wait }) {
       wait(false);
     }
   }
-  const fields = pending ? readJD(pending.text) : {};
+  const fields = pending ? pending.parsed || readJD(pending.text) : {};
   function apply(replace, attachment = pending, parsed = fields) {
     const next = { attachment };
     for (const [k, val] of Object.entries(parsed))
@@ -185,6 +189,7 @@ export function UploadJD({ v, patch, t, l, busy, wait }) {
         </a>
       </div>
       {error && <p role="alert">{error}</p>}
+      {(pending||v.attachment)?.parsing && <ParseStatus meta={(pending||v.attachment).parsing} t={t}/> }
       {pending ? (
         <>
           <Attachment file={pending} t={t} />
@@ -244,7 +249,7 @@ export function IntakePanel(props) {
       [
         v.client,
         ...choices(db, 'Project'),
-        ...db.jobs.flatMap((x) => [x.client, x.project]),
+        ...db.jobs.flatMap((x) => [x.client, x.project]).filter(x=>!settings(db,'Project',x).disabled),
         'N/A',
       ].filter(Boolean),
     ),
@@ -272,9 +277,9 @@ export function IntakePanel(props) {
           {field(
             'city',
             t('Địa điểm', 'Location'),
-            props.app ? Object.keys(regions).sort((a, b) => a.localeCompare(b, 'vi')) : 'text',
+            props.app ? [...new Set([...choices(db,'Work location'),v.city].filter(Boolean))] : 'text',
           )}
-          {field('priority', t('Ưu tiên', 'Priority'), ['High', 'Medium', 'Low'])}
+          {field('priority', t('Ưu tiên', 'Priority'), [...new Set([...choices(db,'Priority'),v.priority].filter(Boolean))])}
           {v.kind !== 'backfill' &&
             field('demandType', t('Loại nhu cầu', 'Demand type'), [
               'Pipeline',

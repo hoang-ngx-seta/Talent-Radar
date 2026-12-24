@@ -156,7 +156,7 @@ it('changes the position on the same application and rescores the fit', () => {
   attachJob(db, c.id, null);
   expect(c.job).toBeUndefined();
 });
-it('pauses the person’s other applications only on acceptance', () => {
+it('pauses the person’s other applications from Offering through acceptance', () => {
   const db = seed(),
     c = db.candidates[0];
   const twin = { ...structuredClone(c), id: 'twin', job: 'j2', stage: 'Screening', person: 'P1', events: [] };
@@ -171,7 +171,7 @@ it('pauses the person’s other applications only on acceptance', () => {
   c.panel = [{ user_id: 'u' }];
   c.cards = { u: {} };
   advance(db, c.id, 'Offer');
-  expect(twin.stage).toBe('Screening');
+  expect(twin.stage).toBe('Paused');
   c.offer={state:'Sent',expires:date(),start:date(),checks:true};
   offerDecision(db,c.id,'Accepted',{},'Recruiter');
   expect(twin).toMatchObject({ stage: 'Paused', pausedFrom: 'Screening', pausedBy: 'j0' });

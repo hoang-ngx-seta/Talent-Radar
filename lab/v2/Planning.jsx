@@ -1,3 +1,5 @@
+import {choices, settings} from './Intake.jsx';
+import {resumeSiblings} from './candidateFlow.js';
 import { regions } from './locations.js';
 import { usd } from './money.js';
 import { MD_PER_MM, workdays } from './requests/matching.js';
@@ -106,8 +108,10 @@ export function Action({
     </form>
   );
 }
-export function Field({ label, name, type = 'text', places = [], ...props }) {
-  const { tr } = useLanguage();
+export function Field({ label, name, type = 'text', places, catalogue, ...props }) {
+  const listId=React.useId();
+  const { tr, lang } = useLanguage();
+  places ??= label === 'Work location' ? Object.keys(regions) : [];
   return (
     <label>
       <span>
@@ -119,9 +123,13 @@ export function Field({ label, name, type = 'text', places = [], ...props }) {
       {label === 'Work location' ? (
         <select name={name} required {...props}>
           <option value="">—</option>
-          {[...new Set([...Object.keys(regions), ...places, props.defaultValue].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi')).map(place=><option key={place}>{place}</option>)}
+          {[...new Set([...places, props.defaultValue].filter(Boolean))].map(place=>
+            <option key={place} value={place}>{catalogue && settings(catalogue,label,place)[lang] || place}</option>)}
         </select>
-      ) : <input type={type} name={name} required {...props} />}
+      ) : <>
+        <input type={type} name={name} required list={places.length?listId:undefined} {...props} />
+        {places.length>0 && <datalist id={listId}>{places.map(v=><option key={v} value={v} label={catalogue && settings(catalogue,label,v)[lang] || v}/>)}</datalist>}
+      </>}
     </label>
   );
 }
@@ -942,7 +950,8 @@ export function Offer({ d, c }) {
                 key={k}
                 label={label}
                 name={k}
-                places={d.db.catalog?.['Work location']}
+                catalogue={d.db}
+                places={['location','contract'].includes(k) ? choices(d.db,label) : []}
                 required={false}
                 defaultValue={
                   o?.[k] ??
@@ -1067,6 +1076,7 @@ export function Offer({ d, c }) {
           run={(v) =>
             d.write('OfferDeclined', (db) => {
               const item = db.candidates.find((x) => x.id === c.id);
+              resumeSiblings(db,item.id);
               item.stage = 'OfferDeclined';
               item.since = date();
               item.rejectedAt = 'Offer';

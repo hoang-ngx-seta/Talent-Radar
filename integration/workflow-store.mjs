@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { assertWrite, policyFor } from '../lab/v2/access.js';
 import { journal } from '../lab/v2/journal.js';
 import { confirmDelivery, transition } from '../lab/v2/workflow.js';
-import { offerDecision, settleOffer, upgrade } from '../lab/v2/model.js';
+import { startOffer, offerDecision, settleOffer, upgrade } from '../lab/v2/model.js';
 
 export function workflowStore(path, initial) {
   const sql = new DatabaseSync(path);
@@ -143,7 +143,10 @@ export function workflowStore(path, initial) {
             role = grant.has('ta_manager') ? 'TA Manager' : 'Recruiter';
           }
           if (c.offer && command.version !== c.offer.version) throw Error('Offer version changed.');
-          offerDecision(
+          if(state==='Draft' && c.stage==='Interview') {
+            startOffer(next,id,{...command.values,job:job.id,actor:identity},role);
+            c.offer.authorId=identity;
+          } else offerDecision(
             next,
             id,
             state,

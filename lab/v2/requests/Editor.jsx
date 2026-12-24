@@ -1,3 +1,4 @@
+import {settings} from '../Intake.jsx';
 import {hiringGroups} from '../hiringGroups.js';
 import {groupLabel} from '../hiringLimits.js';
 import { ApprovalSummary } from '../Review.jsx';
@@ -150,7 +151,7 @@ export function Editor({
             )}
             {type.map((x) => (
               <option key={x} value={x}>
-                {l.tr(x)}
+                {settings(db,({client:'Project',city:'Work location',priority:'Priority'})[k],x)[l.lang] || l.tr(x)}
               </option>
             ))}
           </select>

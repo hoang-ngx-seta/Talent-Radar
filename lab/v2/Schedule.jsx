@@ -50,7 +50,7 @@ export function Schedule({ d }) {
         // Interviews do not wait for a position; an internal move still needs its open one.
         (c.internal
           ? pendingMove(c) && position(c).gate === 'Approved' && gap(position(c)) >= 1
-          : !c.pool && ['Attached', 'Screening', 'Interview'].includes(c.stage)),
+          : !c.pool && !c.reconfirm && !c.standby && ['Attached', 'Screening', 'Interview'].includes(c.stage)),
   );
   const [id, pick] = useState(route.id || options[0]?.id);
   const [providers, setProviders] = useState(live ? null : ['meet', 'teams', 'onsite']);
@@ -247,7 +247,7 @@ export function Schedule({ d }) {
             location: provider === 'onsite' ? location.trim() : null,
             invitation: {
               position: form.get('position'),
-              type: form.get('round') || catalogOptions(d.db, 'Interview type')[0],
+              type: form.get('interviewType') || form.get('round'),
               contact: form.get('contact'),
               phone: form.get('contactPhone'),
               message: form.get('message'),
@@ -420,6 +420,13 @@ export function Schedule({ d }) {
                   {tr(k)}
                 </option>
               ))}
+            </select>
+          </label>
+          <label>
+            {tr('Interview type')}
+            <select name="interviewType" defaultValue={c.invitation?.type || ''}>
+              <option value="">—</option>
+              {catalogOptions(d.db,'Interview type').map(value=><option key={value} value={value}>{tr(value)}</option>)}
             </select>
           </label>
           <label>

@@ -8,7 +8,7 @@ import { approvalRoute, policyFor } from './poPolicy.js';
 import { limits, targetGM } from './approvalFinance.js';
 import { rank, ranked } from './evaluation.js';
 import { freeSources, terms } from './seats.js';
-import { closed, date, samePerson } from './model.js';
+import { checkOtherOffers, closed, date, samePerson } from './model.js';
 // Monthly amounts in USD. Missing inputs are unknown, never zero revenue.
 export const talent = (db, j) =>
   ranked(
@@ -295,6 +295,7 @@ export function startPool(db, id, origin) {
     !matchable(c)
   )
     throw Error('Review the Talent Pool shortlist.');
+  checkOtherOffers(db,c);
   const seat = freeSources(j, j.talentIds?.includes(origin) ? origin : 'open')[0];
   if (j.changeSource?.from === origin || (j.sources && !seat))
     throw Error('Outside funded headcount.');
@@ -312,6 +313,7 @@ export function startPool(db, id, origin) {
     job: id,
     seat,
     poolOrigin: origin,
+    person:c.person || c.id,
     stage: 'Attached',
     source: 'Talent Pool',
     position: j.title,

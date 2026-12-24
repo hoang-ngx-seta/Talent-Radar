@@ -182,3 +182,34 @@ test('US09 receiving HM confirms only the assigned hire, CPO records billing sep
       {hr:date(-15),pm:date(-11),finance:date(-1)});
   } finally {s.close();}
 });
+
+test('two TA sessions cannot start offers for the same person on different jobs', async () => {
+  const { date, addApplication } = await import('../lab/v2/model.js');
+  const { prepareInterview } = await import('../lab/offerFixture.js');
+  const data = seed();
+  data.directory = ['one', 'two'].map((id) => ({ id, name: id, roles: ['ta_manager'] }));
+  const other = addApplication(data, 'c0', 'j1');
+  other.stage = 'Interview';
+  for (const id of ['c0', other.id]) prepareInterview(data, id);
+  const dir = mkdtempSync(join(tmpdir(), 'radar-offers-'));
+  const path = join(dir, 'data.sqlite');
+  const a = workflowStore(path, data),
+    b = workflowStore(path);
+  try {
+    const rev = b.snapshot('two').revision;
+    const draft = (id) => ({
+      type: 'offer',
+      state: 'Draft',
+      id,
+      values: { salary: 1000, expires: date(2), start: date(4) },
+    });
+    a.run('one', rev, draft('c0'));
+    assert.throws(() => b.run('two', rev, draft(other.id)), /Stale/);
+    assert.throws(() => b.run('two', rev + 1, draft(other.id)), /committed/);
+    assert.equal(b.snapshot('two').candidates.find((x) => x.id === other.id).stage, 'Paused');
+  } finally {
+    a.close();
+    b.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

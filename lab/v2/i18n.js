@@ -575,6 +575,7 @@ const vi = {
   'Interview room': 'Phòng phỏng vấn',
   'Room already reserved.': 'Phòng họp đã được đặt trong khung giờ này.',
   'Interview details': 'Thông tin buổi phỏng vấn',
+  'Hired for another position': 'Đã tuyển ở vị trí khác',
   'Interview type': 'Loại phỏng vấn',
   'Non-technical': 'Phi kỹ thuật',
   'Language interview': 'Phỏng vấn ngoại ngữ',

@@ -1,3 +1,4 @@
+import { localModel } from './hybrid.js';
 import { date, stages } from './model.js';
 export function parseResume(text) {
   const lines = text
@@ -42,6 +43,7 @@ export function metrics(apps, jobs) {
     const hires = list.filter((c) => c.stage === 'Hired');
     return {
       applications: list.length,
+      people: new Set(list.map(c => c.person || c.person_id || c.id || c)).size,
       hires: hires.length,
       spend: list.reduce((n, c) => n + (Number(c.cost) || 0), 0),
       time: mean(hires.map((c) => days(c.applied, c.since)).filter((n) => n !== null)),
@@ -111,7 +113,7 @@ export function metrics(apps, jobs) {
     })),
   };
 }
-export async function resumeText(f) {
+export async function resumeText(f,kind='cv') {
   if (/\.txt$/i.test(f.name)) return f.text();
   const arrayBuffer = await f.arrayBuffer();
   if (/\.docx$/i.test(f.name)) {
@@ -121,9 +123,23 @@ export async function resumeText(f) {
   if (/\.pdf$/i.test(f.name)) {
     const { extractTextItems } = await import('unpdf');
     const { items } = await extractTextItems(new Uint8Array(arrayBuffer));
-    return items
+    const text=items
       .map((page) => page.map((item) => item.str + (item.hasEOL ? '\n' : ' ')).join(''))
       .join('\n');
+    if(text.trim() || import.meta.env.VITE_LOCAL_PARSING!=='1') return text;
+    const {getDocumentProxy,renderPageAsImage}=await import('unpdf');
+    const pdf=await getDocumentProxy(new Uint8Array(await f.arrayBuffer()));
+    try {
+      if(pdf.numPages>10) throw Error('Parsing unavailable.');
+      const pages=[];
+      for(let i=1;i<=pdf.numPages;i++) {
+        const url=await renderPageAsImage(pdf,i,{width:1050,toDataURL:true});
+        const result=await localModel({kind,text:'',fields:['text'],image:url.split(',')[1]});
+        if(typeof result.text!=='string') throw Error('Parsing unavailable.');
+        pages.push(result.text);
+      }
+      return pages.join('\n');
+    } finally { await pdf.destroy(); }
   }
   throw Error('Parsing unavailable. Enter details manually or use TXT.');
 }

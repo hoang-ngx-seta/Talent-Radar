@@ -404,7 +404,7 @@ export function rejectTo(db, id, reason, destination, outcome = 'Rejected') {
 export function pauseSiblings(db, id) {
   const c = db.candidates.find((x) => x.id === id);
   for (const x of applicationsOf(db, c))
-    if (x !== c && ['Attached', 'Screening', 'Interview', 'Offer'].includes(x.stage)) {
+    if (x !== c && !x.pool && (['Attached', 'Screening', 'Interview'].includes(x.stage) || (x.stage==='Offer' && !x.offer))) {
       x.pausedFrom = x.stage;
       x.pausedBy = c.job;
       x.pauseOffer = c.id;
@@ -440,6 +440,7 @@ export function declineToPool(db, id, reason) {
   delete c.offer;
   c.declined = true;
   c.detached = {
+    job: c.job,
     title: j?.title || c.position,
     reason: reason || 'Declined offer',
     at: date(),

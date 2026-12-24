@@ -151,6 +151,7 @@ import {
 import './style.css';
 import './refinements.css';
 import './components.css';
+import './applications.css';
 
 const pages = {
   overview: ['Overview', LayoutDashboard],
@@ -328,7 +329,7 @@ function Modal({ children, close, title, wide, workspace }) {
     </dialog>
   );
 }
-function Table({ head, rows, open, empty = 'No results for these filters.' }) {
+function Table({ head, rows, open, expandedRows, empty = 'No results for these filters.' }) {
   const { tr, lang } = useLanguage();
   return rows.length ? (
     <div className="scroll">
@@ -347,7 +348,7 @@ function Table({ head, rows, open, empty = 'No results for these filters.' }) {
           {rows.map(([id, ...cells]) => (
             <tr
               key={id}
-              className={open ? 'interactive' : ''}
+              className={expandedRows?.has(id) ? 'interactive applicationChild' : open ? 'interactive' : ''}
               onKeyDown={(e) => {
                 if (e.target === e.currentTarget && e.key === 'Enter') open?.(id);
               }}
@@ -356,7 +357,7 @@ function Table({ head, rows, open, empty = 'No results for these filters.' }) {
               {cells.map((c, i) => (
                 <td key={head[i]} data-label={i && typeof head[i] === 'string' ? tr(head[i]) : undefined}>
                   {!i && open ? (
-                    <button type="button" className="rowbutton">
+                    <button type="button" className="rowbutton" aria-expanded={c?.props?.['aria-expanded']}>
                       {c}
                     </button>
                   ) : (
@@ -1730,7 +1731,7 @@ function JobTable({ rows, open, candidates, page, route }) {
             {j.filled}/{j.qty}
           </span>
         </div>,
-        candidates.filter((c) => c.job === j.id && !closed(c))
+        candidates.filter((c) => c.job === j.id && !c.pool && !closed(c))
           .length,
         j.owner ? tr(j.owner) : '—',
         <Tag key="status">
@@ -1848,6 +1849,15 @@ function CandidateRows(d) {
   const sort = route.sort === 'name',
     U = (v) => filt('sort', v ? 'name' : null);
   const rows = sort ? [...filtered].sort((a, b) => a.name.localeCompare(b.name)) : filtered;
+  const [expanded,setExpanded]=useState({});
+  const groups=new Map();
+  for (const c of rows) {
+    const key=page==='candidates' ? c.person || c.person_id || c.id : c.id;
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(c);
+  }
+  const children=new Set();
+  const toggleGroup=id=>setExpanded(prev=>({...prev,[id]:!prev[id]}));
   return (
     <section className={`panel tablepanel ${compact ? 'compact' : ''}`}>
       {route.fromReport === 'hiring' && route.filter === 'includingRejected' && !d.member && (
@@ -1985,7 +1995,7 @@ function CandidateRows(d) {
       </div>
       <div className="result">
         <small>
-          {rows.length} {tr(rows.length === 1 ? 'application' : 'applications')}
+          {groups.size<rows.length && <>{groups.size} {txt('ứng viên','candidates')} / </>}{rows.length} {tr(rows.length === 1 ? 'application' : 'applications')}
         </small>
         <button type="button" className="link" onClick={() => U(!sort)}>
           {sort ? tr('Default order') : tr('Sort by name')}
@@ -2017,37 +2027,80 @@ function CandidateRows(d) {
       ) : (
         <Table
           head={['Candidate', ...shown]}
-          rows={rows.map((c) => {
-            const j = position(c);
-            const cells = {
-              Position: (
-                <>
-                  {j.title}
-                </>
-              ),
-              Stage: <Tag>{stageKey(c)}</Tag>,
-              'AI score': (() => {
-                const fit = !matchable(c)?null:c.fit?.version === 2 && c.fit.job === j.id ? c.fit : j.skills.length ? scoreFit(c, j) : null;
-                return fit ? (
-                  <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
-                ) : (
-                  '—'
-                );
-              })(),
-              Rating: (c.rating ?? cardScore(c)) != null ? `${c.rating ?? cardScore(c)}/5` : tr('Unrated'),
-              'Next action': tr(next(c, d)),
-              Applied: c.applied?.startsWith(date()) ? tr('Today') : fmt(c.applied),
-              Source: tr(c.source),
-              Skills: c.skills.join(', ') || '—',
-              Since: c.since ? fmt(c.since) : '—',
-            };
+          expandedRows={children}
+          rows={[...groups.entries()].flatMap(([key, apps]) => {
+            const groupId = 'group:' + key;
+            const multi = apps.length > 1;
+            const summary = multi
+              ? [
+                  [
+                    groupId,
+                    <span
+                      key="summary"
+                      aria-expanded={!!expanded[groupId]}
+                      className="applicationSummary"
+                    >
+                      <ChevronRight size={16} />
+                      <Person p={apps[0]} sub={null} />
+                    </span>,
+                    ...shown.map((h) =>
+                      h === 'Position'
+                        ? apps.filter((x) => x.job).length + ' ' + txt('vị trí', 'jobs')
+                        : h === 'Stage'
+                          ? txt('Xem từng đơn', 'View applications')
+                          : h === 'Skills'
+                            ? apps[0].skills.join(', ')
+                            : null,
+                    ),
+                  ],
+                ]
+              : [];
+            if (multi && !expanded[groupId]) return summary;
             return [
-              c.id,
-              <Person key="candidate" p={c} sub={null} />,
-              ...shown.map((h) => cells[h]),
+              ...summary,
+              ...apps.map((c) => {
+                const j = position(c);
+                if (multi) children.add(c.id);
+                const cells = {
+                  Position: <>{j.title}</>,
+                  Stage: <Tag>{stageKey(c)}</Tag>,
+                  'AI score': (() => {
+                    const fit = !matchable(c)
+                      ? null
+                      : c.fit?.version === 2 && c.fit.job === j.id
+                        ? c.fit
+                        : j.skills.length
+                          ? scoreFit(c, j)
+                          : null;
+                    return fit ? (
+                      <span className={fit.low ? 'fitScore low' : 'fitScore'}>{fit.score}%</span>
+                    ) : (
+                      '—'
+                    );
+                  })(),
+                  Rating:
+                    (c.rating ?? cardScore(c)) != null
+                      ? `${c.rating ?? cardScore(c)}/5`
+                      : tr('Unrated'),
+                  'Next action': tr(next(c, d)),
+                  Applied: c.applied?.startsWith(date()) ? tr('Today') : fmt(c.applied),
+                  Source: tr(c.source),
+                  Skills: c.skills.join(', ') || '—',
+                  Since: c.since ? fmt(c.since) : '—',
+                };
+                return [
+                  c.id,
+                  multi ? (
+                    <span key="job">{j.client || tr('Unassigned')}</span>
+                  ) : (
+                    <Person key="candidate" p={c} sub={null} />
+                  ),
+                  ...shown.map((h) => cells[h]),
+                ];
+              }),
             ];
           })}
-          open={(id) => open('candidate', id)}
+          open={(id) => (String(id).startsWith('group:') ? toggleGroup(id) : open('candidate', id))}
         />
       )}
     </section>
@@ -3247,7 +3300,7 @@ function Panel(d) {
             ],
             [
               'pipeline',
-              !live && !member && candidates.some((c) => c.job === j.id && !c.pool) && <JobPipeline d={d} j={j} />,
+              !live && !member && allowed('candidates') && <JobPipeline d={d} j={j} />,
             ],
           ]}
         />
@@ -3420,6 +3473,9 @@ function Panel(d) {
           <Person p={c} />
           <Tag>{stageKey(c)}</Tag>
         </div>
+        {c.requiresJobDecision && d.hm && <p className="notice">
+          {t('Đơn đã đổi vị trí. Xem phiếu phỏng vấn và chốt lại kết quả cho JD này.', 'Position changed. Review the scorecards and decide for this position.')}
+        </p>}
         {c.reviewVersion && <p className="notice">JD v{c.reviewVersion} · {t('Cần rà soát lại','Review required')}
           {((c.decisions?.length || c.cards && Object.keys(c.cards).length) ? d.hm && d.access.identity===(j?.requesterId||'hiring_manager') : d.access.can('manage')) && <button type="button" onClick={()=>write('JD',db=>{
             const x=db.candidates.find(x=>x.id===c.id);
@@ -3431,6 +3487,8 @@ function Panel(d) {
         {c.reconfirm && manage && <button type="button" onClick={()=>write('Confirmed',db=>{
           const x=db.candidates.find(x=>x.id===c.id);
           if(!matchable(x)) throw Error('Consent required');
+          if (x.job && !db.jobs.some(job=>job.id===x.job && job.gate==='Approved' && gap(job)>0))
+            throw Error('This application is no longer open.');
           delete x.reconfirm;
           x.events.unshift('Interest reconfirmed');
         },()=>{})}>{t('Đã xác nhận lại nguyện vọng','Confirm continued interest')}</button>}

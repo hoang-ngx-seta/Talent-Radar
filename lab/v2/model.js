@@ -345,6 +345,16 @@ function sync(p) {
     end === forever ? null : [date(), p.ready || date(), end ? after(end) : date()].sort().at(-1);
 }
 export function upgrade(db) {
+  const records = new Map(db.candidates.map(c=>[c.id,c]));
+  for (const c of db.candidates) {
+    if (!c.cvSource) continue;
+    const source = records.get(c.cvSource);
+    if (source?.cv?.data && source.person && source.person===c.person && c.cv && !c.erased && !source.erased) {
+      c.cv.data=source.cv.data;
+      c.cvText=source.cvText;
+    }
+    delete c.cvSource;
+  }
   db.moves ??= [];
   for (const m of db.moves) m.events ??= [];
   db.grants ??= {};
@@ -736,6 +746,82 @@ export function locked(db, j, seat, except) {
 export const heldSeats = (db, j, except) => hiringLimit(db,j,except).committed;
 export const canOffer = (db, j, except) => !!j && hiringLimit(db,j,except).sendable > 0;
 // A position is optional until the offer. Screening and interviews run without one.
+export function checkOtherOffers(db, c, legacy = false) {
+  if (
+    db.candidates.some(
+      (x) =>
+        x.id !== c.id &&
+        samePerson(c, x) &&
+        !x.pool &&
+        ((x.stage === 'Offer' && (!legacy || x.offer)) ||
+          (x.stage === 'Hired' && x.onboarding?.status !== 'Withdrawn')),
+    )
+  )
+    throw Error('Headcount or person already committed.');
+}
+
+// Copy profile data only. Interviews, scores, offers and history belong to one application.
+export function addApplication(db, id, jobId) {
+  const c = db.candidates.find((x) => x.id === id);
+  const job = db.jobs.find((j) => j.id === jobId);
+  if (
+    !c?.job ||
+    c.pool ||
+    c.standby ||
+    c.reconfirm ||
+    !permitted(c) ||
+    !['Attached', 'Screening', 'Interview'].includes(c.stage) ||
+    job?.gate !== 'Approved' ||
+    !gap(job)
+  )
+    throw Error('This application is no longer open.');
+  checkOtherOffers(db, c);
+  if (db.candidates.some((x) => x.job === jobId && !closed(x) && (samePerson(c, x) || x === c)))
+    throw Error('Application already exists.');
+  const keys = [
+    'name',
+    'email',
+    'phone',
+    'contacts',
+    'cv',
+    'cvText',
+    'skills',
+    'languages',
+    'seniority',
+    'years',
+    'birthday',
+    'city',
+    'region',
+    'available',
+    'source',
+    'origin',
+    'expected',
+    'referrer',
+    'finder',
+    'consent',
+    'rights',
+    'consentLog',
+    'retainUntil',
+    'poolOrigin',
+  ];
+  const profile = Object.fromEntries(keys.filter((k) => Object.hasOwn(c, k)).map((k) => [k, c[k]]));
+  const row = {
+    ...structuredClone(profile),
+    person: c.person || c.id,
+    id: crypto.randomUUID(),
+    owner: job.owner,
+    stage: 'Attached',
+    applied: date(),
+    since: date(),
+    notes: [],
+    events: ['Application received'],
+    rating: null,
+  };
+  c.person = row.person;
+  db.candidates.push(row);
+  attachJob(db, row.id, jobId);
+  return row;
+}
 export function attachJob(db, id, jobId) {
   const c = db.candidates.find((x) => x.id === id);
   if (
@@ -747,7 +833,11 @@ export function attachJob(db, id, jobId) {
     !['Attached', 'Screening', 'Interview'].includes(c.stage)
   )
     throw Error('This application is no longer open.');
+  checkOtherOffers(db,c);
+  if (jobId && jobId === c.job) return;
+  const priorJob = c.job || c.detached?.job || c.previousJob;
   if (!jobId) {
+    if (priorJob) c.previousJob = priorJob;
     for (const k of ['job', 'seat', 'position', 'fit']) delete c[k];
     c.events.unshift('Position removed');
     return;
@@ -760,6 +850,19 @@ export function attachJob(db, id, jobId) {
     )
   )
     throw Error('Application already exists.');
+  if (priorJob && priorJob !== j.id) {
+    const reviewed = c.meeting || c.previousMeetings?.length || c.decisions?.length ||
+      Object.keys(c.cards || {}).length || c.customerApproval;
+    if (reviewed) {
+      c.requiresJobDecision = true;
+      (c.jobReviews ??= []).push({
+        from: priorJob, to: j.id, at: date(), hadCustomerApproval: !!c.customerApproval,
+      });
+      delete c.customerApproval;
+    }
+  }
+  delete c.previousJob;
+  c.owner = j.owner;
   c.job = j.id;
   c.position = j.title;
   delete c.seat;
@@ -770,9 +873,12 @@ export function attachJob(db, id, jobId) {
   c.events.unshift('Position chosen');
 }
 // The position closed or filled up: the person keeps their stage and waits for another one.
-function detach(c, j, reason) {
+function detach(db, c, j, reason) {
+  if (c.stage==='Offer') resumeSiblings(db,c.id);
+  if (c.job) c.previousJob = c.job;
   if (closed(c)) return;
-  if (c.stage === 'Paused') {
+  // A detached sibling must remain paused until its own offer lock is released.
+  if (c.stage === 'Paused' && !c.pauseOffer) {
     c.stage = c.pausedFrom;
     delete c.pausedFrom;
     delete c.pausedBy;
@@ -829,6 +935,8 @@ export function advance(db, id, stage, data = {}) {
       throw Error('Check application eligibility.');
     if (!canOffer(db, j, c.id)) throw Error('Approved headcount already committed.');
     if (!readyForOffer(c, j)) throw Error('Complete all interview scorecards first.');
+    checkOtherOffers(db,c);
+    pauseSiblings(db,id);
   }
   if (stage === 'Rejected') {
     if (['Sent', 'Accepted'].includes(c.offer?.state)) throw Error('Close the offer first.');
@@ -846,6 +954,17 @@ export function advance(db, id, stage, data = {}) {
     j.filled = round(j.filled + 1);
     settle(db, j, c.seat, c.id);
     c.onboarding = { start: c.offer.start, status: 'Pending' };
+    for(const other of db.candidates) {
+      if(other.pauseOffer!==id || other.stage!=='Paused') continue;
+      cancelBookings(other);
+      other.stage='Withdrawn';
+      other.rejectedAt=other.pausedFrom;
+      other.since=date();
+      other.rejection='Hired for another position';
+      other.events.unshift(other.rejection);
+      other.closedByHire=id;
+      delete other.pauseOffer;
+    }
   }
   if (stage === 'Rejected') resumeSiblings(db, c.id);
   c.history ??= [{ stage: c.stage, at: c.since }];
@@ -856,9 +975,15 @@ export function advance(db, id, stage, data = {}) {
 }
 // Entering the offer stage always names the position and the amount in one step.
 export function startOffer(db, id, data, role) {
+  // Validate against an isolated copy before applying changes to the original row references.
+  createOffer(structuredClone(db),id,data,role);
+  createOffer(db,id,data,role);
+}
+function createOffer(db, id, data, role) {
   const c = db.candidates.find((x) => x.id === id);
   if (!c) throw Error('This application is no longer open.');
   if (!(Number(data.salary) > 0)) throw Error('Enter the offer amount.');
+  if(c.job && data.job && data.job!==c.job) throw Error('Choose a position before the offer.');
   if (data.job && data.job !== c.job) attachJob(db, id, data.job);
   if (!c.job) throw Error('Choose a position before the offer.');
   if(data.approvalGroup){
@@ -914,7 +1039,7 @@ export function finishOnboarding(db, id, tasks) {
     ) {
       delete x.standby;
       x.disposition = { owner: 'TA Manager', due: date(1), reason: 'Position filled' };
-      detach(x, db.jobs.find((job) => job.id === x.job) || j, 'Position filled');
+      detach(db, x, db.jobs.find((job) => job.id === x.job) || j, 'Position filled');
     }
   }
   c.events.unshift('Onboarding completed');
@@ -978,6 +1103,21 @@ export function withdrawHire(db, id, reason, settling = false) {
     return;
   }
   resumeSiblings(db, id);
+  // Only reopen applications closed by this hire. Keep cancelled appointments cancelled.
+  for (const x of db.candidates) {
+    if (x.closedByHire !== id || x.stage !== 'Withdrawn' || !x.pausedFrom ||
+        x.erased || !permitted(x) || !samePerson(c, x)) continue;
+    const target = db.jobs.find(j => j.id === x.job);
+    if (target?.gate !== 'Approved' || gap(target) < 1 || db.candidates.some(other =>
+      other !== x && other.job === x.job && !closed(other) && samePerson(x, other))) continue;
+    x.stage = x.pausedFrom;
+    x.since = date();
+    x.reconfirm = true;
+    x.events.unshift('Position reopened');
+    (x.history ??= []).push({stage:x.stage, at:x.since, reopenedAfter:id});
+    for (const key of ['pausedFrom','pausedBy','closedByHire','rejectedAt','rejection','reviewBy'])
+      delete x[key];
+  }
   for (const x of db.candidates)
     if (!expired && job.gate === 'Approved' && x.job === job.id && x.standby) {
       delete x.standby;
@@ -1035,7 +1175,7 @@ export function resizeOpenings(db, id, qty, seat, reason) {
   if (!seat && (apps.length || moves.length)) throw Error('Transfer active applications first.');
   for (const c of apps) {
     c.disposition = { owner: 'TA Manager', due: date(1), reason };
-    detach(c, j, reason);
+    detach(db, c, j, reason);
   }
   for (const m of moves) {
     m.state = 'Cancelled';
@@ -1067,12 +1207,12 @@ function settle(db, j, seat, winner) {
       if (!gap(j) && db.candidates.some((x) => x.id === winner)) {
         c.standby = { winner, at: date(), followUp: [7, 14, 30].map((n) => date(n)) };
         c.events.unshift('Standby');
-      } else if (!gap(j)) detach(c, j, 'Position filled');
+      } else if (!gap(j)) detach(db, c, j, 'Position filled');
       else if (seat === c.seat) {
         // The position still needs people: keep the application and move it to a free opening.
         const [next] = applicationSeats(j, c);
         if (next) c.seat = next;
-        else detach(c, j, 'Position filled');
+        else detach(db, c, j, 'Position filled');
       }
     }
 }
@@ -1106,7 +1246,7 @@ export function closeJob(db, id, state, reason) {
     if (c.job === id && !closed(c)) {
       c.disposition = { owner: 'TA Manager', due: date(1), reason };
       delete c.standby;
-      detach(c, j, reason);
+      detach(db, c, j, reason);
     }
   for (const m of db.moves)
     if (m.job === id && pendingMove(m)) {
@@ -1423,6 +1563,7 @@ export function submitRound(m) {
   m.status = 'Completed';
 }
 export function readyForOffer(c, j) {
+  if (c.requiresJobDecision) return false;
   const rounds = [...(c.previousMeetings || []), c].filter(
     (m) => m.meeting && !['Cancelled', 'NoShow'].includes(m.status),
   );
@@ -1455,8 +1596,10 @@ export function offerDecision(db, id, state, data = {}, role) {
     o = c?.offer;
   const resolving =
     ['Sent', 'Accepted'].includes(o?.state) && ['Paused', 'Cancellation Pending'].includes(j?.gate);
+  if(c?.stage==='Paused' && state==='Draft') throw Error('Headcount or person already committed.');
   if (c?.stage !== 'Offer' || (!resolving && j?.gate !== 'Approved') || gap(j) < 1)
     throw Error('This application is no longer open.');
+  if (['Draft','Sent','Accepted'].includes(state)) checkOtherOffers(db,c,true);
   if (state === 'Draft' || state === 'Sent') selectApprovedTerms(db,j,c,state === 'Sent' || o?.state === 'Counter');
   checkSeat(j, c);
   const limit = terms(j, c.seat).high;
@@ -1650,6 +1793,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       c.disposition = { owner: 'TA Manager', due: date(1), reason: 'Checks' };
     } else advance(db, id, 'Hired');
   } else throw Error('An offer is required.');
+  if (state==='Draft') pauseSiblings(db,id);
   c.events.unshift(state);
 }
 // Interview and onboarding states use one casing: Title Case codes.
@@ -1719,6 +1863,7 @@ export function decideInterview(m, j, actor, decision, reason) {
     ...(m.decisions || []),
     { actor, decision, reason, at: Date.now(), job: j.id, version: m.cardVersion },
   ];
+  if (m.job === j.id && decision === 'Hire') delete m.requiresJobDecision;
   m.recommendation = decision;
   m.result = decision === 'No hire' ? 'fail' : 'pass';
 }

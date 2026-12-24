@@ -620,12 +620,22 @@ export function PrivateFields({ d, candidate, person }) {
                 if (person) return Object.assign(target, v);
                 // Only what changed is written, so each change meets its own permission.
                 const next = { ...v, name: v.name.trim(), skills: split(v.skills || '') };
-                for (const [k, value] of Object.entries(next))
-                  if (JSON.stringify(value) !== JSON.stringify(target[k] ?? (k === 'skills' ? [] : '')))
-                    target[k] = value;
-                const j = db.jobs.find((x) => x.id === target.job);
-                if (j && target.fit) target.fit = scoreFit(target, j);
-                target.events.unshift('Profile updated');
+                const shared=['name','email','phone','skills','seniority','languages','years'];
+                for(const row of db.candidates) {
+                  if(row!==target && (!target.person || row.person!==target.person || row.erased ||
+                    !d.candidates.some(x=>x.id===row.id))) continue;
+                  let changed=false;
+                  for(const [k,value] of Object.entries(next)) {
+                    if(row!==target && !shared.includes(k)) continue;
+                    if(JSON.stringify(value)===JSON.stringify(row[k]??(k==='skills'?[]:''))) continue;
+                    row[k]=structuredClone(value);
+                    changed=true;
+                  }
+                  if(!changed) continue;
+                  const j=db.jobs.find(x=>x.id===row.job);
+                  if(j) row.fit=scoreFit(row,j);
+                  row.events.unshift('Profile updated');
+                }
               })
             }
           >

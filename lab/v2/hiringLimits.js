@@ -87,6 +87,17 @@ function bindings(db, job) {
 const fields = ['seatPlan', 'costRows', 'sources', 'raisedCaps', 'seatExpiry', 'financialEvidence'];
 export function hiringSnapshot(db) {
   const copy = structuredClone(db);
+  // Store one copy of a shared CV, even when a recruiter selects several jobs.
+  const documents = new Map();
+  for (const c of copy.candidates || []) {
+    if (!c.person || !c.cv?.data || c.erased) continue;
+    const prior = documents.get(c.person);
+    if (prior && prior.cv.data === c.cv.data && prior.cvText === c.cvText) {
+      c.cvSource = prior.id;
+      delete c.cv.data;
+      delete c.cvText;
+    } else documents.set(c.person, c);
+  }
   for (const j of copy.jobs) {
     if (j.quantityPlan) continue;
     const count = Math.max(

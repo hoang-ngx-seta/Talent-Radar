@@ -1,4 +1,4 @@
-import { ask } from './Confirm.jsx';
+import { hybrid, localModel, fieldsByKind } from './hybrid.js';
 import { normalizedRate, historyEntry } from './evaluation.js';
 import { freeSources } from './seats.js';
 import { flushSync } from 'react-dom';
@@ -42,8 +42,9 @@ export const managers = {
   GridBeyond: 'Minh Do',
   Iota: 'Tuan Vu',
 };
-function Choice({ label, name, items, optional = false, ...props }) {
-  const { tr } = useLanguage();
+function Choice({ db, category, label, name, items, optional = false, ...props }) {
+  if(category && props.defaultValue && !items.includes(props.defaultValue)) items=[...items,props.defaultValue];
+  const { tr, lang } = useLanguage();
   return (
     <label>
       {tr(label)}
@@ -51,7 +52,7 @@ function Choice({ label, name, items, optional = false, ...props }) {
         {(optional || props.defaultValue === '') && <option value="">—</option>}
         {items.map((k) => (
           <option key={k} value={k}>
-            {tr(k)}
+            {db && settings(db,category,k)[lang] || tr(k)}
           </option>
         ))}
       </select>
@@ -64,9 +65,9 @@ function City({ work = false, initial = '', db = {} }) {
   return (
     <div className="workpair">
       <Choice
-        name="city"
+        name="city" db={db} category="Work location"
         label={work ? 'Work location' : 'Province or city'}
-        items={[...new Set([...choices(db,'Work location'),initial].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'))}
+        items={[...new Set([...choices(db,'Work location'),initial].filter(Boolean))]}
         optional={!work}
         defaultValue={city}
         onChange={(e) => set(e.target.value)}
@@ -111,7 +112,7 @@ function Contacts({ db }) {
     <>
       {rows.map((id) => (
         <div className="contactPair" key={id}>
-          <Choice label="Contact method" name="method" items={choices(db, 'Contact method')} />
+          <Choice db={db} category="Contact method" label="Contact method" name="method" items={choices(db, 'Contact method')} />
           <Field name="detail" label="Contact details" pattern=".*\S.*" />
           <button type="button" onClick={() => set(rows.filter((k) => k !== id))}>
             {tr('Remove')}
@@ -124,7 +125,7 @@ function Contacts({ db }) {
     </>
   );
 }
-const aiFields = ['name', 'email', 'phone', 'birthday', 'seniority', 'years', 'skills', 'languages'];
+const aiFields = fieldsByKind.cv;
 // Add a candidate: source and consent first, then the CV the AI reads, then what the CV
 // cannot say, then optional JDs scored by the AI. No JD keeps the person in Talent Pool.
 export function Applicant({ d, targets }) {
@@ -170,7 +171,7 @@ export function Applicant({ d, targets }) {
     if (file)
       for (const key of aiFields) {
         const el = form.current.elements.namedItem(key);
-        if (el) {
+        if (el && el.value === el.dataset.imported) {
           el.value = '';
           delete el.dataset.imported;
         }
@@ -189,10 +190,20 @@ export function Applicant({ d, targets }) {
       try {
         raw = await resumeText(f);
       } catch {}
+      if (!raw && /\.(png|jpe?g)$/i.test(f.name)) {
+        try {
+          const result=await localModel({kind:'cv',fields:['text'],text:'',image:data.split(',')[1]});
+          if (typeof result.text==='string') raw=result.text;
+        } catch { /* retain the file for manual entry */ }
+      }
       const missing = [];
+      let parsing;
       if (!raw.trim()) fail('Attachment retained. Enter the fields manually.');
       else {
-        const fields = parseResume(raw);
+        const rules=parseResume(raw);
+        const {values,...meta}=await hybrid('cv',raw,rules);
+        const fields=normalizeFields(d.db,values);
+        parsing=meta;
         for (const key of aiFields) {
           const el = form.current.elements.namedItem(key),
             value = fields[key];
@@ -205,7 +216,7 @@ export function Applicant({ d, targets }) {
         }
       }
       flag(missing);
-      pick({ name: f.name, data, text: raw });
+      pick({ name: f.name, data, text: raw, parsing });
       check();
     } catch {
       fail('Could not read the file.');
@@ -307,7 +318,7 @@ export function Applicant({ d, targets }) {
             person,
             contacts,
             region: regions[v.city],
-            cv: { name: file.name, data: file.data },
+            cv: { name: file.name, data: file.data, parsing:file.parsing },
             cvText: file.text,
             name: v.name.trim(),
             skills: split(v.skills),
@@ -360,11 +371,12 @@ export function Applicant({ d, targets }) {
                 return;
               }
               for (const jid of jobs) {
-                const j = db.jobs.find((x) => x.id === jid),
+                const j = db.jobs.find((x) => x.id === jid && x.gate==='Approved' && gap(x)>0),
                   id = crypto.randomUUID();
+                if(!j) throw Error('Choose a position.');
                 ids.push(id);
                 db.candidates.push({
-                  ...base,
+                  ...structuredClone(base),
                   id,
                   job: jid,
                   position: j.title,
@@ -423,7 +435,7 @@ export function Applicant({ d, targets }) {
                   </label>
                 ))}
               </div>
-              <Choice label="Source" name="channel" items={choices(d.db, 'Source')} optional />
+              <Choice db={d.db} category="Source" label="Source" name="channel" items={choices(d.db, 'Source')} optional />
             </Group>
             <Group title={t('Đồng ý xử lý dữ liệu', 'Data consent')}>
               {internal ? (
@@ -466,16 +478,21 @@ export function Applicant({ d, targets }) {
                 disabled={busy || !open}
                 onChange={(e) => read(e.target.files[0])}
               />
-              {busy && <p className="notice">{t('AI đang đọc CV…', 'AI is reading the CV…')}</p>}
+              {busy && <p className="notice">{t('Đang đọc CV…', 'Reading CV…')}</p>}
               {error && <p role="alert">{tr(error)}</p>}
+              {file?.parsing && <ParseStatus meta={file.parsing} t={t}/>}
+              {file?.text && <details>
+                <summary>{t('Đối chiếu văn bản CV','Review CV text')}</summary>
+                <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:240,overflow:'auto'}}>{file.text}</pre>
+              </details>}
               {unsure.length > 0 && (
                 <p className="notice aiLegend">
-                  {t('Ô màu vàng: AI chưa đọc được, cần nhập hoặc kiểm tra lại.', 'Yellow fields: the AI could not read them, check or fill in.')}
+                  {t('Kiểm tra và bổ sung các ô màu vàng.', 'Review and fill in highlighted fields.')}
                 </p>
               )}
               <div className="workpair">
                 <Field name="name" label="Candidate name" className={ai('name')} onBlur={check} />
-                <Field name="position" label="Applied position" required={false} />
+                <Field name="position" places={choices(d.db,'Job title')} label="Applied position" required={false} />
               </div>
               <div className="workpair">
                 <Field label="Email" name="email" type="email" required={false} onBlur={check} className={ai('email')} />
@@ -494,12 +511,12 @@ export function Applicant({ d, targets }) {
                 </div>
               )}
               <div className="workpair">
-                <Choice name="seniority" label="Seniority" items={choices(d.db, 'Seniority')} optional className={ai('seniority')} onChange={check} />
+                <Choice db={d.db} category="Seniority" name="seniority" label="Seniority" items={choices(d.db, 'Seniority')} optional className={ai('seniority')} onChange={check} />
                 <Field name="years" label="Years of experience" type="number" min={0} step="any" required={false} className={ai('years')} onBlur={check} />
               </div>
-              <Field name="skills" label="Skills, separated by commas" required={false} className={ai('skills')} onBlur={check} />
+              <Field name="skills" places={choices(d.db,'Skill')} label="Skills, separated by commas" required={false} className={ai('skills')} onBlur={check} />
               <div className="workpair">
-                <Field name="languages" label="Languages" required={false} className={ai('languages')} onBlur={check} />
+                <Field name="languages" places={choices(d.db,'Language')} label="Languages" required={false} className={ai('languages')} onBlur={check} />
                 <Field label="Date of birth" name="birthday" type="date" max={date()} required={false} className={ai('birthday')} />
               </div>
               <City db={d.db} />
@@ -521,6 +538,7 @@ export function Applicant({ d, targets }) {
           </section>
           <section data-part="3" hidden={part !== 3}>
             <Group title={t('Gắn JD (không bắt buộc)', 'Attach JD (optional)')}>
+              {jobs.length>0 && <p role="status">{t('Số vị trí đã chọn','Selected positions')} · {jobs.length}</p>}
               {!jobs.length && (
                 <p className="notice">
                   {stored
@@ -547,7 +565,7 @@ export function Applicant({ d, targets }) {
                           aria-label={j.title + ' ' + j.client}
                           checked={jobs.includes(j.id)}
                           onChange={(e) =>
-                            setJobs(e.target.checked ? [j.id] : [])
+                            setJobs(e.target.checked ? [...jobs,j.id] : jobs.filter(id=>id!==j.id))
                           }
                         />
                       </td>
@@ -670,7 +688,7 @@ export function RequestForm({ d, original }) {
   const projects = [
     ...new Set([
       ...choices(d.db, 'Project'),
-      ...d.jobs.flatMap((j) => [j.project, j.client]).filter(Boolean),
+      ...d.jobs.flatMap((j) => [j.project, j.client]).filter(x=>x && !settings(d.db,'Project',x).disabled),
       'N/A',
     ]),
   ];
@@ -722,9 +740,9 @@ export function RequestForm({ d, original }) {
     wait(true);
     try {
       if (f.size > 1048576) throw Error('Maximum file size is 1 MB.');
-      const text = await resumeText(f);
+      const text = await resumeText(f,'jd');
       if (!text.trim()) throw Error('Parsing unavailable. Enter details manually or use TXT.');
-      const fields = readJD(text);
+      const fields = normalizeFields(d.db,(await hybrid('jd',text,readJD(text))).values);
       for (const [k, value] of Object.entries(fields)) {
         if (k === 'client') {
           if (!project && projects.includes(value)) setProject(value);
@@ -906,7 +924,7 @@ export function RequestForm({ d, original }) {
             <Choice
               name="priority"
               label="Priority"
-              items={priorities}
+              db={d.db} category="Priority" items={choices(d.db,'Priority')}
               defaultValue={original?.priority || 'Medium'}
             />
             <label>
@@ -1234,7 +1252,7 @@ export function RecruitmentPlan({ d, j }) {
             <Choice
               label="Seniority"
               name="seniority"
-              items={choices(d.db, 'Seniority')}
+              db={d.db} category="Seniority" items={choices(d.db, 'Seniority')}
               defaultValue={base.seniority || j.grade || ''}
             />
           </div>
@@ -1249,7 +1267,7 @@ export function RecruitmentPlan({ d, j }) {
             <Choice
               name="priority"
               label="Priority"
-              items={priorities}
+              db={d.db} category="Priority" items={choices(d.db,'Priority')}
               defaultValue={base.priority || 'Medium'}
             />
           </div>
@@ -1318,13 +1336,66 @@ const catalogs = {
   'Work location': Object.keys(regions),
   Project: Object.keys(managers),
   Source: sources,
+  Priority: priorities,
   Seniority: levels,
   'Contact method': contacts,
   'Interview type': ['Technical', 'Non-technical', 'Language interview'],
   'Interview room': [],
+  Skill: [],
+  Language: [],
+  'Contract type': ['Full-time', 'Part-time', 'Contract', 'Internship'],
+  'Job title': [],
 };
+export function ParseStatus({ meta, t }) {
+  const ai = Object.entries(meta.sources)
+    .filter(([, v]) => v === 'AI')
+    .map(([k]) => k);
+  return (
+    <small role="status">
+      {meta.template ? t('Theo mẫu', 'Template') : t('Ngoài mẫu', 'Other format')} ·{' '}
+      {ai.length
+        ? 'AI (' + ai.join(', ') + ')'
+        : meta.unavailable
+          ? t(
+              'AI chưa khả dụng, kiểm tra kết quả đọc tự động',
+              'AI unavailable, review extracted values',
+            )
+          : t('Kiểm tra lại trước khi lưu', 'Review before saving')}
+    </small>
+  );
+}
+export const settings = (db, key, value) =>
+  db.catalog?.metadata?.[JSON.stringify([key, value])] || {};
 export function choices(db, key) {
-  return [...(catalogs[key] || []), ...(db.catalog?.[key] || [])];
+  return [...new Set([...(catalogs[key] || []), ...(db.catalog?.[key] || [])])]
+    .filter((v) => !settings(db, key, v).disabled)
+    .sort((a, b) => (settings(db, key, a).order ?? 999) - (settings(db, key, b).order ?? 999));
+}
+export function normalizeFields(db, fields) {
+  const result = { ...fields };
+  for (const [field, key] of Object.entries({
+    client: 'Project',
+    title: 'Job title',
+    grade: 'Seniority',
+    seniority: 'Seniority',
+    skills: 'Skill',
+    languages: 'Language',
+    contract: 'Contract type',
+  })) {
+    if (!fields[field]) continue;
+    const options = choices(db, key);
+    const normalize = (value) =>
+      options.find((v) => {
+        const m = settings(db, key, v);
+        return [v, m.vi, m.en, ...(m.aliases || [])].some(
+          (s) => s && s.toLowerCase() === value.trim().toLowerCase(),
+        );
+      }) || value.trim();
+    result[field] = ['skills', 'languages'].includes(field)
+      ? [...new Set(fields[field].split(',').map(normalize))].join(', ')
+      : normalize(fields[field]);
+  }
+  return result;
 }
 const team = (db) => [
   ...new Set([
@@ -1343,6 +1414,9 @@ const team = (db) => [
 export function IntakeSettings({ d }) {
   const { tr } = useLanguage();
   const [category, setCategory] = useState('Source');
+  const { lang } = useLanguage();
+  const t = (vi, en) => (lang === 'vi' ? vi : en);
+  const [editing, setEditing] = useState(null);
 
   if (d.live || !d.admin) return null;
   const own = d.db.catalog?.[category] || [];
@@ -1353,8 +1427,106 @@ export function IntakeSettings({ d }) {
         label="Catalog"
         items={Object.keys(catalogs)}
         value={category}
-        onChange={(e) => setCategory(e.target.value)}
+        onChange={(e) => {
+          setCategory(e.target.value);
+          setEditing(null);
+        }}
       />
+      {editing && (
+        <Action
+          key={category + editing}
+          label="Save"
+          run={(v) =>
+            change('Save value', (db) => {
+              db.catalog ??= {};
+              db.catalog.metadata ??= {};
+              const aliases = split(v.aliases);
+              const names = [editing, v.vi.trim(), v.en.trim(), ...aliases]
+                .filter(Boolean)
+                .map((x) => x.toLowerCase());
+              for (const other of [...catalogs[category], ...(db.catalog[category] || [])]) {
+                if (other === editing) continue;
+                const m = settings(db, category, other);
+                if (
+                  [other, m.vi, m.en, ...(m.aliases || [])].some(
+                    (x) => x && names.includes(x.toLowerCase()),
+                  )
+                )
+                  throw Error('Choose a new value.');
+              }
+              const key = JSON.stringify([category, editing]);
+              const value = {
+                aliases,
+                vi: v.vi.trim(),
+                en: v.en.trim(),
+                disabled: !!v.disabled,
+                order: v.order === '' ? 999 : Number(v.order),
+              };
+              (db.catalog.history ??= []).push({
+                key,
+                at: new Date().toISOString(),
+                by: d.access.identity,
+                previous: db.catalog.metadata[key],
+                value,
+              });
+              db.catalog.metadata[key] = value;
+            })
+          }
+        >
+          <strong>{editing}</strong>
+          {['vi', 'en', 'aliases', 'order'].map((k, i) => (
+            <Field
+              key={k}
+              name={k}
+              required={false}
+              label={
+                [
+                  'Tiếng Việt',
+                  'English',
+                  t('Tên khác, cách nhau bằng dấu phẩy', 'Aliases, comma separated'),
+                  t('Thứ tự', 'Order'),
+                ][i]
+              }
+              type={k === 'order' ? 'number' : 'text'}
+              defaultValue={settings(d.db, category, editing)[k] ?? ''}
+            />
+          ))}
+          <label>
+            <input
+              type="checkbox"
+              name="disabled"
+              defaultChecked={settings(d.db, category, editing).disabled}
+            />
+            {t('Ngừng sử dụng', 'Inactive')}
+          </label>
+          <button type="button" onClick={() => setEditing(null)}>
+            {tr('Cancel')}
+          </button>
+        </Action>
+      )}
+      <details>
+        <summary>{t('Lịch sử danh mục', 'Catalogue history')}</summary>
+        {(d.db.catalog?.history || [])
+          .filter((h) => (h.category || JSON.parse(h.key)[0]) === category)
+          .slice()
+          .reverse()
+          .map((h, i) => (
+            <p key={i}>
+              {new Date(h.at).toLocaleString(lang)} · {h.by} ·{' '}
+              {h.key ? JSON.parse(h.key)[1] : h.value}
+              {h.key &&
+                ' · ' +
+                  [
+                    h.value.vi,
+                    h.value.en,
+                    ...h.value.aliases,
+                    h.value.disabled ? t('Ngừng sử dụng', 'Inactive') : t('Đang dùng', 'Active'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+            </p>
+          ))}
+      </details>
       <table className="dataTable catalogTable">
         <thead>
           <tr>
@@ -1364,48 +1536,23 @@ export function IntakeSettings({ d }) {
           </tr>
         </thead>
         <tbody>
-          {(catalogs[category] || []).map((x) => (
-            <tr key={x}>
-              <td>{tr(x)}</td>
-              <td>{tr('Built in')}</td>
-              <td />
-            </tr>
-          ))}
-          {own.map((x, i) => (
-            <tr key={x}>
-              <td>{x}</td>
-              <td>{tr('Added')}</td>
-              <td className="rowActions">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const next = await ask(tr('New name for this value'), tr('Save'), true);
-                    if (!next) return;
-                    // A name already in the list is refused by the write itself, with its message.
-                    change('Save value', (db) => {
-                      if (choices(db, category).some((v) => v.toLowerCase() === next.toLowerCase()))
-                        throw Error('Choose a new value.');
-                      db.catalog[category][i] = next;
-                    });
-                  }}
-                >
-                  {tr('Edit')}
-                </button>
-                <button
-                  type="button"
-                  className="reject"
-                  onClick={async () => {
-                    if (!(await ask(tr('Delete this value?') + ' ' + x, tr('Delete')))) return;
-                    change('Value deleted', (db) => {
-                      db.catalog[category] = db.catalog[category].filter((v) => v !== x);
-                    });
-                  }}
-                >
-                  {tr('Delete')}
-                </button>
-              </td>
-            </tr>
-          ))}
+          {[...catalogs[category], ...own].map((x) => {
+            const meta = settings(d.db, category, x);
+            return (
+              <tr key={x}>
+                <td>
+                  {meta[lang] || tr(x)}{' '}
+                  {meta.disabled && <small>({t('Ngừng sử dụng', 'Inactive')})</small>}
+                </td>
+                <td>{tr(own.includes(x) ? 'Added' : 'Built in')}</td>
+                <td>
+                  <button type="button" onClick={() => setEditing(x)}>
+                    {tr('Edit')}
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <details>
@@ -1417,7 +1564,12 @@ export function IntakeSettings({ d }) {
             const label = v.value.trim();
             if (
               !label ||
-              choices(d.db, category).some((x) => x.toLowerCase() === label.toLowerCase())
+              [...catalogs[category], ...own].some((x) => {
+                const m = settings(d.db, category, x);
+                return [x, m.vi, m.en, ...(m.aliases || [])].some(
+                  (n) => n && n.toLowerCase() === label.toLowerCase(),
+                );
+              })
             )
               throw Error('Choose a new value.');
             d.write(
@@ -1426,6 +1578,12 @@ export function IntakeSettings({ d }) {
                 db.catalog ??= {};
                 db.catalog[category] ??= [];
                 db.catalog[category].push(label);
+                (db.catalog.history ??= []).push({
+                  category,
+                  value: label,
+                  by: d.access.identity,
+                  at: new Date().toISOString(),
+                });
               },
               () => {},
             );

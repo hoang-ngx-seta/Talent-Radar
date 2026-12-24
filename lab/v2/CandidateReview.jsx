@@ -337,7 +337,7 @@ export function JobPipeline({ d, j }) {
     { tr, fmt } = useLanguage(),
     [status, setStatus] = useState('');
   const apps = d.candidates.filter((c) => c.job === j.id && !c.pool);
-  if (!apps.length) return null;
+  if (!apps.length) return <p className="empty">{t('Vị trí này chưa có ứng viên.', 'No candidates for this position yet.')}</p>;
   const rows = apps
     .filter((c) => (status ? stageKey(c) === status : !outcomes.includes(c.stage)))
     .sort((a, b) => order.indexOf(stageKey(a)) - order.indexOf(stageKey(b)));

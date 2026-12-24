@@ -10,7 +10,7 @@ import { jobFields, reviewContent } from './amendments.js';
 import { requestApproval, scenario, talent } from './decision.js';
 import { freeSources, terms } from './seats.js';
 import { completeHandoff, pendingContract, matchable, rejectTo, rateChangePending } from './candidateFlow.js';
-import { moveCapacity, reviewMove, settleOffer, receiveHire, date, gap, roles, scoped } from './model.js';
+import { checkOtherOffers, samePerson, closed, moveCapacity, reviewMove, settleOffer, receiveHire, date, gap, roles, scoped } from './model.js';
 export const ids = [
   'ceo',
   'cpo',
@@ -1428,6 +1428,8 @@ export function assertWrite(db, next, a) {
             );
           const destination = next.jobs.find((j) => j.id === row.job);
           if (row.stage === 'Attached' && row.job) {
+            checkOtherOffers(next,row);
+            check(!next.candidates.some(x=>x.id!==row.id && x.job===row.job && !closed(x) && samePerson(x,row)));
             check(destination?.gate === 'Approved' && gap(destination) >= 1);
             if (destination.sources) {
               const source = destination.talentIds?.includes(row.poolOrigin)
@@ -1472,7 +1474,21 @@ export function assertWrite(db, next, a) {
           );
           continue;
         }
-        if (diff('owner'))
+        const reassigned = diff('job') && !!row.job && a.can('manage') &&
+          base.data.jobs.some(j=>j.id===row.job) && row.owner===next.jobs.find(j=>j.id===row.job)?.owner;
+        if (diff('job') && row.job && !row.pool && !closed(row)) {
+          check(reassigned);
+          const prior = old.job || old.detached?.job || old.previousJob;
+          if (prior && prior !== row.job && (old.meeting || old.decisions?.length ||
+              old.previousMeetings?.length || Object.keys(old.cards||{}).length || old.customerApproval))
+            check(row.requiresJobDecision && !row.customerApproval);
+        }
+        if (old.requiresJobDecision && !row.requiresJobDecision) {
+          const decision = row.decisions?.at(-1);
+          check(!diff('job') && diff('decisions') && decision?.job===row.job &&
+            decision.actor===a.identity && decision.decision==='Hire');
+        }
+        if (diff('owner') && !reassigned)
           check(
             // With a position the owner follows it; without one the TA Manager assigns it.
             (row.job ? row.owner === next.jobs.find((j) => j.id === row.job)?.owner : true) &&
@@ -1495,7 +1511,7 @@ export function assertWrite(db, next, a) {
           old.decisions?.length || Object.keys(old.cards||{}).length
             ? a.can('endorse') && a.identity===(job.requesterId||'hiring_manager')
             : a.can('manage'));
-        if (diff('waivers', 'decisions','customerApproval')) {
+        if (diff('waivers','decisions') || (diff('customerApproval') && !(reassigned && !row.customerApproval))) {
           const job = db.jobs.find((j) => j.id === old.job);
           check(
             a.can('endorse') &&

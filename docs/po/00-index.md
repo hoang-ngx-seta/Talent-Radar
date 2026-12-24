@@ -1,5 +1,7 @@
 # Talent Radar · Bộ tài liệu PO
 
+[21. Từ điển trường JD, CV, đơn ứng tuyển và Offer](21-recruitment-fields.md)
+
 [Số người còn cần tuyển và số Offer có thể gửi thêm](recruitment-headcount.md)
 
 [Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.

@@ -4,12 +4,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Plus, Copy, Trash2, ArrowRight, X } from 'lucide-react';
 import { useLanguage } from '../i18n.js';
 import { date, split } from '../model.js';
-import { choices, managers, jdLabels } from '../Intake.jsx';
+import { choices, settings, managers, jdLabels } from '../Intake.jsx';
 import { initialValues, saveIntake } from './submission.js';
 import { internalProfiles } from '../internalMatch.js';
 import { UploadJD, criteria } from './IntakePanel.jsx';
 import { Shortlist, profiles as legacyProfiles } from './Shortlist.jsx';
-import { grades, term, MD_PER_MM } from './matching.js';
+import { term, MD_PER_MM } from './matching.js';
 import './builder.css';
 const uid = () => crypto.randomUUID();
 const projectDefaults = ['client', 'am', 'projectStart', 'projectEnd', 'hmId'];
@@ -274,7 +274,7 @@ export function Builder({ d, original }) {
       [
         'N/A',
         ...choices(d.db, 'Project'),
-        ...d.jobs.flatMap((j) => [j.client, j.project]),
+        ...d.jobs.flatMap((j) => [j.client, j.project]).filter(x=>!settings(d.db,'Project',x).disabled),
         v.client,
       ].filter(Boolean),
     ),
@@ -554,7 +554,8 @@ export function Builder({ d, original }) {
         {Array.isArray(type) ? (
           <select {...attr}>
             {type.map((option) => {
-              const [val, text] = Array.isArray(option) ? option : [option, tr(option)];
+              const key={priority:'Priority',grade:'Seniority',contract:'Contract type',city:'Work location',client:'Project'}[k];
+              const [val, text] = Array.isArray(option) ? option : [option, (key && settings(d.db,key,option)[l.lang]) || tr(option)];
               return (
                 <option key={val} value={val}>
                   {text}
@@ -580,7 +581,7 @@ export function Builder({ d, original }) {
   const catalog = [
     ...new Set(
       [...d.people, ...d.candidates, ...d.jobs]
-        .flatMap((x) => x.skills || [])
+        .flatMap((x) => x.skills || []).filter(x=>!settings(d.db,'Skill',x).disabled)
         .concat(choices(d.db, 'Skill')),
     ),
   ].sort();
@@ -744,13 +745,14 @@ export function Builder({ d, original }) {
             data-part="0"
             hidden={tab !== 0}
           >
-            <UploadJD {...{ v, patch, t, l, busy, wait }} />
+            <UploadJD db={d.db} {...{ v, patch, t, l, busy, wait }} />
             {original?.reason && <><p>{original.reason}</p>{field('dispute',t('Giải trình bất đồng để TAM trình CPO','Request escalation to CPO'),'area')}</>}
             <div className="jdFields">
-              {field('title', tr('Position title'), 'text', { required: true })}
+              {field('title', tr('Position title'), 'text', { required: true,list:'jobTitles' })}
+              <datalist id="jobTitles">{choices(d.db,'Job title').map(title=><option key={title} value={title}/>)}</datalist>
               {field('grade', t('Cấp bậc', 'Seniority'), [
                 ['', t('Không yêu cầu', 'Any')],
-                ...new Set([...grades, ...d.jobs.map((x) => x.grade), v.grade].filter(Boolean)),
+                ...new Set([...choices(d.db,'Seniority'), v.grade].filter(Boolean)),
               ])}
               {original?.alternative && <p className="notice">TAM / {original.alternative.qty} × {original.alternative.requiredPct}% / {original.alternative.reason}</p>}
               {original?.proposedCount && <p className="notice">{t('Số người đề xuất','Proposed headcount')} {original.proposedCount}</p>}
@@ -771,10 +773,10 @@ export function Builder({ d, original }) {
               {field(
                 'city',
                 tr('Work location'),
-                [['', t('Chọn địa điểm', 'Choose location')], ...new Set([...choices(d.db,'Work location'),v.city].filter(Boolean).sort())],
+                [['', t('Chọn địa điểm', 'Choose location')], ...new Set([...choices(d.db,'Work location'),v.city].filter(Boolean))],
                 { required: true },
               )}
-              {field('priority', tr('Priority'), ['High', 'Medium', 'Low'])}
+              {field('priority', tr('Priority'), [...new Set([...choices(d.db,'Priority'),v.priority].filter(Boolean))])}
               {field(
                 'kind',
                 tr('Hiring type'),
@@ -800,7 +802,7 @@ export function Builder({ d, original }) {
               {field('contract', t('Loại hợp đồng', 'Contract type'), [
                 ['', '—'],
                 ...new Set(
-                  ['Full-time', 'Part-time', 'Contract', 'Internship', v.contract].filter(Boolean),
+                  [...choices(d.db,'Contract type'), v.contract].filter(Boolean),
                 ),
               ])}
               {field(

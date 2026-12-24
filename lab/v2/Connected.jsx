@@ -361,6 +361,9 @@ export function RequestActions({ d, j }) {
 export function ApplicantActions({ d, c }) {
   const { tr } = useLanguage();
   if (!c.transferable) return null;
+  const locked = c.person && d.candidates.some(other => other.id !== c.id &&
+    other.person === c.person && (other.stage === 'Hired' || (other.stage === 'Offer' && other.transferable)));
+  if (locked) return <p className="notice">{tr('Paused for another offer.')}</p>;
   const send = async (op, body = {}) => {
     await mutate(`/hiring/v1/applications/${c.id}/${op}`, {
       expected_version: c.version,
