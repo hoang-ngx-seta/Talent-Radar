@@ -1,0 +1,49 @@
+/* Color scheme C: the logo teal as primary. Otherwise the same as B until you change it. */
+:root[data-color='c'],
+.swatch[data-color='c'] {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: #087f78;
+  --primary-hover: #066660;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f7;
+  --secondary-foreground: var(--foreground);
+  --muted: #f1f5f9;
+  --muted-foreground: #526077;
+  --accent: #e8edf4;
+  --accent-foreground: var(--foreground);
+  --destructive: #c22b2b;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #848fa3;
+  --ring: #334155;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: var(--foreground);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --status-neutral: #eef2f7;
+  --status-neutral-foreground: #3b475c;
+  --status-neutral-medium: #e2e8f0;
+  --status-neutral-medium-foreground: #273449;
+  --status-neutral-strong: #cbd5e1;
+  --status-neutral-strong-foreground: #0f172a;
+  --status-warning: #fdf1d8;
+  --status-warning-foreground: #855000;
+  --status-success: #e4f5ea;
+  --status-success-foreground: #16653a;
+  --status-danger: #fdebeb;
+  --status-danger-foreground: #a92222;
+  /* App-only chart colours */
+  --allocated: #334155;
+  --available: var(--status-neutral-strong);
+  --shortfall: var(--muted);
+  --shortfall-line: var(--input);
+}

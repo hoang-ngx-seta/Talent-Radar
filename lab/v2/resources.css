@@ -16,7 +16,7 @@
   padding: 18px 22px;
   gap: 16px;
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .resourceSummary strong {
   font-size: 18px;
@@ -26,7 +26,7 @@
 .resourceSummary label,
 .raCaption,
 .raLegend span {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -42,25 +42,25 @@
 }
 .raLegend i {
   display: block;
-  background: #e8edf4;
+  background: var(--accent);
   border-radius: 2px;
   height: 10px;
   width: 10px;
 }
 .resourceView i[data-tone='part'] {
-  background: #9aafd9;
+  background: var(--input);
 }
 .resourceView i[data-tone='busy'] {
-  background: #4669a9;
+  background: var(--input);
 }
 .resourceView i[data-tone='held'] {
-  background: #cc963f;
+  background: var(--status-warning-foreground);
 }
 .resourceView i[data-tone='unknown'] {
-  background: repeating-linear-gradient(135deg, #c8ced6 0 2px, white 2px 4px);
+  background: repeating-linear-gradient(135deg, var(--status-neutral-strong) 0 2px, var(--card) 2px 4px);
 }
 .resourceView i[data-tone='over'] {
-  background: #bd473e;
+  background: var(--destructive);
 }
 .resourceSummary input[type='number'] {
   width: 100px;
@@ -90,7 +90,7 @@
   margin-top: 3px;
   font-weight: 400;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .resourceView .raWeek {
   display: grid;
@@ -108,18 +108,18 @@
 }
 .resourceView .raWeek:hover,
 .resourceView .raWeek[aria-expanded='true'] {
-  border-color: #9aafd9;
-  background: #f1f5fc;
+  border-color: var(--input);
+  background: var(--muted);
 }
 .raDays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border: 1px solid var(--line);
-  background: #f8fafd;
+  border: 1px solid var(--border);
+  background: var(--background);
 }
 .raDays > div {
   padding: 12px;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--border);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
@@ -143,9 +143,9 @@
   display: grid;
   gap: 10px;
   padding: 14px;
-  background: #f5f7fb;
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   font-size: 13px;
 }
 .raCheck > div {
@@ -155,7 +155,7 @@
   flex-wrap: wrap;
 }
 .raCheck .warning {
-  color: #9f3a22;
+  color: var(--destructive);
 }
 .raCheck p {
   margin: 0;
@@ -165,7 +165,7 @@
 }
 .raRelease {
   padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .resourceView td:last-child > button.link:not(.raMatch) {
   white-space: nowrap;
@@ -196,7 +196,7 @@
     grid-template-columns: 1fr 1.5fr 1fr;
     padding: 16px;
     gap: 12px 8px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border);
   }
   .resourceView .scroll .benchGrid tbody tr td {
     display: block;
@@ -217,7 +217,7 @@
     content: attr(data-label);
     display: block;
     margin-bottom: 4px;
-    color: var(--muted);
+    color: var(--muted-foreground);
     font-size: 12px;
   }
   .resourceView .benchGrid button.raMatch { min-height: 36px; }

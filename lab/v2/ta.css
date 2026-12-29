@@ -23,12 +23,12 @@
   cursor: pointer;
 }
 .taQueue tbody tr:hover {
-  background: #f4f7fc;
+  background: var(--background);
 }
 .taQueue small,
 .taTasks span {
   display: block;
-  color: #56647a;
+  color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 400;
 }
@@ -40,13 +40,13 @@
   height: auto;
   padding: 14px 0;
   border: 0;
-  border-top: 1px solid #e7ebef;
+  border-top: 1px solid var(--border);
   border-radius: 0;
 }
 .taLate,
 .taLate small,
 .taTasks span.taLate {
-  color: #a3321a;
+  color: var(--destructive);
 }
 .requestDialog .requestWorkspace article:has(.sourcing) {
   max-width: 1480px;
@@ -63,21 +63,21 @@
 }
 .taVerdict {
   padding: 12px;
-  background: #f4f6fa;
-  border-radius: 6px;
+  background: var(--background);
+  border-radius: var(--radius-md);
   font-weight: 600;
 }
 .taVerdict[data-level='Meets target'] {
-  color: #136348;
-  background: #eff9f4;
+  color: var(--status-success-foreground);
+  background: var(--muted);
 }
 .taVerdict[data-level='Below target'] {
-  color: #9b331d;
-  background: #fff2ec;
+  color: var(--destructive);
+  background: var(--status-warning);
 }
 .taVerdict[data-level='Review needed'] {
-  color: #83500c;
-  background: #fffaea;
+  color: var(--status-warning-foreground);
+  background: var(--status-warning);
 }
 .requestWorkspace .taTeam table {
   min-width: 450px;
@@ -88,7 +88,7 @@
 .requestWorkspace .taTeam button.link {
   padding: 0;
   border: 0;
-  color: #2954a3;
+  color: var(--muted-foreground);
   text-align: left;
 }
 .requestWorkspace .taTeam summary {
@@ -100,17 +100,17 @@
 .taProfile > div {
   display: grid;
   gap: 5px;
-  border-bottom: 1px solid #e8ebf0;
+  border-bottom: 1px solid var(--border);
   padding: 14px 0;
 }
 .taProfile small {
-  color: #52617a;
+  color: var(--muted-foreground);
 }
 .requestDialog .requestWorkspace .taDetails {
   border: 0;
   padding: 0 0 0 26px;
   background: none;
-  color: #2853a5;
+  color: var(--muted-foreground);
   font-size: 12px;
 }
 .taQueue td:last-child {
@@ -135,7 +135,7 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 8px 0;
-  border-bottom: 1px solid #e8ebf0;
+  border-bottom: 1px solid var(--border);
 }
 /* Request deadlines as a table inside its panel. */
 .taTasks > div.scroll {

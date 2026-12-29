@@ -34,7 +34,7 @@
   padding-block: 7px;
   font-size: 13px;
   line-height: 20px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .app main .tools > .search {
   padding-block: 0;
@@ -48,7 +48,7 @@
 .app main .tools > .switcher {
   padding: 3px;
   gap: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .app main .tools > .switcher button {
   min-height: calc(var(--control-height) - 6px);
@@ -77,7 +77,7 @@
   font-size: 12px;
   line-height: 16px;
   padding-block: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-full);
 }
 .app :is(.scroll, .jobSheet, .biScroll, .options) table {
   font-variant-numeric: tabular-nums;
@@ -97,7 +97,7 @@
   padding-left: var(--panel-inset);
 }
 .app :is(button, summary, select, input, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .app .search input:focus-visible {
@@ -168,7 +168,7 @@
     align-items: center;
     padding: 14px var(--panel-inset);
     gap: 6px 8px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border);
   }
   .app main .tablepanel[class] > .scroll > table.dataTable > tbody > tr > td:nth-child(n) {
     display: flex;
@@ -199,7 +199,7 @@
   .app main .tablepanel .dataTable > tbody > tr > td[data-label]::before {
     content: attr(data-label);
     font-size: 12px;
-    color: var(--small-text);
+    color: var(--muted-foreground);
     margin-right: auto;
   }
   .app main .tablepanel .dataTable .rowbutton {
@@ -709,9 +709,9 @@
 .app main .tools.radarTools > .switcher button { min-width:0; flex:1; }
 .app main .tools.radarTools > .switcher {justify-content:stretch}
 .app main .tools.radarTools .radarAdvanced summary {height:var(--control-height)}
-.inside .candidateNext {background:#f4f6f9;border-radius:8px;padding:12px;align-items:center;gap:10px;flex-wrap:wrap}
-.inside .candidateNext small {display:block;margin-top:4px;color:var(--secondary)}
-.inside .candidateNext button.link {color:white;background:#273141;padding:8px 12px;border-radius:7px;text-decoration:none;min-height:36px}
+.inside .candidateNext {background:var(--muted);border-radius: var(--radius-lg);padding:12px;align-items:center;gap:10px;flex-wrap:wrap}
+.inside .candidateNext small {display:block;margin-top:4px;color:var(--foreground)}
+.inside .candidateNext button.link {color:var(--card);background:var(--foreground);padding:8px 12px;border-radius: var(--radius-md);text-decoration:none;min-height:36px}
 @media(max-width:680px){
  .app main .tools.radarTools > select {flex:1 1 116px;min-width:0;width:0}
  .radarNav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -723,16 +723,16 @@
  .radarDesk .radarScroll table {min-width:0;display:block}
  .radarDesk .radarScroll thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  .radarDesk .radarScroll tbody {display:block}
- .radarDesk .radarScroll tr {display:block;padding-block:10px;border-bottom:1px solid var(--line)}
+ .radarDesk .radarScroll tr {display:block;padding-block:10px;border-bottom:1px solid var(--border)}
  .radarDesk .radarScroll td {display:flex;justify-content:space-between;gap:10px;border:0;padding:5px 0;text-align:right;white-space:normal;overflow-wrap:anywhere;width:100%}
- .radarDesk .radarScroll td::before {content:attr(data-column);color:var(--secondary);text-align:left;flex:0 0 38%}
+ .radarDesk .radarScroll td::before {content:attr(data-column);color:var(--foreground);text-align:left;flex:0 0 38%}
  .radarDesk .radarScroll td:first-child {font-weight:600}
  .radarDesk .radarScroll td button {white-space:normal;text-align:right;min-width:0;height:auto}
  .radarDesk .radarScroll td.radarRisk {padding-inline:5px}
 }
-.candidateTabs .jobTabs {position:sticky;top:0;z-index:2;background:white;overflow-x:auto}
+.candidateTabs .jobTabs {position:sticky;top:0;z-index:2;background:var(--card);overflow-x:auto}
 .candidateTabs .jobTabs button {white-space:nowrap}
-.radarLine button[aria-pressed=true]{background:#273141;color:white}
+.radarLine button[aria-pressed=true]{background:var(--accent);color:var(--accent-foreground)}
 .app main .tools.radarTools > .viewMode button {white-space:nowrap;flex:auto}
 .app main .tools.radarTools > .viewMode svg {display:none}
 @media(min-width:801px) and (max-width:1199px){
@@ -753,21 +753,21 @@
 .coverageBand { padding:20px 0 12px; font-variant-numeric:tabular-nums }
 .coverageBand > div { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap }
 .coverageBand strong { font-size:18px }
-.coverageBand > div:first-child b { color:#166758 }
-.coverageTrack { background:#f4dbb4; border-radius:5px; height:10px; overflow:hidden; margin:14px 0 }
-.coverageTrack i { background:#268375 }
-.forecastSettings { margin:8px 0 20px; color:#536379 }
+.coverageBand > div:first-child b { color:var(--status-success-foreground) }
+.coverageTrack { background:var(--status-warning); border-radius: var(--radius-md); height:10px; overflow:hidden; margin:14px 0 }
+.coverageTrack i { background:var(--status-success-foreground) }
+.forecastSettings { margin:8px 0 20px; color:var(--muted-foreground) }
 .forecastSettings summary { cursor:pointer; font-weight:600; margin-bottom:10px }
 .skillLevel { display:inline-flex; align-items:center; gap:6px; white-space:nowrap }
-.skillLevel meter { width:44px; accent-color:#287668 }
-.skillLevel meter::-webkit-meter-optimum-value { background:#287668 }
-.radarDesk tr.bestOption td { background:#edf7f3 }
+.skillLevel meter { width:44px; accent-color:var(--status-success-foreground) }
+.skillLevel meter::-webkit-meter-optimum-value { background:var(--status-success-foreground) }
+.radarDesk tr.bestOption td { background:var(--muted) }
 
 [data-matches] summary, [data-band] summary { cursor:pointer; overflow-wrap:anywhere }
 [data-matches] details { margin:8px 0 8px 12px }
 [data-band] .radarDetail { display:grid; gap:7px; overflow-wrap:anywhere; font-size:13px }
 [data-band] .radarDetail > .radarLine { justify-content:space-between; max-width:380px }
-[data-band="ready"] > summary strong { color:#146858 }
+[data-band="ready"] > summary strong { color:var(--status-success-foreground) }
 .radarDesk .forecastSettings { margin:0 }
 .radarDesk .coverageBand { padding-block:6px }
 @media (min-width:681px) and (max-width:1180px) {

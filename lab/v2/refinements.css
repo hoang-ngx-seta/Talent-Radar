@@ -23,14 +23,14 @@
   width: fit-content;
   min-height: 32px;
   line-height: 32px;
-  color: var(--accent);
+  color: var(--foreground);
   font-size: 13px;
   cursor: pointer;
 }
 .metricHelp > p,
 .forecastScope {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   max-width: 68ch;
   line-height: 1.55;
 }
@@ -62,14 +62,14 @@
   display: flex;
   position: relative;
   margin: 38px 0 34px;
-  background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%);
+  background: repeating-linear-gradient(to top, var(--border) 0 1px, transparent 1px 25%);
 }
 .trendLine svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  stroke: var(--accent);
+  stroke: var(--foreground);
   stroke-width: 2;
   overflow: visible;
 }
@@ -86,8 +86,8 @@
   font-variant-numeric: tabular-nums;
 }
 .bi .trendLine button:is(:hover, [aria-pressed='true']) {
-  background: #2844c60a;
-  color: var(--accent);
+  background: var(--muted);
+  color: var(--foreground);
   font-weight: 700;
 }
 .trendLine span,
@@ -109,13 +109,13 @@
   left: calc(50% - 4px);
   width: 8px;
   height: 8px;
-  background: white;
-  border: 2px solid var(--accent);
+  background: var(--card);
+  border: 2px solid var(--foreground);
   border-radius: 50%;
 }
 .trendLine :is([aria-pressed='true'], :hover) i {
-  background: var(--accent);
-  box-shadow: 0 0 0 4px #2844c622;
+  background: var(--foreground);
+  box-shadow: 0 0 0 4px var(--accent);
 }
 
 .matrixTools,
@@ -127,9 +127,9 @@
 }
 .matrixTools {
   padding: 10px 22px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .matrixTools div {
   margin-left: auto;
@@ -152,7 +152,7 @@
 }
 .skillMatrix th small {
   display: block;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-weight: 400;
   margin-top: 4px;
 }
@@ -161,33 +161,33 @@
   place-items: center;
   width: 44px;
   height: 28px;
-  border-radius: 6px;
-  background: #edf2fc;
-  color: #334979;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--muted-foreground);
   font-weight: 600;
 }
 .skillMatrix [data-level='0'] {
-  background: #f1f3f6;
-  color: #697386;
+  background: var(--muted);
+  color: var(--muted-foreground);
 }
 .skillMatrix [data-level='3'] {
-  background: #d6e2ff;
+  background: var(--accent);
 }
 .skillMatrix [data-level='4'] {
-  background: #a8c2ff;
-  color: #142f6c;
+  background: var(--status-neutral-strong);
+  color: var(--foreground);
 }
 .skillMatrix [data-level='5'] {
-  background: #3455b5;
-  color: white;
+  background: var(--input);
+  color: var(--primary-foreground);
 }
 .skillMatrix tr > :first-child,
 .allocationGrid tr:not(:has(.raDays)) > :first-child {
   position: sticky;
   left: 0;
-  background: white;
+  background: var(--card);
   z-index: 1;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--border);
 }
 .resourceView .scroll .allocationGrid :is(td, th):nth-child(n + 3) {
   padding: 8px 4px;
@@ -202,34 +202,34 @@
   justify-content: center;
   align-items: center;
   height: 38px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   font-weight: 600;
   white-space: nowrap;
-  background: #eff3f7;
-  color: #526277;
+  background: var(--muted);
+  color: var(--muted-foreground);
 }
 .resourceView .raWeek[data-tone='part'] {
-  background: #dce8ff;
-  color: #204882;
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 .resourceView .raWeek[data-tone='busy'] {
-  background: #cfddf4;
-  color: #1d396a;
+  background: var(--status-neutral-strong);
+  color: var(--foreground);
 }
 .resourceView .raWeek[data-tone='held'] {
-  background: #fff0cd;
-  color: #815310;
+  background: var(--status-warning);
+  color: var(--status-warning-foreground);
 }
 .resourceView .raWeek[data-tone='over'] {
-  background: #ffe4df;
-  color: #a32c26;
+  background: var(--status-danger);
+  color: var(--destructive);
 }
 .resourceView .raWeek[data-tone='unknown'] {
-  background: #fafafa;
-  color: #737e8d;
+  background: var(--background);
+  color: var(--muted-foreground);
 }
 .resourceView .raWeek:is(:hover, [aria-expanded='true']) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--foreground);
   outline-offset: 1px;
 }
 .resourceView .resourceSummary {
@@ -239,7 +239,7 @@
   gap: 12px;
 }
 .resourceView .raLegend i[data-tone='part'] {
-  background: #dce8ff;
+  background: var(--accent);
 }
 
 .inside .applicantBuilder {
@@ -251,7 +251,7 @@
   gap: 0;
 }
 .applicantBuilder .requestTabs button[aria-pressed='true'] {
-  color: var(--accent);
+  color: var(--foreground);
   border-bottom-color: currentColor;
   font-weight: 600;
 }
@@ -279,8 +279,8 @@
   grid-template-columns: 1fr;
 }
 .applicantBuilder input[type='file'] {
-  background: #f8faff;
-  border: 1px dashed #b1bfe1;
+  background: var(--background);
+  border: 1px dashed var(--input);
 }
 dialog:has(.candidateHead) {
   width: min(640px, 100vw);
@@ -299,7 +299,7 @@ dialog:has(.candidateHead) {
 .inside .row.candidatePager {
   grid-area: 1/2;
   gap: 8px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 12px;
 }
 .inside:has(.candidatePager) .candidateHead {
@@ -312,9 +312,9 @@ dialog:has(.candidateHead) {
   border: 0;
 }
 .inside:has(.candidateHead) .handoff {
-  background: white;
+  background: var(--card);
   border: 0;
-  border-block: 1px solid var(--line);
+  border-block: 1px solid var(--border);
   border-radius: 0;
   padding: 18px 0;
   gap: 14px;
@@ -329,19 +329,19 @@ dialog:has(.candidateHead) {
   flex: 1;
   min-width: max-content;
   border: 0;
-  border-top: 3px solid var(--line);
+  border-top: 3px solid var(--border);
   border-radius: 0;
-  background: white;
-  color: var(--muted);
+  background: var(--card);
+  color: var(--muted-foreground);
   padding: 10px 5px 0;
 }
 .inside .handoff ol.stepTrack li[data-recorded='true'] {
-  border-color: #a5bafa;
+  border-color: var(--input);
   color: var(--text);
 }
 .inside .handoff ol.stepTrack li[aria-current='step'] {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--foreground);
+  color: var(--foreground);
 }
 .inside:has(.candidateHead) > .jobFacts {
   margin: 0;
@@ -352,12 +352,12 @@ dialog:has(.candidateHead) {
   font-size: 14px;
 }
 .candidateSkills .matchedSkill {
-  background: #e7f5f0;
-  color: #14624e;
+  background: var(--accent);
+  color: var(--status-success-foreground);
 }
 .inside:has(.candidateHead) > details,
 .inside:has(.candidateHead) > .flow > details {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   padding-top: 14px;
 }
 .inside:has(.candidateHead) > details > summary,
@@ -368,7 +368,7 @@ dialog:has(.candidateHead) {
 .inside:has(.candidateHead) > .flow > details > summary::after {
   content: '+';
   float: right;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .inside:has(.candidateHead) > details[open] > summary::after,
 .inside:has(.candidateHead) > .flow > details[open] > summary::after {
@@ -393,25 +393,25 @@ dialog:has(.candidateHead) {
   }
 }
 .resourceView .raLegend i[data-tone='busy'] {
-  background: #cfddf4;
+  background: var(--status-neutral-strong);
 }
 .resourceView .raLegend i[data-tone='part'],
 .resourceView .raWeek[data-tone='part'] {
-  background: #e4f3ec;
-  color: #21614e;
+  background: var(--accent);
+  color: var(--status-success-foreground);
 }
 .resourceView .raLegend i[data-tone='held'] {
-  background: #fff0cd;
+  background: var(--status-warning);
 }
 .resourceView .raLegend i[data-tone='over'] {
-  background: #ffe4df;
+  background: var(--status-danger);
 }
 .resourceView .raWeek[data-tone='unknown'] {
-  background: repeating-linear-gradient(135deg, #f4f5f7 0 2px, white 2px 5px);
+  background: repeating-linear-gradient(135deg, var(--muted) 0 2px, var(--card) 2px 5px);
 }
 .inside .candidateSkills .chips .matchedSkill {
-  background: #e7f5f0;
-  color: #14624e;
+  background: var(--accent);
+  color: var(--status-success-foreground);
 }
 
 .nowrap {
@@ -421,7 +421,7 @@ dialog:has(.candidateHead) {
   display: flex;
   gap: 20px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   margin-bottom: 12px;
 }
 .jobTabs button {
@@ -433,8 +433,8 @@ dialog:has(.candidateHead) {
   flex: none;
 }
 .jobTabs [aria-selected='true'] {
-  color: var(--accent);
-  box-shadow: inset 0 -2px var(--accent);
+  color: var(--foreground);
+  box-shadow: inset 0 -2px var(--foreground);
 }
 
 /* Candidate flow: add form, AI CV review, handover */
@@ -448,23 +448,23 @@ dialog:has(.candidateHead) {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid var(--control);
-  border-radius: 8px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
   cursor: pointer;
 }
 .sourcePick label.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  border-color: var(--foreground);
+  background: var(--accent);
+  color: var(--accent-foreground);
   font-weight: 600;
 }
 .consentBox {
   padding: 10px 12px;
-  border: 1px solid var(--control);
-  border-radius: 8px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
 }
 .applicantBuilder .requestTabs button:disabled {
-  color: var(--muted);
+  color: var(--muted-foreground);
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -474,17 +474,17 @@ dialog:has(.candidateHead) {
 input.aiUnsure,
 select.aiUnsure,
 .app .applicantBuilder :is(input, select, textarea).aiUnsure {
-  background: var(--warning-soft);
-  border-color: #e7c27a;
+  background: var(--status-warning);
+  border-color: var(--status-warning-foreground);
 }
 .notice.aiLegend,
 .notice.warn {
-  background: var(--warning-soft);
-  color: var(--warning);
-  border-radius: 8px;
+  background: var(--status-warning);
+  color: var(--status-warning-foreground);
+  border-radius: var(--radius-lg);
 }
 .notice {
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 .dupe {
   display: flex;
@@ -492,9 +492,9 @@ select.aiUnsure,
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--error-soft);
-  color: var(--error);
+  border-radius: var(--radius-lg);
+  background: var(--status-danger);
+  color: var(--destructive);
 }
 table.jdPick,
 table.fitTable {
@@ -503,17 +503,17 @@ table.fitTable {
 }
 :is(table.jdPick, table.fitTable) :is(th, td) {
   padding: 9px 10px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
 }
 :is(table.jdPick, table.fitTable) th {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-weight: 500;
   font-size: 13px;
 }
 table.jdPick tr.suggested {
-  background: var(--accent-soft);
+  background: var(--accent);
 }
 table.jdPick td .tag {
   margin-left: 6px;
@@ -521,10 +521,10 @@ table.jdPick td .tag {
 .fitScore {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  color: var(--success);
+  color: var(--status-success-foreground);
 }
 .fitScore.low {
-  color: var(--warning);
+  color: var(--status-warning-foreground);
 }
 .fitScore.big {
   font-size: 22px;
@@ -533,8 +533,8 @@ table.jdPick td .tag {
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   margin-block: 12px;
 }
 .fitReview header {
@@ -548,16 +548,16 @@ table.jdPick td .tag {
   font-size: 15px;
 }
 .fitReview q {
-  color: var(--secondary);
+  color: var(--foreground);
 }
 .fitMark.match {
-  color: var(--success);
+  color: var(--status-success-foreground);
 }
 .fitMark.partial {
-  color: var(--warning);
+  color: var(--status-warning-foreground);
 }
 .fitMark.missing {
-  color: var(--error);
+  color: var(--destructive);
 }
 .fitNotes {
   display: grid;
@@ -567,7 +567,7 @@ table.jdPick td .tag {
 .fitNotes h4 {
   margin: 0 0 6px;
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-weight: 500;
 }
 .fitNotes ul {
@@ -643,7 +643,7 @@ dl.labelGrid {
 }
 dl.labelGrid dt {
   font-size: 12px;
-  color: var(--muted, #6b7280);
+  color: var(--muted-foreground, var(--muted-foreground));
 }
 dl.labelGrid dd {
   margin: 2px 0 0;
@@ -675,7 +675,7 @@ dl.labelGrid dd {
   margin: 8px 0;
 }
 .payLevelRow > span:first-child {
-  color: var(--muted, #6b7280);
+  color: var(--muted-foreground, var(--muted-foreground));
 }
 .payFigures {
   font-variant-numeric: tabular-nums;
@@ -687,7 +687,7 @@ dl.labelGrid dd {
 
 /* Allocation: one row per person, one cell per month */
 .resourceView .allocationGrid .monthTotal :is(td, td:first-child) {
-  background: white;
+  background: var(--card);
   font-weight: 400;
 }
 .resourceView .allocationGrid .monthTotal .rowbutton {
@@ -705,7 +705,7 @@ dl.labelGrid dd {
   min-height: 52px;
   min-width: 118px;
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   white-space: normal;
 }
 .resourceView .allocationGrid .raWeek b {
@@ -713,24 +713,24 @@ dl.labelGrid dd {
   font-weight: 600;
 }
 .resourceView .allocationGrid .raWeek[data-tone='busy'] {
-  background: #f3f5f8;
-  color: var(--secondary);
+  background: var(--muted);
+  color: var(--foreground);
 }
 .resourceView .allocationGrid .raWeek[data-tone='free'] {
-  background: #cdeedf;
-  color: #14553f;
+  background: var(--status-success);
+  color: var(--status-success-foreground);
 }
 .resourceView .raLegend i[data-tone='busy'] {
-  background: #dfe4ec;
+  background: var(--status-neutral-strong);
 }
 .resourceView .raLegend i[data-tone='free'] {
-  background: #8fd6b6;
+  background: var(--status-success-foreground);
 }
 .resourceView .allocationGrid .monthFree th {
-  background: white;
+  background: var(--card);
   font-size: 13px;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--foreground);
 }
 .raLegend button {
   display: inline-flex;
@@ -738,14 +738,14 @@ dl.labelGrid dd {
   gap: 7px;
   height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--line);
-  background: white;
+  border: 1px solid var(--border);
+  background: var(--card);
   font-size: 13px;
   font-weight: 400;
 }
 .raLegend button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--foreground);
+  background: var(--accent);
 }
 .resourceSummary .raLegend {
   gap: 8px;
@@ -784,9 +784,9 @@ dl.labelGrid dd {
   gap: 18px;
   width: min(100%, 420px);
   padding: 22px;
-  border-radius: 12px;
-  background: var(--surface, #fff);
-  box-shadow: 0 18px 50px rgb(15 23 42 / 0.24);
+  border-radius: var(--radius-lg);
+  background: var(--card, var(--card));
+  box-shadow: var(--shadow-md);
 }
 .askBox p {
   margin: 0;
@@ -799,22 +799,22 @@ dl.labelGrid dd {
   gap: 8px;
 }
 .toast.bad {
-  background: #ac373e;
+  background: var(--destructive);
 }
 /* Marks a required field; drawn in CSS so the label's own text stays clean. */
 .req::after {
   content: ' *';
-  color: #ac373e;
+  color: var(--destructive);
 }
 form [aria-invalid='true'] {
-  border-color: #ac373e;
+  border-color: var(--destructive);
   box-shadow: 0 0 0 3px rgb(172 55 62 / 0.14);
 }
 
 /* Search: the "nothing found" line shows only when the list under it is empty. */
 .searchNone {
   margin: 0;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .searchBox ~ .pick ~ .searchNone,
 .searchNone:has(~ .pick) {
@@ -871,12 +871,12 @@ label.tick input {
 dl.returnNote {
   margin: 0 0 16px;
   padding: 12px 16px;
-  border: 1px solid var(--line, #e3e6ee);
-  border-radius: 8px;
+  border: 1px solid var(--border, var(--border));
+  border-radius: var(--radius-lg);
 }
 dl.returnNote dt {
   font-size: 13px;
-  color: var(--muted, #5b6478);
+  color: var(--muted-foreground, var(--muted-foreground));
   margin-bottom: 4px;
 }
 dl.returnNote dd {
@@ -899,13 +899,13 @@ nav button:has(b) {
 }
 .applicantBuilder .jdFoot .stepNeed {
   margin-right: auto;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 /* Why a button is locked, on the same row. */
 .lockNote {
   flex: 1 1 220px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -935,14 +935,14 @@ dialog fieldset > .workpair {
 /* A secondary form inside a drawer keeps a quiet button. */
 details.sideForm button.primary {
   background: none;
-  color: var(--secondary);
-  border: 1px solid var(--control, #cfd5e2);
+  color: var(--foreground);
+  border: 1px solid var(--input, var(--border));
   width: auto;
 }
 /* Internal transfer requests as cards. */
 .moveCard {
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   padding: 16px 20px;
   display: grid;
   gap: 12px;
@@ -959,15 +959,15 @@ details.sideForm button.primary {
 .moveCard .decBar {
   position: static;
   padding: 12px 0 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 h2.panelHead {
   padding: 20px 24px 12px;
 }
 .app .tag.wait {
   margin-left: 10px;
-  background: #fff4d6;
-  color: #7a5200;
+  background: var(--status-warning);
+  color: var(--status-warning-foreground);
   vertical-align: middle;
 }
 .tools.ownSkills {
@@ -1040,11 +1040,11 @@ table.catalogTable td.rowActions button {
 .personDetail h3 b {
   font-size: 20px;
   font-weight: 700;
-  color: var(--brand, #2437d6);
+  color: var(--brand, var(--muted-foreground));
 }
 .personDetail p {
   margin: 0;
-  color: #52617a;
+  color: var(--muted-foreground);
 }
 .personFacts {
   display: grid;
@@ -1059,7 +1059,7 @@ table.catalogTable td.rowActions button {
 }
 .personFacts dt {
   font-size: 12px;
-  color: #52617a;
+  color: var(--muted-foreground);
 }
 .personFacts dd {
   margin: 0;
@@ -1078,7 +1078,7 @@ table.catalogTable td.rowActions button {
   text-align: left;
   vertical-align: top;
   white-space: normal;
-  border-bottom: 1px solid #edf0f4;
+  border-bottom: 1px solid var(--border);
 }
 .jdPopup .personDetail tbody tr:last-child :is(th, td) {
   border-bottom: 0;
@@ -1086,27 +1086,27 @@ table.catalogTable td.rowActions button {
 .jdPopup .personDetail thead th {
   font-size: 12px;
   font-weight: 600;
-  color: #52617a;
-  background: #f7f8fa;
+  color: var(--muted-foreground);
+  background: var(--background);
 }
 .jdPopup .personDetail tbody th {
   font-weight: 600;
   background: none;
 }
 .jdPopup .personDetail tbody td {
-  color: var(--ink);
+  color: var(--foreground);
 }
 .jdPopup .personChecks {
   table-layout: fixed;
 }
 .jdPopup .personChecks thead [data-kind='met'] {
-  color: #14624e;
+  color: var(--status-success-foreground);
 }
 .jdPopup .personChecks thead [data-kind='gap'] {
-  color: #a03429;
+  color: var(--destructive);
 }
 .jdPopup .personChecks thead [data-kind='verify'] {
-  color: #81520c;
+  color: var(--status-warning-foreground);
 }
 .personChecks ul {
   display: grid;
@@ -1130,18 +1130,18 @@ table.catalogTable td.rowActions button {
   gap: 6px;
   min-height: 32px;
   padding: 0 12px;
-  border: 1px solid var(--line, #dfe3ea);
-  border-radius: 999px;
-  background: #fff;
-  color: #44536b;
+  border: 1px solid var(--border, var(--border));
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--muted-foreground);
   font-size: 13px;
   font-weight: 500;
 }
 .requestDialog .requestWorkspace .sourceFilter button[aria-pressed='true'],
 .sourceFilter button[aria-pressed='true'] {
-  border-color: var(--brand, #2437d6);
-  background: #eef0ff;
-  color: var(--brand, #2437d6);
+  border-color: var(--brand, var(--input));
+  background: var(--muted);
+  color: var(--brand, var(--muted-foreground));
   font-weight: 600;
 }
 .sourceFilter button b {
@@ -1158,10 +1158,10 @@ table.catalogTable td.rowActions button {
 }
 .sheet.talent td:nth-child(6) {
   min-width: 150px;
-  color: #44536b;
+  color: var(--muted-foreground);
 }
 .sheet.talent tr[data-blocked='true'] :is(th span, td > b) {
-  color: #6a778c;
+  color: var(--muted-foreground);
 }
 .sheet.talent .taBlocked {
   display: block;
@@ -1169,7 +1169,7 @@ table.catalogTable td.rowActions button {
   padding-left: 26px;
   font-size: 12px;
   font-weight: 500;
-  color: #a03429;
+  color: var(--destructive);
 }
 .sheet.talent table {
   width: 100%;
@@ -1234,14 +1234,14 @@ table.catalogTable td.rowActions button {
 .requestWorkspace div.taTeam td:nth-child(7) {
   white-space: normal;
   min-width: 160px;
-  color: #44536b;
+  color: var(--muted-foreground);
 }
 .requestWorkspace div.taTeam tbody th {
   font-weight: 600;
   background: none;
 }
 .requestWorkspace div.taTeam tr[data-active='true'] :is(th, td) {
-  background: #f3f5ff;
+  background: var(--background);
 }
 .requestWorkspace div.taTeam td:last-child {
   width: 1%;
@@ -1250,7 +1250,7 @@ table.catalogTable td.rowActions button {
 .requestDialog .requestWorkspace div.taTeam td button {
   min-height: 32px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: 13px;
 }
 
@@ -1276,25 +1276,25 @@ table.catalogTable td.rowActions button {
   cursor: pointer;
 }
 .inside .handoff ol.stepTrack li button small {
-  color: var(--accent);
+  color: var(--foreground);
   font-weight: 600;
 }
 .inside .handoff ol.stepTrack li[data-move='next'] {
-  border-color: #a5bafa;
+  border-color: var(--input);
 }
 .inside .handoff ol.stepTrack li[data-move='next'] button {
-  background: #edf3fd;
+  background: var(--muted);
 }
 .inside .handoff ol.stepTrack li[data-move='back'] button small {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-weight: 500;
 }
 .inside .handoff ol.stepTrack li button:hover,
 .inside .handoff ol.stepTrack li button[aria-expanded='true'] {
-  background: #dfe9fc;
+  background: var(--accent);
 }
 .inside .handoff ol.stepTrack li button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .journey .journeyBar {
@@ -1315,19 +1315,19 @@ table.catalogTable td.rowActions button {
   font-size: 13px;
 }
 .journey .journeyActions button[aria-expanded='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--foreground);
+  color: var(--foreground);
 }
 .journey .journeyActions .dangerText {
-  color: var(--danger, #963934);
+  color: var(--destructive);
 }
 .journey > form {
   display: grid;
   gap: 14px;
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #f7f9fc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--background);
 }
 .inside details.profileEdit {
   margin-top: 4px;
@@ -1337,9 +1337,9 @@ table.catalogTable td.rowActions button {
   align-items: center;
   height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: white;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
   font-size: 14px;
   font-weight: 500;
   list-style: none;
@@ -1349,17 +1349,17 @@ table.catalogTable td.rowActions button {
   display: none;
 }
 .inside details.profileEdit[open] > summary {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--foreground);
+  color: var(--foreground);
 }
 .inside details.profileEdit > form {
   display: grid;
   gap: 14px;
   margin-top: 12px;
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #f7f9fc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--background);
 }
 
 /* filter chooser: which filter types a list shows */
@@ -1384,17 +1384,17 @@ table.catalogTable td.rowActions button {
 .candidateTabs .fitReview {border:0;border-radius:0;padding:16px 0;margin:0;gap:10px}
 .candidateTabs .fitReview header {padding:0;margin:0;gap:8px}
 .fitBrief {display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 12px;font-size:14px}
-.fitBrief span {color:#10644d;font-weight:500}
-.fitBrief div {width:100%;color:var(--secondary)}
+.fitBrief span {color:var(--status-success-foreground);font-weight:500}
+.fitBrief div {width:100%;color:var(--foreground)}
 .fitReview summary {cursor:pointer;font-size:14px;font-weight:500;padding:6px 0}
 .fitReview details {min-width:0;overflow-wrap:anywhere}
 .fitReview .fitTable td {white-space:normal}
-.fitReview .fitMark.unknown {color:var(--secondary)}
+.fitReview .fitMark.unknown {color:var(--foreground)}
 .tools.radarTools {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:4px}
 .radarTools>.switcher button {min-width:0;padding-inline:10px}
 .radarTools>.search {flex:1 1 160px;min-width:140px}
 .tools.radarTools>select {flex:0 1 175px;min-width:120px}
-.radarAdvanced summary {cursor:pointer;display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:8px;height:36px;padding:0 12px;font-size:14px;font-weight:500}
+.radarAdvanced summary {cursor:pointer;display:flex;align-items:center;gap:7px;border:1px solid var(--border);border-radius: var(--radius-lg);height:36px;padding:0 12px;font-size:14px;font-weight:500}
 .radarAdvanced[open] {flex-basis:100%;order:4}
 .radarAdvanced[open] summary {border:none;padding:0}
 .radarOptions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;padding-bottom:12px}
@@ -1402,7 +1402,7 @@ table.catalogTable td.rowActions button {
 .radarOptions form,.radarChips {display:flex;gap:6px;min-width:0}
 .radarOptions input {min-width:0}
 .radarChips {flex-basis:100%;flex-wrap:wrap}
-.radarChips button:not(.link) {background:#f1f4f7;border:0;min-height:28px;height:auto;font-size:13px;overflow-wrap:anywhere}
+.radarChips button:not(.link) {background:var(--muted);border:0;min-height:28px;height:auto;font-size:13px;overflow-wrap:anywhere}
 @media(max-width:680px){.tools.radarTools>.search {order:-1;flex-basis:100%}.radarTools>.switcher {flex-basis:100%}}
 .tools.radarTools>button[title] {min-width:36px;width:36px;padding:0;flex:none}
 .candidateTabs .candidateFacts>div:first-child {grid-column:auto}
@@ -1413,22 +1413,22 @@ table.catalogTable td.rowActions button {
 .radarLine h2 {margin-right:auto;font-size:18px}
 .radarLine :is(select,input,button){max-width:100%;width:auto;min-width:0}
 .radarNav {margin-bottom:14px}
-.radarNav button[aria-pressed=true]{background:#222b37;color:white;border-color:#222b37}
+.radarNav button[aria-pressed=true]{background:var(--accent);color:var(--accent-foreground);border-color:var(--accent)}
 .radarScroll {overflow:auto;max-height:62vh}
-.radarScroll th {position:sticky;top:0;z-index:1;background:#f5f7fa}
+.radarScroll th {position:sticky;top:0;z-index:1;background:var(--background)}
 .radarScroll th,.radarScroll td {font-size:13px;padding:12px;text-align:left}
-.radarScroll tbody tr:hover {background:#f5f7fa;cursor:pointer}
-.radarDetail {background:#f7f9fb;padding:14px;border-radius:8px;overflow-wrap:anywhere}
-.radarEntry {padding:10px;line-height:1.7;border-bottom:1px solid var(--line)}
-.radarEntry[aria-current=true]{background:#e6eef6}
+.radarScroll tbody tr:hover {background:var(--background);cursor:pointer}
+.radarDetail {background:var(--background);padding:14px;border-radius: var(--radius-lg);overflow-wrap:anywhere}
+.radarEntry {padding:10px;line-height:1.7;border-bottom:1px solid var(--border)}
+.radarEntry[aria-current=true]{background:var(--accent)}
 @media(max-width:600px){.radarDesk {padding:12px}.radarLine select{flex:1 1 130px}}
-.radarMetrics {display:flex;flex-wrap:wrap;gap:12px 36px;padding-block:16px;border-block:1px solid var(--line);font-size:13px;color:var(--secondary)}
-.radarMetrics strong{display:block;font-size:22px;color:#242d3a;font-variant-numeric:tabular-nums}
-.radarDesk .radarRisk{color:#914417;background:#fff5e8;font-weight:600}
+.radarMetrics {display:flex;flex-wrap:wrap;gap:12px 36px;padding-block:16px;border-block:1px solid var(--border);font-size:13px;color:var(--foreground)}
+.radarMetrics strong{display:block;font-size:22px;color:var(--foreground);font-variant-numeric:tabular-nums}
+.radarDesk .radarRisk{color:var(--status-warning-foreground);background:var(--status-warning);font-weight:600}
 .radarDesk .radarLine label {display:grid;gap:6px;font-size:13px;min-width:0;flex:1 1 150px}
 .radarDesk .radarLine input[type=number]{width:100%;max-width:220px}
 .radarDesk summary {cursor:pointer;font-weight:500}
-.radarDesk .link[aria-pressed=true] {background:#e6eef6}
+.radarDesk .link[aria-pressed=true] {background:var(--accent)}
 .radarDesk .radarScroll table {min-width:560px;width:100%}
 
 /* Application details */
@@ -1436,28 +1436,28 @@ table.catalogTable td.rowActions button {
 .reviewTitle,.offerHeadline {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .reviewTitle h3 {margin:0}
 table.reviewGrid {width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
-table.reviewGrid :is(th,td) {padding:10px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;border:1px solid #dfe5ec;color:var(--secondary)}
-table.reviewGrid th {font-size:13px;font-weight:600;background:#f7f9fb}
-table.reviewGrid tbody th {color:#29374a}
-table.reviewGrid small,.reviewGrid q,.offerVersions a {display:block;margin-top:3px;font-size:12px;font-weight:400;color:var(--muted)}
-.offerVersions a {color:var(--primary)}
+table.reviewGrid :is(th,td) {padding:10px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--border);color:var(--foreground)}
+table.reviewGrid th {font-size:13px;font-weight:600;background:var(--background)}
+table.reviewGrid tbody th {color:var(--foreground)}
+table.reviewGrid small,.reviewGrid q,.offerVersions a {display:block;margin-top:3px;font-size:12px;font-weight:400;color:var(--muted-foreground)}
+.offerVersions a {color:var(--foreground)}
 .scoreGrid thead tr:last-child th:first-child {width:23%}
 .scoreGrid thead tr:last-child th:nth-child(2) {width:19%}
 .scoreGrid thead tr:last-child th:nth-child(3) {width:38%}
 table.scoreGrid {table-layout:auto}
 table.scoreGrid tr > :last-child {text-align:right;white-space:nowrap}
-table.scoreGrid .scoreTotal > * {background:#f0f5fa;vertical-align:middle;color:#24354a;font-size:15px}
+table.scoreGrid .scoreTotal > * {background:var(--muted);vertical-align:middle;color:var(--foreground);font-size:15px}
 .scoreTotal .tag {margin-inline-start:10px}
 .reviewNotes th {width:31%}
 .reviewNotes td div+div {margin-top:5px}
 .offerSummary {display:grid;gap:12px;min-width:0}
-.offerHeadline {justify-content:space-between;padding:14px 16px;background:#f3f6fa;border-radius:8px}
+.offerHeadline {justify-content:space-between;padding:14px 16px;background:var(--muted);border-radius: var(--radius-lg)}
 .offerHeadline > div {display:grid;gap:4px;justify-items:start}
 .offerHeadline strong {font-size:16px}
-.offerHeadline > div:first-child strong {font-size:20px;color:#20364c}
-.offerFacts,.candidateTabs dl.candidateFacts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:0;border-top:1px solid var(--line);border-left:1px solid var(--line);padding:0}
-.offerFacts > div,.candidateTabs dl.candidateFacts > div {border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:10px 12px;overflow-wrap:anywhere}
-.offerFacts dt,.offerHeadline small {font-size:12px;color:var(--muted)}
+.offerHeadline > div:first-child strong {font-size:20px;color:var(--foreground)}
+.offerFacts,.candidateTabs dl.candidateFacts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:0;border-top:1px solid var(--border);border-left:1px solid var(--border);padding:0}
+.offerFacts > div,.candidateTabs dl.candidateFacts > div {border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:10px 12px;overflow-wrap:anywhere}
+.offerFacts dt,.offerHeadline small {font-size:12px;color:var(--muted-foreground)}
 .offerFacts dd {margin:3px 0 0;font-size:14px;font-weight:500}
 .offerFacts > div:last-child:nth-child(odd),.candidateTabs dl.candidateFacts > div:last-child:nth-child(odd) {grid-column:1/-1}
 .offerVersions caption {font-weight:600;font-size:15px;text-align:left;padding-bottom:8px}

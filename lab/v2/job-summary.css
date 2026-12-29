@@ -16,7 +16,7 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
-.staffingDetail .profileMetrics > div + div {border-left: 1px solid var(--line); padding-left: 16px}
+.staffingDetail .profileMetrics > div + div {border-left: 1px solid var(--border); padding-left: 16px}
 .staffingDetail .profileMetrics dd {font-size: 23px; line-height: 1.2}
 .staffingDetail :is(.profileFacts,.pipelineTable) {
   width: 100%;
@@ -25,7 +25,7 @@
   border-collapse: collapse;
 }
 .staffingDetail :is(.profileFacts,.pipelineTable) :is(th,td) {
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   padding: 10px 12px;
   font-size: 14px;
   text-align: left;
@@ -33,20 +33,20 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.staffingDetail .profileFacts th {width: 35%; font-weight: 500; color: var(--small-text)}
+.staffingDetail .profileFacts th {width: 35%; font-weight: 500; color: var(--muted-foreground)}
 .staffingDetail .profileFacts td {white-space: pre-line}
 .staffingDetail .jobPipeline {grid-template-columns: minmax(0,1fr)}
 .staffingDetail .jobPipeline .tools {margin: 0; padding: 0}
 .staffingDetail [data-pane=people] .pick {
   margin: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   border-radius: 0;
   padding-block: 10px;
 }
 .staffingDetail [data-pane=manage] > .flow > details {
   margin: 0;
   padding: 0 0 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .staffingDetail .pipelineTable :is(.tag,button) {white-space: normal; overflow-wrap: anywhere; text-align: left}
 .staffingDetail .pipelineTable th:first-child {width: 23%}
@@ -74,7 +74,7 @@
   justify-content: space-between;
 }
 .jobSummary .stageLine b {
-  color: var(--accent, #2542c6);
+  color: var(--foreground);
 }
 .jobSummary h3 {
   font-size: 16px;
@@ -102,18 +102,18 @@
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
-  border-bottom: 1px solid var(--line, #e5e9ef);
+  border-bottom: 1px solid var(--border, var(--border));
 }
 .jobSheet table thead th {
-  background: #f5f7fa;
+  background: var(--background);
   font-weight: 600;
   white-space: nowrap;
 }
 .jobSheet table tbody th {
   width: 30%;
   font-weight: 500;
-  color: #546176;
-  background: #f8fafc;
+  color: var(--muted-foreground);
+  background: var(--background);
 }
 .jobSheet td {
   white-space: pre-line;
@@ -128,7 +128,7 @@
   border: 0;
 }
 .jobSummary .jobSheet summary {
-  color: var(--accent, #2542c6);
+  color: var(--foreground);
 }
 .jobSummary .jobSheet td:last-child {
   color: inherit;
@@ -139,7 +139,7 @@
   font-size: 13px;
 }
 .fitBreak b {
-  color: #1c45bb;
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 .fitBreak strong {
@@ -157,9 +157,9 @@ button.scoreHint,
   min-height: 20px;
   min-width: 20px;
   width: 20px;
-  border: 1px solid #bdc7d5;
-  background: white;
-  color: #415376;
+  border: 1px solid var(--input);
+  background: var(--card);
+  color: var(--muted-foreground);
   border-radius: 50%;
   padding: 0;
   font-size: 12px;
@@ -171,10 +171,10 @@ button.scoreHint,
   max-width: min(300px, 85vw);
   white-space: normal;
   text-align: left;
-  background: #192537;
-  color: white;
+  background: var(--foreground);
+  color: var(--card);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 12px;
   font-size: 13px;
   line-height: 1.55;
@@ -207,19 +207,19 @@ button.scoreHint,
 }
 .benchSkills span {
   padding: 3px 7px;
-  background: #f2f5fa;
-  border-radius: 5px;
+  background: var(--muted);
+  border-radius: var(--radius-md);
   white-space: nowrap;
   font-size: 12px;
 }
 .resourceView .monthTotal td {
-  background: #f5f7fb;
+  background: var(--background);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .resourceView .monthTotal td[data-over='true'] {
-  color: #a12525;
-  background: #fff2ef;
+  color: var(--destructive);
+  background: var(--status-danger);
 }
 .resourceView .monthEdit {
   display: flex;
@@ -241,13 +241,13 @@ button.scoreHint,
   text-decoration: underline;
 }
 .resourceView .monthTotal td:first-child {
-  background: #f5f7fb;
+  background: var(--background);
 }
 .resourceView .monthProject td {
   font-size: 13px;
 }
 .resourceView .monthProject button {
-  color: #2348b8;
+  color: var(--muted-foreground);
 }
 .resourceView .raMatch {
   white-space: normal;
@@ -282,7 +282,7 @@ button.scoreHint,
   font-weight: 400;
 }
 .resourceView .monthEdit [role='alert'] {
-  color: #a12525;
+  color: var(--destructive);
   white-space: normal;
 }
 .resourceView .monthEdit span:first-child {
@@ -340,10 +340,10 @@ button.scoreHint,
   place-items: center;
   width: 16px;
   height: 16px;
-  border: 1px solid var(--line, #d5dbe3);
+  border: 1px solid var(--border, var(--border));
   border-radius: 50%;
   font-size: 11px;
-  color: var(--muted, #667085);
+  color: var(--muted-foreground, var(--muted-foreground));
 }
 .scorePop[open] > :not(summary) {
   position: absolute;
@@ -353,10 +353,10 @@ button.scoreHint,
   width: max-content;
   max-width: 280px;
   padding: 10px 12px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--line, #e5e9ef);
-  border-radius: 8px;
-  box-shadow: 0 6px 20px rgb(16 24 40 / 0.12);
+  background: var(--popover);
+  border: 1px solid var(--border, var(--border));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
 }
 .lateFlag {
   display: inline-block;
@@ -364,15 +364,15 @@ button.scoreHint,
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--danger, #b42318);
-  background: color-mix(in srgb, var(--danger, #b42318) 10%, transparent);
+  color: var(--destructive);
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
 }
 .finRate {
   display: grid;
   gap: 4px;
 }
 .finRate > small {
-  color: var(--muted, #667085);
+  color: var(--muted-foreground, var(--muted-foreground));
 }
 
 /* Request sheet: one row per item, label on the left. */
@@ -382,7 +382,7 @@ table.jobTable {
 table.jobTable th[scope='row'] {
   width: 19%;
   padding-right: 12px;
-  color: var(--small-text);
+  color: var(--muted-foreground);
   font-weight: 400;
   vertical-align: top;
 }
@@ -403,7 +403,7 @@ table.jobTable td ul {
 }
 table.jobTable tr.decGroup th {
   padding-top: 22px;
-  color: var(--ink);
+  color: var(--foreground);
   font-size: 14px;
   font-weight: 600;
 }
@@ -413,7 +413,7 @@ table.logTable :is(th, td) {
 }
 table.logTable td:first-child {
   white-space: nowrap;
-  color: var(--small-text);
+  color: var(--muted-foreground);
 }
 table.logTable td:nth-child(2),
 table.logTable td:nth-child(3) {
@@ -424,7 +424,7 @@ table.logTable td:last-child {
 }
 table.logTable .logRole {
   margin-left: 6px;
-  color: var(--small-text);
+  color: var(--muted-foreground);
 }
 table.logTable ul.logChanges {
   display: grid;
@@ -444,7 +444,7 @@ table.logTable .logChanges span::after {
 }
 table.logTable .logChanges span,
 table.logTable .logChanges :is(s, i) {
-  color: var(--small-text);
+  color: var(--muted-foreground);
   font-style: normal;
 }
 table.logTable .logChanges b {
@@ -452,7 +452,7 @@ table.logTable .logChanges b {
   font-weight: 600;
 }
 table.logTable tr.logNext td {
-  color: var(--small-text);
+  color: var(--muted-foreground);
   font-style: normal;
 }
 @media (max-width: 720px) {
@@ -462,7 +462,7 @@ table.logTable tr.logNext td {
   table.jobTable tr {
     padding-block: 10px;
     gap: 2px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
   }
   table.jobTable :is(th, td),
   table.jobTable th[scope='row'],

@@ -1,5 +1,5 @@
 .requestDialog:has(.jdBuilder) {
-  background: var(--canvas);
+  background: var(--background);
 }
 .requestDialog .jdBuilder {
   flex: 1;
@@ -12,7 +12,7 @@
   padding: 0;
   scroll-padding-bottom: 100px;
   line-height: 1.5;
-  color: var(--ink);
+  color: var(--foreground);
   font-size: 14px;
 }
 .jdBody {
@@ -60,9 +60,9 @@
 }
 .jdSheet {
   margin-top: 14px;
-  background: white;
-  border: 1px solid var(--control);
-  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 .jdBuilder .jdSheet section {
@@ -72,16 +72,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 17px;
-  border-top: 1px solid var(--control);
+  border-top: 1px solid var(--input);
 }
 .jdBuilder .jdSheet section:first-child {
   border: 0;
 }
 .jdSheet section h2 {
-  background: #f8fafc;
+  background: var(--background);
   margin: 0 -24px;
   padding: 15px 24px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   display: flex;
   gap: 14px;
   align-items: baseline;
@@ -92,7 +92,7 @@
 }
 .jdSheet h2 span {
   font-size: 13px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 .jdSheet h2 small {
@@ -109,13 +109,13 @@
 .jdFile button {
   background: none;
   border: 0;
-  color: var(--secondary);
+  color: var(--foreground);
 }
 .jdSwitch button[aria-pressed='true'],
 .jdFilter button[aria-pressed='true'],
 .jdTabs button[aria-pressed='true'] {
-  background: var(--selected);
-  color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
   font-weight: 600;
 }
 .jdFields {
@@ -126,37 +126,37 @@
 }
 .jdBuilder label {
   min-width: 0;
-  color: var(--secondary);
+  color: var(--foreground);
 }
 .jdBuilder :is(input:not([type='checkbox']), select, textarea) {
-  border: 1px solid var(--control);
-  background: white;
-  border-radius: 6px;
+  border: 1px solid var(--input);
+  background: var(--card);
+  border-radius: var(--radius-md);
   min-height: 38px;
   padding: 8px 10px;
-  color: var(--ink);
+  color: var(--foreground);
   width: 100%;
   max-width: 100%;
   font-size: 14px;
   line-height: 1.4;
 }
 .jdBuilder :is(input[readonly], select:disabled) {
-  background: var(--canvas);
-  color: var(--secondary);
+  background: var(--background);
+  color: var(--foreground);
 }
 .jdBuilder input[type='checkbox'] {
   width: 16px;
   height: 16px;
-  accent-color: var(--accent);
+  accent-color: var(--foreground);
   margin: 0;
 }
 .jdSkillInput {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   padding-top: 16px;
   grid-template-columns: 1.4fr 1.1fr 1fr auto;
 }
 .jdText {
-  border-block: 1px solid var(--line);
+  border-block: 1px solid var(--border);
 }
 .jdBuilder .jdText label {
   display: grid;
@@ -166,7 +166,7 @@
   line-height: 2.7;
 }
 .jdText label + label {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .jdBuilder textarea {
   min-height: 52px;
@@ -174,11 +174,11 @@
   field-sizing: content;
 }
 .jdBuilder .drop {
-  background: var(--canvas);
-  border-radius: 7px;
+  background: var(--background);
+  border-radius: var(--radius-md);
   padding: 10px 14px;
   font-size: 13px;
-  color: var(--small-text);
+  color: var(--muted-foreground);
 }
 .jdBuilder .drop .tools {
   border: 0;
@@ -195,16 +195,16 @@
 .jdFile {
   max-width: 100%;
   min-width: 0;
-  color: var(--secondary);
+  color: var(--foreground);
 }
 .jdFile a {
   overflow-wrap: anywhere;
-  color: var(--ink);
+  color: var(--foreground);
   font-weight: 500;
 }
 .jdBuilder .jdName,
 .jdFile button {
-  color: var(--accent);
+  color: var(--foreground);
   padding: 0;
   text-align: left;
   white-space: normal;
@@ -212,8 +212,8 @@
 .jdScroll {
   overflow: auto;
   max-height: 465px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 .jdScroll table,
 .jdPopup table {
@@ -230,17 +230,17 @@
   white-space: normal;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   height: auto;
-  color: var(--secondary);
+  color: var(--foreground);
   overflow-wrap: anywhere;
 }
 .jdScroll tbody th,
 .jdPopup th {
-  background: #fafbfc;
+  background: var(--background);
   font-weight: 500;
   position: static;
-  color: var(--ink);
+  color: var(--foreground);
   vertical-align: middle;
 }
 .jdScroll th:first-child,
@@ -250,7 +250,7 @@
 .jdScroll thead th {
   position: sticky;
   top: 0;
-  background: #f4f6f9;
+  background: var(--muted);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -270,7 +270,7 @@
   width: 29%;
 }
 .jdPeople [data-active='true'] {
-  background: #f1f6fb;
+  background: var(--muted);
 }
 .jdPeople ul,
 .jdPopup ul {
@@ -288,7 +288,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
-  border-block: 1px solid var(--line);
+  border-block: 1px solid var(--border);
   padding: 16px 0;
 }
 .jdDates > div {
@@ -316,8 +316,8 @@
 .jdFoot {
   position: sticky;
   bottom: 0;
-  background: white;
-  border-top: 1px solid var(--control);
+  background: var(--card);
+  border-top: 1px solid var(--input);
   padding: 14px max(3vw, calc(50% - 732px));
   margin-top: auto;
   z-index: 3;
@@ -330,7 +330,7 @@
 }
 .jdBuilder [role='alert'] {
   width: 100%;
-  color: #a03429;
+  color: var(--destructive);
 }
 dialog.jdPopup {
   margin: auto;
@@ -340,10 +340,10 @@ dialog.jdPopup {
   height: fit-content;
   width: min(960px, 94vw);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   overflow: auto;
-  background: white;
-  color: var(--ink);
+  background: var(--card);
+  color: var(--foreground);
   font-size: 14px;
 }
 dialog.jdDrawer {
@@ -362,10 +362,10 @@ dialog.jdDrawer {
 .jdHead {
   position: sticky;
   top: 0;
-  background: white;
+  background: var(--card);
   z-index: 3;
   padding: 20px 0 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   justify-content: space-between;
 }
 .jdHead h2 {
@@ -384,8 +384,8 @@ dialog.jdDrawer {
 }
 .jdPopup table {
   font-size: 14px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 .jdPopup th {
   width: 26%;
@@ -395,7 +395,7 @@ dialog.jdDrawer {
 .jdPopup pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--ink);
+  color: var(--foreground);
 }
 .jdPopup pre {
   font: inherit;
@@ -476,7 +476,7 @@ dialog.jdDrawer {
 dialog.requestDialog:has(.jdBuilder) {
   width: min(960px, 96vw);
   height: min(666px, 92dvh);
-  background: white;
+  background: var(--card);
 }
 .requestDialog form.jdBuilder {
   overflow: hidden;
@@ -505,7 +505,7 @@ dialog.requestDialog:has(.jdBuilder) {
   display: flex;
   gap: 24px;
   padding: 0 24px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   flex: none;
   overflow: auto;
 }
@@ -513,13 +513,13 @@ dialog.requestDialog:has(.jdBuilder) {
   padding: 12px 0;
   border: 0;
   border-bottom: 2px solid transparent;
-  background: white;
-  color: var(--secondary);
+  background: var(--card);
+  color: var(--foreground);
   border-radius: 0;
   white-space: nowrap;
 }
 .jdBuilder .requestTabs button[aria-selected='true'] {
-  color: var(--primary);
+  color: var(--foreground);
   border-bottom-color: currentColor;
   font-weight: 600;
 }
@@ -528,7 +528,7 @@ dialog.requestDialog:has(.jdBuilder) {
   font-variant-numeric: tabular-nums;
 }
 .jdBuilder .jdDescriptions {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   padding: 12px 0;
 }
 .jdDescriptions summary {
@@ -552,7 +552,7 @@ dialog.requestDialog:has(.jdBuilder) {
 .jdBuilder .jdTop button {
   background: none;
   border: none;
-  color: var(--primary);
+  color: var(--foreground);
   padding: 6px;
 }
 @media (max-width: 650px) {
@@ -585,14 +585,14 @@ dialog.requestDialog:has(.jdBuilder) {
 }
 .jdBuilder .jdTop .jdClear {
   margin-left: auto;
-  color: #a03429;
+  color: var(--destructive);
 }
 .jdBuilder .jdTop .jdClear:hover {
-  background: #fff1ef;
+  background: var(--status-danger);
 }
 .jdSaveState,
 .jdAwait {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .jdSaveState {
@@ -619,13 +619,13 @@ dialog.requestDialog:has(.jdBuilder) {
   font-weight: 400;
 }
 .jdReasons [data-kind="met"] dt {
-  color: #14624e;
+  color: var(--status-success-foreground);
 }
 .jdReasons [data-kind="gap"] dt {
-  color: #a03429;
+  color: var(--destructive);
 }
 .jdReasons [data-kind="verify"] dt {
-  color: #81520c;
+  color: var(--status-warning-foreground);
 }
 .jdReasons dd ul {
   display: grid;
@@ -641,8 +641,8 @@ dialog.requestDialog:has(.jdBuilder) {
   text-align: left;
 }
 .jdBuilder [aria-invalid='true'] {
-  border-color: var(--danger, #c8322b);
-  outline: 2px solid color-mix(in srgb, var(--danger, #c8322b) 25%, transparent);
+  border-color: var(--destructive);
+  outline: 2px solid color-mix(in srgb, var(--destructive) 25%, transparent);
 }
 .jdComputed {
   display: grid;

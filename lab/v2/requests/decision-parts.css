@@ -6,19 +6,19 @@ table.decTable {
 }
 table.decTable :is(th, td) {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
   position: static;
   background: transparent;
-  color: var(--ink);
+  color: var(--foreground);
   font-variant-numeric: tabular-nums;
 }
 table.decTable thead th {
-  color: var(--small-text);
+  color: var(--muted-foreground);
   font-size: 13px;
   font-weight: 500;
-  background: var(--soft);
+  background: var(--muted);
   white-space: nowrap;
 }
 table.decTable tbody th {
@@ -31,10 +31,10 @@ table.decTable.numbers td {
   font-weight: 600;
 }
 table.decTable .bad {
-  color: var(--error);
+  color: var(--destructive);
 }
 table.decTable .good {
-  color: var(--success);
+  color: var(--status-success-foreground);
 }
 table.decTable :is(input, select) {
   width: 170px;
@@ -55,12 +55,12 @@ table.decTable label:has([type='radio']) {
   justify-content: start;
   gap: 8px;
   margin: 0;
-  color: var(--ink);
+  color: var(--foreground);
   cursor: pointer;
 }
 table.decTable .unit {
   margin-left: 8px;
-  color: var(--small-text);
+  color: var(--muted-foreground);
   white-space: nowrap;
 }
 .decBy {
@@ -79,18 +79,18 @@ table.decTable .unit {
   grid-column: 1 / -1;
 }
 .decFacts dt {
-  color: var(--small-text);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .decFacts dd {
   margin: 2px 0 0;
-  color: var(--ink);
+  color: var(--foreground);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
 .decMore > summary {
   cursor: pointer;
-  color: var(--accent);
+  color: var(--foreground);
   font-weight: 500;
 }
 .decMore[open] {
@@ -110,7 +110,7 @@ table.decTable .unit {
 .reviewSplit > .decPane {
   padding: 20px 24px 28px;
   overflow: auto;
-  background: var(--surface);
+  background: var(--card);
 }
 /* The same bar under every decision. */
 .decBar {
@@ -121,7 +121,7 @@ table.decTable .unit {
   justify-content: flex-end;
   gap: 8px;
   padding-top: 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .decBar input {
   flex: 1;
@@ -133,14 +133,14 @@ table.decTable .unit {
 }
 .decBar .reject {
   margin-right: auto;
-  color: var(--danger, #ac373e);
+  color: var(--destructive);
   border-color: transparent;
   background: none;
 }
 .decBar [role='alert'] {
   width: 100%;
   margin: 0;
-  color: var(--danger, #ac373e);
+  color: var(--destructive);
 }
 .reviewSplit > .decPane,
 .reviewSplit > .decPane > .decPane,
@@ -161,7 +161,7 @@ table.decTable .unit {
   bottom: 0;
   margin: auto -24px 0;
   padding: 12px 20px;
-  background: var(--surface);
+  background: var(--card);
 }
 .scorePop > summary b {
   white-space: nowrap;
@@ -180,7 +180,7 @@ table.decTable .unit {
   table.decTable:not(.numbers) tr {
     padding-block: 10px;
     gap: 6px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
   }
   table.decTable:not(.numbers) :is(th, td) {
     border: 0;
@@ -194,7 +194,7 @@ table.decTable .unit {
   }
   table.decTable:not(.numbers) td[data-label]::before {
     content: attr(data-label);
-    color: var(--small-text);
+    color: var(--muted-foreground);
   }
   table.decTable.numbers :is(th, td) {
     padding-inline: 6px;
@@ -246,7 +246,7 @@ table.decSheet .decBy {
 }
 table.decSheet tr.decGroup th {
   padding-top: 22px;
-  color: var(--ink);
+  color: var(--foreground);
   font-size: 14px;
   font-weight: 600;
 }
@@ -257,7 +257,7 @@ table.decSheet td[colspan] {
   overflow-wrap: anywhere;
 }
 table.decSheet tr.decWhy td {
-  color: var(--warning);
+  color: var(--status-warning-foreground);
   font-weight: 500;
 }
 .decCell {
@@ -269,18 +269,18 @@ table.decSheet tr.decWhy td {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
-  color: var(--small-text);
+  color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.4;
 }
 .decHint.warn {
-  color: var(--warning);
+  color: var(--status-warning-foreground);
 }
 .decHint button {
   min-height: 28px;
   padding: 2px 10px;
   font-size: 13px;
-  color: var(--ink);
+  color: var(--foreground);
 }
 @media (max-width: 720px) {
   table.decSheet thead th {
@@ -310,8 +310,8 @@ table.decSheet tr.decWhy td {
 
 /* A field the approver must fix. */
 .decSheet [aria-invalid='true'] {
-  border-color: var(--danger, #b3261e);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger, #b3261e) 16%, transparent);
+  border-color: var(--destructive);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--destructive) 16%, transparent);
 }
 .reviewSplit > .decPane .decBar button {
   padding: 8px 12px;

@@ -15,12 +15,12 @@
   overflow-wrap: anywhere;
 }
 .followQueue h2 span {
-  color: var(--muted);
+  color: var(--muted-foreground);
   margin-left: 6px;
   font-variant-numeric: tabular-nums;
 }
 .followQueue p {
-  color: var(--muted);
+  color: var(--muted-foreground);
   margin: 16px 0 0;
 }
 .followScroll {
@@ -43,19 +43,19 @@
 .followScroll th {
   position: sticky;
   top: 0;
-  background: var(--surface);
+  background: var(--card);
   font-size: 13px;
 }
 .followScroll td {
   font-size: 14px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 .followScroll td:first-child {
   font-weight: 600;
 }
 .followScroll small {
   display: block;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .followScroll :is(td, th):last-child {
@@ -65,7 +65,7 @@
   cursor: pointer;
 }
 .followScroll tbody tr:hover {
-  background: rgba(80, 110, 160, 0.06);
+  background: var(--muted);
 }
 dialog.followDrawer {
   box-sizing: border-box;
@@ -134,7 +134,7 @@ dialog.followDrawer {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 12px;
     padding: 12px 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border);
   }
   .followScroll td {
     grid-column: 1;
@@ -152,22 +152,22 @@ dialog.followDrawer {
 .followQueue .followScroll button {
   min-height: 36px;
   padding: 7px 12px;
-  border: 1px solid var(--control);
-  border-radius: 7px;
-  color: var(--accent);
-  background: var(--surface);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  color: var(--foreground);
+  background: var(--card);
 }
 .followQueue .followHeader button:hover,
 .followQueue .followScroll button:hover {
-  border-color: var(--accent);
+  border-color: var(--foreground);
 }
 .followQueue .followDrawer form button,
 .followQueue .followDrawer .row button {
-  background: var(--accent);
-  color: white;
+  background: var(--primary);
+  color: var(--primary-foreground);
   min-height: 40px;
   padding: 9px 16px;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
 }
 .followQueue .followDrawer .followHeader button {
   font-size: 20px;
@@ -179,7 +179,7 @@ dialog.followDrawer {
 .followQueue .followDrawer p strong {
   display: inline-block;
   padding: 6px 10px;
-  background: var(--surface);
-  border: 1px solid var(--control);
-  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
 }

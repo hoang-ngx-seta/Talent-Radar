@@ -13,6 +13,7 @@ import { ConfirmHost, ask } from './Confirm.jsx';
 import { Skills } from './Skills.jsx';
 import { Logo } from './Logo.jsx';
 import { Gate, signOut } from './Login.jsx';
+import { Appearance } from './Appearance.jsx';
 import { JobSummary } from './JobSummary.jsx';
 import { BenchProfile } from './Resources.jsx';
 import { Resources } from './Resources.jsx';
@@ -1078,6 +1079,7 @@ function App() {
               <Search />
               {tr('Search')} <kbd>{tr('⌘ K')}</kbd>
             </button>
+            <Appearance lang={lang} />
             <select
               className="mode"
               aria-label={tr('Workspace')}
@@ -1590,7 +1592,7 @@ function Outlook({
                     <path
                       d={line}
                       fill="none"
-                      stroke={series === 'staffed' ? 'var(--primary)' : 'var(--accent)'}
+                      stroke={series === 'staffed' ? 'var(--foreground)' : 'var(--foreground)'}
                       strokeDasharray={series === 'staffed' ? undefined : '5 4'}
                       strokeWidth="1.5"
                       vectorEffect="non-scaling-stroke"
@@ -1606,8 +1608,8 @@ function Outlook({
                   patternUnits="userSpaceOnUse"
                   patternTransform="rotate(35)"
                 >
-                  <rect width="7" height="7" fill="var(--soft)" />
-                  <path d="M0 0V7" stroke="#bac6d7" strokeWidth="2.4" />
+                  <rect width="7" height="7" fill="var(--muted)" />
+                  <path d="M0 0V7" stroke="var(--input)" strokeWidth="2.4" />
                 </pattern>
               </defs>
             </svg>

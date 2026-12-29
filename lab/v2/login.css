@@ -7,29 +7,24 @@
   min-height: 100vh;
   min-height: 100dvh;
   padding: 72px 16px 40px;
-  color: #eef1f8;
-  background:
-    radial-gradient(1100px 640px at 12% -8%, #1a2542 0%, transparent 62%),
-    radial-gradient(900px 600px at 100% 100%, #17121f 0%, transparent 60%), #0b0f1a;
-  font:
-    16px / 1.45 Geist,
-    system-ui,
-    sans-serif;
+  color: var(--foreground);
+  background: var(--background);
+  font: 16px / 1.5 var(--font-sans);
 }
 .signinCard {
   width: min(100%, 460px);
   padding: 52px 44px 48px;
-  border: 1px solid #283148;
-  border-radius: 22px;
-  background: #151c2c;
-  box-shadow: 0 30px 80px rgb(0 0 0 / 0.38);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
   text-align: center;
 }
 .signinBrand {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: #fff;
+  color: var(--foreground);
   font-size: 25px;
   font-weight: 600;
   line-height: 1;
@@ -37,7 +32,7 @@
   white-space: nowrap;
 }
 .signinBrand b {
-  color: #62d4ca;
+  color: #087f78;
   font-weight: inherit;
 }
 .signinMark {
@@ -46,14 +41,14 @@
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--card);
 }
 .signinMark img {
   display: block;
 }
 .signinEyebrow {
   margin: 34px 0 0;
-  color: #8fa3ff;
+  color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.22em;
@@ -61,15 +56,15 @@
 }
 .signinCard h1 {
   margin: 14px 0 0;
-  color: #eef1f8;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.15;
+  color: var(--foreground);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
   letter-spacing: -0.025em;
 }
 .signinHint {
   margin: 14px 0 0;
-  color: #a6b0c5;
+  color: var(--muted-foreground);
   font-size: 16px;
 }
 .signinButton {
@@ -81,10 +76,10 @@
   height: 56px;
   margin-top: 34px;
   padding: 0 16px;
-  border: 1px solid #3b4768;
-  border-radius: 12px;
-  background: #222b43;
-  color: #f3f5fb;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
   font: inherit;
   font-size: 16px;
   font-weight: 600;
@@ -94,23 +89,23 @@
     border-color 0.15s;
 }
 .signinButton:hover:not(:disabled) {
-  border-color: #6072a3;
-  background: #2a3553;
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
 }
 .signinButton:active:not(:disabled) {
-  background: #1e263b;
+  background: var(--primary-hover);
 }
 .signinButton:focus-visible,
 .signinLanguages button:focus-visible {
-  outline: 2px solid #8fa3ff;
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 .signinButton:disabled {
   cursor: progress;
   opacity: 1;
-  border-color: #3b4768;
-  background: #222b43;
-  color: #c4cbdb;
+  border-color: var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
 }
 .signinMicrosoft {
   display: grid;
@@ -138,8 +133,8 @@
   flex: none;
   width: 20px;
   height: 20px;
-  border: 2px solid #4a5779;
-  border-top-color: #dfe5f5;
+  border: 2px solid var(--border);
+  border-top-color: var(--foreground);
   border-radius: 50%;
   animation: signinSpin 0.8s linear infinite;
 }
@@ -150,7 +145,7 @@
 }
 .signinFoot {
   margin: 26px 0 0;
-  color: #8b95ab;
+  color: var(--muted-foreground);
   font-size: 14px;
 }
 .signinLanguages {
@@ -162,30 +157,30 @@
   margin: 0;
   padding: 3px;
   border: 0;
-  border-radius: 9px;
-  background: #1a2235;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
 }
 .signinLanguages button {
   min-width: 40px;
   padding: 5px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
-  color: #9aa5bc;
+  color: var(--muted-foreground);
   font: inherit;
   font-size: 11px;
   letter-spacing: 0.02em;
   cursor: pointer;
 }
 .signinLanguages button[aria-pressed='true'] {
-  background: #2c3754;
-  color: #fff;
+  background: var(--accent);
+  color: var(--foreground);
   font-weight: 600;
 }
 @media (max-width: 520px) {
   .signinCard {
     padding: 40px 22px 34px;
-    border-radius: 18px;
+    border-radius: var(--radius-xl);
   }
   .signinCard h1 {
     font-size: 30px;

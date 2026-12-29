@@ -6,7 +6,7 @@ dialog.requestDialog {
   display: flex;
   flex-direction: column;
   border-radius: 0;
-  background: #f5f7fb;
+  background: var(--background);
   overflow: hidden;
 }
 dialog.requestDialog .modalhead {
@@ -32,7 +32,7 @@ dialog.requestDialog > .inside {
     'Segoe UI',
     Arial,
     sans-serif;
-  color: #17243b;
+  color: var(--foreground);
 }
 .requestDialog .requestWorkspace form {
   display: flex;
@@ -53,7 +53,7 @@ dialog.requestDialog > .inside {
   display: grid;
   padding: clamp(18px, 2.5cqw, 30px);
   gap: 17px;
-  border: 1px solid #dfe5ed;
+  border: 1px solid var(--border);
 }
 .requestDialog .requestWorkspace h2 {
   font-size: 19px;
@@ -107,9 +107,9 @@ dialog.requestDialog {
   height: min(850px, 93dvh);
   margin: auto;
   inset: 0;
-  border-radius: 14px;
-  background: white;
-  box-shadow: 0 16px 60px #1a253026;
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-md);
 }
 dialog.requestDialog .modalhead {
   padding: 10px 24px;
@@ -120,9 +120,9 @@ dialog.requestDialog .modalhead h2 {
 .reviewSplit {
   display: grid;
   grid-template-columns: clamp(215px, 21vw, 278px) minmax(0, 1fr);
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   height: calc(100dvh - 230px);
   min-height: 450px;
   overflow: hidden;
@@ -134,8 +134,8 @@ dialog .reviewSplit {
   border-radius: 0;
 }
 .reviewRail {
-  background: #f9fafc;
-  border-right: 1px solid var(--line);
+  background: var(--background);
+  border-right: 1px solid var(--border);
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -161,18 +161,18 @@ dialog .reviewSplit {
   gap: 6px;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   white-space: normal;
   overflow-wrap: anywhere;
 }
 .reviewRows button:hover,
 .reviewMode button:hover {
-  background: #f0f3f8;
+  background: var(--muted);
 }
 .reviewRows button[aria-current='true'],
 .reviewMode button[aria-pressed='true'] {
-  background: #e9effc;
-  color: var(--humora-link);
+  background: var(--muted);
+  color: var(--foreground);
 }
 .reviewRows button span {
   display: flex;
@@ -185,7 +185,7 @@ dialog .reviewSplit {
 }
 .reviewRows button small {
   font-size: 12px;
-  color: #58677d;
+  color: var(--muted-foreground);
   margin: 0;
 }
 .reviewMode {
@@ -199,7 +199,7 @@ dialog .reviewSplit {
 }
 .requestDialog .requestWorkspace {
   min-width: 0;
-  background: white;
+  background: var(--card);
 }
 .requestDialog .requestWorkspace form > article {
   padding: 20px 24px;
@@ -213,7 +213,7 @@ dialog .reviewSplit {
   letter-spacing: -0.025em;
 }
 .reviewTitle p {
-  color: #52617a;
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .requestDialog .requestWorkspace .dossier {
@@ -232,7 +232,7 @@ dialog .reviewSplit {
 }
 .reviewBrief summary span {
   margin-left: 14px;
-  color: #627188;
+  color: var(--muted-foreground);
   font-weight: 400;
 }
 .requestDialog .requestWorkspace .grid {
@@ -243,7 +243,7 @@ dialog .reviewSplit {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
   padding: 16px 0 0;
   gap: 10px;
 }
@@ -266,7 +266,7 @@ dialog .reviewSplit {
   }
   .reviewRail {
     border-right: 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
     padding: 8px;
     gap: 6px;
   }
@@ -293,11 +293,11 @@ dialog .reviewSplit {
   flex-wrap: wrap;
   gap: 6px 22px;
   margin-top: 14px;
-  color: #52617a;
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 .reviewNumbers b {
-  color: #142640;
+  color: var(--foreground);
   margin-left: 5px;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
@@ -310,7 +310,7 @@ dialog .reviewSplit {
   background: transparent;
   border: 0;
   font-size: 13px;
-  color: #244eaa;
+  color: var(--muted-foreground);
 }
 @media (max-width: 650px) {
   dialog.requestDialog .modalhead {
@@ -332,7 +332,7 @@ dialog .reviewSplit {
 .reviewRows button .pendingEdit {
   display: block;
   font-weight: 500;
-  color: #8a520c;
+  color: var(--status-warning-foreground);
 }
 .noReview {
   display: grid;
@@ -359,22 +359,22 @@ dialog .reviewSplit {
   gap: 18px;
   align-items: center;
   padding: 0 24px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   overflow-x: auto;
   flex: none;
 }
 .requestDialog .requestWorkspace .reviewShortcuts button {
-  background: white;
+  background: var(--card);
   border: 0;
   border-radius: 0;
-  color: #435674;
+  color: var(--muted-foreground);
   font-size: 13px;
   padding: 10px 0;
   font-weight: 500;
   white-space: nowrap;
 }
 .requestDialog .requestWorkspace .reviewShortcuts button:hover {
-  color: var(--humora-link);
+  color: var(--foreground);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -389,7 +389,7 @@ dialog .reviewSplit {
 }
 .requestDialog .requestWorkspace .reviewShortcuts .discardReview {
   margin-left: auto;
-  color: #815128;
+  color: var(--status-warning-foreground);
 }
 .requestDialog .requestWorkspace .reviewProposal {
   border: 0;
@@ -397,7 +397,7 @@ dialog .reviewSplit {
   box-shadow: none;
   padding: 12px 0 18px;
   gap: 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 .reviewProposal .pair > label:only-child {
   grid-column: 1 / -1;
@@ -419,8 +419,8 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
 }
 .reviewProposal [aria-invalid='true'],
 .sourcing [aria-invalid='true'] {
-  border-color: var(--danger, #c8322b);
-  outline: 2px solid color-mix(in srgb, var(--danger, #c8322b) 25%, transparent);
+  border-color: var(--destructive);
+  outline: 2px solid color-mix(in srgb, var(--destructive) 25%, transparent);
 }
 
 /* Request list card: title and one status tag, then project, headcount and date. */
@@ -433,18 +433,18 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   gap: 7px;
   padding: 12px 12px 12px 14px;
   border: 1px solid transparent;
-  border-radius: 10px;
-  color: var(--ink);
+  border-radius: var(--radius-md);
+  color: var(--foreground);
 }
 .reviewRows button:hover {
-  background: #fff;
-  border-color: var(--line);
+  background: var(--card);
+  border-color: var(--border);
 }
 .reviewRows button[aria-current='true'] {
-  background: #fff;
-  border-color: var(--line);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
-  color: var(--ink);
+  background: var(--card);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+  color: var(--foreground);
 }
 .reviewRows button .railTop {
   display: flex;
@@ -460,13 +460,13 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   line-height: 1.35;
 }
 .reviewRows button[aria-current='true'] .railJob {
-  color: var(--humora-link, #2437d6);
+  color: var(--foreground, var(--muted-foreground));
 }
 .reviewRows button .railState {
   padding: 2px 8px;
-  border-radius: 999px;
-  background: #eef1f6;
-  color: #44536b;
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.5;
@@ -477,7 +477,7 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   justify-content: space-between;
   gap: 8px;
   font-size: 12.5px;
-  color: #58677d;
+  color: var(--muted-foreground);
 }
 .reviewRows button .railMeta time {
   font-variant-numeric: tabular-nums;
@@ -488,7 +488,7 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   flex-wrap: wrap;
   gap: 6px 10px;
   font-size: 12px;
-  color: #6a778c;
+  color: var(--muted-foreground);
 }
 .reviewRows button .railNote .pendingEdit {
   margin-left: auto;
@@ -499,14 +499,14 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   gap: 5px;
   font-size: 12px;
   font-weight: 500;
-  color: #8a520c;
+  color: var(--status-warning-foreground);
 }
 .reviewRows button .railNote .pendingEdit::before {
   content: '';
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #d98a14;
+  background: var(--status-warning-foreground);
 }
 @media (max-width: 900px) {
   .reviewRows {
@@ -534,8 +534,8 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
 .reviewMode h2 b {
   padding: 1px 8px;
   border-radius: 999px;
-  background: #eef1f6;
-  color: #44536b;
+  background: var(--muted);
+  color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 600;
 }
@@ -543,8 +543,8 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   display: inline-flex;
   padding: 3px;
   gap: 2px;
-  border-radius: 9px;
-  background: #eef1f6;
+  border-radius: var(--radius-lg);
+  background: var(--muted);
 }
 .reviewMode .viewSwitch button {
   display: inline-flex;
@@ -552,18 +552,18 @@ article[data-pane='proposal'] > :not(.reviewProposal, .reviewTitle, .sourcing) {
   gap: 6px;
   min-height: 30px;
   padding: 0 12px;
-  border-radius: 7px;
-  color: #44536b;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
   font-size: 13px;
   font-weight: 500;
 }
 .reviewMode .viewSwitch button:hover {
   background: none;
-  color: var(--ink);
+  color: var(--foreground);
 }
 .reviewMode .viewSwitch button[aria-pressed='true'] {
-  background: #fff;
-  color: var(--ink);
+  background: var(--card);
+  color: var(--foreground);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.1);
+  box-shadow: var(--shadow-sm);
 }
