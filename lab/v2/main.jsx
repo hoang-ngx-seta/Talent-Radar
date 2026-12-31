@@ -32,7 +32,7 @@ import { visibleNextStep } from './hiringSteps.js';
 import { ApprovalList, ExecutiveMonitor, ExecutiveDiscussion } from './requests/Approval.jsx';
 import { pendingOffers } from './requests/OfferReview.jsx';
 import { TAQueue, ReleaseTasks, TATasks } from './TA.jsx';
-import OverviewCharts, { OverviewNav, ceoHome } from './OverviewCharts.jsx';
+import OverviewCharts, { OverviewNav, ceoHome, combinedOverview, reportSection } from './OverviewCharts.jsx';
 import HiringOverview from './HiringOverview.jsx';
 import { Workspace, ReviewInbox, reviewable } from './requests/Workspace.jsx';
 import { Report } from './Report.jsx';
@@ -1270,7 +1270,10 @@ function App() {
               <p>{tr('The screens for this role are locked for now.')}</p>
             ) : page === 'overview' && route.section === 'decisions' && !live && role === 'CPO' && allowed('approvals') ? (
               <Decisions key={route.event || access.identity} d={data}/>
-            ) : page === 'overview' && recruitmentOnly && !route.section && !ceoHome(data) ? (
+            ) : page === 'overview' && recruitmentOnly && (
+              (!route.section && !ceoHome(data)) ||
+              (reportSection(route.section) && (combinedOverview(data) || ceoHome(data)))
+            ) ? (
               <OverviewCharts key={role} d={data} />
             ) : page === 'overview' && (!member || !live) ? (
               <Dashboard
@@ -1414,7 +1417,6 @@ function Dashboard({ d, benchmark }) {
         : d.allowed('candidates') &&
           ['Recruiter', 'TA Manager', 'Hiring Manager', 'CEO', 'CPO'].includes(d.role)));
   const reports = [
-    ...(ceoHome(d) ? [['progress', lang === 'vi' ? 'Tiến độ và biên lợi nhuận' : 'Progress and margin']] : []),
     ...(analysis ? [['bi', lang === 'vi' ? 'Tình hình chung' : 'Summary']] : []),
     ...(!d.recruitmentOnly && d.allowed('demand') && !d.rec ? [['capacity', 'Staffing forecast']] : []),
     ...(!d.member && d.allowed('candidates') ? [['hiring', 'Hiring results']] : []),
@@ -1467,9 +1469,7 @@ function Dashboard({ d, benchmark }) {
       {selected==='home' && !d.live && <><FollowUps d={d}/><Market d={d}/><HiringReport d={d}/><ActualsPanel d={d}/></>}
       {manager && selected === 'home' && <TATasks d={d} />}
       {!d.recruitmentOnly && d.hm && !d.live && d.allowed('demand') && <ReleaseTasks d={d} />}
-      {selected === 'progress' ? (
-        <OverviewCharts key={d.role} d={d} />
-      ) : selected === 'bi' ? (
+      {selected === 'bi' ? (
         <Report key={d.access.identity} d={d} benchmark={benchmark} />
       ) : selected === 'capacity' ? (
         <>

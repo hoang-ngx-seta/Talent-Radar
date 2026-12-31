@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import HiringPerformance, { ScopeFilters, inScope } from './HiringPerformance.jsx';
 import { ChevronRight } from 'lucide-react';
 import { ceoRows, summarize } from './ceoMetrics.js';
 import { date } from './model.js';
@@ -13,9 +14,11 @@ export default function CeoMetrics({ d, t }) {
   const [sort, setSort] = useState({ key: 'margin', dir: 1 });
   const today = date();
   const all = ceoRows(d, today);
+  const [scope, change] = useState({ project: '', job: '' });
   // Deadline months that have requests, newest first.
   const months = [...new Set(all.map(({ j }) => j.due?.slice(0, 7)).filter(Boolean))].sort().reverse();
-  const rows = all.filter(({ j }) => !month || j.due?.slice(0, 7) === month);
+  const dated = all.filter(({ j }) => !month || j.due?.slice(0, 7) === month);
+  const rows = dated.filter(({j}) => inScope(j,scope));
   const pct = n => n == null ? '—' : n.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 });
   const labels = { project: t('Dự án', 'Project'), title: t('Vị trí', 'Position') };
   const columns = [
@@ -53,6 +56,7 @@ export default function CeoMetrics({ d, t }) {
   );
   const total = stats(rows, false);
   return (
+    <>
     <section className="ceoMetrics">
       <div className="doTitle">
         <h3>{t('Biên lợi nhuận gộp và tiến độ tuyển', 'Gross margin and hiring performance')}</h3>
@@ -64,8 +68,9 @@ export default function CeoMetrics({ d, t }) {
               }}>{label}</button>
             ))}
           </div>
+          <ScopeFilters jobs={dated.map(r=>r.j)} scope={scope} change={s=>{ change(s); setExpanded(null); }} t={t}/>
           <select aria-label={t('Hạn tuyển', 'Hiring deadline')} value={month}
-            onChange={e => { setMonth(e.target.value); setExpanded(null); }}>
+            onChange={e => { setMonth(e.target.value); change({ project: '', job: '' }); setExpanded(null); }}>
             <option value="">{t('Tất cả các tháng', 'All months')}</option>
             {months.map(m => <option key={m} value={m}>{t('Tháng ', '') + m.slice(5) + '/' + m.slice(0, 4)}</option>)}
           </select>
@@ -113,5 +118,7 @@ export default function CeoMetrics({ d, t }) {
         </p>
       </>}
     </section>
+    {rows.length > 0 && <HiringPerformance d={d} t={t} jobs={rows.map(r=>r.j)} executive />}
+    </>
   );
 }

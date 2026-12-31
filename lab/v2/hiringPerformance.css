@@ -1,0 +1,139 @@
+.hiringPerformance {
+  grid-column: 1/-1;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.performanceFilters, .ceoMetrics .metricFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.performanceFilters { padding: 14px 18px 0; }
+.performanceFilters h3 { margin-right: auto; }
+.decision :is(.performanceFilters,.metricFilters) select {
+  max-width: min(205px,100%);
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.hiringPerformance > p { margin: 20px; }
+.reachChart {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  padding: 17px 20px;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.reachChart > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px; }
+.reachChart span { color: #53607a; font-weight: 500; }
+.reachChart strong { margin-left: auto; font-size: 18px; }
+.reachChart > div > div, .timeBars > div > div, .sourceChart summary div {
+  background: #edf1f7;
+  border-radius: 3px;
+  height: 8px;
+  width: 100%;
+  overflow: hidden;
+}
+.hiringPerformance i { background: #5266dc; display: block; height: 100%; border-radius: inherit; }
+.reachChart > div:nth-child(n+4) i { background: #078577; }
+.performanceGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.decision .hiringPerformance section { padding: 16px 20px; min-width: 0; border: none; border-radius: 0; }
+.decision .hiringPerformance .sourceChart { border-left: 1px solid var(--line); }
+.performanceGrid .doTitle { margin-bottom: 12px; }
+.timeBars > div, .sourceChart summary {
+  display: grid;
+  grid-template-columns: minmax(76px,1fr) 1.6fr 75px 50px;
+  gap: 10px;
+  align-items: center;
+  min-height: 38px;
+}
+.timeBars strong, .timeBars small, .sourceChart b { text-align: right; margin: 0; }
+.timeBars > div > div { height: 12px; }
+.timeBars i { background: #6b7be3; }
+.timeChart footer {
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 12px;
+  color: #52607a;
+}
+.timeChart footer b { color: var(--ink); }
+.decision .sourceChart summary {
+  grid-template-columns: 14px minmax(86px,1.2fr) 62px 1fr minmax(53px,auto);
+  display: grid;
+  list-style: none;
+  gap: 6px;
+  min-height: 43px;
+  border-bottom: 1px solid #edf0f5;
+}
+.sourceChart summary::-webkit-details-marker { display: none; }
+.sourceChart summary strong { word-break: break-word; font-weight: 550; }
+.sourceChart summary span { color: #53607a; font-size: 12px; }
+.sourceChart summary i { background: #068576; }
+.sourceChart details[open] summary svg { transform: rotate(90deg); }
+.sourceChart summary:hover { color: #253acf; }
+.sourceChart summary:focus-visible { outline: 2px solid #3548d4; }
+.operations:not(:has(.ownerPanel)) .projectPanel { grid-column: 1/-1; }
+@container (min-width:851px) {
+  .operations .ownerPanel { grid-area: 4/2; }
+}
+@container (max-width:850px) {
+  .performanceGrid { grid-template-columns: 1fr; }
+  .decision .hiringPerformance .sourceChart { border-left: 0; border-top: 1px solid var(--line); }
+  .performanceFilters h3 { width: 100%; }
+  .performanceFilters, .ceoMetrics .metricFilters { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .performanceFilters :is(h3,select:last-child), .ceoMetrics .metricFilters > div,
+  .ceoMetrics .metricFilters select:nth-child(3) { grid-column: 1/-1; }
+  .ceoMetrics .metricFilters select:nth-child(3) { grid-row: 3; }
+  .metricFilters button { flex: 1; text-align: center; }
+  .decision :is(.performanceFilters,.metricFilters) select { max-width: 100%; width: 100%; }
+  .reachChart { gap: 7px; padding: 14px; }
+  .reachChart span { width: 100%; font-size: 11px; }
+  .reachChart strong { margin-left: 0; }
+}
+@container (max-width:520px) {
+  .decision .hiringPerformance section { padding: 12px; }
+  .performanceFilters { padding: 12px 12px 0; }
+  .timeBars > div { grid-template-columns: 74px 1fr 67px 42px; gap: 5px; }
+  .decision .sourceChart summary { grid-template-columns: 12px minmax(72px,1.4fr) 58px 1fr minmax(45px,auto); }
+  .performanceGrid .doTitle { gap: 6px; }
+  .performanceGrid h3 { font-size: 14px; }
+  .performanceGrid select { max-width: 48%; font-size: 12px; }
+}
+.intakeColumns {
+  margin: 16px 0 35px;
+  display: flex;
+  height: 123px;
+  background: repeating-linear-gradient(to top,#eef1f7 0 1px,transparent 1px 33%);
+  border-bottom: 1px solid #dce2ef;
+}
+.intakeColumns button {
+  flex: 1;
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.intakeColumns button span { position: absolute; top: calc(100% + 6px); color: #51617b; font-size: 11px; }
+.intakeColumns i { width: 55%; border-radius: 4px 4px 0 0; background: #adbaf6; }
+.intakeColumns button[aria-pressed=true] i { background: #4a5ed9; }
+.intakeColumns button[aria-pressed=true] { background: #f4f6ff; }
+.intakeTrend footer { display: flex; justify-content: space-between; color: #52607a; }
+.intakeTrend footer b { color: var(--ink); }
+@container (max-width: 430px) {
+  .intakeColumns button span { font-size: 10px; }
+  .intakeColumns button:nth-child(even) span { margin-top: 11px; }
+  .intakeColumns { margin-bottom: 43px; }
+}
+.oc .doPanels .hiringPerformance section { border: 0; border-radius: 0; }
+.oc .doPanels .hiringPerformance .sourceChart { border-left: 1px solid var(--line); }
+.timeChart footer { gap: 12px; }
+.timeChart footer b { text-align: right; }
+@container (max-width:850px) {
+  .oc .doPanels .hiringPerformance .sourceChart { border: 0; border-top: 1px solid var(--line); }
+}

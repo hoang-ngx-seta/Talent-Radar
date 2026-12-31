@@ -394,17 +394,11 @@ div.positionLine {
 .calendarDays button:is(:hover,[aria-pressed=true]) { box-shadow: inset 0 0 0 2px #3548d4; }
 @container (min-width:851px) {
   .staffing:not(.compactPlan) .trendPanel { grid-row: 3; }
-  .operations .projectPanel { grid-area: 3/1; }
-  .operations .ownerPanel { grid-area: 3/2; }
-  .executive:not(.compactPlan) .positionPanel { grid-area: 3/1; }
-  .executive:not(.compactPlan) .projectPanel { grid-area: 3/2; }
-  .executive:not(:has(.projectPanel)) .positionPanel { grid-column: 1/-1; }
   .strategy:not(.compactPlan) .trendPanel { grid-column: 1/-1; }
 }
 @container (max-width:850px) {
   .oc .doPanels { grid-template-columns: minmax(0,1fr); gap: 10px; }
   .oc .doPanels section { padding: 14px; }
-  .executive .trendPanel { grid-row: 2; }
   .staffing:not(.compactPlan) .trendPanel { grid-row: 4; }
   .operations .actionPanel { grid-row: 2; }
   .overviewTotals { display: grid; grid-template-columns: 1fr 1fr; padding: 14px; }

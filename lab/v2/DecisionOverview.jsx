@@ -6,6 +6,7 @@ import { usd } from './money.js';
 import { archive, forecast, sum, period } from './bi.js';
 import { defaults, openJob, current, alerts } from './recruiting.js';
 import { useLanguage } from './i18n.js';
+import HiringPerformance from './HiringPerformance.jsx';
 import CeoMetrics from './CeoMetrics.jsx';
 import './decisionOverview.css';
 
@@ -141,6 +142,16 @@ function Positions({ rows, open, t, canSee }) {
 }
 
 export default function DecisionOverview({ d, jobs, apps }) {
+  const { lang } = useLanguage();
+  if (d.role === 'CEO' && !d.live && d.allowed('candidates') &&
+    (d.allowed('positions') || d.allowed('demand')) &&
+    ['rate', 'margin', 'budget'].every(k => d.access.field(k) > 0)) {
+    return <div className="decision"><CeoMetrics d={d} t={(vi,en)=>lang === 'vi' ? vi : en}/></div>;
+  }
+  return <OperationalOverview d={d} jobs={jobs} apps={apps}/>;
+}
+
+function OperationalOverview({ d, jobs, apps }) {
   const { lang, tr } = useLanguage();
   const t = (vi, en) => (lang === 'vi' ? vi : en);
   const strategic = ['CEO', 'CPO', 'Hiring Manager'].includes(d.role) || !d.allowed('candidates');
@@ -258,19 +269,12 @@ export default function DecisionOverview({ d, jobs, apps }) {
   });
   const peak = stageData.filter((p) => p.line != null).sort((a, b) => b.line - a.line)[0];
   const issues = strategic ? [] : alerts(d).filter((a) => visible.has(a.job));
-  const sources = personal
-    ? group(pipeline, (c) => c.source || t('Chưa rõ', 'Unknown')).sort(
-        (a, b) => b[1].length - a[1].length,
-      )
-    : [];
+  const merged = !d.live && d.allowed('candidates') && (personal || d.role === 'TA Manager');
+  const reportJobs = merged ? d.jobs.filter(j => ['Approved','Filled'].includes(j.gate) &&
+    (!owner || responsible(j) === owner)) : [];
   const points = strategic ? plan : stageData;
   const watching = risks.filter((r) => r.j.due <= horizon);
   const compact = strategic && due.length < 2;
-  const executive = d.role === 'CEO';
-  if (executive && canPrice) {
-    const amount = list => exposure(list.filter(j => priced.has(j)));
-    grouped.sort((a, b) => amount(b[1]) - amount(a[1]));
-  }
   const metrics = strategic
     ? [
         [t('Cần tuyển', 'Target'), total(due)],
@@ -285,12 +289,9 @@ export default function DecisionOverview({ d, jobs, apps }) {
         [t('Hồ sơ đang xét', 'Active applications'), pipeline.length],
         [t('Hồ sơ quá hạn', 'Overdue applications'), pipeline.filter(slow).length],
       ];
-  // The CEO's margin table already lists every project, so the project panel is left out.
-  const metricsTable = executive && canPrice && d.access.field('margin') > 0 && d.access.field('budget') > 0;
   return (
     <div className="decision">
-      {metricsTable && <CeoMetrics d={d} t={t} />}
-      <div className={'doPanels ' + (strategic ? executive ? 'strategy executive' : 'strategy staffing' : 'operations') + (compact ? ' compactPlan' : '')}>
+      <div className={'doPanels ' + (strategic ? 'strategy staffing' : 'operations') + (compact ? ' compactPlan' : '')}>
         <div className="overviewTotals">
           {metrics.map(([label, value]) => (
             <div key={label}><span>{label}</span><strong>{value}</strong></div>
@@ -402,30 +403,9 @@ export default function DecisionOverview({ d, jobs, apps }) {
               )}
             </OverviewList>
         </section>}
-        {!strategic && <section className="ownerPanel">
-          <h3>{personal ? t('Nguồn ứng viên', 'Active applications by source') : t('Phân công tuyển dụng', 'Workload by owner')}</h3>
-          {personal ? (
-            <div className="doList">
-              {!sources.length && <p>{t('Chưa có hồ sơ đang xét.', 'No active applications.')}</p>}
-              {sources.map(([source, list]) => (
-                <details key={source}>
-                  <summary className="doRank">
-                    <strong>{tr(source)}</strong>
-                    <span>{list.length} CV</span>
-                    <i style={{ width: pct(list.length / sources[0][1].length) }} />
-                  </summary>
-                  {list.map((c) => (
-                    <button className="doRow" key={c.id} onClick={() => d.open('candidate', c.id)}>
-                      <strong>{c.name}</strong>
-                      <span>{tr(c.stage)}</span>
-                      <ArrowUpRight size={15} />
-                    </button>
-                  ))}
-                </details>
-              ))}
-            </div>
-          ) : (
-            <>
+        {merged && <HiringPerformance key={owner} d={d} t={t} jobs={reportJobs}/>}
+        {!strategic && !personal && <section className="ownerPanel">
+          <h3>{t('Phân công tuyển dụng', 'Workload by owner')}</h3>
               {!team.length && <p>{t('Chưa có vị trí đang tuyển.', 'No open positions.')}</p>}
               {team.map(([name, list]) => {
                 const ids = new Set(list.map((j) => j.id));
@@ -449,10 +429,8 @@ export default function DecisionOverview({ d, jobs, apps }) {
                   </button>
                 );
               })}
-            </>
-          )}
         </section>}
-        {!metricsTable && <section className="projectPanel">
+        <section className="projectPanel">
           <h3>
             {strategic
               ? t('Tiến độ theo dự án', 'Progress by project')
@@ -506,7 +484,7 @@ export default function DecisionOverview({ d, jobs, apps }) {
                     </button>
                   ))}
           </OverviewList>
-        </section>}
+        </section>
       </div>
     </div>
   );

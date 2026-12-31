@@ -54,7 +54,7 @@ it.each([['ta_manager','demand'],['recruiter','positions']])('uses one hiring me
 });
 
 it.each([
-  ['recruiter', 'Active applications by source'],
+  ['recruiter', 'Source performance'],
   ['cpo', 'Revenue awaiting hires'],
   ['hiring_manager', 'Positions to watch'],
   ['super_admin', 'Permissions by role'],
@@ -100,41 +100,39 @@ it('opens financial detail in place and keeps period and expanded project', () =
   lockedPages.delete('overview');
   history.replaceState({}, '', '/?role=ceo&lang=en&section=progress');
   render(<App />);
-  fireEvent.change(screen.getByLabelText('Time range'),{target:{value:'month'}});
-  // The CEO reads projects in the margin table, so the project list is not repeated below it.
+  fireEvent.change(screen.getByLabelText('Project'),{target:{value:'Commerce Canal'}});
   expect(document.querySelector('.decision .projectPanel')).toBeNull();
-  fireEvent.click(within(document.querySelector('.ceoMetrics')).getByText('Commerce Canal'));
-  fireEvent.click(document.querySelector('.doMatrix .doRow'));
+  fireEvent.click(within(document.querySelector('.ceoMetrics')).getByText('Commerce Canal', { selector:'button' }));
+  fireEvent.click(document.querySelector('.ceoMetrics .metricJob button'));
   expect(location.pathname).toEqual('/');
   expect(location.search).toContain('modal=job');
   fireEvent.click(document.querySelector('dialog .modalhead button'));
   expect(document.querySelectorAll('.ceoMetrics .metricJob').length).toBeGreaterThan(0);
-  expect(screen.getByLabelText('Time range')).toHaveValue('month');
+  expect(screen.getByLabelText('Project')).toHaveValue('Commerce Canal');
 });
 
-it.each(['ceo','ta_manager'])('filters the decision overview for %s', role => {
+it('filters the decision overview for TA manager', () => {
   lockedPages.delete('overview');
-  history.replaceState({}, '', '/?role='+role+'&lang=en'+(role==='ceo'?'&section=progress':''));
+  history.replaceState({}, '', '/?role=ta_manager&lang=en');
   render(<App />);
-  const plot = () => document.querySelectorAll('.doPlot button');
-  if (role==='ceo') {
-    expect(plot()).toHaveLength(6);
-    expect(screen.getByText('Simulated forecast')).toBeTruthy();
-    expect(screen.getByText('Revenue awaiting hires')).toBeTruthy();
-    const first = plot()[0].textContent;
-    fireEvent.change(screen.getByLabelText('Time range'), {target:{value:'month'}});
-    expect(plot()[0].textContent).not.toEqual(first);
-    expect(document.querySelector('.doMatrix button')).toBeTruthy();
-  } else {
-    expect(plot()).toHaveLength(4);
-    const stats = document.querySelector('.doDetail');
-    const before = stats.textContent;
-    fireEvent.change(screen.getByLabelText('Position owner'), {target:{value:'Mai Tran'}});
-    expect(stats.textContent).not.toEqual(before);
-    expect(document.querySelector('.doRank[aria-pressed=true]')).toHaveTextContent('Mai Tran');
-  }
+  expect(document.querySelectorAll('.doPlot button')).toHaveLength(4);
+  const stats = document.querySelector('.doDetail');
+  const before = stats.textContent;
+  fireEvent.change(screen.getByLabelText('Position owner'), {target:{value:'Mai Tran'}});
+  expect(stats.textContent).not.toEqual(before);
+  expect(document.querySelector('.doRank[aria-pressed=true]')).toHaveTextContent('Mai Tran');
   fireEvent.click(document.querySelector('.doList .doRow'));
   expect(location.search).toContain('modal=');
+});
+
+it.each(['ta_manager','recruiter','hiring_manager'])('removes the report tab and handles old links for %s',role=>{
+  lockedPages.delete('overview');
+  history.replaceState({}, '', '/?role='+role+'&lang=en&section=hiring');
+  render(<App />);
+  expect([...document.querySelector('.ocNav').children].map(b=>b.textContent)).toEqual(['Overview','Work']);
+  expect(document.querySelector('.ocNav button')).toHaveAttribute('aria-pressed','true');
+  expect(!!document.querySelector('.intakeColumns')).toBe(role!=='hiring_manager');
+  expect(document.querySelector('.viewOptions')).toBeNull();
 });
 
 it('keeps the same CEO navigation and separates decisions from demand', () => {
@@ -151,9 +149,9 @@ it('keeps the same CEO navigation and separates decisions from demand', () => {
     expect(document.querySelectorAll('.ocNav')).toHaveLength(1);
     expect(document.querySelector('.dashboardTabs')).toBeNull();
     if (i===1) {
-      expect(document.querySelector('.viewOptions [aria-pressed=true]')).toHaveTextContent('Tiến độ và biên lợi nhuận');
+      expect(document.querySelector('.viewOptions')).toBeNull();
       expect(document.querySelector('.ceoMetrics')).toBeTruthy();
-      expect(document.querySelector('.positionPanel')).toBeTruthy();
+      expect(document.querySelector('.ceoMetrics + .hiringPerformance .sourceChart')).toBeTruthy();
     } else {
       expect(screen.queryByText('Nhu cầu sắp tới')).toBeNull();
       expect(document.querySelector('.execReview')).toHaveTextContent('Business Analyst');

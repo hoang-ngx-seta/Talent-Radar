@@ -12,22 +12,26 @@ const short = (s) => s.slice(5).split('-').reverse().join('/');
 export const ceoHome = (d) =>
   d.role === 'CEO' && !d.live && !!d.recruitmentOnly && d.allowed('approvals') && d.allowed('candidates');
 
+const combinedRoles = ['Recruiter', 'TA Manager', 'Hiring Manager'];
+export const combinedOverview = d => d.recruitmentOnly && combinedRoles.includes(d.role);
+export const reportSection = section => ['progress', 'bi', 'hiring', 'capacity'].includes(section);
+
 export function OverviewNav({ d }) {
   const { lang } = useLanguage();
   const vi = lang === 'vi';
-  const section = d.route.section;
+  const section = combinedOverview(d) && reportSection(d.route.section) ? null : d.route.section;
   // The CEO opens on their work; the overview charts are the first hiring report.
   const ceo = ceoHome(d);
   const tab = section === 'decisions' ? 'decisions' : !section
     ? ceo ? 'home' : 'overview'
-    : ['progress', 'bi', 'hiring', 'capacity'].includes(section)
+    : reportSection(section)
       ? 'hiring'
       : 'home';
   const links = [
     ...(ceo ? [] : [['overview', vi ? 'Tổng quan' : 'Overview']]),
     ['home', vi ? 'Công việc' : 'Work'],
   ];
-  if (!d.member && !d.live && d.allowed('candidates'))
+  if (!combinedOverview(d) && !d.member && !d.live && d.allowed('candidates'))
     links.push(['hiring', vi ? 'Báo cáo tuyển dụng' : 'Hiring reports']);
   if (!d.live && d.role === 'CPO' && d.allowed('approvals'))
     links.push(['decisions', vi ? 'Giám sát tuyển dụng' : 'Hiring oversight']);
