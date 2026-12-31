@@ -13,10 +13,28 @@ import { Builder } from './Builder.jsx';
 import { Amendment } from '../Amendment.jsx';
 import { SourceReview } from '../SourceReview.jsx';
 import { OfferReview } from './OfferReview.jsx';
-import { requestType } from './Approval.jsx';
+import { MonitorLinks, requestType } from './Approval.jsx';
+import {RequestActions} from '../RequestActions.jsx';
+import {confirmRequest} from '../projectScope.js';
 export function Workspace({ d, original }) {
   const [revise,setRevise]=useState(false);
   const {lang}=useLanguage();
+  if(original?.returnedTo || original?.revisionRequest || (original?.cancelRequest && original.cancelRequest.status!=='completed')) return <section className="panel flow"><h2>{original.title}</h2><RequestActions d={d} j={original}/></section>;
+  if(['Hiring Manager','TA Manager'].includes(original?.gate) && original.submittedBy && original.hmConfirmed===false &&
+    original.requesterId===d.access.identity && !original.reason && !revise){
+    return <section className="panel flow">
+      <h2>{original.title}</h2>
+      <p>{original.client} — {original.qty} — {original.grade} — {original.due}</p>
+      <p>{original.skills.join(', ')}</p>
+      <p>{original.description}</p>
+      <RequestActions d={d} j={original}/>
+      <p>{original.responsibilities}</p>
+      {original.gate==='Hiring Manager' && <button type="button" onClick={()=>setRevise(true)}>{lang==='vi'?'Xem và chỉnh sửa':'Review and edit'}</button>}
+      <button type="button" className="primary" onClick={()=>d.write('Confirm hiring request',db=>confirmRequest(db,d.access,original.id),d.close)}>
+        {lang==='vi'?'Xác nhận yêu cầu':'Confirm hiring request'}
+      </button>
+    </section>
+  }
   if(original?.conditionalApproval && !revise){
     const vi=lang==='vi';
     return <form className="panel flow" onSubmit={e=>{
@@ -29,6 +47,7 @@ export function Workspace({ d, original }) {
     <button type="submit" className="primary">{vi?'Xác nhận triển khai':'Confirm delivery'}</button>
     <button type="button" onClick={()=>setRevise(true)}>{vi?'Đề xuất điều chỉnh':'Revise request'}</button></form>;
   }
+  if(original?.gate==='Hiring Manager' && original.reason && !revise)return <><Builder d={d} original={original}/><RequestActions d={d} j={original}/></>;
   if (!original || original.gate === 'Hiring Manager') return <Builder d={d} original={original} />;
   return d.page === 'approvals' ? (
     <ReviewInbox d={d} initial={original} />
@@ -102,6 +121,7 @@ function Approval({ d, original: j, onComplete, draft, remember }) {
           save,
         }}
       />
+      <RequestActions d={d} j={j}/>
     </div>
   );
 }
@@ -109,7 +129,7 @@ function Approval({ d, original: j, onComplete, draft, remember }) {
 export function reviewable(d, j) {
   return (
     !d.live &&
-    !d.member &&
+    !d.member && !j?.revisionRequest && !j?.cancelRequest &&
     j?.workflow &&
     d.canReview(j.gate) &&
     (!d.access.forJob || d.access.forJob(j).can({'TA Manager':'ta',CPO:'budget',CEO:'exception'}[j.gate])) &&
@@ -158,7 +178,7 @@ export function ReviewInbox({ d, initial, children }) {
     j.candidate
       ? Date.parse(j.offer?.submittedAt || j.candidate.since || '') || null
       : j.amendment?.time || Date.parse(j.history?.at(-1)?.time || '') || null;
-  const rows = [...d.pending.filter((j) => reviewable(d, j)), ...extras].sort(
+  const rows = [...d.pending.filter((j) => reviewable(d, j)||j.revisionRequest||j.cancelRequest), ...extras].sort(
     (a, b) =>
       (since(a) || Infinity) - (since(b) || Infinity) ||
       (a.due || '9999').localeCompare(b.due || '9999'),
@@ -179,8 +199,8 @@ export function ReviewInbox({ d, initial, children }) {
     searchKey([j.title, j.client, j.requesterName, j.id, ...j.skills].join(' ')).includes(match),
   );
   const active = filtered.find((j) => j.id === (initial?.id || selected)) || filtered[0];
-  if (!rows.length || (!initial && d.route.modal === 'job' && reviewable(d, d.job)))
-    return children || null;
+  if (!initial && d.route.modal === 'job' && reviewable(d, d.job)) return children || null;
+  if (!rows.length) return initial ? children || null : <><MonitorLinks d={d} t={t} />{children}</>;
   const choose = (j) => {
     if (initial) d.go({ modal: 'job', id: j.id }, true);
     else pick(j.id);
@@ -205,6 +225,7 @@ export function ReviewInbox({ d, initial, children }) {
           <h2>
             {finance ? t('Chờ duyệt', 'Pending') : t('Cần xử lý', 'To do')} <b>{rows.length}</b>
           </h2>
+          <MonitorLinks d={d} t={t} />
           {/* One list, two ways to look at it. */}
           <div className="viewSwitch" role="group" aria-label={t('Kiểu xem', 'View')}>
             <button type="button" aria-pressed={!table} onClick={() => toggle(false)}>
@@ -265,7 +286,7 @@ export function ReviewInbox({ d, initial, children }) {
                           : j.taAccepted && j.gate === 'TA Manager'
                             ? t('Đang xử lý', 'In progress')
                             : j.gate === 'TA Manager'
-                              ? t('Chờ TAM tiếp nhận', 'To accept')
+                              ? t('Chờ TAM xem xét', 'Awaiting TAM review')
                               : tr(gateLabel(j))}
                     </span>
                     {waited(j) && <small>{waited(j)}</small>}
@@ -278,7 +299,7 @@ export function ReviewInbox({ d, initial, children }) {
               {!filtered.length && <p>{tr('No results for these filters.')}</p>}
             </div>
           </div>
-          {active?.candidate ? (
+          {active?.revisionRequest||active?.cancelRequest ? <div className="decPane"><h2>{active.title}</h2><RequestActions d={d} j={active}/></div> : active?.candidate ? (
             <OfferReview key={active.id} d={d} c={active.candidate} />
           ) : active && extras.includes(active) ? (
             <div className="decPane" key={active.id}>

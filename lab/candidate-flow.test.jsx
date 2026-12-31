@@ -13,15 +13,16 @@ import {
   rescoreJob,
   roundNames,
   salaryCheck,
-  scoreFit,
+  profileFit, scoreFit,
   stuck,
 } from './v2/candidateFlow.js';
+import { talent, nearTalent } from './v2/decision.js';
 import { App } from './v2/main.jsx';
 import { advance, attachJob, canOffer, date, offerDecision, seed, startOffer } from './v2/model.js';
 
 beforeEach(() => localStorage.clear());
 
-it('scores a CV against a JD per criterion with evidence, gaps and a 70% weak-match flag', () => {
+it('scores only verified criteria with evidence and highlights missing data', () => {
   const j = { id: 'x', skills: ['Go', 'AWS'], grade: 'Senior', due: date(10) };
   const strong = scoreFit(
     { consent:'Granted', skills: ['Go', 'AWS'], seniority: 'Senior', available: date(5), cvText: 'Skills: Go, AWS\nLevel: Senior' },
@@ -31,7 +32,8 @@ it('scores a CV against a JD per criterion with evidence, gaps and a 70% weak-ma
   expect(strong.low).toBe(false);
   expect(strong.items.find((x) => x.key === 'required')).toMatchObject({ state: 'match', quote: 'Skills: Go, AWS' });
   const weak = scoreFit({ consent:'Granted', skills: ['Go'], seniority: 'Junior' }, j);
-  expect(weak.low).toBe(true);
+  expect(weak.score).toBe(72.73);
+  expect(weak.coverage).toBe(66.67);
   expect(weak.items.find((x) => x.key === 'required').state).toBe('unverified');
   expect(weak.gaps.length).toBeGreaterThan(0);
   expect(weak.gaps.length).toBeLessThanOrEqual(3);
@@ -70,7 +72,7 @@ it('sends an offer within the approved salary with CPO, and requires CEO below 3
   offerDecision(db,c.id,'Approved',{},'CPO');
   offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
   offerDecision(db, c.id, 'Counter', { reason: 'More' }, 'Recruiter');
-  offerDecision(db, c.id, 'Draft', { salary: 2300, start: date(7), expires: date(3) }, 'TA Manager');
+  offerDecision(db, c.id, 'Draft', { salary: 2300, start: date(7), expires: date(3),reason:'Counter' }, 'TA Manager');
   expect(c.offer).toMatchObject({ state: 'Draft', route: 'cpo' });
   offerDecision(db, c.id, 'Approved', {}, 'CPO');
   expect(c.offer.route).toBe('ceo');offerDecision(db,c.id,'Approved',{reason:'Exception'},'CEO');
@@ -114,6 +116,9 @@ it('needs no position until the offer, then needs the position and the amount', 
   expect(() => startOffer(db, 'n2', { ...offer, salary: 1500 }, 'Recruiter')).toThrow(
     'Choose a position before the offer.',
   );
+  expect(()=>startOffer(db,'n2',{ ...offer, job:'j0', salary:1500 },'TA Manager')).toThrow('HM approval required.');
+  attachJob(db,'n2','j0');
+  prepareInterview(db,'n2');
   startOffer(db, 'n2', { ...offer, job: 'j0', salary: 1500 }, 'TA Manager');
   expect(c).toMatchObject({ stage: 'Offer', job: 'j0', offer: { salary: 1500 } });
 });
@@ -140,6 +145,8 @@ it('holds the last seat for a sent offer', () => {
     { ...structuredClone(ready), id: 'b', name: 'B' },
   ];
   const offer = { job: j.id, salary: 1000, expires: date(3), start: date(7) };
+  attachJob(db,'a',j.id);
+  prepareInterview(db,'a');
   startOffer(db, 'a', offer, 'TA Manager');
   expect(canOffer(db, j, 'b')).toBe(true);
   db.candidates[0].offer.state = 'Sent';
@@ -171,13 +178,13 @@ it('pauses the person’s other applications from Offering through acceptance', 
   c.panel = [{ user_id: 'u' }];
   c.cards = { u: {} };
   advance(db, c.id, 'Offer');
-  expect(twin.stage).toBe('Paused');
+  expect(twin.stage).toBe('Screening');
   c.offer={state:'Sent',expires:date(),start:date(),checks:true};
   offerDecision(db,c.id,'Accepted',{},'Recruiter');
   expect(twin).toMatchObject({ stage: 'Paused', pausedFrom: 'Screening', pausedBy: 'j0' });
   expect(() => advance(db, 'twin', 'Interview')).toThrow('Paused for another offer.');
 });
-it('rejects with a mandatory reason and destination, erasing data on request', () => {
+it('rejects with a mandatory reason and destination, keeping personal data until deletion review', () => {
   const db = seed();
   expect(() => rejectTo(db, 'c0', '', 'Talent Pool')).toThrow();
   expect(() => rejectTo(db, 'c0', 'Level', 'Nowhere')).toThrow();
@@ -186,9 +193,10 @@ it('rejects with a mandatory reason and destination, erasing data on request', (
   const kept = db.candidates.at(-1);
   expect(db.candidates.length).toBe(before + 1);
   expect(kept).toMatchObject({ pool: true, origin: 'Contacted', retainUntil: date(183) });
-  rejectTo(db, 'c1', 'No consent', 'Erase data');
-  expect(db.candidates[1]).toMatchObject({ name: '—', stage: 'Rejected' });
-  expect(db.candidates[1].email).toBeUndefined();
+  const name=db.candidates[1].name;
+  expect(()=>rejectTo(db,'c1','No consent','Erase data')).toThrow();
+  rejectTo(db,'c1','No consent','Close application');
+  expect(db.candidates[1]).toMatchObject({name,stage:'Rejected'});
 });
 it('returns a declined offer to the passed interview stage without a position', () => {
   const db = seed(),
@@ -324,4 +332,44 @@ it('edits the profile after creation and moves between stages from the stage bar
   await userEvent.type(name, 'Free Agent Jr');
   await userEvent.click(screen.getByRole('button', { name: 'Save details' }));
   expect(saved()).toMatchObject({ name: 'Free Agent Jr', skills: ['Go'] });
+});
+
+it('routes the recruiter proposal through TAM before CPO can approve the ceiling', () => {
+  const db = seed(), c = db.candidates[2];
+  const pay = {salary:1900, expires:date(3), start:date(7)};
+  offerDecision(db,c.id,'Proposed',{...pay,actor:'recruiter'},'Recruiter');
+  expect(c.offer.state).toBe('Proposed');
+  expect(() => offerDecision(db,c.id,'Approved',{},'CPO')).toThrow();
+  expect(() => offerDecision(db,c.id,'Draft',pay,'Recruiter')).toThrow();
+  offerDecision(db,c.id,'Draft',{...pay,high:2100,actor:'ta_manager',version:1},'TA Manager');
+  expect(c.versions[0].author).toBe('Recruiter');
+  expect(c.offer).toMatchObject({state:'Draft',version:2,requestedHigh:2100});
+  expect(() => offerDecision(db,c.id,'Withdrawn',{actor:'recruiter'},'Recruiter')).toThrow();
+  offerDecision(db,c.id,'Approved',{actor:'cpo',version:2},'CPO');
+  expect(c.offer.authority).toMatchObject({low:1900,high:2100});
+});
+
+it('charges employer overhead only on salary and counts monthly allowance once', () => {
+  const review=offerRoute(seed(),{monthly:4000,budget:2200},2000,2200,0,{allowance:100});
+  expect(review.margin).toBeCloseTo(37.5);
+  expect(review.dm).toBeCloseTo(37.5);
+});
+
+it('refreshes a cached CV score on JD or evidence changes and respects pool consent', () => {
+  const job={id:'data',skills:['Go'],minimum:{Go:2}};
+  const c={id:'pool',pool:true,skills:['GO'],levels:{GO:2},consent:'Granted',retainUntil:date(30),rights:{future:true}};
+  const db={candidates:[c]};
+  c.fit=scoreFit(c,job);
+  expect(c.fit.score).toBe(100);
+  job.minimum.Go=4;
+  expect(profileFit(c,job)).toMatchObject({score:50,previous:100});
+  job.minimum.Go=2;
+  c.skillEvidence={GO:'Not Met'};
+  expect(profileFit(c,job).score).toBe(0);
+  expect(talent(db,job)).toHaveLength(0);
+  expect(nearTalent(db,job)[0].fit.missing).toEqual(['Go']);
+  c.rights.ai=false;
+  expect(profileFit(c,job)).toBeNull();
+  expect(nearTalent(db,job)).toHaveLength(0);
+  expect(profileFit({skills:[],consent:'Granted',years:3},{skills:[],minYears:6}).score).toBe(50);
 });

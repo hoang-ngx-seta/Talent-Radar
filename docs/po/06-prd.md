@@ -1,5 +1,7 @@
 # 06. Yêu cầu sản phẩm theo từng đợt phát hành (PRD)
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
 [Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
 
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
@@ -45,7 +47,7 @@ flowchart TD
 | R3 | Kết quả | HM quyết định có dùng lại kết quả đánh giá từng kỹ năng hay không. Giữ vòng khách hàng bắt buộc. AI soạn nháp, người phỏng vấn xác nhận |
 | R3 | Gửi khách hàng | Lưu người nhận, bản CV, hạn, phản hồi. Thu hồi được liên kết |
 | R4 | Offer | So sánh tổng thu nhập và chi phí theo kỳ dự án. Kiểm soát trần, thưởng, bản sửa và ứng viên dự phòng |
-| R4 | Nhận việc | HR điều phối IT, Admin, Finance, HM. Chỉ kích hoạt khi đi làm. Theo dõi thử việc, đánh giá và lý do |
+| R4 | Nhận việc | Bàn giao Joined sang WorkVerity. Chỉ đối chiếu kết quả thử việc khi nguồn đã xác minh |
 | R5 | Thị trường | Chuẩn hóa vị trí, cấp, nơi làm, kỳ và tiền tệ. Hiện P25/P50/P75, mẫu, ngày khảo sát và nguồn đã duyệt |
 | R5 | Báo cáo | So sánh riêng lương kỳ vọng, lương ứng viên đã đồng ý, lương nội bộ và mức khảo sát. Ghi rõ tỷ lệ hồ sơ có dữ liệu |
 

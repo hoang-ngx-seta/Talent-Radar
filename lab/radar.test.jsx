@@ -335,10 +335,15 @@ it('TC10 reconciles planning, capabilities, comparison and TAM without booking a
     if(url.includes('plan')) fireEvent.change(screen.getByLabelText('Scenario'),{target:{value:'max'}});
     const list=document.querySelector('[data-matches]');
     expect(list,url).toBeTruthy();
-    expect(list.textContent).toContain('1 ready');
-    expect(list.querySelector('[data-band="ready"]').textContent).toContain('Liam Pham · 100%');
+    expect(list.querySelector('summary').textContent).toBe('Internal assessment');
+    expect(list.querySelectorAll('[data-band="ready"]')).toHaveLength(1);
+    const points = list.querySelector('table [data-band="ready"] td:nth-child(3)');
+    expect(points.textContent).toContain('Required skills');
+    expect(points.textContent).toContain('100 / 100');
+    expect(points.textContent).not.toContain('Grade');
+    expect(list.querySelector('[data-band="ready"]').textContent).toContain('Liam Pham');
     const potential=list.querySelector('[data-band="potential"]').textContent;
-    expect(potential).toContain('Busy teammate · 100%');
+    expect(potential).toContain('Busy teammate');
     expect(potential).toContain('Free 50%');
     expect(potential).toContain('Review allocation dates');
     expect(list.textContent).not.toContain('$');

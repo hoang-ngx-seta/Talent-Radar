@@ -1,4 +1,5 @@
 import {seed} from './v2/model.js';
+import {seedTicket} from './v2/ticketSamples.js';
 import {rateAccess} from './offerFixture.js';
 import React from 'react';
 import { render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -211,7 +212,7 @@ it('forwards partial suggestions for TA review without counting them as assigned
   fireEvent.click(form.querySelector('input[aria-label="Tuan Vu"]'));
   fireEvent.submit(form);
   expect(form.querySelector('[role=alert]')).toBeTruthy();
-  set('hmReason', 'Check Go experience');
+  set('reviewNote', 'Check Go experience');
   fireEvent.submit(form);
   const j = db().jobs.at(-1);
   expect(j.hmInternal).toEqual([]);
@@ -365,8 +366,7 @@ it('keeps recruiter and offer mandatory even when the HM filled every seat inter
   const update = (k, value) => fireEvent.change(input(k), { target: { value } });
   const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send to CPO' }));
   const reasons = review.querySelector('.jdReasons');
-  // Reasons now read as one sentence per verdict.
-  expect(reasons.textContent.split(/[,.]/).filter((x) => x.trim()).length).toBeGreaterThanOrEqual(2);
+  expect(reasons.querySelectorAll('dd ul li').length).toBeGreaterThanOrEqual(2);
   expect(reasons.textContent).not.toContain(' / ');
   for (const name of ['owner', 'low', 'high']) {
     expect(input(name).required).toBe(true);
@@ -425,6 +425,14 @@ it('validates skipped panels on click, End and arrow keys', () => {
   fireEvent.keyDown(tabs[1], {key:'End'});
   expect(tabs[2].getAttribute('aria-selected')).toBe('true');
 });
+it('keeps the FTE total in the effort field when headcount changes', () => {
+  const form = start();
+  set('qty', '3');
+  set('requiredPct', '50');
+  expect(form.querySelector('.effortField output').textContent).toBe('1.5 FTE');
+  set('requiredPct', '');
+  expect(form.querySelector('.effortField output').textContent).toBe('—');
+});
 it('explains the score with only applicable criteria and rounds once', () => {
   const fit = fitProfile({ skills: ['Java'], levels: { Java: 3 }, grade: 'Senior' },
     { skills: ['Java', 'Go'], grade: 'Senior' });
@@ -439,4 +447,86 @@ it('scores availability separately when the grade matches but the person starts 
     { skills: [], grade: 'Senior', due: '2027-01-04' },
   );
   expect(fit.breakdown.map(x => [x.key, x.points])).toEqual([['grade', 50], ['availability', 0]]);
+});
+
+it('keeps allocation dates visible and billing optional on the project step', () => {
+  const form = start();
+  set('title', 'Developer');
+  set('city', 'Hà Nội');
+  set('skills', 'Java');
+  fireEvent.click(form.querySelector('#part-tab-1'));
+  expect(form.querySelector('#part-1').hidden).toBe(false);
+  expect(field('due').closest('details')).toBeNull();
+  expect(field('billingStart').closest('details').open).toBe(false);
+});
+
+it('gates the external reason and saves the chosen interview sequence', () => {
+  const form = start();
+  set('title','Platform Lead');
+  set('city','Hà Nội');
+  set('client','Aeris');
+  set('skills','TypeScript');
+  fireEvent.click(form.querySelector('.jdRounds summary'));
+  expect(screen.getByLabelText('Interview type 1')).toHaveValue('Technical Interview');
+  expect(screen.getByLabelText('Interview type 2')).toHaveValue('Customer Interview');
+  fireEvent.click(screen.getByLabelText('Remove interview type 2'));
+  fireEvent.click(screen.getByText('+ Add interview type'));
+  fireEvent.change(screen.getByLabelText('Interview type 2'),{target:{value:'English'}});
+  fireEvent.click(screen.getByText('Save draft'));
+  expect(field('hmReason')).toBeDisabled();
+  fireEvent.click(field('external'));
+  expect(field('hmReason')).toBeEnabled();
+  set('hmReason','External only');
+  fireEvent.click(field('external'));
+  expect(field('hmReason')).toBeDisabled();
+  fireEvent.submit(form);
+  expect(db().jobs.at(-1)).toMatchObject({rounds:['Technical','English'],hmReason:'',external:false});
+});
+
+it('reads a dropped JD, previews changes and preserves manual fields on fill blanks',async()=>{
+  const form=start();
+  set('title','Keep title');
+  fireEvent.drop(form.querySelector('.jdUpload'), {dataTransfer:{files:[new File(['Title: New title\nSkills: Figma'],'jd.txt')]}});
+  fireEvent.click(await screen.findByText('Fill blanks only'));
+  expect(field('title')).toHaveValue('Keep title');
+  expect(field('skills')).toHaveValue('Figma');
+});
+
+it('finds an old request by project and copies the selected position without its shortlist',()=>{
+  const form=start();
+  fireEvent.click(screen.getByText('Duplicate request'));
+  const search=form.querySelector('.jdCopies input');
+  fireEvent.change(search,{target:{value:'Aeris'}});
+  const old=form.querySelector('.jdCopies b');
+  expect(old).toBeTruthy();
+  const title=old.textContent;
+  fireEvent.click(form.querySelector('.jdCopies button'));
+  expect(field('title')).toHaveValue(title);
+  expect(field('client')).toHaveValue('Aeris');
+  expect(form.querySelector('.jdCopies')).toBeNull();
+});
+
+it('fills blank description sections before applying the JD and preserves edits on cancellation', async()=>{
+  const form=start();
+  set('title','Manual');
+  const text='Title: Other\nGiới thiệu vị trí\nRole summary\nResponsibilities\nOwn delivery\nYêu cầu: Go\nĐiểm cộng: SQL\nPhúc lợi: Lunch';
+  fireEvent.drop(form.querySelector('.jdUpload'),{dataTransfer:{files:[new File([text],'jd.txt')]}});
+  await screen.findByText('Apply JD');
+  expect(Array.from(form.querySelectorAll('.jdText textarea'),e=>e.value)).toEqual(['Role summary','Own delivery','Go','SQL','Lunch']);
+  set('description','My summary');
+  fireEvent.click(form.querySelector('.jdUpload .tools:last-child button:last-child'));
+  expect(field('title')).toHaveValue('Manual');
+  expect(field('description')).toHaveValue('My summary');
+  expect(field('requirements')).toHaveValue('');
+});
+
+it('shows the sample HM the client rate only for Aeris and clears it when changing project',()=>{
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(seedTicket('rate')));
+  start();
+  set('client','Aeris');
+  set('monthly','4300');
+  set('client','AVIA');
+  expect(field('monthly')).toBeNull();
+  set('client','Aeris');
+  expect(field('monthly')).toHaveValue(null);
 });

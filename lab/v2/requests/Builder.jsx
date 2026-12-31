@@ -1,3 +1,4 @@
+import { interviewName } from '../roundCredit.js';
 import { ask } from '../Confirm.jsx';
 import { flushSync } from 'react-dom';
 import React, { useState, useRef, useEffect } from 'react';
@@ -45,7 +46,7 @@ const matchFields = [
   'pending',
 ];
 const copyable = [
-  ...historyFields,
+  'rounds',
   'title',
   'client',
   'city',
@@ -79,6 +80,7 @@ function blank(d, template) {
     demandType: 'Pipeline',
     skills: [],
     hmId: 'hiring_manager',
+    rounds: ['Technical','Customer'],
     ...data,
   });
 }
@@ -100,8 +102,8 @@ function change(v, o) {
     )
       next[child] = parent === 'projectStart' && next[parent] < date() ? v.due : next[parent];
   }
-  if (o.client && o.client !== v.client && v.client)
-    Object.assign(next, { contractRef: '', billingStart: '', billingEnd: '', months: '' });
+  if (Object.hasOwn(o,'client') && o.client !== v.client && v.client)
+    Object.assign(next, { contractRef: '', billingStart: '', billingEnd: '', months: '', inputRate:'',project:'' });
   if (o.client === 'N/A' && v.client !== 'N/A')
     Object.assign(next, {
       projectStart: '',
@@ -150,6 +152,11 @@ function validateDates(v, t) {
   return x;
 }
 function prepare(d, v, t) {
+  const rounds = (v.rounds || ['Technical','Customer']).map(r=>r.trim());
+  const names = rounds.map(r=>interviewName(r,d.lang).toLowerCase());
+  if (!rounds.length || names.includes('') || new Set(names).size!==names.length)
+    throw fieldError(0,t('Nhập tên khác nhau cho từng loại phỏng vấn.', 'Enter a unique name for each interview type.'));
+  v = {...v,rounds};
   if (v.pending)
     throw fieldError(
       0,
@@ -220,13 +227,14 @@ function prepare(d, v, t) {
   for (const field of ['hmInternal', 'hmTalent'])
     x[field] = selected.filter((r) => r.ready && r.field === field).map((r) => r.p.id);
   if (
-    (x.suggestions.length ||
-      (x.external &&
+    (x.external &&
         selected.length < +x.qty &&
-        list.some((r) => r.internal && r.ready && !x.hmInternal.includes(r.p.id)))) &&
+        list.some((r) => r.internal && r.ready && !x.hmInternal.includes(r.p.id))) &&
     !x.hmReason?.trim()
   )
     throw fieldError(2, 'Reason required');
+  if (x.suggestions.length && !x.reviewNote?.trim()) throw fieldError(2,'Reason required');
+  x.hmReason = [x.suggestions.length ? x.reviewNote : '', x.external && selected.length < +x.qty ? x.hmReason : ''].filter(Boolean).join(' / ');
   x.external = x.external && selected.length < +x.qty;
   return x;
 }
@@ -265,6 +273,7 @@ export function Builder({ d, original }) {
     form = useRef(null);
   const v = rows[active],
     ready = !busy && !v.pending;
+  const rounds = v.rounds || ['Technical','Customer'];
   const confirmed = v.matchesConfirmed === true && !v.pending;
   const list = confirmed ? profiles(d, v) : [],
     taken = new Set(rows.flatMap((x, i) => (i === active ? [] : ids(x))));
@@ -284,6 +293,8 @@ export function Builder({ d, original }) {
     { id: 'hiring_manager', name: 'Hiring Manager' },
     ...(d.db.directory || []).filter((u) => !u.disabled && u.roles?.includes('hiring_manager')),
   ];
+  const [copySearch, setCopySearch] = useState('');
+  const [copyOpen, setCopyOpen] = useState(false);
   const options = d.jobs.filter(
     (j) =>
       j.requesterId === d.access.identity ||
@@ -295,6 +306,7 @@ export function Builder({ d, original }) {
       const fields = new Set([
         ...copyable,
         ...projectDefaults,
+        'linkedRequest','reviewNote',
         'matchesConfirmed',
         'id',
         'gate',
@@ -373,6 +385,8 @@ export function Builder({ d, original }) {
       ).find((el) => el.willValidate && !el.validity.valid);
       if (invalid) {
         showTab(step);
+        const detail = invalid.closest('details');
+        if (detail) detail.open = true;
         invalid.focus();
         fail(problem(invalid));
         return;
@@ -424,7 +438,17 @@ export function Builder({ d, original }) {
           'Xóa tất cả vị trí và bản nháp của nhóm này?',
           'Clear all positions and the draft for this group?',
         );
-    if (!(await ask(prompt))) return;
+    const savedDraft=!original && !!localStorage.getItem(storage);
+    const answer=await ask(prompt,undefined,savedDraft);
+    if (!answer) return;
+    if(savedDraft){
+      try {
+        const key=storage+'/history';
+        const history=JSON.parse(localStorage.getItem(key)||'[]');
+        history.push({by:d.access.identity,at:Date.now(),reason:answer,count:rows.length,state:'Cancelled'});
+        localStorage.setItem(key,JSON.stringify(history));
+      }catch{notify('failed');return;}
+    }
     try {
       localStorage.removeItem(storage);
     } catch {
@@ -463,7 +487,7 @@ export function Builder({ d, original }) {
       id: base.id,
       hmInternal: [],
       hmTalent: [],
-      hmReason: '',
+      hmReason: '', reviewNote:'',
       external: false,
       kind: 'new',
       vacancy: '',
@@ -575,6 +599,36 @@ export function Builder({ d, original }) {
     open = Math.max(0, +v.qty - selected),
     review = list.some((r) => !r.ready && ids(v).includes(r.key));
   const period = dates(v);
+  const renderDates = (label, a, b) => (
+    <div className="jdDates">
+      <div key={a}>
+        <strong>
+          {label}
+          {(a === 'due' ? period.allocationMonths : period.months) > 0 && (
+            <output style={{ float: 'right' }}>
+              {Math.round(
+                (a === 'due' ? period.allocationMonths : period.months) * MD_PER_MM,
+              )}{' '}
+              {t('ngày công', 'days')}
+            </output>
+          )}
+        </strong>
+        {field(a, t('Bắt đầu', 'Start'), 'date', {
+          'aria-label': label + ' / ' + t('Bắt đầu', 'Start'),
+          required: a === 'due',
+          min: a === 'due' ? date() : a === 'billingStart' ? v.due : undefined,
+          max: a === 'billingStart' ? v.endDate || undefined : undefined,
+          value: a === 'billingStart' ? period.billingStart : v[a] || '',
+        })}
+        {field(b, t('Kết thúc', 'End'), 'date', {
+          'aria-label': label + ' / ' + t('Kết thúc', 'End'),
+          min: v[a] || v.due,
+          max: b === 'billingEnd' ? v.endDate || undefined : undefined,
+          value: b === 'billingEnd' ? period.billingEnd || '' : v[b] || '',
+        })}
+      </div>
+    </div>
+  );
   const revenue = +v.inputRate * (v.unit === 'Day' ? +v.daysPerMonth || MD_PER_MM : 1) * +v.qty * period.months;
   const skills = split(v.skills),
     bonus = split(v.bonus || '').filter((s) => !skills.includes(s));
@@ -595,7 +649,6 @@ export function Builder({ d, original }) {
     patch({ skills: keep.join(', '), bonus: extra.join(', ') });
   }
   const missingReason =
-    review ||
     (!!v.external &&
       open > 0 &&
       list.some((r) => r.internal && r.ready && !v.hmInternal.includes(r.p.id)));
@@ -663,34 +716,10 @@ export function Builder({ d, original }) {
         <div className="jdTop" hidden={tab !== 0}>
           {!original && (
             <>
-              <select
-                aria-label={t('Nhân bản yêu cầu', 'Duplicate request')}
-                value=""
-                disabled={busy}
-                onChange={async (e) => {
-                  const old = options.find((j) => j.id === e.target.value);
-                  if (!old) return;
-                  if (
-                    dirty.current &&
-                    !(await ask(
-                      t('Thay nội dung bản nháp bằng bản sao?', 'Replace this draft with a copy?'),
-                    ))
-                  )
-                    return;
-                  const batch = old.requestGroup
-                    ? options.filter((j) => j.requestGroup === old.requestGroup && !j.parent)
-                    : [old];
-                  modify((batch.length ? batch : [old]).map((j) => ({...blank(d, j),linkedRequest:j.id})));
-                  switchTo(0);
-                }}
-              >
-                <option value="">{t('Nhân bản yêu cầu cũ', 'Duplicate a request')}</option>
-                {options.map((j) => (
-                  <option key={j.id} value={j.id}>
-                    {j.title} / {j.client}
-                  </option>
-                ))}
-              </select>
+              <button type="button" aria-expanded={copyOpen} disabled={busy}
+                onClick={() => { setCopyOpen(!copyOpen); setCopySearch(''); }}>
+                <Copy size={15}/>{t('Dùng yêu cầu cũ', 'Duplicate request')}
+              </button>
               <button disabled={!ready} type="button" onClick={() => add(false)}>
                 <Plus size={16} />
                 {t('Thêm vị trí', 'Add position')}
@@ -708,6 +737,27 @@ export function Builder({ d, original }) {
               : t('Xóa tất cả thông tin', 'Clear all information')}
           </button>
         </div>
+        {copyOpen && !original && tab === 0 && <section className="jdCopies">
+          <input type="search" autoFocus placeholder={t('Tìm vị trí hoặc dự án', 'Search positions or projects')}
+            value={copySearch} onChange={e=>setCopySearch(e.target.value)}
+            onKeyDown={e=>{ if(e.key==='Enter') e.preventDefault(); if(e.key==='Escape'){e.preventDefault();setCopyOpen(false);} }}/>
+          <div>
+            {options.filter(j=>[j.title,j.client].join(' ').toLowerCase().includes(copySearch.trim().toLowerCase())).map(old=>{
+              const batch = old.requestGroup ? options.filter(j=>j.requestGroup===old.requestGroup && !j.parent) : [];
+              const duplicate = async items => {
+                if ((dirty.current || v.title || rows.length>1) && !(await ask(t('Thay nội dung bản nháp bằng bản sao?', 'Replace this draft with a copy?')))) return;
+                modify(items.map(j=>({...blank(d,j),linkedRequest:j.id})));
+                switchTo(0);
+                setCopyOpen(false);
+              };
+              return <div key={old.id}><span><b>{old.title}</b><small>{old.client} / {old.qty} {t('người','people')} / {old.due && l.fullDate(old.due)}</small></span>
+                <button type="button" disabled={busy} onClick={()=>duplicate([old])}>{t('Dùng vị trí này','Copy position only')}</button>
+                {batch.length>1 && <button type="button" disabled={busy} onClick={()=>duplicate(batch)}>{t('Cả nhóm','Copy group')} ({batch.length})</button>}
+              </div>;
+            })}
+            <small className="noCopies">{t('Không tìm thấy yêu cầu phù hợp.', 'No matching requests.')}</small>
+          </div>
+        </section>}
         {rows.length > 1 && (
           <div className="jdSwitch">
             {rows.map((x, i) => (
@@ -756,17 +806,16 @@ export function Builder({ d, original }) {
               ])}
               {original?.alternative && <p className="notice">TAM / {original.alternative.qty} × {original.alternative.requiredPct}% / {original.alternative.reason}</p>}
               {original?.proposedCount && <p className="notice">{t('Số người đề xuất','Proposed headcount')} {original.proposedCount}</p>}
-              {field('qty', t('Số người cần tuyển', 'Headcount'), 'number', {
-                required: true,
-                min: 1,
-
-              })}
-              <div className="effortField">
-                {field('requiredPct',t('Effort mỗi người (%)','Effort per person (%)'),'number',{min:1,max:100,required:true})}
-                <output aria-label={t('Tổng FTE','Total FTE')}>
-                  {+v.qty > 0 && +(v.requiredPct ?? 100) > 0 && +(v.requiredPct ?? 100) <= 100
-                    ? +(+v.qty * +(v.requiredPct ?? 100) / 100).toFixed(2) + ' FTE' : '—'}
-                </output>
+              <div className="jdCapacity">
+                {field('qty', t('Số lượng', 'Headcount'), 'number', { required:true, min:1 })}
+                {field('requiredPct',t('Effort (%)','Effort per person (%)'),'number',{min:1,max:100,required:true})}
+                <div className="effortField jdComputed">
+                  <span>{t('Tổng','Total')}</span>
+                  <output aria-label={t('Tổng FTE','Total FTE')}>
+                    {+v.qty > 0 && +(v.requiredPct ?? 100) > 0 && +(v.requiredPct ?? 100) <= 100
+                      ? +(+v.qty * +(v.requiredPct ?? 100) / 100).toFixed(2) + ' FTE' : '—'}
+                  </output>
+                </div>
               </div>
               {+v.qty>1 && field('staffing',t('Điều kiện triển khai','Staffing requirement'),[['',t('Chọn','Choose')],'Flexible','Minimum','All'],{required:true})}
               {+v.qty>1 && v.staffing==='Minimum' && field('minPeople',t('Số người tối thiểu','Minimum people'),'number',{min:1,max:v.qty,required:true})}
@@ -812,6 +861,7 @@ export function Builder({ d, original }) {
                 {onChange:e=>patch({demandType:e.target.value,commercialStatus:''})},
               )}
             </div>
+            <div className="jdOptions">
             <details className="forecastSettings">
               <summary>{t('Điều kiện thương mại và đầu tư','Commercial and investment terms')}</summary>
               <div className="jdFields">
@@ -839,20 +889,22 @@ export function Builder({ d, original }) {
               {field('certificate',t('Chứng chỉ yêu cầu','Required certificate'))}
               </div>
             </details>
-            <details className="forecastSettings">
-              <summary>{t('Kinh nghiệm dự án cần xác minh','Project experience requirements')}</summary>
-              <div className="jdFields">
-                {field('domain',t('Lĩnh vực','Domain'),'text',{maxLength:100})}
-                {field('recencyMonths',t('Lần dùng kỹ năng gần nhất','Last used skills'),[
-                  ['',t('Không yêu cầu','No requirement')],
-                  ...[3,6,12,24,36].map(n=>[String(n),n+t(' tháng qua',' months ago or less')]),
-                ])}
-                <label className="requestCheck"><input type="checkbox" checked={!!v.similarProjects}
-                  onChange={e=>patch({similarProjects:e.target.checked})} />
-                  {t('Xét dự án có kỹ năng tương tự','Assess projects using similar skills')}
-                </label>
-              </div>
+            <details className="forecastSettings jdRounds">
+              <summary>{tr('Interview type')} ({rounds.length})</summary>
+              {rounds.map((key,index)=><div key={index}>
+                <span>{index+1}.</span>
+                <input aria-label={tr('Interview type')+' '+(index+1)}
+                  value={interviewName(key,l.lang)}
+                  onChange={e=>patch({rounds:rounds.map((r,i)=>i===index?e.target.value:r)})}/>
+                <button type="button" disabled={rounds.length===1}
+                  aria-label={t('Xóa loại phỏng vấn ','Remove interview type ')+(index+1)}
+                  onClick={()=>patch({rounds:rounds.filter((_,i)=>i!==index)})}>×</button>
+              </div>)}
+              <button className="link" type="button" onClick={()=>patch({rounds:[...rounds,'']})}>
+                {t('+ Thêm loại phỏng vấn','+ Add interview type')}
+              </button>
             </details>
+            </div>
             <div className="jdFields jdSkillInput">
               {field('skills', t('Kỹ năng bắt buộc', 'Required skills'), 'text', {
                 required: true,
@@ -993,9 +1045,9 @@ export function Builder({ d, original }) {
                   });
                 },
               })}
-              {v.client !== 'N/A' && field('am', t('Người phụ trách khách hàng', 'Account Manager'))}
+              {v.client !== 'N/A' && field('am', t('Phụ trách khách hàng (AM)', 'Account Manager'))}
               {v.client !== 'N/A' && field('contractRef', t('Mã hợp đồng', 'Contract reference'))}
-              {d.rec &&
+              {(d.rec || d.access.has('ta_manager')) && v.client!=='N/A' &&
                 field(
                   'hmId',
                   tr('Requesting hiring manager'),
@@ -1006,84 +1058,57 @@ export function Builder({ d, original }) {
                 required: v.client === 'N/A',
               })}
             </div>
-            <div className="jdDates">
-              {[
-                [t('Thời gian tham gia dự án', 'Allocation'), 'due', 'endDate'],
-                [t('Tính phí khách hàng', 'Billing'), 'billingStart', 'billingEnd'],
-              ]
-                .filter(([, a]) => a === 'due' || v.client !== 'N/A')
-                .map(([label, a, b]) => (
-                  <div key={a}>
-                    <strong>
-                      {label}
-                      {(a === 'due' ? period.allocationMonths : period.months) > 0 && (
-                        <output style={{ float: 'right' }}>
-                          {Math.round(
-                            (a === 'due' ? period.allocationMonths : period.months) * MD_PER_MM,
-                          )}{' '}
-                          {t('ngày công', 'days')}
-                        </output>
-                      )}
-                    </strong>
-                    {field(a, t('Bắt đầu', 'Start'), 'date', {
-                      'aria-label': label + ' / ' + t('Bắt đầu', 'Start'),
-                      required: a === 'due',
-                      min: a === 'due' ? date() : a === 'billingStart' ? v.due : undefined,
-                      max: a === 'billingStart' ? v.endDate || undefined : undefined,
-                      value: a === 'billingStart' ? period.billingStart : v[a] || '',
-                    })}
-                    {field(b, t('Kết thúc', 'End'), 'date', {
-                      'aria-label': label + ' / ' + t('Kết thúc', 'End'),
-                      min: v[a] || v.due,
-                      max: b === 'billingEnd' ? v.endDate || undefined : undefined,
-                      value: b === 'billingEnd' ? period.billingEnd || '' : v[b] || '',
-                    })}
-                  </div>
-                ))}
-            </div>
-            {canRate && (
-              <div className="jdFields">
-                {field(
-                  'inputRate',
-                  t('Giá bán mỗi người (tùy chọn)', 'Rate per person (optional)'),
-                  'number',
-                  {
-                    min: 0.01,
-                    step: 'any',
-                    'aria-label': tr('Client rate (USD/month, optional)'),
-                  },
-                )}
-                {field('currency', t('Tiền tệ', 'Currency'), ['USD', 'VND'])}
-                {field('unit', t('Đơn vị', 'Unit'), ['Month', 'Day'])}
-                {v.currency === 'VND' &&
-                  field('fx', 'VND / USD', 'number', { min: 1, required: !!v.inputRate })}
+            {renderDates(t('Thời gian tham gia dự án', 'Allocation'), 'due', 'endDate')}
+            {v.client !== 'N/A' && (
+              <details className="forecastSettings billingTerms">
+                <summary>{canRate ? t('Kỳ tính phí và giá bán (tùy chọn)', 'Billing period and rate (optional)') : t('Kỳ tính phí (tùy chọn)', 'Billing period (optional)')}</summary>
+                {renderDates(t('Tính phí khách hàng', 'Billing'), 'billingStart', 'billingEnd')}
+                {!canRate && v.client && <small>{t('Bạn không có quyền xem giá bán của dự án này.', 'You do not have access to this project’s client rate.')}</small>}
+                {canRate && (
+                  <div className="jdFields">
+                    {field(
+                      'inputRate',
+                      t('Giá bán mỗi người (tùy chọn)', 'Rate per person (optional)'),
+                      'number',
+                      {
+                        min: 0.01,
+                        step: 'any',
+                        'aria-label': tr('Client rate (USD/month, optional)'),
+                      },
+                    )}
+                    {field('currency', t('Tiền tệ', 'Currency'), ['USD', 'VND'])}
+                    {field('unit', t('Đơn vị', 'Unit'), ['Month', 'Day'])}
+                    {v.currency === 'VND' &&
+                      field('fx', 'VND / USD', 'number', { min: 1, required: !!v.inputRate })}
 
-                {period.billingEnd ? (
-                  // Worked out from the billing dates, so it reads as a figure, not a box to fill.
-                  <div className="jdComputed">
-                    <span>{t('Số tháng tính phí', 'Billable months')}</span>
-                    <output>
-                      {period.months
-                        ? Number(Number(period.months).toFixed(2)) + t(' tháng', ' months')
-                        : '—'}
-                    </output>
+                    {period.billingEnd ? (
+                      // Worked out from the billing dates, so it reads as a figure, not a box to fill.
+                      <div className="jdComputed">
+                        <span>{t('Số tháng tính phí', 'Billable months')}</span>
+                        <output>
+                          {period.months
+                            ? Number(Number(period.months).toFixed(2)) + t(' tháng', ' months')
+                            : '—'}
+                        </output>
+                      </div>
+                    ) : (
+                      field('months', t('Số tháng tính phí', 'Billable months'), 'number', {
+                        min: 0,
+                        step: 'any',
+                        value: v.months || '',
+                      })
+                    )}
+                    {revenue > 0 && d.access.field('margin') > 0 && (
+                      <div className="jdRevenue">
+                        {t('Doanh thu dự kiến', 'Estimated revenue')}
+                        <strong>
+                          {revenue.toLocaleString(locale, { maximumFractionDigits: 2 })} {v.currency}
+                        </strong>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  field('months', t('Số tháng tính phí', 'Billable months'), 'number', {
-                    min: 0,
-                    step: 'any',
-                    value: v.months || '',
-                  })
                 )}
-                {revenue > 0 && d.access.field('margin') > 0 && (
-                  <div className="jdRevenue">
-                    {t('Doanh thu dự kiến', 'Estimated revenue')}
-                    <strong>
-                      {revenue.toLocaleString(locale, { maximumFractionDigits: 2 })} {v.currency}
-                    </strong>
-                  </div>
-                )}
-              </div>
+              </details>
             )}
           </section>
           <section
@@ -1129,6 +1154,7 @@ export function Builder({ d, original }) {
                     </button>
                   </p>
                 )}
+                {review && field('reviewNote',t('Vì sao nên xem xét hồ sơ chưa đủ điều kiện?', 'Why consider these partial matches?'),'text',{required:true})}
                 <div className="jdSource">
                   {open > 0 && (
                     <label>
@@ -1137,9 +1163,9 @@ export function Builder({ d, original }) {
                         name="external"
                         aria-label={tr('Request external recruitment')}
                         checked={!!v.external}
-                        onChange={(e) => patch({ external: e.target.checked })}
+                        onChange={(e) => patch({ external: e.target.checked, hmReason:e.target.checked?v.hmReason:'' })}
                       />
-                      {t('Đề nghị tuyển ngoài cho ', 'Recruit externally for ')}
+                      {t('Đề xuất tuyển ngoài cho ', 'Recruit externally for ')}
                       {open}
                       {t(' người còn thiếu', open === 1 ? ' remaining hire' : ' remaining hires')}
                     </label>
@@ -1149,7 +1175,7 @@ export function Builder({ d, original }) {
                     tr('Proposal rationale') +
                       (missingReason ? t(' (bắt buộc)', ' (required)') : ''),
                     'text',
-                    { required: missingReason, 'aria-label': tr('Proposal rationale') },
+                    { disabled: !v.external || open <= 0, required: missingReason, 'aria-label': tr('Proposal rationale') },
                   )}
                 </div>
               </>
@@ -1186,7 +1212,7 @@ export function Builder({ d, original }) {
           </button>
         ) : (
           <button key="send" type="submit" className="primary" disabled={!ready}>
-            {tr('Send to TA Manager')}
+            {(d.rec || d.access.has('ta_manager')) && v.client!=='N/A'?t('Gửi HM xác nhận','Send to hiring manager'):tr('Send to TA Manager')}
             <ArrowRight size={16} />
           </button>
         )}

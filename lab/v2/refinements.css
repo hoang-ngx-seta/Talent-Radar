@@ -250,7 +250,7 @@
 .inside .applicantBuilder form.jdBuilder {
   gap: 0;
 }
-.applicantBuilder .requestTabs button[aria-pressed='true'] {
+.applicantBuilder .requestTabs button[aria-selected='true'] {
   color: var(--accent);
   border-bottom-color: currentColor;
   font-weight: 600;
@@ -844,7 +844,7 @@ label.tick input {
   flex: none;
 }
 /* Two fields side by side in a drawer form, stacked on a phone. */
-.flow form > .workpair {
+.flow form > .workpair, .offerTerms > .workpair {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -852,7 +852,7 @@ label.tick input {
   align-items: start;
 }
 @media (max-width: 640px) {
-  .flow form > .workpair {
+  .flow form > .workpair, .offerTerms > .workpair {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
@@ -1201,29 +1201,29 @@ table.catalogTable td.rowActions button {
   font-size: 14px;
   font-weight: 600;
 }
-.requestWorkspace div.taTeam table {
+.requestWorkspace div.taTeam > .taScroll table {
   width: 100%;
   min-width: 720px;
 }
-.requestWorkspace div.taTeam :is(th, td) {
+.requestWorkspace div.taTeam > .taScroll :is(th, td) {
   padding: 10px 12px;
   text-align: left;
   vertical-align: middle;
   white-space: nowrap;
 }
-.requestWorkspace div.taTeam td:nth-child(7) {
+.requestWorkspace div.taTeam > .taScroll td:nth-child(7) {
   white-space: normal;
   min-width: 160px;
   color: #44536b;
 }
-.requestWorkspace div.taTeam tbody th {
+.requestWorkspace div.taTeam > .taScroll tbody th {
   font-weight: 600;
   background: none;
 }
-.requestWorkspace div.taTeam tr[data-active='true'] :is(th, td) {
+.requestWorkspace div.taTeam > .taScroll tr[data-active='true'] :is(th, td) {
   background: #f3f5ff;
 }
-.requestWorkspace div.taTeam td:last-child {
+.requestWorkspace div.taTeam > .taScroll td:last-child {
   width: 1%;
   text-align: right;
 }
@@ -1264,6 +1264,7 @@ table.catalogTable td.rowActions button {
 }
 .inside .handoff ol.stepTrack li[data-move='next'] button {
   background: #edf3fd;
+  color: var(--secondary);
 }
 .inside .handoff ol.stepTrack li[data-move='back'] button small {
   color: var(--muted);
@@ -1476,4 +1477,20 @@ form.panel.staffingDecision {
 @media (max-width: 560px) {
   .requestDialog .requestWorkspace article[data-pane] { padding-inline: 8px; }
   .staffingDecision .row { flex-wrap: wrap; }
+}
+
+.flow.offerTerms {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.offerTerms .notice > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
 }

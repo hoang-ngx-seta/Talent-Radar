@@ -101,7 +101,7 @@ it('TC3 margins below 30% require CEO approval', () => {
   // The suggestion resolves the margin warning, not the CEO step.
   fireEvent.click(panel.querySelector('.decHint button'));
   expect(panel.textContent).not.toContain('cần CEO duyệt');
-  expect(panel.querySelector('[name=oppose]')).toBeTruthy();
+  expect(panel.querySelector('[name=escalate]')).toBeTruthy();
 });
 
 it('TC7 request tab pairs short facts two to a row and gives long text the whole row', () => {
@@ -160,7 +160,7 @@ it('TC10 a salary set per person inside the table moves cost, profit and margin 
 
 it('TC11 the CEO reads the same table without salary inputs', () => {
   const panel = open();
-  fireEvent.click(panel.querySelector('[name=oppose]'));
+  fireEvent.click(panel.querySelector('[name=escalate]'));
   fireEvent.change(panel.querySelector('[name=cpoNote]'), { target: { value: 'Xin ý kiến' } });
   fireEvent.click(panel.querySelector('form button[type=submit]'));
   const saved = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
@@ -168,7 +168,20 @@ it('TC11 the CEO reads the same table without salary inputs', () => {
   cleanup();
   history.replaceState({}, '', '/approvals?role=ceo&modal=job&id=j6&lang=vi');
   render(<App />);
-  const ledger = document.querySelector('dialog table.ledger');
+  const dialog = document.querySelector('dialog');
+  // No people tab for the CEO: the TAM and CPO proposals sit in the option table.
+  expect([...dialog.querySelectorAll('.finTabs [role=tab]')].map((x) => x.textContent)).toEqual(['Quyết định', 'Yêu cầu', 'Lịch sử']);
+  expect(dialog.querySelector('table[aria-label="Nhân sự phù hợp"]')).toBeNull();
+  expect(dialog.querySelector('table.decPairs')).toBeNull();
+  const lines = dialog.querySelectorAll('table.optionTable tr.proposalLine');
+  expect([...lines].map((x) => x.dataset.by)).toEqual(['TAM', 'CPO']);
+  expect(lines[0].previousElementSibling.textContent).toContain('TAM đề xuất');
+  expect(lines[0].textContent).toContain('Liam Pham (nội bộ)');
+  expect(lines[0].textContent).toContain('$1,700 – $2,050');
+  for (const text of ['3/3', '$2,050', 'CPO chủ động trình', 'Xin ý kiến'])
+    expect(lines[1].textContent).toContain(text);
+  expect(dialog.textContent).not.toMatch(/(Trong|Ngoài|Nguồn) ngân sách/);
+  const ledger = dialog.querySelector('table.ledger');
   expect(ledger.querySelectorAll('input').length).toBe(0);
   expect(ledger.querySelector('[data-row=rate]').textContent).toContain('$12,000');
   expect(cells(ledger.querySelector('[data-row=out]')).slice(0, 4)).toEqual(['$2,050', '$2,460', '2', '$4,920']);
@@ -184,9 +197,21 @@ it('TC3b headcount is typed in the money table and there is no separate terms ta
   expect(ledger.querySelector('[data-row=cost]').textContent).toContain('$3,860');
   expect(ledger.querySelector('[data-row=margin]').textContent).toContain('51,8%');
   expect(ledger.querySelector('[data-row=rate]').textContent).toContain('1 người còn lại cần phương án xử lý');
-  const source = panel.querySelector('.finActions [name=status]');
-  fireEvent.change(source, { target: { value: 'Unbudgeted' } });
-  expect(panel.querySelector('.finActions').textContent).toContain('Cần CEO duyệt');
+  // The CPO is not asked where the budget comes from.
+  expect(panel.querySelector('[name=status]')).toBeNull();
+  expect(panel.textContent).not.toContain('Nguồn ngân sách');
+});
+
+it('treats a request saved as unbudgeted like any other on the CPO screen', () => {
+  const panel = open((db) => {
+    db.jobs.find((j) => j.id === 'j6').status = 'Unbudgeted';
+  });
+  const submit = panel.querySelector('form button[type=submit]');
+  expect(submit.textContent).toContain('Duyệt yêu cầu');
+  expect(panel.querySelector('[name=cpoNote]').required).toBe(false);
+  fireEvent.click(submit);
+  const saved = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs.find((x) => x.id === 'j6');
+  expect(saved).toMatchObject({ gate: 'Approved', status: 'Budgeted' });
 });
 
 it('TC4b notes appear only when there is something to act on', () => {
@@ -202,4 +227,19 @@ it('TC4b notes appear only when there is something to act on', () => {
   fireEvent.change(ledger.querySelector('[name=budget]'), { target: { value: '3900' } });
   expect(noteOf('margin')).toContain('Dưới 30%, cần CEO duyệt');
   expect(panel.querySelector('form button[type=submit]').textContent).toContain('Trình CEO');
+});
+
+it('enforces the DM constraint when editing pay without a summary card', () => {
+  const panel = open(db => { db.rules.targetDM = 45; });
+  const submit = panel.querySelector('footer button.primary');
+  const ledger = panel.querySelector('.ledger').closest('details');
+  expect(ledger.open).toBe(false);
+  expect(submit.textContent).toContain('Duyệt yêu cầu');
+  ledger.open = true;
+  const changePay = value => fireEvent.change(panel.querySelector('[name=budget]'), { target: { value } });
+  changePay('2167');
+  expect(submit.textContent).toContain('Trình CEO');
+  changePay('2166');
+  expect(submit.textContent).toContain('Duyệt yêu cầu');
+  expect(ledger.open).toBe(true);
 });

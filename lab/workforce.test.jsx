@@ -16,7 +16,8 @@ const click = (name) => userEvent.click(button(name));
 const role = (id) => userEvent.selectOptions(screen.getByLabelText('Test role'), id);
 it('TC4 passes a new request from TA through both approvers and assigns exactly one available person', async () => {
   render(React.createElement(App));
-  await click('Positions');
+  await click('Hiring');
+  await userEvent.selectOptions(screen.getByLabelText('Group by'), 'positions');
   await click('New staffing request');
   for (const [key, v] of [
     ['Position title', 'UX researcher'],
@@ -26,7 +27,16 @@ it('TC4 passes a new request from TA through both approvers and assigns exactly 
   await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');
   await userEvent.selectOptions(screen.getByLabelText('Project'), 'AVIA');
   await userEvent.click(screen.getByRole('tab', { name: /Matching people/ }));
-  await click('Send to TA Manager');
+  await click('Send to hiring manager');
+  expect(screen.queryByRole('button',{name:'Send to CPO'})).toBeNull();
+  await click('Close');
+  await role('hiring_manager');
+  await click('Notifications');
+  await click(/Confirm hiring request.*UX researcher/);
+  await click('Confirm hiring request');
+  await role('ta_manager');
+  await click('Notifications');
+  await click(/Review staffing request.*UX researcher/);
   await userEvent.click(screen.getByLabelText('I reviewed internal availability'));
   await userEvent.click(screen.getByRole('button', { name: /^(Choose|Chọn) Linh Pham$/ }));
   const reason = screen.getByLabelText('Reason');
@@ -38,7 +48,6 @@ it('TC4 passes a new request from TA through both approvers and assigns exactly 
   await click(/^Approvals \d/);
   await click(/UX researcher/);
   await userEvent.click(screen.getByRole('tab',{name:'Decision'}));
-  await userEvent.selectOptions(screen.getByLabelText('Budget source'), 'Unbudgeted');
   await userEvent.clear(screen.getByLabelText(/^Maximum offer salary/));
   await userEvent.type(screen.getByLabelText(/^Maximum offer salary/), '2250');
   expect(screen.getAllByText('$2,700')[0]).toBeTruthy();
@@ -48,13 +57,16 @@ it('TC4 passes a new request from TA through both approvers and assigns exactly 
   await role('ceo');
   await click(/^Approvals \d/);
   await click(/UX researcher/);
-  const summary = screen.getByText('Approval proposal').parentElement;
-  for (const item of ['Strategic project', 'Monthly cost', 'Gross margin', 'Direct margin']) expect(summary.textContent).toContain(item);
+  expect(screen.queryByLabelText('Budget source')).toBeNull();
+  expect(document.querySelector('tr.proposalLine[data-by=TAM]').textContent).toContain('Client requires bilingual support');
+  expect(document.querySelector('tr.proposalLine[data-by=CPO]').textContent).toContain('Strategic project');
   expect(document.querySelector('[name=ceoReason], [name=partialReason]')).toBeNull();
   expect(screen.queryByText('Transfer fallback')).toBeNull();
   await click('Approve position');
   await role('ta_manager');
-  await click('Positions');
+  await click('Hiring');
+  await userEvent.selectOptions(screen.getByLabelText('Group by'), 'positions');
+  await click('Next page');
   await click(/UX researcher/);
   await userEvent.click(screen.getByRole('tab', { name: 'People' }));
   await click('Allocate');
@@ -68,7 +80,7 @@ it('TC4 passes a new request from TA through both approvers and assigns exactly 
 it('keeps the interview panel in scope and isolates role-specific controls', async () => {
   render(React.createElement(App));
   await role('member');
-  expect(screen.queryByText('Staffing requests')).toBeNull();
+  expect(screen.queryByText('Hiring')).toBeNull();
   await click(/Alex Le/);
   expect(screen.queryByText('Save rating')).toBeNull();
   await userEvent.type(screen.getByLabelText('Panel feedback'), 'Follow up on AWS');
@@ -249,6 +261,7 @@ it('lists rejected candidates when drilling into the full source total', async (
   render(React.createElement(App));
   const total = seed().candidates.filter((c) => !c.pool).length;
   await click(`All sources, All, ${total}`);
+  await userEvent.selectOptions(screen.getByLabelText('Rows per page'), '30');
   expect(screen.getAllByRole('row').length).toBe(total + 1);
 });
 it('preserves the application window on drilldown and return', async () => {
@@ -402,19 +415,19 @@ it('TC4 returns to the selected application after moving, cancelling and rebooki
   const db = seed();
   const view = candidateRounds(db);
   await openInterviews();
-  await click('Options Technical');
+  await click('Options Technical Interview');
   await click('Reschedule');
   const start = screen.getByLabelText('Local time');
   await userEvent.clear(start);
   await userEvent.type(start, date(10)+'T12:00');
   await click('Save outcome');
   expect(button(/Technical.*12:00/)).toHaveAttribute('aria-expanded','true');
-  await click('Options Technical');
+  await click('Options Technical Interview');
   await click('Cancel interview');
   await userEvent.type(screen.getByLabelText('Reason'),'Unavailable');
   await click('Save outcome');
   expect(button(/Technical.*Cancelled/)).toHaveAttribute('aria-expanded','true');
-  await click('Options Technical');
+  await click('Options Technical Interview');
   await click('Book again');
   expect(screen.getByLabelText('Application')).toBeDisabled();
   await click('Save sample interview');
@@ -424,7 +437,7 @@ it('TC4 returns to the selected application after moving, cancelling and rebooki
   view.unmount();
   candidateRounds(db,'hiring_manager');
   await openInterviews();
-  expect(screen.queryByRole('button',{name:'Options Technical'})).toBeNull();
+  expect(screen.queryByRole('button',{name:'Options Technical Interview'})).toBeNull();
   expect(screen.queryByRole('button',{name:'+ Schedule interview'})).toBeNull();
 });
 it('TC5 saves feedback and a 100-point scorecard to the selected earlier round only', async () => {
@@ -478,4 +491,40 @@ it('TC4 adding a new interview preserves a scheduled round and its feedback', as
   expect(saved.feedback).toBeNull();
   expect(saved.roomId).not.toBe(c.roomId);
   expect(screen.getByRole('tab',{name:'Interviews'})).toHaveAttribute('aria-selected','true');
+});
+
+it('edits a calendar meeting with recipients and keeps its room and history',async()=>{
+  const db=seed();
+  const x=db.candidates.find(c=>c.id==='c0');
+  x.meeting=date(5)+'T11:00';
+  x.roomId='stable-room';
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(db));
+  history.replaceState({},'', '/interviews?view=calendar&role=ta_manager&lang=en&day='+date(5));
+  render(<App/>);
+  await userEvent.click([...document.querySelectorAll('.appointment')].find(el=>el.textContent.includes(x.name)));
+  const form=document.querySelector('.scheduleEditor');
+  expect(form).toBeTruthy();
+  await userEvent.clear(form.elements.subject);
+  await userEvent.type(form.elements.subject,'English interview');
+  await userEvent.type(form.elements.email,'one@example.org,two@example.org');
+  await click('Save changes');
+  const after=JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates.find(c=>c.id===x.id);
+  expect(after.roomId).toBe('stable-room');
+  expect(after.invitation).toMatchObject({subject:'English interview',email:['one@example.org','two@example.org']});
+  expect(after.previousMeetings.length).toBe(x.previousMeetings?.length||0);
+  const files = document.querySelectorAll('.confirmation a[download="interview.ics"]');
+  expect(files).toHaveLength(1);
+  expect(decodeURIComponent(files[0].href)).toContain('UID:stable-room@talent-radar');
+  await click('View interview');
+  await userEvent.selectOptions(screen.getByLabelText('Outcome'), 'cancel');
+  await userEvent.type(screen.getByLabelText('Reason'), 'Internal reason');
+  await click('Save outcome');
+  const cancel = screen.getByText('Download cancellation');
+  const ics = decodeURIComponent(cancel.href);
+  expect(ics).toContain('UID:stable-room@talent-radar');
+  expect(ics).toContain('STATUS:CANCELLED');
+  expect(ics).toContain('SEQUENCE:2');
+  expect(ics).not.toContain('Internal reason');
+  expect(screen.getByRole('button', {name:'Send cancellation email'})).toBeTruthy();
+  expect(screen.queryByRole('button', {name:'Send invitation email'})).toBeNull();
 });

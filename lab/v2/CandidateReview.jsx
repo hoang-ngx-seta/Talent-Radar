@@ -1,7 +1,7 @@
 import { matchable } from './candidateFlow.js';
 import React, { useId, useRef, useState } from 'react';
 import { useLanguage } from './i18n.js';
-import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
+import { Facts, Metrics, Records } from './ProfileUI.jsx';
 import {
   completeHandoff, commercialDate,
   handoffOwners,
@@ -10,7 +10,7 @@ import {
   handoffSteps,
   payLevelText,
   salaryCheck,
-  scoreFit,
+  profileFit,
 } from './candidateFlow.js';
 import { date,outcomes, stageKey } from './model.js';
 
@@ -82,6 +82,15 @@ export function CandidateTabs({ panes, initial }) {
   );
 }
 
+export function FitScore({ fit }) {
+  if (!fit) return '—';
+  const tone = fit.coverage !== 100 ? 'partial' : fit.low ? 'low' : '';
+  return <span className="fitSummary">
+    <span className={'fitScore ' + tone}>{fit.score == null ? '—' : fit.score + ' / 100'}</span>
+
+  </span>;
+}
+
 function FitHint() {
   const t = useT(),
     id = useId(),
@@ -99,7 +108,7 @@ function FitHint() {
       <button
         type="button"
         className="scoreHint"
-        aria-label={t('AI chấm điểm thế nào', 'How the AI scores')}
+        aria-label={t('Cách tính điểm phù hợp', 'How matching works')}
         aria-describedby={id}
         onClick={open}
         onFocus={open}
@@ -111,8 +120,8 @@ function FitHint() {
       </button>
       <span ref={ref} id={id} role="tooltip" popover="auto" className="scoreFormula">
         {t(
-          'Kỹ năng bắt buộc 45%, cấp bậc 20%, kỹ năng ưu tiên 15%, ngôn ngữ 10%, ngày đi làm 10%. Bỏ tiêu chí JD không yêu cầu rồi quy về 100. Lương không tính vào điểm. Điểm chỉ để gợi ý, không tự loại ứng viên.',
-          'Required skills 45%, level 20%, preferred skills 15%, language 10%, start date 10%. Criteria the JD does not ask for are dropped and the rest scaled to 100. Salary is not scored. Advisory only, it never rejects anyone.',
+          'Mỗi tiêu chí bắt buộc có trọng số gấp đôi tiêu chí ưu tiên cùng nhóm. Điểm được quy về thang 100, không tính lương. Điểm thấp không tự động loại ứng viên.',
+          'Job weights apply. Required and preferred criteria use a 2:1 ratio. Criteria the JD does not ask for are dropped and the rest scaled to 100. Salary is not scored. Advisory only, it never rejects anyone.',
         )}
       </span>
     </span>
@@ -122,32 +131,36 @@ function FitHint() {
 export function FitReview({ c, j, rating, meta, showPay, showBudget }) {
   const t = useT();
   const { fullDate, locale } = useLanguage();
-  const fit = !matchable(c)?null:c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
+  const fit = profileFit(c, j);
+  if(!fit && matchable(c)) return <p>{t('Chưa có tiêu chí để đối chiếu.','No job criteria to compare.')}</p>;
   if(!fit) return <p>{t('Chưa có quyền chấm hồ sơ','Scoring unavailable without consent')}</p>;
   const check = c.payCheck?.screening, pay = salaryCheck(c,j);
   const total = fit.items.reduce((sum,x)=>sum+x.weight,0);
-  const points = n => n.toLocaleString(locale,{maximumFractionDigits:1});
+  const points = n => n.toLocaleString(locale,{maximumFractionDigits:2});
   const unknown = t('Chưa xác minh','Unverified');
   const label = {
     required: t('Kỹ năng bắt buộc', 'Required skills'),
     preferred: t('Kỹ năng ưu tiên', 'Preferred skills'),
-    level: t('Kinh nghiệm, cấp bậc', 'Experience and level'),
+    level:t('Cấp bậc','Level'), experience:t('Kinh nghiệm','Experience'),domain:t('Lĩnh vực','Domain'),
     language: t('Ngôn ngữ', 'Language'),
     availability: t('Ngày có thể đi làm', 'Available from'),
   };
   const say = x => t(x.vi,x.en);
   const level = n => n ? t('Cấp ','Level ') + n : unknown;
   const rows = fit.items.flatMap(item => {
-    const part = item.weight * 100 / total;
+    const part = total?item.weight * 100 / total:0;
     if (item.rows) return item.rows.map(x => {
-      const why = !x.found ? t('Chưa thấy trong hồ sơ','Not listed in the profile')
+      const why = x.ratio === 0 ? t('Không đạt yêu cầu', 'Requirement not met')
+        : !x.found ? t('Chưa thấy trong hồ sơ','Not listed in the profile')
         : !x.min ? t('JD không yêu cầu cấp độ','No level required')
         : !x.level ? t('Chưa có căn cứ về cấp độ','No level evidence')
         : x.ratio === 1 ? t('Đạt mức yêu cầu','Meets required level')
         : t('Thấp hơn yêu cầu','Below required level');
       return {name:x.skill, group:label[item.key], target:x.min ? level(x.min) : t('Có kỹ năng','Listed'),
-        actual:!x.found ? '—' : !x.min && !x.level ? t('Có trong hồ sơ','Listed in profile') : level(x.level), why, quote:x.quote, ratio:x.ratio, max:part/item.rows.length};
+        actual:x.ratio === 0 ? t('Không đạt', 'Not met') : !x.found ? unknown : !x.min && !x.level ? t('Có trong hồ sơ','Listed in profile') : level(x.level), why, quote:x.quote, ratio:x.ratio, max:x.ratio==null?0:part/item.rows.filter(x=>x.ratio!=null).length};
     });
+    if(item.target!=null) return {name:label[item.key],target:item.target,actual:item.actual??unknown,
+      why:item.confirmed?label[item.key]:unknown,quote:item.quote,ratio:item.ratio,max:part};
     const available = item.key === 'availability';
     const grade = item.key === 'level';
     const show = x => Array.isArray(x) ? x.join(', ') : x;
@@ -162,16 +175,22 @@ export function FitReview({ c, j, rating, meta, showPay, showBudget }) {
   });
   const required = fit.items.find(item => item.key === 'required')?.rows || [];
   const quotes = rows.filter(r => r.quote);
-  return <section className="fitReview" aria-label={t('AI chấm CV so với JD','AI CV review')}>
+  return <section className="fitReview" data-partial={fit.coverage !== 100} aria-label={t('Đối chiếu hồ sơ với yêu cầu','Profile match')}>
     <Metrics lead rows={[
-      [t('Mức phù hợp với JD','JD match'), <span className="profileScore">{fit.score}<em> / 100</em></span>],
+      [t('Điểm phù hợp','Match score'), <span>
+        <span className="profileScore">{fit.score==null?unknown:<>{points(fit.score)}<em> / 100</em></>}</span>
+
+      </span>],
       [t('Phỏng vấn','Interview'),rating],
       [t('Kỹ năng đạt','Skills met'),required.length > 0 &&
         required.filter(r=>r.ratio===1).length + t(' trong ',' of ') + required.length],
     ]}/>
-    <RangeAxis value={fit.score}/>
+
+    {fit.coverage != null && fit.coverage < 100 && (
+      <small className="fitCaution">{t('Chỉ tính điểm cho tiêu chí đã xác minh.', 'Unverified criteria are excluded from the score.')}</small>
+    )}
     <Metrics rows={meta}/>
-    <div className="reviewTitle"><h3>{t('AI đánh giá CV theo JD','AI CV review')}</h3><FitHint /></div>
+    <div className="reviewTitle"><h3>{t('Đối chiếu hồ sơ với yêu cầu','Profile match')}</h3><FitHint /></div>
     <div className="profileScroll">
       <table className="reviewGrid scoreGrid">
         <thead><tr>
@@ -181,20 +200,21 @@ export function FitReview({ c, j, rating, meta, showPay, showBudget }) {
         <tbody>{rows.map((r,i)=><tr key={i}>
           <th scope="row">{r.name}</th><td>{r.target}</td><td>{r.actual}</td>
           <td data-label={t('Căn cứ','Evidence')}>{r.why}</td>
-          <td><b className={r.ratio===1?'met':'gapScore'}>{points(100*r.ratio)}</b></td>
+          <td><b className={r.ratio===1?'met':'gapScore'}>{r.ratio==null?'—':points(100*r.ratio)}</b></td>
         </tr>)}</tbody>
         <tfoot><tr className="scoreTotal"><th colSpan="4">{t('Tổng điểm trên thang 100','Total out of 100')}</th>
-          <td>{fit.score}</td></tr></tfoot>
+          <td>{fit.score??'—'}</td></tr></tfoot>
       </table>
     </div>
     <details className="profileBreakdown">
       <summary>{t('Căn cứ và cách tính điểm','Evidence and scoring')}</summary>
+      <small>{t('Trọng số','Weights')} v{fit.weightVersion}</small>
       <Records columns={[t('Tiêu chí','Criterion'),t('Nhóm','Group'),t('Trọng số','Weight')]}
         rows={rows.map(r=>[r.name,r.group || r.name,points(r.max)+'%'])}/>
       <Facts rows={[
         [t('Điểm kỹ năng','Skill score'), t('Cấp độ có được chia cho mức yêu cầu, tối đa 100 điểm','Achieved level divided by required level, capped at 100 points')],
-        [t('Chưa xác minh','Unverified'),t('Tạm tính 0 điểm','Provisionally scored as zero')],
-        [t('Điểm tổng','Total'),t('Trung bình có trọng số, làm tròn đến số nguyên','Weighted average rounded to the nearest integer')],
+        [t('Chưa xác minh','Unverified'),t('Không tính vào điểm','Excluded from scoring')],
+        [t('Điểm tổng','Total'),t('Trung bình có trọng số, làm tròn 2 chữ số','Weighted average rounded to two decimal places')],
         [t('Điểm trước đó','Previous score'),fit.previous != null && fit.previous !== fit.score && fit.previous+' / 100'],
         [t('Mức phù hợp','Match'),fit.low && t('Ít khớp','Weak match')],
       ]}/>
@@ -242,7 +262,7 @@ export function AfterHire({ d, c, j, write, manage }) {
   };
   return (
     <>
-      {c.origin === 'Internal' && c.stage !== 'Hired' && (
+      {!d.recruitmentOnly && d.allowed('mobility') && c.origin === 'Internal' && c.stage !== 'Hired' && (
         <section className="afterHire">
           <h3>{t('Điều chuyển nội bộ', 'Internal transfer')}</h3>
           <dl className="jobFacts factGrid">
@@ -332,15 +352,15 @@ const order = [
   ...outcomes,
 ];
 // All applications on one job as a table, filtered by status.
-export function JobPipeline({ d, j }) {
+export function JobPipeline({ d, j, actions }) {
   const t = useT(),
     { tr, fmt } = useLanguage(),
     [status, setStatus] = useState('');
   const apps = d.candidates.filter((c) => c.job === j.id && !c.pool);
-  if (!apps.length) return <p className="empty">{t('Vị trí này chưa có ứng viên.', 'No candidates for this position yet.')}</p>;
+  const statuses = [...new Set([...order, ...apps.map(stageKey)])];
   const rows = apps
-    .filter((c) => (status ? stageKey(c) === status : !outcomes.includes(c.stage)))
-    .sort((a, b) => order.indexOf(stageKey(a)) - order.indexOf(stageKey(b)));
+    .filter((c) => (status === 'all' || (status ? stageKey(c) === status : !outcomes.includes(c.stage))))
+    .sort((a, b) => statuses.indexOf(stageKey(a)) - statuses.indexOf(stageKey(b)));
   const count = (k) => apps.filter((c) => stageKey(c) === k).length;
   const active = apps.filter((c) => !outcomes.includes(c.stage)).length;
   return (
@@ -355,26 +375,31 @@ export function JobPipeline({ d, j }) {
           <option value="">
             {t('Đang xử lý', 'In progress')} ({active})
           </option>
-          {order.map((k) => (
+          <option value="all">{t('Tất cả', 'All')} ({apps.length})</option>
+          {statuses.map((k) => (
             <option key={k} value={k} disabled={!count(k)}>
               {tr(k)} ({count(k)})
             </option>
           ))}
         </select>
+        {actions}
       </div>
-      <table className="fitTable pipelineTable">
+      {!rows.length ? <p className="empty">{apps.length
+        ? t('Không có ứng viên ở trạng thái này.', 'No candidates with this status.')
+        : t('Vị trí này chưa có ứng viên.', 'No candidates for this position yet.')}</p> :
+      <div className="pipelineScroll"><table className="fitTable pipelineTable">
         <thead>
           <tr>
             <th>{t('Ứng viên', 'Candidate')}</th>
             <th>{t('Nguồn', 'Source')}</th>
-            <th>{t('Điểm AI', 'AI score')} / 100</th>
+            <th>{t('Điểm phù hợp', 'Match score')} / 100</th>
             <th>{t('Trạng thái', 'Status')}</th>
             <th>{t('Ở bước từ', 'In stage since')}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((c) => {
-            const fit = !matchable(c)?null:c.fit?.version === 2 && c.fit.job === j.id ? c.fit : scoreFit(c, j);
+            const fit = profileFit(c, j);
             return (
               <tr key={c.id}>
                 <td>
@@ -388,7 +413,7 @@ export function JobPipeline({ d, j }) {
                 </td>
                 <td>{tr(c.origin || c.source)}</td>
                 <td className="nowrap">
-                  <span className={fit?.low ? 'fitScore low' : 'fitScore'}>{fit?.score??'—'}</span>
+                  <FitScore fit={fit} />
                 </td>
                 <td className="nowrap">
                   <span className={`tag ${c.stage.toLowerCase()}`}>{tr(stageKey(c))}</span>
@@ -398,7 +423,7 @@ export function JobPipeline({ d, j }) {
             );
           })}
         </tbody>
-      </table>
+      </table></div>}
     </section>
   );
 }

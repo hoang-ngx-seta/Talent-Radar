@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { useLanguage } from './i18n.js';
 
 // Route keys of the filter types a list can add. Leaving the page, changing role and
@@ -16,6 +16,13 @@ export const addedFilters = {
   dueIn: null,
   requester: null,
   round: null,
+  queueStatus: null,
+  queueProject: null,
+  queueSkill: null,
+  queueOwner: null,
+  queueRequester: null,
+  queueDue: null,
+  queueDate: null,
 };
 
 const read = (key) => {
@@ -61,6 +68,54 @@ export function useFilterTypes(screen, role, types) {
       <FilterChooser {...{ types, has, toggle, restore }} changed={!!saved} />
     ) : null,
   };
+}
+
+export function ListEmpty({ filtered, reset, children, noMatch = 'No results for these filters.' }) {
+  const { lang, tr } = useLanguage();
+  return (
+    <div className="empty listEmpty" role="status">
+      {filtered ? tr(noMatch) : children}
+      {filtered && reset && React.cloneElement(reset, {}, lang === 'vi' ? 'Xóa bộ lọc' : 'Clear filters')}
+    </div>
+  );
+}
+
+export function FilterDropdown({ active, children }) {
+  const { lang, tr } = useLanguage();
+  const ref = useRef(null);
+  function close() {
+    ref.current.open = false;
+    ref.current.querySelector('summary').focus();
+  }
+  useEffect(() => {
+    const menu = ref.current;
+    function dismiss(event) {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, []);
+  return (
+    <details className="radarAdvanced filterDropdown" ref={ref} onKeyDown={event => {
+      if (event.key === 'Escape' && event.currentTarget.open && !event.target.closest('dialog')) close();
+    }}>
+      <summary>
+        <SlidersHorizontal size={16}/>{tr('Filters')}{active ? ' (' + active + ')' : ''}
+        <ChevronDown size={14}/>
+      </summary>
+      <div className="radarOptions">
+        {children}
+        <button type="button" className="primary" onClick={close}
+          aria-label={lang === 'vi' ? 'Xong, đóng bộ lọc' : 'Done filtering'}>
+          {tr('Done')}
+        </button>
+      </div>
+    </details>
+  );
 }
 
 function FilterChooser({ types, has, toggle, restore, changed, customize }) {

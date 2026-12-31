@@ -1,5 +1,7 @@
 # 21. Từ điển dữ liệu tuyển dụng
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
 Bản rà soát 24/12/2026 cho PO, Dev và QA. Phạm vi là bản Recruitment V2 local. Các mục 1–3 và 7 mô tả dữ liệu, mục 4–5 giải thích cách xử lý và mục 6 dành cho UAT. Ví dụ dùng dữ liệu giả.
 
 **Cách đọc bảng** — Dấu * chỉ trường cần có khi gửi yêu cầu hoặc lưu hồ sơ. Điều kiện riêng ghi ngay trong dòng. Ô nhập mặc định trống nếu không nêu giá trị. “Đọc” nghĩa là hệ thống có thể điền từ văn bản theo quy tắc hiện tại. Người nhập cần xác nhận kết quả. Tên trong dấu nháy là khóa trên form hoặc trong dữ liệu.
@@ -77,10 +79,13 @@ TA chọn nguồn trước khi tải CV. Nguồn nội bộ mở luồng điều
 
 | Trường Việt / Anh | Kiểu và nguồn | Ý nghĩa, kiểm tra và ví dụ |
 |---|---|---|
+| Người tạo hồ sơ ứng viên | Hệ thống ghi nhận | Lưu tài khoản tạo hồ sơ lần đầu. Khi Recruiter khác thêm đơn hoặc bổ sung CV, giữ người tạo và nguồn ban đầu. |
 | Nhóm nguồn / Candidate source* `sourceKind` | Chọn một | Internal, Talent Pool, Contacted hoặc New candidate. Lưu nguồn ban đầu vào `origin`. |
 | Kênh / Source `channel` | Chọn một từ Source | Kênh chi tiết. Nếu bỏ trống, `source` nhận nhóm nguồn. |
 | Xử lý hồ sơ / Application consent* `consent` | TA xác nhận | Cần trước khi tải CV. Hệ thống ghi thời điểm, nguồn ghi nhận và phiên bản chính sách vào `consentLog`. |
 | Cơ hội tương lai / Future opportunities `future` | Hộp kiểm | Bắt buộc với nguồn Talent Pool. |
+| Ngày hẹn liên hệ lại | Ngày | Recruiter chọn khi đưa vào Future Pool. Đến hạn nhắc Recruiter, quá hạn chưa xác nhận thì hiển thị cho TAM. |
+| Lý do vào Future Pool | Văn bản | Ghi lý do ứng viên chưa sẵn sàng nhận việc. |
 | Liên hệ lại / Future contact `contact` | Hộp kiểm | Bắt buộc với nguồn Contacted. |
 | Chia sẻ với khách / Client sharing `share` | Hộp kiểm | Quyền riêng, không tự bật theo quyền xử lý hồ sơ. |
 | Hạn lưu / Retention deadline `retainUntil` | Ngày | Mặc định demo cộng 183 ngày cho Contacted, 365 ngày cho nguồn khác. Cần đối chiếu chính sách trước khi dùng thực tế. |
@@ -111,7 +116,17 @@ TA chọn nguồn trước khi tải CV. Nguồn nội bộ mở luồng điều
 | Ghi chú / Additional notes `extraNote` | Đoạn văn, nhập | Ví dụ chỉ nhận lịch phỏng vấn buổi chiều. |
 | Gắn JD / Attach JD `jobs` | Chọn từ Job đã duyệt | Có thể để trống. Có thể chọn nhiều vị trí trước Offer, mỗi vị trí tạo một đơn. Xem phần 5. |
 
-Khi lưu, kiểm tra trùng hồ sơ theo thông tin liên hệ. Nếu tìm thấy ứng viên, mở hồ sơ có sẵn để kiểm tra. Nếu email thuộc nhân viên đang hoạt động, dùng luồng nội bộ. Trình đọc có thể trả về `gender` nhưng form này không tự điền trường đó.
+Khi tải CV lên, đối chiếu email và số điện thoại. Kiểm tra lại khi lưu. Nếu email thuộc nhân viên đang hoạt động, dùng luồng nội bộ.
+
+| Kết quả đối chiếu | Xử lý |
+| --- | --- |
+| Trùng email hoặc số điện thoại với một hồ sơ | Cảnh báo, chỉ rõ trường trùng và hiển thị dữ liệu CV cạnh hồ sơ hiện có theo quyền. Chờ Recruiter xác nhận trước khi lưu. |
+| Email và số điện thoại khớp hai người khác nhau | Khi email khớp hồ sơ A và số điện thoại khớp hồ sơ B của người khác, hiển thị cả hai kết quả theo quyền và chuyển TAM xác minh. Không tự gộp, không cho Recruiter ghi đè, gắn CV vào một trong hai hồ sơ hoặc tạo mới để bỏ qua xác minh. |
+| Chỉ trùng tên | Cảnh báo để Recruiter kiểm tra, vẫn cho tạo hồ sơ mới. |
+
+Nếu đúng là cùng người, Recruiter chọn cập nhật thông tin đã xác nhận hoặc chỉ thêm CV thành phiên bản mới trên hồ sơ hiện có. Khi chỉ thêm CV, giữ nguyên các trường hồ sơ. Cả hai cách đều giữ các phiên bản CV trước, các đơn ứng tuyển và kết quả phỏng vấn. Nếu hủy thao tác, không thay đổi dữ liệu.
+
+Trình đọc có thể trả về `gender` nhưng form này không tự điền trường đó.
 
 ## 3. Đơn ứng tuyển và Offer
 
@@ -122,7 +137,7 @@ Các trường chính để theo dõi sau khi lưu hồ sơ. Đối chiếu [mô
 | Mã người / Person ID `person` | ID hệ thống | Nhận diện một ứng viên. Dùng để nhóm hồ sơ trên màn Candidates. |
 | Mã đơn / Application ID `id` | ID hệ thống | Phân biệt từng lần ứng tuyển. Dùng khi mở lịch sử một đơn. |
 | Job `job` | ID liên kết | Cần có khi vào Offer. Dùng ID thay vì so sánh tên vị trí. |
-| Phụ trách / Owner `owner` | Người dùng | Người xử lý đơn. Khi tạo đơn mới có thể lấy người đang thao tác. |
+| Phụ trách / Owner `owner` | Người dùng | Recruiter phụ trách riêng từng đơn. Khi tạo đơn mới có thể lấy người đang thao tác. Không đổi người phụ trách các đơn có sẵn. |
 | Ngày ứng tuyển / Applied `applied` | Ngày hệ thống | Ngày tiếp nhận, giữ để tính thời gian tuyển. |
 | Bước / Stage `stage` | Trạng thái hệ thống | Attached, Screening, Interview, Offer, Hired. Offering trong yêu cầu tương ứng bước Offer, kể từ lúc tạo bản nháp. |
 | Từ ngày / Since `since` | Ngày hệ thống | Mốc bắt đầu bước hiện tại. |
@@ -166,7 +181,7 @@ Mỗi kết quả có nguồn `template`, `rule` hoặc `AI`. Nếu tìm thấy 
 |---|---|---|
 | 03 · Danh mục | SuperAdmin quản lý danh sách nghiệp vụ, tên Việt/Anh, alias, thứ tự và trạng thái sử dụng. Giá trị cũ giữ ID khi đổi tên hoặc ngừng dùng. | JS và Javascript cùng trỏ tới JavaScript. Giá trị bị ngừng dùng vẫn đọc được trên hồ sơ cũ và biến mất khỏi lựa chọn mới. |
 | 04 · Nhiều JD | Trước Offering, cho chọn nhiều JD trên một hồ sơ. Mỗi liên kết có điểm khớp, người phụ trách, vòng phỏng vấn, phiếu và kết quả riêng. Chặn gắn trùng cùng Job đang xử lý. | An có đơn A ở Interview và B ở Screening. Loại B không làm thay đổi kết quả A. |
-| 05 · Một JD | Khi vào Offering phải chọn đúng một JD đủ điều kiện. Từ đó chỉ một JD được tiếp tục cho đợt tuyển này. Kiểm tra theo mã người ngay khi lưu, kể cả hai TA cùng thao tác. | Hai TA tạo Offer A và B đồng thời cho An. Chỉ một giao dịch thành công. Giao dịch bị từ chối không giữ suất. |
+| 05 · Một JD | Khi vào Offering phải chọn đúng một JD đủ điều kiện. Chỉ một JD được vào Offering. Các đơn khác vẫn có thể phỏng vấn. Kiểm tra theo mã người ngay khi lưu, kể cả hai TA cùng thao tác. | Hai TA tạo Offer A và B đồng thời cho An. Chỉ một giao dịch thành công. Giao dịch bị từ chối không giữ suất. |
 | 06 · Candidates | Một dòng mỗi người, có số Job được phép xem. Mở rộng để xem Job, dự án, điểm, bước và hành động của từng đơn. | An có hai Job, danh sách có một dòng. Mở rộng thấy hai dòng con với hai trạng thái riêng. |
 | 07 · Jobs | Tổng quan chỉ có thông tin Job và số liệu tổng hợp. Ẩn nội dung JD và trạng thái từng ứng viên. Chi tiết mới hiển thị JD và danh sách ứng viên theo quyền. | Mở Job A chỉ thấy trạng thái Interview của An tại A, không lấy Screening từ B. |
 
@@ -184,7 +199,7 @@ Người phụ trách, hội đồng và Job lấy từ danh sách theo quyền.
 
 **Vòng đời đơn.** Khi tạo hồ sơ chọn nhiều JD, hoặc vào một đơn đang hoạt động rồi chọn Thêm JD. Đơn mới bắt đầu ở Mới. Đổi vị trí cập nhật Recruiter theo Job đích và chấm lại mức phù hợp. Nếu đã có phỏng vấn hoặc phê duyệt, phải có kết luận tuyển của HM phụ trách Job đích trước khi lập Offer. Xác nhận của khách hàng ở Job cũ không dùng cho Job mới. Bảng ứng viên nhóm theo mã người sau khi lọc và phân quyền. Bảng Kanban vẫn hiển thị riêng từng đơn để phản ánh đúng bước.
 
-Khi bắt đầu Offering, các đơn khác tạm dừng. Lùi bước, hủy hoặc hoàn tất xử lý Offer bị từ chối sẽ đưa từng đơn về bước cũ và yêu cầu xác nhận lại. Chỉ đánh dấu từ chối khi vẫn có thể thương lượng tiếp chưa giải phóng các đơn khác. Khi Hired, các đơn bị tạm dừng bởi Offer này chuyển sang Đã rút với lý do đã tuyển ở vị trí khác. Lịch đã đặt của các đơn đó bị hủy khi đóng. Khi xác nhận ứng viên không đến làm hoặc hoàn tất rút trước ngày bắt đầu, chỉ mở lại những đơn do chính lượt tuyển này đóng, còn quyền xử lý, Job còn mở và còn nhu cầu, không có đơn trùng đang chạy. TA cần xác nhận lại nguyện vọng. Không tự đặt lại lịch đã hủy. Nếu cần đối soát, chờ hoàn tất trước khi mở lại.
+Theo [quy tắc nhiều Job](07-rules.md), các đơn khác vẫn được phỏng vấn khi một Offer đang xử lý. Chặn lập Offer thứ hai. Khi ứng viên nhận lời, đóng các đơn khác còn mở với lý do “Hired for another Job” và giữ lịch sử. Lịch đã đặt của các đơn đó bị hủy khi đóng. Khi xác nhận ứng viên không đến làm hoặc hoàn tất rút trước ngày bắt đầu, chỉ mở lại những đơn do chính lượt tuyển này đóng, còn quyền xử lý, Job còn mở và còn nhu cầu, không có đơn trùng đang chạy. TA cần xác nhận lại nguyện vọng. Không tự đặt lại lịch đã hủy. Nếu cần đối soát, chờ hoàn tất trước khi mở lại.
 
 **Phạm vi dữ liệu.** Bản local hỗ trợ tạo nhiều đơn cùng lúc. Khi kết nối API, form tạo hiện gửi một Job mỗi lần. Bảng có thể nhóm nhiều đơn đã được trả về theo mã ứng viên. Chặn thao tác trên đơn khác khi nhìn thấy Offer đang xử lý hoặc lượt tuyển đã hoàn tất của cùng người. Đây là kiểm tra trên giao diện, không bảo đảm chống gửi đồng thời từ hai phiên API.
 
@@ -215,7 +230,7 @@ Các trường dưới đây thuộc từng đơn. Không mang kết quả của
 | Ngày có thể bắt đầu / Available `screen.available` | Ngày, TA | Ngày xác nhận cho Job này, đối chiếu ngày cần người. |
 | Hẹn tiếp / Follow-up `screen.follow` | Ngày, TA | Cảnh báo khi tới hạn và đơn còn ở bước đầu. |
 | Vòng / Round `round` | Chọn một, TA | Xác định vòng đang tổ chức theo kế hoạch của JD. |
-| Giờ phỏng vấn / Meeting `meeting` | Ngày giờ, người đặt lịch | Kiểm tra trùng lịch của hội đồng, ứng viên và phòng khi giữ phòng. |
+| Giờ phỏng vấn / Meeting `meeting` | Ngày giờ, người đặt lịch | Khi đặt hoặc đổi lịch, kiểm tra cả các Job khác. Chặn nếu ứng viên hoặc phòng họp đã được đặt trùng giờ, kể cả khi chỉ trùng một phần. Nếu chỉ trùng người phỏng vấn, cảnh báo và cho Recruiter tiếp tục sau khi nhập lý do ngoại lệ. Hiển thị khung giờ trống thay thế. |
 | Hội đồng / Panel `panel` | Danh sách người, TA | Gắn theo ID người chấm để đối chiếu phiếu của từng người. |
 | Nền tảng / Provider `provider` | Chọn một, TA | Phân biệt trực tiếp và trực tuyến để hiển thị phòng hoặc liên kết. |
 | Liên kết / Meeting link `link` | URL, người đặt lịch | Dùng cho cuộc họp trực tuyến, chỉ chia sẻ với người tham gia. |

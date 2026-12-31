@@ -1,3 +1,4 @@
+import {confirmRequest} from './v2/projectScope.js';
 import React from 'react';
 import { cleanup, render } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -37,13 +38,12 @@ function sent() {
   return next;
 }
 
-it('TC1 a request a recruiter creates goes straight to the TA Manager', () => {
+it('TC1 project recruiter requests require HM confirmation', () => {
   expect(sent().jobs.at(-1)).toMatchObject({
-    gate: 'TA Manager',
+    gate: 'Hiring Manager',
     requesterId: 'hiring_manager',
-    requestedBy: 'Hiring Manager',
     submittedBy: 'recruiter',
-    owner: null,
+    owner: 'Linh Pham',
   });
 });
 
@@ -55,14 +55,17 @@ it('TC1 a recruiter cannot create a request that skips the TA Manager', () => {
 });
 
 it('TC2 the TA Manager finds it waiting and can open the processing panel', () => {
-  localStorage.setItem(key, JSON.stringify(sent()));
+  const db=sent(),before=structuredClone(db),a=policyFor(before,'hiring_manager');
+  confirmRequest(db,a,db.jobs.at(-1).id);
+  assertWrite(before,db,a);
+  localStorage.setItem(key, JSON.stringify(db));
   history.replaceState({}, '', '/approvals?role=ta_manager&lang=en');
   const { container } = render(<App />);
   const row = [...container.querySelectorAll('.reviewRows button')].find((b) =>
     b.textContent.includes('UX Researcher'),
   );
   expect(row).toBeTruthy();
-  expect(row.querySelector('.railState').textContent).toBe('To accept');
+  expect(row.querySelector('.railState').textContent).toBe('Awaiting TAM review');
   expect(row.getAttribute('aria-current')).toBe('true');
   // The panel beside the list is the request itself, ready to be handled.
   expect(container.querySelector('.reviewSplit').textContent).toContain('UX Researcher');
@@ -76,7 +79,7 @@ it('TC3 the recruiter still sees the request they sent, and only theirs', () => 
   expect(recruiter.includesJob(mine)).toBe(true);
   expect(recruiter.data.jobs.some((j) => j.id === mine.id)).toBe(true);
   // Someone else's unassigned request stays out of view.
-  expect(recruiter.includesJob({ ...mine, submittedBy: 'other-recruiter' })).toBe(false);
+  expect(recruiter.includesJob({ ...mine, owner:null,submittedBy: 'other-recruiter' })).toBe(false);
   // Once approved, the usual rule applies: only the assigned recruiter sees it.
   expect(recruiter.includesJob({ ...mine, gate: 'Approved', owner: 'Mai Tran' })).toBe(false);
 });

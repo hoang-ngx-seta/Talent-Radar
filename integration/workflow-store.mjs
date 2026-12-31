@@ -1,9 +1,16 @@
+import {resolveIdentity} from '../lab/v2/identityReview.js';
+import {recruitmentWorker} from './recruitment-worker.mjs';
+import {requestControl} from '../lab/v2/requestControls.js';
+import {cancellation} from '../lab/v2/cancellation.js';
 import { hiringSnapshot } from '../lab/v2/hiringLimits.js';
 import {feedback,endorse,answer} from '../lab/v2/staffingReview.js';
 import { completeHandoff } from '../lab/v2/candidateFlow.js';
 import { contractDecision } from '../lab/v2/poPolicy.js';
 import { moveSaving, extendApproval, extendSeat } from '../lab/v2/commitments.js';
-import { date, recordArrival, receiveHire } from '../lab/v2/model.js';
+import {applyJoining} from '../lab/v2/joining.js';
+import {profileCommand} from '../lab/v2/profilePolicy.js';
+import {setWeights} from '../lab/v2/candidateFlow.js';
+import { date } from '../lab/v2/model.js';
 // Server-only adapter. Supply the authenticated directory ID from the host session,
 // never an ID or role from the request body. One database per tenant.
 import { DatabaseSync } from 'node:sqlite';
@@ -36,6 +43,7 @@ export function workflowStore(path, initial) {
     return { db, revision: row.revision, a: policyFor(db, identity) };
   }
   return {
+    worker: recruitmentWorker(sql),
     close: () => sql.close(),
     stageIntake(identity, input) {
       const { a } = read(identity);
@@ -73,12 +81,15 @@ export function workflowStore(path, initial) {
         const job = next.jobs.find(
           (j) =>
             j.id ===
-            (['answer','feedback','endorse','review', 'confirmDelivery', 'contract', 'extendSeat', 'extendApproval', 'moveSaving'].includes(type) ? id : c?.job),
+            (['control','cancel','weights','closeJob','answer','feedback','endorse','review', 'confirmDelivery', 'contract', 'extendSeat', 'extendApproval', 'moveSaving'].includes(type) ? id : c?.job),
         );
-        if (!job || !a.includesJob(job)) throw Error('Access denied.');
-        const grant = a.forJob(job);
+        if (!['identity','profile'].includes(type) && (!job || !a.includesJob(job))) throw Error('Access denied.');
+        const grant = job && a.forJob(job);
         let role = a.role;
-        if(type==='answer'){
+        if(type==='identity')resolveIdentity(next,a,{...command,at:Date.now()});
+        else if(type==='control')requestControl(next,a,{...command,at:Date.now()});
+        else if(type==='cancel')cancellation(next,a,{...command,at:Date.now()});
+        else if(type==='answer'){
           answer(job,a,command.question,command.reason);
           role='Hiring Manager';
         } else if (type==='feedback') {
@@ -104,10 +115,12 @@ export function workflowStore(path, initial) {
           )
             throw Error('Access denied.');
           transition(next, id, role, { ...command.values, actor: identity, identity });
-        } else if (type === 'arrival') {
-          recordArrival(next, id, a, command.start, command.reference, command.tasks);
-        } else if (type === 'receipt') {
-          receiveHire(next, id, a);
+        } else if(type==='joining' || type==='closeJob') {
+          applyJoining(next,a,{id,action:type==='closeJob'?'close':command.action,day:command.day,note:command.note});
+        } else if(type==='profile') {
+          profileCommand(next,a,{id,action:command.action,value:command.value,note:command.note,evidence:command.evidence});
+        } else if(type==='weights') {
+          setWeights(next,a,id,command.values);
         } else if (type === 'handoff') {
           const owner = {pm:'hiring_manager', finance:'cpo'}[command.step];
           if (!['pm','finance'].includes(command.step) || !grant.has(owner) ||
@@ -153,7 +166,8 @@ export function workflowStore(path, initial) {
             { ...command.values, actor: identity, version: command.version },
             role,
           );
-        } else if (type === 'send') {
+        } else if (type === 'send' || type==='delivery') {
+          if(type==='delivery' && !['Reserve','Unknown','Delivered','FailedSend'].includes(command.state)) throw Error('Access denied.');
           if (
             !a.data.candidates.some((x) => x.id === id) ||
             !grant.can('manage') ||
@@ -164,8 +178,8 @@ export function workflowStore(path, initial) {
           offerDecision(
             next,
             id,
-            'Sent',
-            { reference: command.reference, version: command.version },
+            type==='send'?'Sent':command.state,
+            { actor:identity,reference: command.reference, version: command.version },
             grant.can('ta') ? 'TA Manager' : 'Recruiter',
           );
         } else if (type === 'settle') {

@@ -1,5 +1,9 @@
+import {hiringBlocked,lockedRequest} from './requestControls.js';
+import {finishCancellations} from './cancellation.js';
+import {credited} from './roundCredit.js';
+import {projectJob,decisionOwner} from './projectScope.js';
 import {hiringLimit, selectApprovedTerms, restoreHiringPlan} from './hiringLimits.js';
-import {committedOffer} from './hiringGroups.js';
+import {committedOffer,sendingOffer} from './hiringGroups.js';
 import {capacityException,offerExpenses,expenseKeys} from './poPolicy.js';
 import { expiry, portfolio } from './commitments.js';
 import { pendingInternal } from './workflow.js';
@@ -201,6 +205,11 @@ export function seed() {
       events: ['Application received'],
     };
   });
+  // The two sample applications at Offer have already passed hiring review.
+  for (const c of candidates.filter(c=>c.stage==='Offer')) {
+    const j = jobs.find(j=>j.id===c.job);
+    c.decisions = [{actor:decisionOwner(j),job:j.id,decision:'Hire',reason:'Demo · Hiring decision'}];
+  }
   // Explicit sandbox configuration. Never fill these in when upgrading a tenant.
   for (const job of jobs) job.delegation = { by: 'ceo', to: 'cpo', until: date(90), high: job.high || job.budget };
   const db = upgrade({ jobs, people, candidates, log: [], version: 1, rules: {
@@ -370,6 +379,9 @@ export function upgrade(db) {
     initSeats(j, db);
     j.criteria ??= j.skills.slice();
     j.cardVersion ??= 1;
+    // Existing requests created on behalf of an HM used to appear in both inboxes.
+    if (j.gate==='TA Manager' && j.submittedBy && j.requesterId && j.submittedBy!==j.requesterId &&
+        j.hmConfirmed===false && !j.reason && projectJob(j)) j.gate='Hiring Manager';
     j.rounds ??= ['Technical'];
   }
   for (const c of db.candidates) migrate(c);
@@ -391,7 +403,21 @@ export function upgrade(db) {
           (k) => !db.candidates.some((x) => x.job === j.id && x.seat === k && !closed(x)),
         ) || seats[0];
     }
-    if (['Draft', 'Approved', 'Sent'].includes(c.offer?.state) && c.offer.expires < date()) {
+    if(!sendingOffer(c) && c.offer?.priorExpires<date() && c.stage==='Offer'){
+      c.offer.state='Expired';
+      resumeSiblings(db,c.id);
+      closeApplication(c,'Rejected','Offer expired');
+      c.events.unshift('Offer expired');
+    }
+    if (!sendingOffer(c) && ['Proposed','Draft', 'Approved', 'Sent','Counter'].includes(c.offer?.state) && c.offer.expires < date()) {
+      if(['Sent','Counter'].includes(c.offer.state) && c.stage==='Offer') {
+        resumeSiblings(db,c.id);
+        closeApplication(c,'Rejected','Offer expired');
+      }
+      if(c.offer.recall){
+        (c.recallHistory??=[]).push({action:'expired',version:c.offer.version,at:date()});
+        delete c.offer.recall;
+      }
       c.offer.state = 'Expired';
       c.events.unshift('Offer expired');
     }
@@ -510,6 +536,7 @@ export function upgrade(db) {
     j.minimum ??= {};
   }
   db.version = 2;
+  finishCancellations(db);
   return db;
 }
 export const available = (p) => !!p.free && !p.over;
@@ -739,7 +766,7 @@ export function locked(db, j, seat, except) {
     (c) =>
       c.job === j.id &&
       c.id !== except &&
-      committedOffer(c) &&
+      (committedOffer(c)||sendingOffer(c)) &&
       (c.seat == null || c.seat === seat),
   );
 }
@@ -771,7 +798,7 @@ export function addApplication(db, id, jobId) {
     c.reconfirm ||
     !permitted(c) ||
     !['Attached', 'Screening', 'Interview'].includes(c.stage) ||
-    job?.gate !== 'Approved' ||
+    job?.gate !== 'Approved' || hiringBlocked(job) ||
     !gap(job)
   )
     throw Error('This application is no longer open.');
@@ -785,6 +812,9 @@ export function addApplication(db, id, jobId) {
     'contacts',
     'cv',
     'cvText',
+    'levels',
+    'domain',
+    'skillEvidence',
     'skills',
     'languages',
     'seniority',
@@ -798,6 +828,9 @@ export function addApplication(db, id, jobId) {
     'expected',
     'referrer',
     'finder',
+    'createdBy',
+    'sourcedAt',
+    'firstContact',
     'consent',
     'rights',
     'consentLog',
@@ -843,7 +876,7 @@ export function attachJob(db, id, jobId) {
     return;
   }
   const j = db.jobs.find((x) => x.id === jobId);
-  if (!j || ['Declined', 'Cancelled'].includes(j.gate)) throw Error('Choose a position.');
+  if (!j || j.gate!=='Approved' || !gap(j) || hiringBlocked(j)) throw Error('Choose a position.');
   if (
     db.candidates.some(
       (x) => x.id !== c.id && x.job === j.id && !x.pool && !closed(x) && samePerson(c, x),
@@ -909,7 +942,7 @@ export function advance(db, id, stage, data = {}) {
   // One step back is allowed with a reason; an offer already sent has to be closed first.
   if (at > 0 && stage === stages[at - 1]) {
     if (!data.reason?.trim()) throw Error('Enter a reason.');
-    if (['Sent', 'Accepted'].includes(c.offer?.state)) throw Error('Close the offer first.');
+    if (sendingOffer(c) || committedOffer(c) || ['Sent', 'Accepted'].includes(c.offer?.state)) throw Error('Close the offer first.');
     if (c.stage === 'Offer') {
       if (c.offer) {
         c.versions ??= [];
@@ -930,16 +963,16 @@ export function advance(db, id, stage, data = {}) {
   if (['Screening', 'Interview'].includes(stage) && !permitted(c) && c.origin !== 'Internal')
     throw Error('Consent required before screening.');
   if (stage === 'Offer') {
+    if(j?.cancelRequest || j?.amendment) throw Error('Review pending.');
     if (!j) throw Error('Choose a position before the offer.');
     if (c.origin === 'Internal' || !permitted(c) || c.reconfirm || c.reviewVersion)
       throw Error('Check application eligibility.');
     if (!canOffer(db, j, c.id)) throw Error('Approved headcount already committed.');
     if (!readyForOffer(c, j)) throw Error('Complete all interview scorecards first.');
     checkOtherOffers(db,c);
-    pauseSiblings(db,id);
   }
   if (stage === 'Rejected') {
-    if (['Sent', 'Accepted'].includes(c.offer?.state)) throw Error('Close the offer first.');
+    if (sendingOffer(c) || committedOffer(c) || ['Sent', 'Accepted'].includes(c.offer?.state)) throw Error('Close the offer first.');
     c.rejectedAt = c.stage;
     for (const m of [c, ...(c.previousMeetings || [])])
       if (m.meeting && (!m.status || m.status === 'Scheduled')) m.status = 'Cancelled';
@@ -960,7 +993,7 @@ export function advance(db, id, stage, data = {}) {
       other.stage='Withdrawn';
       other.rejectedAt=other.pausedFrom;
       other.since=date();
-      other.rejection='Hired for another position';
+      other.rejection='Hired for another Job';
       other.events.unshift(other.rejection);
       other.closedByHire=id;
       delete other.pauseOffer;
@@ -994,7 +1027,7 @@ function createOffer(db, id, data, role) {
     c.seat=group.available[0];
   }
   advance(db, id, 'Offer');
-  offerDecision(db, id, 'Draft', data, role);
+  offerDecision(db, id, role==='Recruiter' ? 'Proposed' : 'Draft', data, role);
 }
 export const onboardingTasks = {
   documents: 'Documents verified',
@@ -1157,7 +1190,7 @@ export function resizeOpenings(db, id, qty, seat, reason) {
   const j = db.jobs.find((x) => x.id === id);
   if (
     !j ||
-    !['Approved', 'Paused'].includes(j.gate) ||
+    !['Approved', 'Paused'].includes(j.gate) || lockedRequest(j) || j.allocation ||
     !Number.isInteger(qty) ||
     qty > j.funded ||
     qty < Math.max(1, Math.ceil(j.filled))
@@ -1165,7 +1198,7 @@ export function resizeOpenings(db, id, qty, seat, reason) {
     throw Error('Outside funded headcount.');
   const seats = openSeats(j),
     n = j.qty - qty;
-  if (n > 0 && qty < j.filled + heldSeats(db,j)) throw Error('Headcount committed to an offer.');
+  if (n > 0 && qty < j.filled + heldSeats(db,j) + hiringLimit(db,j).sending) throw Error('Headcount committed to an offer.');
   if (seat && locked(db, j, seat)) throw Error('Headcount committed to an offer.');
   if (seat && (!seats.includes(seat) || n !== 1 || !reason?.trim())) throw Error('Reason');
   const closing = seat ? [seat] : seats.filter(k=>!locked(db,j,k)).reverse().slice(0, Math.max(0, n));
@@ -1185,6 +1218,7 @@ export function resizeOpenings(db, id, qty, seat, reason) {
   j.closedSeats ??= [];
   if (n > 0) j.closedSeats.push(...closing);
   if (n < 0) j.closedSeats.splice(Math.max(0, j.closedSeats.length + n));
+  j.originalQty??=j.qty;
   j.qty = qty;
 }
 function cancelBookings(c) {
@@ -1220,9 +1254,10 @@ export function closeJob(db, id, state, reason) {
   const j = db.jobs.find((j) => j.id === id);
   if (!j || !['Approved', 'Paused'].includes(j.gate) || !reason?.trim() || state !== 'Cancelled')
     throw Error('Access denied.');
+  if(db.candidates.some(x=>x.job===id && sendingOffer(x))) throw Error('Review outstanding commitments.');
   const committed = db.candidates.filter(
     (x) =>
-      (x.job === id && x.stage === 'Offer' && ['Sent', 'Accepted'].includes(x.offer?.state)) ||
+      (x.job === id && x.stage === 'Offer' && (committedOffer(x)||['Sent','Accepted'].includes(x.offer?.state))) ||
       (x.job === id && x.onboarding?.status === 'Pending'),
   );
   const allocations = db.people.flatMap((p) =>
@@ -1340,7 +1375,7 @@ export function applyMove(db, job, pid, note) {
   if (
     !j ||
     !p ||
-    !note?.trim() ||
+    !note?.trim() || !projectJob(j) || hiringBlocked(j) ||
     j.gate !== 'Approved' ||
     gap(j) < 1 ||
     (j.sources && !freeSources(j, 'open').length) ||
@@ -1349,7 +1384,7 @@ export function applyMove(db, job, pid, note) {
     throw Error('This match is no longer available.');
   const seat = (j.sources ? freeSources(j, 'open') : openSeats(j)).find((k) => !locked(db, j, k));
   if (!seat || p.inactive) throw Error('This match is no longer available.');
-  const receiver = j.requesterId || 'hiring_manager';
+  const receiver = j.receivingHmId || j.requesterId || 'hiring_manager';
   const handovers=(p.assignments||[]).filter(a=>a.end>=date() && a.start<=(j.endDate||forever) && a.job!==job)
     .map(a=>({assignment:a.id,project:a.project,pct:a.pct,end:a.end,
       manager:a.managerId || db.jobs.find(x=>x.id===a.job)?.requesterId || db.organization?.[a.project]?.managerId}));
@@ -1480,11 +1515,12 @@ export function reviewMove(
           r.pct===a.pct && r.end===a.end && r.day===j.due && r.requestedPct===(j.requiredPct??100)))))
           throw Error('Manager confirmation required.');
       }
+      if (hiringBlocked(j)) throw Error('Review pending.');
       if (locked(db,j,m.seat)) throw Error('Headcount committed to an offer.');
       available = moveCapacity(db, p, j).free;
       if (step==='receive' && !m.releaseManagers?.length && available < (j.requiredPct??100)) capacityException(db,p,j,j.due>date()?j.due:date(),j.endDate||forever,j.requiredPct??100,moveCapacity(db,p,j).peak);
-      if (step === 'receive' && m.releaseManagers?.length) m.state = 'Member confirmation';
-      else if (step === 'confirm' || (step === 'release' && m.releaseManagers.length > 1)) {
+      if (step === 'receive') m.state = 'Member confirmation';
+      else if ((step === 'confirm' && m.releaseManagers?.length) || (step === 'release' && m.releaseManagers.length > 1)) {
         if (step === 'release') m.releaseManagers.shift();
         m.state = 'Release review';
         m.requestedAt=Date.now();
@@ -1562,6 +1598,11 @@ export function submitRound(m) {
   m.feedback = cards.map((c) => c.scores.map((s) => s.evidence).join('\n')).join('\n');
   m.status = 'Completed';
 }
+export function hireConfirmed(c,j) {
+  const last = c.decisions?.at(-1);
+  return !!j && last?.decision==='Hire' && (!last.job || last.job===j.id) &&
+    last.actor===decisionOwner(j) && !c.requiresJobDecision;
+}
 export function readyForOffer(c, j) {
   if (c.requiresJobDecision) return false;
   const rounds = [...(c.previousMeetings || []), c].filter(
@@ -1576,7 +1617,7 @@ export function readyForOffer(c, j) {
           m.panel.every((p) => m.cards?.[p.user_id] || (p.optional && m.waivers?.[p.user_id])),
       ) &&
       (j?.rounds || ['Technical']).every((r) =>
-        rounds.some((m) => m.round === r && m.result === 'pass'),
+        credited(c,j,r) || rounds.some((m) => m.round === r && m.result === 'pass'),
       ) &&
       rounds.at(-1).result === 'pass' &&
       rounds.at(-1).recommendation === 'Hire',
@@ -1590,17 +1631,96 @@ function withinMandate(o,data) {
     ['start','contract','location','schedule','benefits','checks'].every(k=>(data[k]||'')===(o[k]||''));
 }
 
+function closeApplication(c,stage,reason) {
+  c.rejectedAt=c.stage;
+  c.stage=stage;
+  c.since=date();
+  c.rejection=reason;
+  (c.history??=[]).push({stage,at:c.since,reason});
+}
+
+// Validate the original terms against today's constraints without dispatching again.
+export function reopenOffer(db,a,{id,version,note,at=Date.now()}) {
+  const c=db.candidates.find(x=>x.id===id);
+  const j=db.jobs.find(x=>x.id===c?.job);
+  const old=c?.versions?.findLast(x=>x.state==='Counter');
+  const o=c?.offer;
+  if(!j || !a.includesJob(j) || !a.data.candidates.some(x=>x.id===id) ||
+     !a.forJob(j).has('ta_manager') || !a.forJob(j).can('ta') || !a.forJob(j).can('offers') ||
+     !note?.trim() || !old?.reference || old.expires<date() || old.expires!==o?.priorExpires ||
+     o.state!=='Returned' || !o.approver || o.version!==version || old.recall || o.delivery)
+    throw Error('Access denied.');
+  const copy=structuredClone(db);
+  const candidate=copy.candidates.find(x=>x.id===id);
+  candidate.offer={...structuredClone(old),state:'Approved'};
+  offerDecision(copy,id,'Sent',{reference:old.reference,version:old.version},'TA Manager');
+  if(candidate.seat!==c.seat) throw Error('Review outstanding commitments.');
+  c.versions.push(structuredClone(o));
+  c.offer={...structuredClone(old),state:'Sent'};
+  delete c.offer.responded;
+  delete c.offer.reason;
+  db.reopenEvent={id,version,restored:old.version,by:a.identity,at,note:note.trim()};
+  (c.reopenHistory??=[]).push(db.reopenEvent);
+  c.events.unshift('Reopen offer');
+}
+
 export function offerDecision(db, id, state, data = {}, role) {
   const c = db.candidates.find((c) => c.id === id),
     j = db.jobs.find((j) => j.id === c?.job),
     o = c?.offer;
+  if(o?.recall) throw Error('Review pending.');
+  // A pending delivery reserves a seat, but only the confirmed send counts as a commitment.
+  if (['Reserve','Unknown','FailedSend','Delivered'].includes(state)) {
+    const ref=data.reference?.trim();
+    if(!['Recruiter','TA Manager'].includes(role) || c?.stage!=='Offer' || o?.state!=='Approved' ||
+       data.version!==o.version || !ref || !j) throw Error('Check offer version and sending evidence.');
+    if(state==='Reserve') {
+      if(o.delivery) throw Error('Review outstanding commitments.');
+      const preview=structuredClone(db);
+      offerDecision(preview,id,'Sent',data,role);
+      const reserved=preview.candidates.find(x=>x.id===id);
+      c.seat=reserved.seat;
+      o.delivery={letter:reserved.offer.letter,reference:ref,by:data.actor||role,day:date(),version:o.version};
+    } else {
+      if(!o.delivery || o.delivery.version!==o.version) throw Error('Review outstanding commitments.');
+      if(state==='Unknown') o.delivery.unknown=ref;
+      else {
+        if(state==='Delivered'){
+          // The provider is confirming an existing dispatch, even if the job was locked meanwhile.
+          if(hiringBlocked(j) || j.gate!=='Approved' || o.expires<date()){
+            Object.assign(o,{letter:o.delivery.letter,state:'Sent',reference:ref,sent:o.delivery.day});
+            delete o.priorExpires;
+          } else {
+            const preview=structuredClone(db);
+            const candidate=preview.candidates.find(x=>x.id===id);
+            delete candidate.offer.delivery;
+            offerDecision(preview,id,'Sent',data,role);
+            Object.assign(j,preview.jobs.find(x=>x.id===j.id));
+            Object.assign(c,candidate);
+          }
+        }
+        (c.deliveryHistory??=[]).push({...o.delivery,state,proof:ref,by:data.actor||role,at:date()});
+        delete c.offer.delivery;
+      }
+    }
+    c.events.unshift(state);
+    return;
+  }
+  if(c && sendingOffer(c)) throw Error('Review outstanding commitments.');
+  const proposing = state === 'Proposed';
+  const preparing = proposing || state === 'Draft';
+  if((preparing || ['Approved','Sent'].includes(state)) &&
+     (hiringBlocked(j) || j?.gate==='Cancellation Pending')) {
+    if(rateChangePending(j)) throw Error('A client rate change is awaiting approval.');
+    throw Error('Review pending.');
+  }
   const resolving =
     ['Sent', 'Accepted'].includes(o?.state) && ['Paused', 'Cancellation Pending'].includes(j?.gate);
-  if(c?.stage==='Paused' && state==='Draft') throw Error('Headcount or person already committed.');
+  if(c?.stage==='Paused' && preparing) throw Error('Headcount or person already committed.');
   if (c?.stage !== 'Offer' || (!resolving && j?.gate !== 'Approved') || gap(j) < 1)
     throw Error('This application is no longer open.');
-  if (['Draft','Sent','Accepted'].includes(state)) checkOtherOffers(db,c,true);
-  if (state === 'Draft' || state === 'Sent') selectApprovedTerms(db,j,c,state === 'Sent' || o?.state === 'Counter');
+  if (preparing || ['Sent','Accepted'].includes(state)) checkOtherOffers(db,c,true);
+  if (preparing || state === 'Sent') selectApprovedTerms(db,j,c,state === 'Sent' || o?.state === 'Counter');
   checkSeat(j, c);
   const limit = terms(j, c.seat).high;
   const approve = ['CPO', 'CEO'].includes(role),
@@ -1608,11 +1728,14 @@ export function offerDecision(db, id, state, data = {}, role) {
   if (data.version != null && +data.version !== o?.version) throw Error('Offer version changed.');
   if (state === 'Approved' || state === 'Returned') {
     if (o?.expires < date()) throw Error('Offer expired');
+    if (state === 'Approved' && !hireConfirmed(c,j)) throw Error('HM approval required.');
     if (!approve || o?.state !== 'Draft' || role === o.author) throw Error('Access denied.');
     if ((state === 'Approved' && o.route === 'blocked') || (offerNeedsCEO(o) ? role !== 'CEO' : role !== 'CPO'))
       throw Error('Access denied.');
     if (data.actor && [o.authorId,o.recommendation?.actor].includes(data.actor)) throw Error('Access denied.');
     const ceiling = Number(data.high || o.requestedHigh || o.salary);
+    if (state === 'Approved' && (!Number.isFinite(ceiling) || ceiling < o.salary))
+      throw Error('Check the budget.');
     const check = state === 'Approved' ? offerRoute(db,j,ceiling,limit,o.bonus,o.charges,c.seat) : null;
     if (state === 'Approved' && check.route === 'blocked') throw Error('Check financial policy.');
     if (state === 'Approved' && role === 'CPO' &&
@@ -1628,19 +1751,21 @@ export function offerDecision(db, id, state, data = {}, role) {
     }
     if (state === 'Approved') {
       if ((role==='CEO' || check.status==='explain') && !data.reason?.trim()) throw Error('Reason required');
-      const high=Number(data.high || o.requestedHigh || o.salary);
-      if (!Number.isFinite(high) || high<o.salary || (role==='CPO' && high>limit)) throw Error('Check the budget.');
-      o.authority={low:o.salary,high,bonus:o.bonus||0,charges:o.charges,by:data.actor||role.toLowerCase()};
+      o.authority={low:o.salary,high:ceiling,bonus:o.bonus||0,charges:o.charges,by:data.actor||role.toLowerCase()};
     }
     if (state === 'Returned' && !data.reason?.trim()) throw Error('Reason');
     Object.assign(o, { state, approver: role, decided: date(), reason: data.reason });
   } else if (!manage) throw Error('Access denied.');
   else if (state === 'Withdrawn') {
     // The author takes back an offer nobody has decided on yet, to correct it.
-    if (o?.state !== 'Draft') throw Error('Access denied.');
+    if (o?.state !== 'Draft' || (data.actor && o.authorId !== data.actor)) throw Error('Access denied.');
     Object.assign(o, { state: 'Returned', reason: 'Withdrawn by the author', approver: undefined });
-  } else if (state === 'Draft') {
-    if (o && !['Counter', 'Expired', 'Returned', 'Declined'].includes(o.state))
+  } else if (preparing) {
+    if (!hireConfirmed(c,j)) throw Error('HM approval required.');
+    if (!canOffer(db,j,c.id)) throw Error('Approved headcount already committed.');
+    if (proposing ? role !== 'Recruiter' || o || data.high : role !== 'TA Manager')
+      throw Error('TA Manager approval required.');
+    if (o && !['Proposed', 'Counter', 'Expired', 'Returned', 'Declined'].includes(o.state))
       throw Error('Access denied.');
     if (
       !(Number(data.salary) > 0) ||
@@ -1659,15 +1784,17 @@ export function offerDecision(db, id, state, data = {}, role) {
     const charges=offerExpenses(data);
     const covered=withinMandate(o,data);
     if (j.contentReview || c.reviewVersion) throw Error('Review pending.');
-    if (!covered && role!=='TA Manager') throw Error('TA Manager approval required.');
+    const priorExpires=o?.priorExpires || (o?.state==='Counter'?o.expires:null);
+    if(priorExpires && (!data.reason?.trim() || priorExpires<date())) throw Error('Reason required');
     if (o) {
       c.versions ??= [];
       c.versions.push(structuredClone(o));
     }
     c.offer = {
       state,
-      version: (c.versions?.length || 0) + 1,
+      version: Math.max(0,...(c.versions||[]).map(x=>x.version||0),c.versions?.filter(x=>!x.version).length||0) + 1,
       submitted: date(),
+      ...(priorExpires?{priorExpires,revisionReason:data.reason.trim()}:{}),
       author: role,
       salary: Number(data.salary),
       bonus: Number(data.bonus || 0),
@@ -1710,7 +1837,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     if (!(o.authority && expenseKeys.every(k=>(o.charges?.[k]||0)<=(o.authority.charges?.[k]||0)) && o.salary>=o.authority.low && o.salary<=o.authority.high && (o.bonus||0)<=o.authority.bonus &&
       ((o.approver==='CPO' && o.authority.high<=limit && !actual.exception) ||
        (o.approver==='CEO' && o.recommendation)))) throw Error('Check the budget.');
-    if (!readyForOffer(c,j) || c.decisions?.at(-1)?.decision!=='Hire' || c.decisions.at(-1).actor!==(j.decisionOwner||j.requesterId||'hiring_manager')) throw Error('HM approval required.');
+    if (!readyForOffer(c,j) || !hireConfirmed(c,j)) throw Error('HM approval required.');
     if (j.customerApprovalRequired && !c.customerApproval?.reference) throw Error('Customer approval required.');
     if (!data.reference?.trim() || data.version!==o.version) throw Error('Check offer version and sending evidence.');
     const increase = o.approver === 'CEO' ? Math.max(0, o.salary - (limit || 0)) : 0;
@@ -1723,7 +1850,7 @@ export function offerDecision(db, id, state, data = {}, role) {
           (x) =>
             x.job === j.id &&
             x.id !== id &&
-            (committedOffer(x) || x.offer?.state==='Accepted') &&
+            (committedOffer(x) || sendingOffer(x) || x.offer?.state==='Accepted') &&
             x.onboarding?.status !== 'Withdrawn',
         )
         .reduce((n, x) => n + x.offer.salary, o.salary) >
@@ -1736,6 +1863,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     }
     delete c.softHold;
     o.state = state;
+    delete o.priorExpires;
     o.reference=data.reference.trim();
     o.sent = date();
     o.letter = [
@@ -1774,6 +1902,7 @@ export function offerDecision(db, id, state, data = {}, role) {
     o.reason = data.reason;
     if (c.resolution?.review && !c.resolution.closed) delete c.resolution.review;
     o.responded = date();
+    if (state === 'Declined') resumeSiblings(db,id);
     if (state === 'Accepted') pauseSiblings(db, id);
     if (state === 'Accepted' && !o.checks) advance(db, id, 'Hired');
   } else if (
@@ -1793,7 +1922,7 @@ export function offerDecision(db, id, state, data = {}, role) {
       c.disposition = { owner: 'TA Manager', due: date(1), reason: 'Checks' };
     } else advance(db, id, 'Hired');
   } else throw Error('An offer is required.');
-  if (state==='Draft') pauseSiblings(db,id);
+  if(state==='Declined') closeApplication(c,'OfferDeclined','Offer declined');
   c.events.unshift(state);
 }
 // Interview and onboarding states use one casing: Title Case codes.
@@ -1846,7 +1975,7 @@ export function waiveCard(m, j, actor, pid, reason) {
   m.waivers = { ...m.waivers, [pid]: { actor, reason, at: Date.now() } };
 }
 export function decideInterview(m, j, actor, decision, reason) {
-  const owner = j.decisionOwner || j.requesterId || 'hiring_manager';
+  const owner = decisionOwner(j);
   const cards = m.panel?.map((p) => m.cards?.[p.user_id]).filter(Boolean) || [];
   if (
     actor !== owner ||

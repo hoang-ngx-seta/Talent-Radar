@@ -1,4 +1,5 @@
 import './ceo-monitor.css';
+import {useColumnSort} from '../HiringTools.jsx';
 import { useLanguage } from '../i18n.js';
 import {Teams} from '../Governance.jsx';
 import { executiveReview } from '../workflow.js';
@@ -61,7 +62,7 @@ export function ApprovalList({ d, Table, l }) {
         else if (margin == null) risks.push(t('Thiếu chi phí nội bộ', 'Missing internal cost'));
         if (reasons(d.db, x).includes('Requested by CPO'))
           risks.push(t('CPO chủ động trình', 'Sent up by the CPO'));
-        if (j.status === 'Unbudgeted') risks.push(tr('Unbudgeted'));
+        if (x.status === 'Unbudgeted') risks.push(tr('Unbudgeted'));
         if (j.holdUntil && j.holdUntil < Date.now())
           risks.push(t('Hết hạn giữ người', 'Hold expired'));
         if (j.due && j.due < date()) risks.push(t('Đã quá ngày cần người', 'Past due'));
@@ -124,6 +125,31 @@ export function ApprovalList({ d, Table, l }) {
     }))
     .filter((x) => d.search(x.j.client, x.j.title))
     .sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')));
+  const doneHead = [
+            tr('Position'),
+            tr('Project'),
+            t('Quyết định', 'Decision'),
+            t('Ngày', 'Date'),
+            t('Lý do', 'Reason'),
+          ];
+  const queueHead = [
+            tr('Position'),
+            tr('Project'),
+            t('Loại', 'Type'),
+            t('Cần trước', 'Required by'),
+            t('Số người', 'Headcount'),
+            ...(money
+              ? [
+                  t('Giá bán / tháng', 'Rate / month'),
+                  t('Lương tối đa', 'Maximum salary'),
+                  t('Biên', 'Margin'),
+                ]
+              : []),
+            t('Cảnh báo', 'Warnings'),
+          ];
+  const historySort = useColumnSort(done,(x,k)=>[x.j.title,x.j.client,x.what,x.time,x.reason][doneHead.indexOf(k)]);
+  const queueSort = useColumnSort(rows,(x,k)=>[x.j.title,x.j.client,requestType(x.j,t),x.j.due,x.count,
+    ...(money?[x.rate,x.pay,x.margin]:[]),x.risks.join(', ')][queueHead.indexOf(k)]);
   return (
     <section className="panel tablepanel">
       {d.access?.can('exception') && <Teams d={d}/>}
@@ -166,14 +192,8 @@ export function ApprovalList({ d, Table, l }) {
       </div>
       {filter === 'done' ? (
         <Table
-          head={[
-            tr('Position'),
-            tr('Project'),
-            t('Quyết định', 'Decision'),
-            t('Ngày', 'Date'),
-            t('Lý do', 'Reason'),
-          ]}
-          rows={done.map((x) => [
+          head={doneHead} sorting={historySort}
+          rows={historySort.sorted.map((x) => [
             x.key,
             <strong>{x.j.title}</strong>,
             x.j.client,
@@ -186,22 +206,8 @@ export function ApprovalList({ d, Table, l }) {
         />
       ) : (
         <Table
-          head={[
-            tr('Position'),
-            tr('Project'),
-            t('Loại', 'Type'),
-            t('Cần trước', 'Required by'),
-            t('Số người', 'Headcount'),
-            ...(money
-              ? [
-                  t('Giá bán / tháng', 'Rate / month'),
-                  t('Lương tối đa', 'Maximum salary'),
-                  t('Biên', 'Margin'),
-                ]
-              : []),
-            t('Cảnh báo', 'Warnings'),
-          ]}
-          rows={rows.map(({ id, j, margin, risks, count, rate, pay }) => [
+          head={queueHead} sorting={queueSort}
+          rows={queueSort.sorted.map(({ id, j, margin, risks, count, rate, pay }) => [
             id,
             <strong>{j.title}</strong>,
             j.client,
@@ -232,6 +238,24 @@ export function ApprovalList({ d, Table, l }) {
 const canMonitor = (d, j) =>
   j.workflow && d.access.includesJob(j) && d.access.forJob(j).can('exception');
 
+const monitored = (d) => {
+  const pending = new Set(d.pending.map(j => j.id));
+  return d.jobs.filter(j => ['TA Manager', 'CPO', 'Approved'].includes(j.gate) && !pending.has(j.id) && canMonitor(d, j));
+};
+
+// On the CEO's own queue the two other views are links in the queue header, not a bar above it.
+export function MonitorLinks({ d, t }) {
+  if (d.role !== 'CEO' || d.live) return null;
+  return <span className="monitorLinks">
+    <button type="button" className="link" onClick={() => d.nav('approvals', {section:'monitor'})}>
+      {t('Theo dõi', 'Monitoring')} ({monitored(d).length})
+    </button>
+    <button type="button" className="link" onClick={() => d.nav('approvals', {section:'decisions'})}>
+      {t('Lịch sử quyết định', 'Decision history')}
+    </button>
+  </span>;
+}
+
 export function ExecutiveMonitor({ d, l }) {
   const t = (vi, en) => (l.lang === 'vi' ? vi : en);
   const status = {
@@ -239,9 +263,9 @@ export function ExecutiveMonitor({ d, l }) {
     CPO: t('Chờ CPO duyệt', 'Pending CPO approval'),
     Approved: t('Đã duyệt', 'Approved'),
   };
-  const pending = new Set(d.pending.map(j => j.id));
-  const jobs = d.jobs.filter(j => status[j.gate] && !pending.has(j.id) && canMonitor(d, j));
+  const jobs = monitored(d);
   const section = d.route.section;
+  if (!section) return null;
   const headings = [t('Vị trí', 'Position'), t('Khách hàng', 'Client'), t('Số lượng', 'Headcount'),
     'GM', 'DM', t('Trạng thái', 'Status')];
   const percent = new Intl.NumberFormat(l.lang === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 });

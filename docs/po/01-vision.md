@@ -1,5 +1,7 @@
 # 01. Tầm nhìn và chiến lược sản phẩm
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
 [Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
 
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
@@ -19,9 +21,9 @@ Talent Radar giúp SETA quyết định khi nào nên điều chuyển nhân vi�
 
 | Phân hệ | Mục đích |
 | --- | --- |
-| A. Tuyển dụng | Theo dõi số người cần tuyển theo Job từ lúc đề xuất đến khi ứng viên đi làm |
-| B. Quản lý nhân viên (EMS) | Quản lý năng lực, phân bổ công việc, hiệu suất và chi phí nhân sự |
-| C. Thị trường lao động | So sánh lương, phúc lợi, nhu cầu tuyển dụng và nguồn ứng viên |
+| Hiring | Theo dõi số người cần tuyển theo Job từ lúc đề xuất đến khi ứng viên đi làm |
+| Radar (giai đoạn sau) | Phạm vi chi tiết sẽ chốt riêng |
+| AI Service | Trích xuất, đối chiếu tiêu chí và tìm kiếm trong phạm vi được phép |
 
 SETA dự kiến lấy dữ liệu làm việc từ Workverity. Qua Tesa, người dùng có thể tra cứu và thực hiện các thao tác được cấp quyền. Người phụ trách vẫn quyết định việc tuyển dụng, mức lương và kết quả đánh giá.
 
@@ -33,7 +35,7 @@ SETA dự kiến lấy dữ liệu làm việc từ Workverity. Qua Tesa, ngư�
 | Tiếp theo | Công ty tuyển dụng và cung ứng nhân sự | Giới thiệu ứng viên, theo dõi phí dịch vụ và thời hạn bảo hành |
 | Mở rộng | Doanh nghiệp dịch vụ và các ngành khác có nhu cầu trả phí | Chọn từng phân hệ hoặc gói phù hợp với ngành |
 
-Trong 3–5 năm, SETA hướng tới hoàn thiện EMS và cung cấp riêng dịch vụ dữ liệu thị trường trong phạm vi được cấp phép.
+WorkVerity quản lý hồ sơ nhân viên gốc, dự án, phân bổ, release, timesheet và utilization.
 
 ## Cách đo hiệu quả
 

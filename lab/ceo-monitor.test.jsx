@@ -90,3 +90,13 @@ it.each(['cpo','ta_manager'])('keeps monitoring out of the %s queue', role=>{
   open('',role);
   expect(document.querySelector('.ceoMonitor')).toBeNull();
 });
+
+it('opens the CEO queue without a bar above it and links to the other views from its header',()=>{
+  const view=open('');
+  expect(document.querySelector('.ceoMonitor')).toBeNull();
+  expect(view.queryByText('Chờ tôi duyệt (1)')).toBeNull();
+  const links=document.querySelector('.reviewMode .monitorLinks');
+  expect([...links.children].map(x=>x.textContent)).toEqual(['Theo dõi (1)','Lịch sử quyết định']);
+  fireEvent.click(links.children[0]);
+  expect(document.querySelector('.ceoMonitor tbody')).toBeTruthy();
+});

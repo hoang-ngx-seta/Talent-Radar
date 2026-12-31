@@ -167,8 +167,8 @@ it('US08 cancellation tracks sent and accepted offers separately and keeps exist
 import { defaultLocks } from './v2/locks.js';
 import { book, applyMove, reviewMove } from './v2/model.js';
 
-it('R1 ships mobility while bench and allocation stay locked', () => {
-  expect(defaultLocks).toEqual(['bench', 'allocation']);
+it('keeps People pages outside the recruitment workspace', () => {
+  expect(defaultLocks).toEqual(['bench', 'allocation', 'skills', 'mobility']);
 });
 
 it('US04 lets the source HM decide only the handover without opening staff records', () => {
@@ -202,6 +202,7 @@ it('US04 does not invent a release manager for a disputed bench move', () => {
   const db = seed();
   const m = applyMove(db, 'j0', 'p0', 'New assignment');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
+  reviewMove(db,m.id,'Member','confirm');
   reviewMove(db, m.id, 'CPO', 'reject', 'Check terms');
   expect(() => reviewMove(db, m.id, 'Hiring Manager', 'reject', 'Stop')).toThrow();
   reviewMove(db, m.id, 'CEO', 'resolve', 'Confirm terms again');
@@ -235,6 +236,7 @@ it('R1 follows one request through both sources, interview, offer, arrival and b
   advance(db, c.id, 'Screening');
   advance(db, c.id, 'Interview');
   reviewMove(db, move.id, 'Hiring Manager', 'receive');
+  reviewMove(db,move.id,'Member','confirm');
   reviewMove(db, move.id, 'CPO', 'policy');
   expect(gap(j)).toBe(1);
   scoreRound(c, 'p1', {rating:4, result:'pass', recommendation:'Hire',

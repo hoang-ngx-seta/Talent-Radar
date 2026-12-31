@@ -1,5 +1,13 @@
 # Talent Radar · Bộ tài liệu PO
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
+[34 ticket V28 dự thảo theo 8 nhóm và bảng đối chiếu Jira](Requirement/backlog/README.md)
+
+**Requirement · Recruitment V28** — [24 bước từ yêu cầu tuyển dụng đến nhận việc](Requirement/Recruitment-V28.md) · [Bản Word gốc](Requirement/Recruitment-V28.docx)
+
+[V28 · Điểm cần chốt, ví dụ tính chỉ tiêu và 8 ticket dự kiến](Requirement/V28-discussion.md)
+
 [21. Từ điển trường JD, CV, đơn ứng tuyển và Offer](21-recruitment-fields.md)
 
 [Số người còn cần tuyển và số Offer có thể gửi thêm](recruitment-headcount.md)
@@ -12,7 +20,7 @@
 
 Bản thảo ngày 22/12/2026. Trang 01 đã có trên Confluence ở chế độ nháp.
 
-R1 theo dõi số người cần tuyển theo Job từ khi HM gửi yêu cầu đến khi TAM ghi ngày đi làm theo xác nhận của HR.
+R1 theo dõi số người cần tuyển theo Job từ khi gửi yêu cầu đến khi HM hoặc Recruiter xác nhận Joined và TAM đối chiếu, đóng Job.
 
 | Cần xem | Mở trang | Người dùng chính |
 | --- | --- | --- |

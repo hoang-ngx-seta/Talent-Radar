@@ -1,4 +1,4 @@
-import {rateAccess} from './offerFixture.js';
+import {prepareInterview,rateAccess} from './offerFixture.js';
 import React from 'react';
 import { expect, it, vi } from 'vitest';
 import { cleanup, render, within, fireEvent } from '@testing-library/react';
@@ -55,6 +55,7 @@ it.each([1, 2])('uses the new cost and offer ceiling on exactly one seat for %s'
   for (let seat = 1; seat <= qty; seat++) {
     const c = { job: j.id, seat, stage: 'Offer', id: 'demo' + seat, events: [] };
     db.candidates.push(c);
+    prepareInterview(db,c.id);
     offerDecision(
       db,
       c.id,

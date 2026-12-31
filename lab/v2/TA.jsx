@@ -1,23 +1,29 @@
+import { HiringTools, sortJobs } from './HiringTools.jsx';
+import { Board } from './Flows.jsx';
 import { matchable } from './candidateFlow.js';
 import { internalRanking } from './internalMatch.js';
 import { MatchList } from './JobSummary.jsx';
-import { accepted, gateLabel } from './workflow.js';
+import { gateLabel } from './workflow.js';
 import React, { useState } from 'react';
-import { timing, saveTA, transfers, staffing } from './ta.js';
+import { timing, staffing } from './ta.js';
 import {marketReference,marketAge} from './governance.js';
 import { useLanguage } from './i18n.js';
-import { useFilterTypes } from './filters.jsx';
-import { closed, date, dueLabel } from './model.js';
+import { ListEmpty, useFilterTypes } from './filters.jsx';
+import { date } from './model.js';
 import './ta.css';
 
 const useText = () => {
   const l = useLanguage();
   return { ...l, t: (vi, en) => (l.lang === 'vi' ? vi : en) };
 };
-export function TAQueue({ d }) {
+export function TAQueue({ d, JobTable }) {
   const { t, tr } = useText();
-  const [tab, set] = useState('all'),
-    [filters, filter] = useState({});
+  const { route } = d;
+  const inbox = d.page === 'approvals';
+  const tab = route.queueStatus || 'all';
+  const set = (value) => d.filt('queueStatus', value === 'all' ? null : value);
+  const keys = { client: 'queueProject', skills: 'queueSkill', rec: 'queueOwner', hm: 'queueRequester' };
+  const filters = Object.fromEntries(Object.entries(keys).map(([field, key]) => [field, route[key]]));
   const tabs = {
     new: t('Chờ TAM tiếp nhận', 'New requests'),
     draft: t('Đang xử lý', 'In progress'),
@@ -27,7 +33,7 @@ export function TAQueue({ d }) {
     done: t('Hoàn thành', 'Completed'),
     all: t('Tất cả', 'All'),
   };
-  const rows = d.jobs
+  const rows = (inbox ? d.pending : d.jobs)
     .map((j) => {
       const time = timing(j, d.db.rules);
       const state =
@@ -53,26 +59,28 @@ export function TAQueue({ d }) {
       };
     })
     .sort((a, b) => (a.time.due || Infinity) - (b.time.due || Infinity));
-  const [span, setSpan] = useState('');
+  const span = route.queueDue || '';
+  const setSpan = (value) =>
+    d.go({ queueDue: value || null, queueDate: value === 'custom' ? route.queueDate : null }, true);
   const dueOk = (j) =>
     !span ||
     (!!j.due &&
       (span === 'overdue'
         ? j.due < date()
         : span === 'custom'
-          ? !filters.due || j.due <= filters.due
+          ? !route.queueDate || j.due <= route.queueDate
           : j.due <= date(+span)));
-  const shown = rows.filter(
+  const shown = sortJobs(rows.filter(
     (j) =>
       (tab === 'all' || j.state === tab) &&
       dueOk(j) &&
       d.search(j.title, j.client, j.id, j.skills, j.hm, j.requestGroup) &&
       Object.entries(filters).every(
-        ([k, x]) => !x || k === 'due' || (k === 'skills' ? j.skills.includes(x) : j[k] === x),
+        ([k, x]) => !x || (k === 'skills' ? j.skills.includes(x) : j[k] === x),
       ),
-  );
+  ), d.route);
   const count = (k) => (k === 'all' ? rows.length : rows.filter((j) => j.state === k).length);
-  const unset = (k) => () => filters[k] && filter({ ...filters, [k]: '' });
+  const unset = (k) => () => filters[k] && d.filt(keys[k], null);
   const fields = {
     client: t('Dự án', 'Project'),
     skills: tr('All skills'),
@@ -87,23 +95,20 @@ export function TAQueue({ d }) {
     {
       key: 'due',
       label: 'Due date',
-      clear: () => {
-        setSpan('');
-        unset('due')();
-      },
+      clear: () => setSpan(''),
     },
     { key: 'hm', label: 'Requester', on: false, clear: unset('hm') },
   ]);
-  const label = (j) =>
-    j.time.late && j.state !== 'open' && j.state !== 'done'
-      ? tr('Overdue')
-      : j.state === 'pending'
-        ? tr(gateLabel(j))
-        : tabs[j.state] || tr(gateLabel(j));
+  const requestStatus = (j) => (
+    <span key="status" className={'tag' + (j.time.late ? ' taLate' : '')}>
+      {j.state === 'pending' ? tr(gateLabel(j)) : tabs[j.state] || tr(gateLabel(j))}
+      {j.time.late && j.state !== 'open' && j.state !== 'done' && ', ' + tr('Overdue')}
+    </span>
+  );
+  const active = [tab !== 'all', span, ...Object.values(filters)].filter(Boolean).length;
   return (
     <section className="panel tablepanel taQueue">
-      <div className="tools">
-        {d.query('Find a position or account')}
+      <HiringTools d={d} count={shown.length} chooser={bar.chooser} active={active} reset={d.reset}>
         {bar.has('status') && (
           <select aria-label={tr('Status')} value={tab} onChange={(e) => set(e.target.value)}>
             {Object.entries(tabs).map(([k, text]) => (
@@ -120,7 +125,7 @@ export function TAQueue({ d }) {
             key={k}
             aria-label={t('Lọc theo ', 'Filter by ') + label}
             value={filters[k] || ''}
-            onChange={(e) => filter({ ...filters, [k]: e.target.value })}
+            onChange={(e) => d.filt(keys[k], e.target.value)}
           >
             <option value="">{label}</option>
             {[...new Set(rows.flatMap((j) => j[k]).filter(Boolean))].sort().map((x) => (
@@ -131,10 +136,7 @@ export function TAQueue({ d }) {
         {bar.has('due') && <select
           aria-label={tr('Due date')}
           value={span}
-          onChange={(e) => {
-            setSpan(e.target.value);
-            if (e.target.value !== 'custom') filter({ ...filters, due: '' });
-          }}
+          onChange={(e) => setSpan(e.target.value)}
         >
           <option value="">{tr('All deadlines')}</option>
           <option value="overdue">{tr('Overdue')}</option>
@@ -146,79 +148,24 @@ export function TAQueue({ d }) {
           <input
             type="date"
             aria-label={t('Cần trước hoặc vào', 'Due by')}
-            value={filters.due || ''}
-            onChange={(e) => filter({ ...filters, due: e.target.value })}
+            value={route.queueDate || ''}
+            onChange={(e) => d.filt('queueDate', e.target.value)}
           />
         )}
-        <button
-          onClick={() => {
-            filter({});
-            set('all');
-            setSpan('');
-            d.filt('q', null);
-          }}
-        >
-          {tr('Reset')}
-        </button>
-        {bar.chooser}
-      </div>
-      <div className="taScroll">
-        <table>
-          <thead>
-            <tr>
-              {[
-                t('Vị trí', 'Position'),
-                t('Dự án', 'Project'),
-                t('Hạn', 'Due'),
-                t('Tiến độ', 'Progress'),
-                t('Ứng viên', 'Applicants'),
-                tr('Recruiter'),
-                tr('Status'),
-              ].map((x) => (
-                <th key={x}>{x}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((j) => (
-              <tr key={j.id} onClick={() => d.open('job', j.id)}>
-                <td>
-                  <button className="link">{j.title}</button>
-                </td>
-                <td>{j.client}</td>
-                <td className="nowrap">{dueLabel(j.due)}</td>
-                <td>
-                  <div className="line">
-                    <span className="meter">
-                      {j.filled > 0 && (
-                        <i
-                          className="tone0"
-                          style={{ width: `${Math.min(100, (j.filled * 100) / (j.qty || 1))}%` }}
-                        />
-                      )}
-                    </span>
-                    <span>
-                      {j.filled}/{j.qty}
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  {
-                    (d.candidates || []).filter(
-                      (c) => c.job === j.id && !closed(c),
-                    ).length
-                  }
-                </td>
-                <td>{j.rec || '—'}</td>
-                <td>
-                  <span className={'tag' + (j.time.late ? ' taLate' : '')}>{label(j)}</span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!shown.length && <p>{tr('No results for these filters.')}</p>}
+      </HiringTools>
+      {!shown.length ? (
+        <ListEmpty filtered={!!(active || route.q)} reset={d.reset}>
+          {inbox ? tr('No outstanding items.') : t('Chưa có yêu cầu tuyển dụng.', 'No recruitment requests yet.')}
+          {inbox && d.allowed('demand') && <button type="button" className="link" onClick={() => d.nav('demand')}>
+            {t('Xem tất cả nhu cầu', 'View all requests')}
+          </button>}
+        </ListEmpty>
+      ) : d.page === 'demand' && d.route.layout === 'board' ? (
+        <Board d={d} rows={shown} positions groupBy={j => tabs[j.state] || tr(gateLabel(j))} />
+      ) : (
+        <JobTable {...d} rows={shown.map(j => ({ ...d.jobBy(j.id), state: j.state, time: j.time, rec: j.rec }))}
+          requestStatus={requestStatus} />
+      )}
     </section>
   );
 }
@@ -256,7 +203,7 @@ export function TATasks({ d }) {
                   </button>
                 </td>
                 <td>{j.client}</td>
-                <td>{accepted(j) ? t('Trình CPO', 'Submit to CPO') : t('Tiếp nhận', 'Accept')}</td>
+                <td>{t('Xem xét đề xuất', 'Review proposal')}</td>
                 <td className={j.clock.late ? 'taLate' : ''}>
                   {dateTime(j.clock.due)}
                   {j.clock.late ? ', ' + tr('Overdue').toLowerCase() : ''}
@@ -294,27 +241,6 @@ export function ReleaseTasks({ d }) {
         </div>
       ))}
     </section>
-  );
-}
-export function DraftButton({ app, j, v, t }) {
-  const pending = transfers(app.db, j, v.selected).some((r) => r.state === 'pending');
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        app.write(
-          ['TA', j.title],
-          (db) => saveTA(db, j.id, v, app.access.identity),
-          app.onDraftSaved,
-        )
-      }
-    >
-      {pending
-        ? t('Lưu và xin xác nhận', 'Save and request confirmation')
-        : accepted(j)
-          ? t('Lưu nháp', 'Save draft')
-          : t('Tiếp nhận và lưu nháp', 'Accept and save draft')}
-    </button>
   );
 }
 export function Team({ db, j, t, patch, v }) {

@@ -1,12 +1,12 @@
+import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
 import {endorsed} from '../staffingReview.js';
 import React from 'react';
 import { JobSummary } from '../JobSummary.jsx';
 import { limits, lines } from '../approvalFinance.js';
-import { policyFor } from '../poPolicy.js';
-import { shortlist, requestApproval } from '../decision.js';
+import { hasFinancialPolicy, policyFor } from '../poPolicy.js';
+import { shortlist, reasons, requestApproval, scenario } from '../decision.js';
 import { Candidates } from './Tables.jsx';
 import { percent, usd } from './DecisionParts.jsx';
-import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
 import './finance-review.css';
 
 function ProjectTotals({db,draft,t}) {
@@ -25,14 +25,15 @@ export function FinanceReview({ common, section, select, children }) {
   React.useLayoutEffect(() => {
     body.current.scrollTop = 0;
   }, [section]);
-  const { t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff, pool } =
+  const { t, j, l, v, db, cpo, app, f, draft, needsCEO, field, patch, check, unpriced, staff, pool } =
     common;
+  // The CEO reads both proposals on the decision tab, so only the CPO has a people tab.
   const tabs = [
     ['finance', t('Quyết định', 'Decision')],
-    ['sources', t('Nhân sự', 'People')],
+    cpo && ['sources', t('Nhân sự', 'People')],
     ['summary', t('Yêu cầu', 'Request')],
     ['history', t('Lịch sử', 'History')],
-  ];
+  ].filter(Boolean);
   return (
     <>
       <div className="finHeader">
@@ -90,7 +91,7 @@ export function FinanceReview({ common, section, select, children }) {
         </div>
         {section === 'finance' ? (
           <DecisionTab
-            {...{ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff }}
+            {...{ t, j, l, v, db, cpo, app, f, draft, needsCEO, field, patch, check, unpriced, staff }}
           />
         ) : section === 'sources' ? (
           <>
@@ -110,10 +111,17 @@ export function FinanceReview({ common, section, select, children }) {
   );
 }
 
-function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, field, patch, check, unpriced, staff }) {
+function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, needsCEO, field, patch, check, unpriced, staff }) {
   const x = limits(db, draft, f);
-  const decision = requestApproval(db, draft, v.oppose);
-  const targetDM = policyFor(db, draft).targetDM;
+  const decision = requestApproval(db, draft);
+  const policy = policyFor(db, draft);
+  const targetDM = policy.targetDM;
+  const investment = decision.total != null && decision.gm == null;
+  const breakdown = React.useRef(null);
+  React.useLayoutEffect(() => {
+    // Keep the editor open when the first keystroke resolves a missing value.
+    if (breakdown.current && decision.route === 'blocked') breakdown.current.open = true;
+  }, [decision.route, j.id, v.option]);
   const [each, setEach] = React.useState(false);
   const num = (n) => n.toLocaleString(l.locale, { maximumFractionDigits: 2 });
   const pc = (n) =>
@@ -125,16 +133,17 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   const below = gm != null && gm + 1e-9 < x.targetGM;
   const rows = draft.costRows || [];
   const costOf = (i, type) => rows[i]?.cost || (type === 'internal' ? j.internalCost || j.cost : j.cost);
-  const insideCost = people.reduce(
-    (sum, { type }, i) => (type === 'internal' ? sum + Number(costOf(i, type) || 0) : sum),
-    0,
-  );
-  // Highest salary for new hires that still keeps the minimum margin.
-  const monthlyCap = x.max ?? (f.revenue ? f.revenue * (1 - x.targetGM / 100) : null);
-  const ceiling =
-    monthlyCap != null && f.outside > 0
-      ? Math.floor((monthlyCap - insideCost) / f.outside / (1 + overhead / 100))
-      : null;
+  // Use the tighter of GM and DM for the suggested salary adjustment in the ledger.
+  const revenue = decision.revenue ?? x.revenue ?? f.revenue;
+  const months = x.revenue ? x.costDuration : 1;
+  const outsideRows = rows.slice(f.internal, count);
+  const commonPay = outsideRows.length === f.outside && outsideRows.every(r => r.high === outsideRows[0].high);
+  const room = Math.min(gm - policy.targetGM, decision.dm - targetDM);
+  const ceiling = commonPay && f.outside && !investment && decision.route !== 'blocked' &&
+    revenue > 0 && months > 0 && Number.isFinite(room) && !j.sources
+    ? Math.max(0, Math.floor((outsideRows[0].cost + revenue * room / 100 / months / f.outside)
+        / (1 + overhead / 100) + 1e-9))
+    : null;
   const limit = draft.budget;
   const overTam = f.outside > 0 && j.high > 0 && limit > j.high ? limit - j.high : 0;
   const person = ({ id, type }) =>
@@ -171,42 +180,23 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
 
 
   const rateLabel = t('Giá bán cho khách / tháng', 'Client rate / month'),
-    payLabel = t('Lương offer tối đa / tháng', 'Maximum offer salary / month'),
-    budgetLabel = t('Nguồn ngân sách', 'Budget source');
+    payLabel = t('Lương offer tối đa / tháng', 'Maximum offer salary / month');
   const use = (value) =>
     cpo && (
       <button type="button" onClick={() => setSalary(String(value))}>
         {t('Dùng', 'Use')}
       </button>
     );
-  const ceoOnly = t('Cần CEO duyệt', 'Needs the CEO');
   const note = (text, warn, extra) => (
     <span className={'decHint' + (warn ? ' warn' : '')}>
       {text}
       {extra}
     </span>
   );
-  // Advice sits on the row of the number it is about.
-  const payNote =
-    below && ceiling > 0 && ceiling < limit
-      ? note(
-          t(
-            `Giảm còn ${usd(ceiling)} để đạt ${pc(x.targetGM)}`,
-            `${usd(ceiling)} reaches ${pc(x.targetGM)}`,
-          ),
-          true,
-          use(ceiling),
-        )
-      : !below && gm != null && ceiling > limit
-        ? note(
-            t(
-              `Tối đa ${usd(ceiling)} để giữ biên ${pc(x.targetGM)}`,
-              `Up to ${usd(ceiling)} keeps ${pc(x.targetGM)}`,
-            ),
-            false,
-            use(ceiling),
-          )
-        : null;
+  const payNote = ceiling > 0 && ceiling < limit && note(
+    t(`Giảm còn ${usd(ceiling)} để đạt cả hai ngưỡng`, `Reduce to ${usd(ceiling)} to meet both targets`),
+    true, use(ceiling),
+  );
   const cell = (control, hint) => (
     <div className="decCell">
       {control}
@@ -425,13 +415,13 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
     },
     {
       key: 'margin',
-      name: t('Biên lợi nhuận', 'Margin'),
-      total: mark(f.margin),
+      name: t('Biên lợi nhuận gộp (GM)', 'Gross margin (GM)'),
+      total: investment ? '—' : mark(gm),
       hint: (
         <>
           {missing
             ? note(missing, true)
-            : cpo && flags.includes('Below margin target')
+            : below
               ? note(t(`Dưới ${pc(x.targetGM)}, cần CEO duyệt`, `Below ${pc(x.targetGM)}, needs the CEO`), true)
               : note(t(`Tối thiểu ${pc(x.targetGM)}`, `Minimum ${pc(x.targetGM)}`))}
           {askedMargin != null &&
@@ -449,7 +439,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
       key: 'directMargin',
       name: t('Biên trực tiếp (DM)', 'Direct margin (DM)'),
       total: pc(decision.dm),
-      hint: decision.route === 'blocked'
+      hint: investment ? note(missing) : decision.route === 'blocked'
         ? note(l.tr('Check financial policy.'), true)
         : note(t('Mục tiêu ', 'Target ') + pc(targetDM), decision.dm < targetDM),
     },
@@ -522,11 +512,56 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   const wanted = j.askedOption?.kind;
   const chosen = options.some((o) => o.kind === v.option && !o.blocked) ? v.option : base;
   const other = chosen !== base;
+  // The CEO has no people tab: what TAM and the CPO each put forward sits in the option
+  // table, under the option they proposed. The CPO line is read from the request as
+  // submitted, so it stays put while the CEO tries another headcount.
+  const proposals = () => {
+    const plan = scenario(j);
+    const sent = requestApproval(db, j);
+    const floor = limits(db, j, plan).targetGM;
+    const goal = policyFor(db, j).targetDM;
+    const names = (ids, list, source) =>
+      (ids || []).map((id) => list.find((p) => p.id === id)?.name).filter(Boolean).map((n) => `${n} (${source})`);
+    const why = reasons(db, j).map((flag) =>
+      flag === 'Requested by CPO'
+        ? t('CPO chủ động trình', 'Sent up by the CPO')
+        : flag === 'Below margin target'
+          ? t(`Biên lợi nhuận gộp dưới mức yêu cầu ${pc(floor)}`, `Gross margin below the ${pc(floor)} target`)
+          : l.tr(flag),
+    );
+    if (sent.dm != null && Number.isFinite(+goal) && sent.dm + 1e-9 < goal)
+      why.push(t(`Biên trực tiếp dưới mục tiêu ${pc(goal)}`, `Direct margin below the ${pc(goal)} target`));
+    const row = (who, facts, texts) => (
+      <tr key={who} className="proposalLine" data-by={who}>
+        <th scope="row">{who}</th>
+        <td colSpan={5}>
+          <span className="proposalFacts">
+            {facts.filter(([text]) => text).map(([text, warn]) => (
+              <span key={text} className={warn ? 'warn' : undefined}>{text}</span>
+            ))}
+          </span>
+          {texts.filter(Boolean).map((text) => <p key={text}>{text}</p>)}
+        </td>
+      </tr>
+    );
+    return [
+      row('TAM', [
+        [[...names(j.selected, db.people, t('nội bộ', 'internal')), ...names(j.talentIds, db.candidates, 'Talent Pool')].join(', ')],
+        [j.high > 0 && t('Lương offer đề xuất ', 'Proposed offer salary ') + usd(j.low) + ' – ' + usd(j.high)],
+        [j.owner && t('Chuyên viên tuyển dụng ', 'Recruiter ') + j.owner],
+      ], [j.benchReason]),
+      row('CPO', [
+        [j.recommendation?.opposed && t('Không đồng ý với phương án', 'Objects to this plan'), true],
+        [t(`Duyệt ${j.recommendation?.count ?? plan.count}/${j.qty} người`, `Approve ${j.recommendation?.count ?? plan.count} of ${j.qty}`)],
+        [plan.outside > 0 && j.budget > 0 && t('Lương offer tối đa ', 'Maximum offer salary ') + usd(j.budget)],
+        ...why.map((text) => [text, true]),
+      ], [...new Set([j.recommendation?.reason, j.cpoNote])]),
+    ];
+  };
   return (
     <div className="decPane">
-      {j.reason && <blockquote>{j.reason}</blockquote>}
+      {j.reason && (cpo || j.reason !== j.cpoNote) && <blockquote>{j.reason}</blockquote>}
 
-      <h3>{t('Chọn phương án', 'Choose an option')}</h3>
       <table className="decTable optionTable" aria-label={t('Chọn phương án', 'Choose an option')}>
         <thead>
           <tr>
@@ -572,8 +607,8 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
                           )
                         : null;
             return (
+              <React.Fragment key={o.kind}>
               <tr
-                key={o.kind}
                 data-option={o.kind}
                 data-chosen={chosen === o.kind || undefined}
                 data-blocked={!!o.blocked || undefined}
@@ -610,6 +645,8 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
                 </td>
                 <td className="decNote">{warn && note(warn, true)}</td>
               </tr>
+              {!cpo && o.kind === base && proposals()}
+              </React.Fragment>
             );
           })}
         </tbody>
@@ -629,7 +666,16 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
         </p>
       ) : (
         <>
-      <h3>{t('Doanh thu, chi phí, lợi nhuận', 'Revenue, cost and profit')}</h3>
+      <details className="reqBreakdown" ref={breakdown}>
+      <summary>{t('Chi tiết tài chính và điều chỉnh mức duyệt', 'Financial details and approval limits')}</summary>
+      {decision.route === 'blocked' && (
+        <p className="finWarning" role="alert">
+          {!hasFinancialPolicy(policy)
+            ? t('Kiểm tra ngưỡng GM, DM và tỷ lệ chi phí trong chính sách tài chính.', 'Check GM, DM and overhead settings.')
+            : unpriced ? missing
+            : t('Kiểm tra chi phí từng suất, kỳ tính và căn cứ hợp đồng hoặc ngân sách đầu tư.', 'Check seat costs, duration and contract or investment data.')}
+        </p>
+      )}
       <table
         className="decTable ledger"
         aria-label={t('Doanh thu, chi phí, lợi nhuận', 'Revenue, cost and profit')}
@@ -647,24 +693,19 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
         <tbody>{totals.map((r) => line(r, true))}</tbody>
       </table>
 
+      </details>
       {cpo && (
         <div className="finActions">
-          {check('oppose', t('Không đồng ý và trình CEO', 'Oppose and submit to CEO'))}
+          {decision.route !== 'blocked' && (v.escalate || !needsCEO) && check('escalate', t('Gửi CEO', 'Request CEO review'))}
           {f.pool > 0 &&
             check('fallback', l.tr('Allow external sourcing if Talent Pool falls through'))}
-          <div className="finSource">
-            {field('status', budgetLabel, ['Budgeted', 'Unbudgeted'], {
-              'aria-label': l.tr('Budget source'),
-            })}
-            {flags.includes('Unbudgeted') && note(ceoOnly, true)}
-          </div>
           {field(
             'cpoNote',
             needsCEO
               ? t('Lý do trình CEO (bắt buộc)', 'Reason for the CEO (required)')
               : t('Ghi chú', 'Note'),
             'area',
-            { required: v.oppose || needsCEO },
+            { required: needsCEO },
           )}
         </div>
       )}
@@ -674,7 +715,7 @@ function DecisionTab({ t, j, l, v, db, cpo, app, f, draft, flags, needsCEO, fiel
   );
 }
 
-// What TAM put forward: it is about people, so it opens the People tab.
+// What TAM put forward: it is about people, so it opens the CPO's People tab.
 function Proposal({ t, l, j, f }) {
   const asks = { internal: j.selected?.length || 0, pool: j.talentIds?.length || 0 };
   asks.open = Math.max(0, j.qty - asks.internal - asks.pool);

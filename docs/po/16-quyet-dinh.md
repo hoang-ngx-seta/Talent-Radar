@@ -1,5 +1,9 @@
 # Quyết định PO ngày 22/12/2026
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
+> Cập nhật 29/12/2026. [Quyết định O02](18-recruitment.md) thay thế quy tắc chặn do hợp đồng chính chưa ký trong bản này. Khi ngân sách yêu cầu tuyển dụng đã được duyệt và còn đủ, hợp đồng chính chưa ký vẫn cho phép gửi Offer và xác nhận điều chuyển chính thức nếu đủ các điều kiện khác. Không cần CEO duyệt riêng vì chưa ký.
+
 [Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
 
 C08 chọn C. Những mục còn lại chọn D. Bảng ghi yêu cầu đã chốt. Trạng thái UAT được ghi riêng trong biên bản, sau khi có bằng chứng kiểm thử.
@@ -35,7 +39,7 @@ flowchart TD
 |---|---|---|---|
 | C01 | Quyền theo dự án | Chỉ CEO, CPO, TA Manager, Recruiter, Hiring Manager, Super Admin và Member. Một người có thể kiêm nhiệm. Xét từng thao tác theo dự án, cấm tự duyệt. | [access.js](../../lab/v2/access.js) |
 | C02 | Hợp đồng | HM hoặc CPO cập nhật → CPO hoặc CEO khác người cập nhật xác nhận. Chưa rõ, đang đàm phán hoặc chờ ký vẫn được tìm người, phỏng vấn và duyệt tài chính. Chặn gửi đến khi đã ký hoặc xác nhận vị trí nội bộ. | [poPolicy.js](../../lab/v2/poPolicy.js) |
-| C03 | Nhận việc | HR cung cấp bằng chứng → TAM ghi ngày đi làm → HM xác nhận tiếp nhận → cập nhật EMS. Đối soát Workverity khi tích hợp. Tách ngày nhận Offer, dự kiến đi làm, thực tế, vào dự án và tính phí. | [candidateFlow.js](../../lab/v2/candidateFlow.js) |
+| C03 | Nhận việc | HM xác nhận ngày thực tế nếu có dự án, Recruiter xác nhận nếu chưa có dự án. TAM đối chiếu và đóng Job. Bàn giao WorkVerity. Tách ngày nhận Offer, dự kiến, thực tế, vào dự án và tính phí. |
 | C04 | Duyệt Offer | TAM trình từng ứng viên → CPO duyệt khoảng thương lượng → TA thương lượng trong khoảng. Vượt khoảng trình lại CPO, vượt thẩm quyền trình CEO. Lưu từng phiên bản và thông báo CEO. | [model.js](../../lab/v2/model.js) |
 | C05 | Thưởng và phụ cấp | Tách lương và phụ cấp định kỳ, thưởng ký, đi làm sớm, di chuyển, phí giới thiệu và săn đầu người. Kiểm tra từng hạn mức và tổng hiệu quả. Ngoài dự toán, vượt quyền hoặc GM hay DM dưới mục tiêu thì trình CEO. | [candidateFlow.js](../../lab/v2/candidateFlow.js) |
 | C06 | Gửi Offer | Kiểm tra lại quyết định của CPO hoặc CEO, số lượng có thể gửi thêm theo phê duyệt còn hạn, kết luận HM và khách nếu cần, thẩm quyền, tiền, hợp đồng, phiên bản, hạn Offer và cam kết khác của ứng viên. Hiện lý do và người xử lý. | [Planning.jsx](../../lab/v2/Planning.jsx) |
@@ -55,7 +59,7 @@ flowchart TD
 |---|---|
 | C01 | Thử cùng người là HM dự án A và Member dự án B. Từ chối duyệt ở B và tự duyệt ở A. |
 | C02 | Thử tự xác nhận và gửi khi chưa ký. Cả hai đều bị chặn. O02 vẫn mở. |
-| C03 | Hoãn hoặc không đến phải giữ lịch sử. Có thể phát sinh chi phí trước ngày tính phí. |
+| C03 | Nhận việc | HM xác nhận ngày thực tế nếu có dự án, Recruiter xác nhận nếu chưa có dự án. TAM đối chiếu và đóng Job. Bàn giao WorkVerity. Tách ngày nhận Offer, dự kiến, thực tế, vào dự án và tính phí. |
 | C04 | Khoảng 45–48, trần 50. Thử 47, 49 và 52 lần lượt qua TA, CPO và CEO. |
 | C05 | Thưởng trong hạn mức được thương lượng. Không tự đổi lương tiết kiệm sang thưởng. |
 | C06 | Chặn gửi trùng. Chỉ cảnh báo khi đi làm muộn, sát trần, phê duyệt sắp hết hạn hoặc đang ứng tuyển nơi khác trong công ty. |

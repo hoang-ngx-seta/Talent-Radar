@@ -21,7 +21,8 @@ export function sourcingOptions({ db, j, count, staff, f, overhead, salary, rate
     return n > 0 ? n : null;
   });
   const hire = salary > 0 ? salary * (1 + overhead / 100) : null;
-  const revenue = rate > 0 ? rate * count : null;
+  // Compare alternatives against the same billed effort as TAM's proposal.
+  const revenue = f.revenue ?? (rate > 0 ? rate * count * (j.requiredPct ?? 100) / 100 : null);
   const price = (internal) => {
     const inside = costs.slice(0, internal);
     const outside = count - internal;

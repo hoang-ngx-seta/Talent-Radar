@@ -16,7 +16,7 @@ export const jobFields = [
   'due',
 ];
 export function proposeEdit(j, fields, role) {
-  if (j.amendment || j.changeSource || j.gate !== 'Approved')
+  if (j.cancelRequest || j.amendment || j.changeSource || j.gate !== 'Approved')
     throw Error('Record changed or unavailable. Refresh and review.');
   const changes = Object.fromEntries(
     jobFields
@@ -73,7 +73,7 @@ export function reviewEdit(j, role, v, db) {
 
 // Content changes have their own review trail. Sent offers keep the original text.
 export function submitContent(j, changes, actor, copyOnly = false) {
-  if (j.gate !== 'Approved' || j.contentReview || j.amendment) throw Error('Review pending.');
+  if (j.gate !== 'Approved' || j.contentReview || j.amendment || j.cancelRequest) throw Error('Review pending.');
   const keys = Object.keys(changes);
   if (
     !keys.length ||

@@ -1,9 +1,11 @@
+import {interviewName} from './roundCredit.js';
+import {hiringBlocked} from './requestControls.js';
 import { nextRound } from './hiringSteps.js';
 import { CalendarDays, List, Video } from 'lucide-react';
 import React, { useState } from 'react';
 import { choices as catalogOptions } from './Intake.jsx';
 import { useLanguage } from './i18n.js';
-import { date, gap, pendingMove } from './model.js';
+import { date, gap, pendingMove, samePerson } from './model.js';
 
 import { platforms } from './Rooms.jsx';
 const localDay = (d) =>
@@ -39,29 +41,81 @@ export function Views({ d }) {
     </div>
   );
 }
+function busyInterviews(meetings,currentId,id,c,provider,reserve,location,panel) {
+  return meetings.filter(
+    (m) =>
+      m.id !== currentId && (!m.status || m.status === 'Scheduled') &&
+      ((m.app || m.id) === id || (c && samePerson(c,m)) ||
+        (provider === 'onsite' &&
+          reserve &&
+          m.invitation?.reserve &&
+          location.trim().toLowerCase() === m.location?.trim().toLowerCase()) ||
+        (m.internal && (m.pid === c.pid || panel.some((p) => p.user_id === m.pid))) ||
+        m.panel?.some((p) => p.user_id === c.pid) ||
+        m.panel?.some((person) => panel.some((item) => item.user_id === person.user_id))),
+  );
+}
+export function canMoveMeeting(m) {
+  return m && (!m.status || m.status==='Scheduled') && !m.feedback && !m.result && !m.recommendation &&
+    !m.suspended && !m.blacklist && !m.reconfirm && !m.standby && m.consent!=='Pending' &&
+    (m.internal ? pendingMove(m) : !m.pool && ['Attached','Screening','Interview'].includes(m.stage));
+}
+function checkSlot(db,currentId,c,provider,reserve,location,panel,time,duration) {
+  const all=[...db.candidates,...(db.moves||[]).map(a=>({...a,internal:true}))].flatMap(a=>[
+    a,...(a.previousMeetings||[]).map(r=>({...r,app:a.id,person:a.person,email:a.email,phone:a.phone,pid:a.pid,internal:a.internal}))
+  ]).filter(a=>a.meeting);
+  const busy=busyInterviews(all,currentId,c.id,c,provider,reserve,location,panel);
+  if(busy.some(a=>time<Date.parse(a.meeting)+(a.duration||60)*60000 &&
+    time+duration*60000>Date.parse(a.meeting))) throw Error('An attendee has an overlapping interview.');
+}
+export function moveMeeting(db,m,start,duration=m.duration||60) {
+  if(!Number.isInteger(duration)||duration<15||duration>240) throw Error('Check the duration.');
+  const time=Date.parse(start);
+  if (!(time>Date.now())) throw Error('Choose a future time.');
+  const id=m.app||m.id;
+  const c=(m.internal?db.moves:db.candidates).find(x=>x.id===id);
+  const x=m.app?c?.previousMeetings?.find(x=>x.id===m.id):c;
+  const j=db.jobs.find(j=>j.id===c?.job);
+  if (!x || x.meeting!==m.meeting || !canMoveMeeting({...c,...x,internal:m.internal}) ||
+    (c.job && (!j || hiringBlocked(j))) || (m.internal && (j?.gate!=='Approved'||gap(j)<1)))
+    throw Error('Record changed or unavailable. Refresh and review.');
+  checkSlot(db,x.id,c,x.provider,x.invitation?.reserve,x.location||'',x.panel||[],time,duration);
+  x.meeting=start;
+  x.duration=duration;
+  x.roomId ??= crypto.randomUUID();
+  if(x.invitation) x.invitation.sequence=(x.invitation.sequence||0)+1;
+  c.events.unshift('Interview rescheduled');
+  return x.roomId;
+}
 export function Schedule({ d }) {
-  const { tr, locale } = useLanguage();
+  const { tr, locale, lang } = useLanguage();
+  const t=(vi,en)=>lang==='vi'?vi:en;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { live, candidates, position, route } = d;
   const options = [...candidates, ...(d.internal || [])].filter((c) =>
     live
       ? c.active && c.stage !== 'Offer'
-      : c.consent !== 'Pending' &&
+      : (!c.job || !hiringBlocked(position(c))) && c.consent !== 'Pending' &&
         // Interviews do not wait for a position; an internal move still needs its open one.
         (c.internal
           ? pendingMove(c) && position(c).gate === 'Approved' && gap(position(c)) >= 1
           : !c.pool && !c.reconfirm && !c.standby && ['Attached', 'Screening', 'Interview'].includes(c.stage)),
   );
+  const editing = !live && !d.returnToRounds && route.appointment;
+  const current = editing && d.meetings.find(m=>m.id===route.appointment && (m.app||m.id)===route.id &&
+    (!m.status || m.status==='Scheduled') && !m.feedback && !m.result && !m.recommendation);
+  const saved = current?.invitation;
   const [id, pick] = useState(route.id || options[0]?.id);
   const [providers, setProviders] = useState(live ? null : ['meet', 'teams', 'onsite']);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
-  const [provider, choose] = useState(!live && route.platform === 'teams' ? 'teams' : 'meet');
+  const [provider, choose] = useState(current?.provider || (!live && route.platform === 'teams' ? 'teams' : 'meet'));
   const [manual, setManual] = useState('');
-  const [location, setLocation] = useState('');
-  const [reserve, setReserve] = useState(false);
-  const [start, change] = useState(route.slot || `${date(1)}T09:00`);
+  const [location, setLocation] = useState(current?.location || '');
+  const [reserve, setReserve] = useState(!!saved?.reserve);
+  const [start, change] = useState(current?.meeting?.slice(0,16) || route.slot || `${date(1)}T09:00`);
   const [panel, setPanel] = useState(() => {
+    if (current?.panel?.length) return current.panel;
     if (live || options.find((x) => x.id === (route.id || options[0]?.id))?.internal) return [];
     const selected = d.people.filter((p) => route.calendars?.split(',').includes(p.id));
     return selected.length
@@ -100,8 +154,11 @@ export function Schedule({ d }) {
     : d.people
         .filter((p) => p.name.toLowerCase().includes(term.trim().toLowerCase()))
         .map((p) => ({ user_id: p.id, display_name: p.name }));
-  const [duration, setDuration] = useState(60);
   const c = options.find((x) => x.id === id);
+  const available = choices.filter(x=>x.user_id!==c?.pid && !panel.some(p=>p.user_id===x.user_id));
+  const display = x => available.some(y=>y!==x && y.display_name===x.display_name)
+    ? x.display_name+' ('+x.user_id+')' : x.display_name;
+  const [duration, setDuration] = useState(current?.duration || 60);
   React.useEffect(() => {
     if (!live) return;
     let current = true;
@@ -121,7 +178,7 @@ export function Schedule({ d }) {
       current = false;
     };
   }, [live]);
-  if (!options.length || (!live && !c))
+  if ((editing && !current) || !options.length || (!live && !c))
     return (
       <>
         <p>{tr('No eligible applications.')}</p>
@@ -133,6 +190,8 @@ export function Schedule({ d }) {
         </button>
       </>
     );
+  const end = start && duration>0 ? new Date(Date.parse(start)+duration*60000) : null;
+  const until = end && Number.isFinite(+end) ? localDay(end)+'T'+end.toTimeString().slice(0,5) : '';
   const manualMode =
     live && provider !== 'onsite' && providers !== null && !providers.includes(provider);
   const validLink = () => {
@@ -159,18 +218,7 @@ export function Schedule({ d }) {
         : providers?.includes(provider)) &&
     panel.length > 0 &&
     !panel.some((p) => p.user_id === c.pid);
-  const busyEvents = d.meetings.filter(
-    (m) =>
-      (!m.status || m.status === 'Scheduled') &&
-      ((m.app || m.id) === id ||
-        (provider === 'onsite' &&
-          reserve &&
-          m.invitation?.reserve &&
-          location.trim().toLowerCase() === m.location?.trim().toLowerCase()) ||
-        (m.internal && (m.pid === c.pid || panel.some((p) => p.user_id === m.pid))) ||
-        m.panel?.some((p) => p.user_id === c.pid) ||
-        m.panel?.some((person) => panel.some((item) => item.user_id === person.user_id))),
-  );
+  const busyEvents = busyInterviews(d.meetings,current?.id,id,c,provider,reserve,location,panel);
   const overlaps = (t) =>
     busyEvents.find(
       (m) =>
@@ -201,19 +249,27 @@ export function Schedule({ d }) {
     e.preventDefault();
     if (!ready || busy || !c || conflict) return;
     if (!(Date.parse(start) > Date.now())) return setError('Choose a future time.');
+    if (!(duration>=15 && duration<=240)) return setError(t('Chọn thời lượng từ 15 đến 240 phút.', 'Choose 15 to 240 minutes.'));
     if (!live) {
-      const roomId = crypto.randomUUID();
+      const roomId = current?.roomId || crypto.randomUUID();
       const form = new FormData(e.currentTarget);
       const round = form.get('round');
       const j = position(c);
+      const subject = form.get('subject')?.trim();
+      const email = [...new Set((form.get('email') || '').split(/[,;]/).map(x=>x.trim()).filter(Boolean))];
+      if(!subject || subject.length>180 || email.length>30 || email.some(a=>!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(a))) return setError(t('Kiểm tra tiêu đề và danh sách email (tối đa 30 địa chỉ).','Check title and emails (up to 30).'));
       d.write(
-        'Interview scheduled',
+        current ? 'Interview rescheduled' : 'Interview scheduled',
         (db) => {
-          const x = (c.internal ? db.moves : db.candidates).find((a) => a.id === id);
-          x.previousMeetings ??= [];
+          const application = (c.internal ? db.moves : db.candidates).find((a) => a.id === id);
+          if(application.suspended || application.blacklist) throw Error('Access denied.');
+          const x = current?.app ? application.previousMeetings.find(m=>m.id===current.id) : application;
+          if(current && (!x || x.meeting!==current.meeting || x.feedback || x.result || (x.status && x.status!=='Scheduled'))) throw Error('Record changed or unavailable. Refresh and review.');
+
+          checkSlot(db,current?.id,application,provider,reserve,location,panel,Date.parse(start),duration);
+          application.previousMeetings ??= [];
           // In the application tab, rescheduling has its own action. Booking always adds a round.
-          const moved = !d.returnToRounds && (!x.status || x.status === 'Scheduled') &&
-            !x.result && !x.recommendation;
+          const moved = !!current;
           if (x.meeting && !moved)
             x.previousMeetings.push({
               id: crypto.randomUUID(),
@@ -236,7 +292,7 @@ export function Schedule({ d }) {
               result: x.result,
               reason: x.reason,
             });
-          if (!c.internal && x.stage !== 'Interview') {
+          if (!current && !c.internal && x.stage !== 'Interview') {
             x.history ??= [{ stage: x.stage, at: x.since }];
             x.stage = 'Interview';
             x.since = date();
@@ -246,25 +302,27 @@ export function Schedule({ d }) {
           Object.assign(x, {
             location: provider === 'onsite' ? location.trim() : null,
             invitation: {
+              subject,email,url:provider==='onsite'?'':form.get('url')?.trim() || '',
+              sequence:(saved?.sequence || 0)+1,
               position: form.get('position'),
-              type: form.get('interviewType') || form.get('round'),
+              type: round,
               contact: form.get('contact'),
               phone: form.get('contactPhone'),
               message: form.get('message'),
               reserve: provider === 'onsite' && reserve,
               survey: form.has('survey'),
               scorecard: form.has('scorecard'),
-              invite: form.has('invite'),
-              notifyPanel: form.has('notifyPanel'),
+              invite: saved?.invite ?? false,
+              notifyPanel: saved?.notifyPanel ?? false,
             },
             round,
-            criteria: j.criteria?.length ? [...j.criteria] : x.skills?.length ? [...x.skills] : ['Overall'],
-            cardVersion: j.cardVersion || 1,
+            criteria: current?.criteria || (j.criteria?.length ? [...j.criteria] : x.skills?.length ? [...x.skills] : ['Overall']),
+            cardVersion: current?.cardVersion || j.cardVersion || 1,
             cards: moved ? x.cards || {} : {},
             recommendation: null,
             reminder: Number(form.get('reminder')),
             meeting: start,
-            scheduledBy: d.access?.user?.name || d.role,
+            scheduledBy: current?.scheduledBy || d.access?.user?.name || d.role,
             roomId,
             duration,
             provider,
@@ -274,14 +332,14 @@ export function Schedule({ d }) {
             reason: null,
             result: null,
           });
-          x.events.unshift('Interview scheduled');
+          application.events.unshift(current ? 'Interview rescheduled' : 'Interview scheduled');
         },
         () => d.returnToRounds ? d.returnToRounds(id) :
           d.nav('interviews', {
             view: route.view,
             day: start.slice(0, 10),
             month: null,
-            booked: roomId,
+            booked: roomId, updated:current ? 1 : null,
             span:
               route.span === 'work' && [0, 6].includes(new Date(start).getDay())
                 ? 'week'
@@ -322,13 +380,26 @@ export function Schedule({ d }) {
     }
   }
   return (
-    <form onSubmit={submit}>
+    <form className="scheduleEditor" onSubmit={submit}>
+      {current && <button type="button" className="link" onClick={()=>d.go({modal:'interview',appointment:current.id,id})}>
+        {tr('View interview')}
+      </button>}
+      {!live && <React.Fragment key={"mail-"+id}>
+        <label>{t('Tiêu đề', 'Title')}
+          <input name="subject" required maxLength={180} defaultValue={saved?.subject || [t('Phỏng vấn','Interview'),c.name,position(c).title].filter(Boolean).join(' – ')}/>
+        </label>
+        <label>{t('Email người nhận', 'Recipient emails')}
+          <input type="text" inputMode="email" name="email" defaultValue={saved?.email?.join(', ') || ''} placeholder="name@example.com, team@example.com"/>
+          <small>{t('Ngăn cách bằng dấu phẩy. Lưu lịch rồi chọn gửi thư.', 'Separate with commas. Save first, then send.')}</small>
+        </label>
+        <label>{t('Nội dung email','Email message')}<textarea name="message" rows="3" defaultValue={saved?.message || ''}/></label>
+      </React.Fragment>}
       <label>
         {tr('Application')}
         <select
           required
           value={id}
-          disabled={!!d.returnToRounds}
+          disabled={!!d.returnToRounds || !!current}
           onChange={(e) => {
             const next = options.find((a) => a.id === e.target.value);
             pick(next.id);
@@ -344,7 +415,7 @@ export function Schedule({ d }) {
       </label>
       <div className="workpair">
         <label>
-          {tr('Local time')}
+          {t('Bắt đầu','Local time')}
           <input
             title={['Asia/Saigon', 'Asia/Ho_Chi_Minh'].includes(zone) ? tr('Vietnam time (UTC+7)') : zone}
             type="datetime-local"
@@ -352,6 +423,11 @@ export function Schedule({ d }) {
             value={start}
             onChange={(e) => change(e.target.value)}
           />
+        </label>
+        <label>
+          {t('Kết thúc','End time')}
+          <input type="datetime-local" required value={until}
+            onChange={e=>setDuration(Math.round((Date.parse(e.target.value)-Date.parse(start))/60000))}/>
         </label>
         <label>
           {tr('Duration in minutes')}
@@ -366,33 +442,19 @@ export function Schedule({ d }) {
         </label>
       </div>
       <div className="panelPicker">
-        <input
-          aria-label={tr('Find interviewer')}
-          placeholder={tr('Find interviewer')}
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-        />
         <label>
           {tr('Interview panel')}
-          <select
-            value=""
-            onChange={(e) => {
-              const chosen = choices.find((x) => x.user_id === e.target.value);
-              if (chosen) setPanel([...panel, chosen]);
-              setTerm('');
-            }}
-          >
-            <option value="" disabled>
-              {tr('Add interviewer')}
-            </option>
-            {choices
-              .filter((x) => x.user_id !== c.pid && !panel.some((y) => y.user_id === x.user_id))
-              .map((x) => (
-                <option key={x.user_id} value={x.user_id}>
-                  {x.display_name}
-                </option>
-              ))}
-          </select>
+          <input list="panel-options" placeholder={tr('Find interviewer')} value={term}
+            onKeyDown={e=>{if(e.key==='Enter') e.preventDefault()}}
+            onChange={e=>{
+              const value=e.target.value;
+              const chosen=available.find(x=>display(x)===value);
+              if(chosen) setPanel([...panel,chosen]);
+              setTerm(chosen?'':value);
+            }}/>
+          <datalist id="panel-options">
+            {available.map(x=><option key={x.user_id} value={display(x)}/>)}
+          </datalist>
         </label>
         <div className="row">
           {panel.map((x) => (
@@ -410,28 +472,21 @@ export function Schedule({ d }) {
       {!live && c && (
         <div className="workpair">
           <label>
-            {tr('Round')}
+            {tr('Interview type')}
             <select key={c.id} name="round" defaultValue={
-              d.meetings.find(m => d.returnToRounds && m.id === route.appointment &&
+              current?.round || d.meetings.find(m => d.returnToRounds && m.id === route.appointment &&
                 (m.app || m.id) === c.id && ['Cancelled','NoShow'].includes(m.status))?.round ||
               nextRound(c, position(c)) || c.round}>
-              {(position(c).rounds || ['Technical']).map((k) => (
+              {[...new Set([...(position(c).rounds || ['Technical']),current?.round].filter(Boolean))].map((k) => (
                 <option key={k} value={k}>
-                  {tr(k)}
+                  {interviewName(k,lang)}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            {tr('Interview type')}
-            <select name="interviewType" defaultValue={c.invitation?.type || ''}>
-              <option value="">—</option>
-              {catalogOptions(d.db,'Interview type').map(value=><option key={value} value={value}>{tr(value)}</option>)}
-            </select>
-          </label>
-          <label>
             {tr('Reminder hours before interview')}
-            <input type="number" min="0" max="168" name="reminder" defaultValue="24" />
+            <input type="number" min="0" max="168" name="reminder" defaultValue={current?.reminder ?? 24} />
           </label>
         </div>
       )}
@@ -454,7 +509,7 @@ export function Schedule({ d }) {
           <div className="workpair">
             <label>
               {tr('Contact person')}
-              <input name="contact" required defaultValue={c.owner || position(c).owner} />
+              <input name="contact" required defaultValue={saved?.contact || c.owner || position(c).owner} />
             </label>
             <label>
               {tr('Contact phone')}
@@ -463,23 +518,16 @@ export function Schedule({ d }) {
                 required
                 name="contactPhone"
                 pattern="[0-9+ ]{7,18}"
-                defaultValue="0000000000"
+                defaultValue={saved?.phone || '0000000000'}
               />
             </label>
           </div>
-          <label>
-            {tr('Interview message')}
-            <textarea name="message" />
-          </label>
-          <small>{tr('Sample contact and notification preferences. No messages sent.')}</small>
           {Object.entries({
-            invite: 'Invite candidate',
-            notifyPanel: 'Invite panel',
             survey: 'Candidate survey',
             scorecard: 'Send evaluation form',
           }).map(([key, label]) => (
             <label className="row" key={key}>
-              <input type="checkbox" name={key} />
+              <input type="checkbox" name={key} defaultChecked={!!saved?.[key]} />
               {tr(label)}
             </label>
           ))}
@@ -491,6 +539,9 @@ export function Schedule({ d }) {
           {tr('Reserve room')}
         </label>
       )}
+      {!live && provider!=='onsite' && <label>{t('Link họp để gửi qua email','Meeting link for email')}
+        <input type="url" name="url" pattern="https://.+" placeholder="https://" defaultValue={saved?.url || ''}/>
+      </label>}
       {manualMode ? (
         <label>
           {tr('Paste an existing meeting link')}
@@ -518,7 +569,7 @@ export function Schedule({ d }) {
         <p>
           {tr(
             !live
-              ? 'Demo link works in this browser only. No invitations sent.'
+              ? t('Phòng mẫu chỉ dùng trên máy này. Nếu họp trực tuyến, hãy nhập link thật vào thư mời.', 'The demo room is local. Add a real meeting link for online invitations.')
               : providers === null
                 ? 'Checking connection…'
                 : !panel.length
@@ -599,7 +650,7 @@ export function Schedule({ d }) {
               ? provider === 'onsite' || manualMode
                 ? 'Save interview'
                 : 'Create room and schedule'
-              : 'Save sample interview',
+              : current ? t('Lưu thay đổi','Save changes') : 'Save sample interview',
         )}
       </button>
     </form>

@@ -1,3 +1,4 @@
+import {calendarFile as invitationFile, invitationPayload} from './invitation.js';
 import { Copy, Download, Video } from 'lucide-react';
 import React from 'react';
 import { useLanguage } from './i18n.js';
@@ -21,6 +22,8 @@ export function roomUrl(m, lang, roleId) {
   return '';
 }
 function calendarFile(m, url) {
+  if (m.invitation?.subject)
+    return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(invitationFile(invitationPayload(m)));
   const stamp = (t) => `${new Date(t).toISOString().replace(/[-:]/g, '').split('.')[0]}Z`;
   const from = Date.parse(m.meeting);
   const lines = [
@@ -41,7 +44,7 @@ function calendarFile(m, url) {
   ];
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`;
 }
-export function Room({ m, roleId, detail = false, compact = false }) {
+export function Room({ m, roleId, detail = false, compact = false, hideDownload = false }) {
   const { tr, lang } = useLanguage();
   const [status, set] = React.useState('');
   const url = roomUrl(m, lang, roleId);
@@ -93,13 +96,13 @@ export function Room({ m, roleId, detail = false, compact = false }) {
         <Copy />
         {tr('Copy link')}
       </button>
-      <a className="join" download="interview.ics" href={calendarFile(m, url)}>
+      {!hideDownload && <a className="join" download="interview.ics" href={calendarFile(m, url)}>
         <Download size={15} />
         {compact ? (lang === 'vi' ? 'Tải lịch' : 'Download calendar') : tr('Add to calendar')}
-      </a>
+      </a>}
       {status && <small role="status">{tr(status)}</small>}
       {!compact && m.roomId && (
-        <small>{tr('Demo link works in this browser only. No invitations sent.')}</small>
+        <small>{lang === 'vi' ? 'Phòng mẫu chỉ mở được trên trình duyệt này.' : 'This demo room only works in this browser.'}</small>
       )}
     </div>
   );

@@ -1,31 +1,9 @@
-.taQueue .tabs,
-.taQueue .tools,
 .taTasks > div {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
 }
-.taQueue .tabs {
-  padding: 14px 18px 0;
-}
-.taQueue .tools label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-}
-.taScroll {
-  overflow: auto;
-  max-width: 100%;
-}
-.taQueue tbody tr {
-  cursor: pointer;
-}
-.taQueue tbody tr:hover {
-  background: #f4f7fc;
-}
-.taQueue small,
 .taTasks span {
   display: block;
   color: #56647a;
@@ -112,18 +90,6 @@
   background: none;
   color: #2853a5;
   font-size: 12px;
-}
-.taQueue td:last-child {
-  min-width: 118px;
-}
-.taQueue td:last-child small {
-  white-space: nowrap;
-}
-.taQueue td:first-child {
-  min-width: 150px;
-}
-.taQueue .tools .search {
-  flex: 1 1 240px;
 }
 .taResearch {
   margin: 15px 0;

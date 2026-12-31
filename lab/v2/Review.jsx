@@ -1,5 +1,4 @@
 import {policyFor as financePolicy} from './poPolicy.js';
-import { limits } from './approvalFinance.js';
 import { internalRanking } from './internalMatch.js';
 import { MatchList } from './JobSummary.jsx';
 import { usd } from './money.js';
@@ -236,8 +235,8 @@ export function Rules({ d }) {
     </section>
   );
 }
-export function ApprovalSummary({ db, j, draft, access, flags }) {
-  const { lang, locale, tr } = useLanguage();
+export function ApprovalSummary({ db, j, draft, access }) {
+  const { lang, locale } = useLanguage();
   const vi = lang === 'vi';
   const proposal = j.recommendation;
   const notes = [...new Set([proposal?.reason, j.cpoNote].filter(Boolean))];
@@ -246,38 +245,6 @@ export function ApprovalSummary({ db, j, draft, access, flags }) {
   const pct = n => n == null ? '—' : n.toLocaleString(locale, { maximumFractionDigits: 2 }) + '%';
   const count = proposal?.count ?? j.funded ?? j.qty;
   const monthly = financial && scenario(draft);
-  if (flags) {
-    const reasons = flags.map(flag => {
-      if (flag === 'Requested by CPO')
-        return vi ? 'Người đề xuất yêu cầu duyệt' : 'Requested by the proposer';
-      if (flag !== 'Below margin target') return tr(flag);
-      if (!financial) return vi ? 'Biên lợi nhuận dưới mục tiêu' : 'Margin below target';
-      const target = pct(limits(db, draft, monthly).targetGM);
-      return vi ? `Biên lợi nhuận gộp dưới mức yêu cầu ${target}` : `Gross margin below the ${target} target`;
-    });
-    return (
-      <div className="approvalSummary">
-        <strong>{vi ? 'Đề xuất phê duyệt' : 'Approval proposal'}</strong>
-        {proposal?.opposed && <p className="approvalWarning">{vi ? 'Không đồng ý với phương án' : 'The proposer objects'}</p>}
-        <dl className="approvalFigures">
-          <div><dt>{vi ? 'Số vị trí' : 'Positions'}</dt><dd>{count}</dd></div>
-          {financial && <>
-            <div><dt>{vi ? 'Chi phí hàng tháng' : 'Monthly cost'}</dt><dd>{usd(monthly.total)}</dd></div>
-            <div><dt>{vi ? 'Biên lợi nhuận gộp' : 'Gross margin'}</dt><dd>{pct(financial.gm)}</dd></div>
-            <div><dt>{vi ? 'Biên lợi nhuận trực tiếp' : 'Direct margin'}</dt><dd>{pct(financial.dm)}</dd></div>
-          </>}
-        </dl>
-        <div className="approvalBasis">
-          {reasons.length > 0 && <p className="approvalWarning">{reasons.join(' · ')}</p>}
-          {!flags.includes('Unbudgeted') && <p>{tr(j.status || '—')}</p>}
-        </div>
-        {notes.length > 0 && <details className="approvalNotes">
-          <summary>{vi ? 'Giải trình của người đề xuất' : 'Proposer’s explanation'}</summary>
-          {notes.map(note => <p key={note}>{note}</p>)}
-        </details>}
-      </div>
-    );
-  }
   return (
     <div className="approvalSummary">
       <strong>{vi ? 'Đề xuất của CPO' : 'CPO recommendation'}</strong>
@@ -317,7 +284,7 @@ export function Review({ d, j }) {
     delayDays: j.delayDays ?? '',
     budget: j.budget ?? j.high ?? '',
     approvedLow: j.approvedLow ?? j.low ?? '',
-    status: j.status || 'Budgeted',
+    status: 'Budgeted',
     funded: j.funded || j.qty,
     escalate: false,
     low: j.low || '',
@@ -565,28 +532,20 @@ export function Review({ d, j }) {
         </Action>
       )}
       {own && role === 'CPO' && (
-        <Action label={route === 'ceo' ? 'Send to CEO' : 'Approve request'} run={submit} disabled={unpriced || route === 'blocked'}>
+        <Action
+          label={route === 'ceo' ? 'Send to CEO' : 'Approve request'}
+          run={(v) => submit({ ...v, status: values.status })}
+          disabled={unpriced || route === 'blocked'}
+        >
           <h2>{tr('Funding')}</h2>
-          <div className="workpair">
-            <label>
-              {tr('Budget source')}
-              <select name="status" {...value('status')}>
-                {['Budgeted', 'Unbudgeted'].map((k) => (
-                  <option value={k} key={k}>
-                    {tr(k)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Field
-              type="number"
-              label="Approved headcount"
-              name="funded"
-              min={Math.max(1, j.selected.length)}
-              max={j.qty}
-              {...value('funded')}
-            />
-          </div>
+          <Field
+            type="number"
+            label="Approved headcount"
+            name="funded"
+            min={Math.max(1, j.selected.length)}
+            max={j.qty}
+            {...value('funded')}
+          />
           {values.funded < j.qty && (
             <small>{tr('Remaining positions stay with CPO for review.')}</small>
           )}

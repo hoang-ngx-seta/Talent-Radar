@@ -40,6 +40,10 @@ export function RecruiterProposal({ app, db, j, v, t, l, patch, field }) {
         })}
       </div>
 
+      {app && j.qty > v.selected.length && (
+        <small>{t('CPO sẽ kiểm tra khoảng lương này trước khi mở tuyển. Phụ cấp và thưởng được tính khi lập Offer.',
+          'The CPO checks this range before sourcing. Allowances and bonuses are assessed at offer time.')}</small>
+      )}
       {app ? (
         <Team {...{ db, j, t, patch, v }} />
       ) : (

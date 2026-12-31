@@ -65,7 +65,7 @@ function example() {
   return { db, c, other };
 }
 const terms = { salary: 1000, expires: date(2), start: date(4) };
-it('adds an independent job, pauses from draft and restores only after confirmation', () => {
+it('keeps a parallel application active but blocks a second offer', () => {
   const { db, c, other } = example();
   expect(other.person).toBe(c.person);
   expect(other.cards).toBeUndefined();
@@ -74,11 +74,12 @@ it('adds an independent job, pauses from draft and restores only after confirmat
   expect(() => startOffer(db, c.id, { ...terms, start: date(-1) }, 'TA Manager')).toThrow();
   expect(db).toEqual(before);
   startOffer(db, c.id, terms, 'TA Manager');
-  expect(other.stage).toBe('Paused');
+  expect(other.stage).toBe('Attached');
   expect(() => startOffer(db, other.id, terms, 'TA Manager')).toThrow();
   expect(() => addApplication(db, c.id, 'j3')).toThrow();
   advance(db, c.id, 'Interview', { reason: 'Correction' });
-  expect(other).toMatchObject({ stage: 'Attached', reconfirm: true });
+  expect(other.stage).toBe('Attached');
+  expect(other.reconfirm).toBeFalsy();
 });
 it('closes the other application on hiring and preserves the job history', () => {
   const { db, c, other } = example();
@@ -94,10 +95,11 @@ it('permits a second application within TA scope', () => {
   addApplication(next, 'c0', 'j1');
   assertWrite(db, next, policyFor(db, 'ta_manager'));
 });
-it('uploads once, selects two jobs and expands one candidate row', async () => {
-  history.replaceState({}, '', '/candidates?modal=add&lang=en&role=ta_manager');
+it.each(['ta_manager', 'cpo'])('%s uploads once, selects two jobs and expands one candidate row', async role => {
+  history.replaceState({}, '', '/candidates?lang=en&role=' + role);
   const view = render(<App />);
   const user = userEvent.setup();
+  await user.click(screen.getByRole('button', {name: 'Add candidate'}));
   await user.click(screen.getByLabelText('New candidate'));
   await user.click(
     screen.getByLabelText('The candidate agreed to have their profile stored and processed'),
@@ -123,7 +125,7 @@ it('uploads once, selects two jobs and expands one candidate row', async () => {
   const db = upgrade(JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')));
   expect(db.candidates.find((x) => x.id === saved[1].id).cv.data).toBe(saved[0].cv.data);
   view.unmount();
-  history.replaceState({}, '', '/candidates?lang=en&role=ta_manager&q=Multi');
+  history.replaceState({}, '', '/candidates?lang=en&q=Multi&role='+role);
   render(<App />);
   await user.click(screen.getByRole('button', { name: /Multi Sample/ }));
   expect(document.querySelectorAll('.applicationChild')).toHaveLength(2);
@@ -250,4 +252,22 @@ it('keeps the saved location on an old offer without proposing it on new offers'
   expect(screen.getByRole('combobox').options[1].value).toBe('New site');
   view.rerender(<Field key="old" {...props} defaultValue="Retired"/>);
   expect(screen.getByRole('combobox').value).toBe('Retired');
+});
+
+it('keeps the per-JD preview score when attaching a profile with skill levels', async () => {
+  const db = seed(), c = db.candidates[0], j = db.jobs[3];
+  c.levels = {AWS:2};
+  j.skills = ['AWS'];
+  j.minimum = {AWS:4};
+  localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
+  history.replaceState({}, '', '/candidates?lang=en&role=ta_manager&modal=candidate&id=c0');
+  render(<App />);
+  await userEvent.click(screen.getByRole('button', {name:'Add JD'}));
+  const checkbox = screen.getByLabelText('Data Engineer · Motion Global');
+  expect(checkbox.closest('label').textContent).toContain('50 / 100');
+  expect(screen.getByLabelText('Product Designer · AVIA').closest('label').textContent).toContain('Unscored');
+  await userEvent.click(checkbox);
+  await userEvent.click(screen.getByRole('button',{name:'Attach another JD'}));
+  const row = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates.at(-1);
+  expect(row.fit.score).toBe(50);
 });

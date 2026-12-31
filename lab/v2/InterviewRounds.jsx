@@ -1,3 +1,4 @@
+import {interviewName} from './roundCredit.js';
 import React, { useEffect, useId, useState } from 'react';
 import { ChevronRight, MoreHorizontal } from 'lucide-react';
 import { useLanguage } from './i18n.js';
@@ -59,7 +60,7 @@ function RoundMenu({ m, options, onAction }) {
     }
   }}>
     <button type="button" className="icon" aria-expanded={open}
-      aria-label={(vi ? 'Tùy chọn' : 'Options') + ' ' + tr(m.round || 'Interview')}
+      aria-label={(vi ? 'Tùy chọn' : 'Options') + ' ' + (m.round?interviewName(m.round,lang):tr('Interview'))}
       onClick={() => setOpen(!open)}><MoreHorizontal size={18}/></button>
     {open && <div className="irChoices">{options.map(([key,label]) =>
       <button type="button" key={key} onClick={() => {setOpen(false); onAction(m,key);}}>{label}</button>
@@ -101,7 +102,7 @@ function Round({ m, expanded, toggle, role, canManage, canBook, canScore, canFee
   ];
   return <div className="irRound">
     <button className="irGrid irToggle" type="button" aria-expanded={expanded} aria-controls={id} onClick={toggle}>
-      <strong><ChevronRight size={16} aria-hidden />{tr(m.round || m.invitation?.type || 'Interview')}</strong>
+      <strong><ChevronRight size={16} aria-hidden />{(m.round?interviewName(m.round,lang):tr(m.invitation?.type || 'Interview'))}</strong>
       <span>{start.toLocaleDateString(locale,{day:'2-digit',month:'2-digit',year:'numeric'})}</span>
       <span>{time(start)} – {time(end)}</span>
       <span className="irStatus" data-state={pending?'pending':m.status || 'Scheduled'}>{status}</span>

@@ -1,5 +1,7 @@
 # 11. Chỉ số và báo cáo
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
 [Số người còn cần tuyển và số Offer có thể gửi thêm](recruitment-headcount.md)
 
 [Điểm phù hợp, Effort, FTE và chi phí tuyển dụng](20-recruitment-formulas.md)
@@ -31,7 +33,7 @@ Mỗi người được tuyển hoặc điều chuyển cho một Job chỉ tín
 | D | Nguy cơ trễ hạn | Đếm yêu cầu còn thiếu người và đã quá hạn hoặc dự kiến trễ | Số người còn thiếu theo ngày |
 | E | Thời gian tuyển | Time to Hire từ khi ứng tuyển đến khi nhận lời. Time to Fill từ khi mở tuyển đến khi đủ người theo yêu cầu | Đơn và Job theo tháng hoàn thành |
 | F | Chi phí tuyển dụng | Tổng chi theo danh mục Finance. Chi phí bình quân bằng tổng chi chia số người tuyển ngoài đã đi làm | Chi phí và hồ sơ nhân viên cùng kỳ |
-| G | Kết quả của TA | Tách người tìm, người phụ trách đơn và người tuyển thành công. Không cộng số lượt đóng góp thành số người | Lịch sử liên hệ và đơn theo tháng |
+| G | Kết quả của TA | Ghi 1 Sourcing cho người tìm nguồn và 1 Successful Hire (tuyển ngoài) hoặc 1 Internal Placement (điều chuyển nội bộ) cho Recruiter phụ trách đơn khi xác nhận ứng viên đã đi làm (Joined). Một ứng viên được tuyển qua hai người đóng góp vẫn chỉ tính một người ở cấp công ty. Không chia tỷ lệ KPI | Lịch sử liên hệ và đơn theo tháng |
 | H | Hiệu quả từng nguồn | Số đơn dẫn đến nhận việc chia tổng số đơn cùng nguồn và cùng kỳ ứng tuyển | Đơn theo thời điểm ứng tuyển |
 | I | Tỷ lệ nhận lời | Số Offer được chấp nhận chia số Offer đã có kết quả. Gộp bản sửa và tách số đang chờ | Offer theo kỳ gửi |
 | J | Lý do từ chối | Đếm theo mã lý do. Tách trường hợp rút sau khi nhận lời và không đến làm | Offer theo tháng |
@@ -43,6 +45,25 @@ Mỗi người được tuyển hoặc điều chuyển cho một Job chỉ tín
 | P | Kế hoạch và thực tế | Số người thực tế trừ kế hoạch gốc. Giải thích chênh lệch theo thay đổi đã duyệt | Kế hoạch gốc và ngày thực tế |
 
 Báo cáo tuyển mới và thay thế đếm số người theo tháng duyệt, kể cả yêu cầu đã đóng. Tách riêng số người chưa phân loại.
+
+### KP3 · Tỷ lệ hoàn thành theo Job
+
+Hiển thị song song tỷ lệ theo kế hoạch gốc (Joined / HC gốc) và theo nhu cầu còn hiệu lực (Joined / HC còn hiệu lực). Giữ nguyên HC gốc và KPI đã ghi nhận. Tách số vị trí đã hủy khỏi số còn cần tuyển. Chỉ trừ phần hủy khi việc hủy hoàn tất, không trừ khi còn Pending Cancellation. Tỷ lệ theo nhu cầu còn hiệu lực đạt 100% không làm S11 chuyển thành S10.
+
+Với HC gốc 5, nhận 3 rồi hủy 2, hai tỷ lệ là 3/5 (60%) và 3/3 (100%). Nếu mẫu số bằng 0, đề xuất hiển thị “Không áp dụng”.
+
+### Báo cáo G · Điều chỉnh người tìm nguồn
+
+Khi ghi sai người tìm nguồn, Recruiter đề nghị sửa kèm lý do. Chỉ khi TAM duyệt, hệ thống trừ 1 Sourcing của người cũ và cộng 1 cho người mới trong kỳ ghi nhận ban đầu. Mỗi đề nghị được duyệt chỉ điều chỉnh một lần. Lưu người cũ, người mới, lý do và người duyệt. Giữ nguyên Successful Hire và lịch sử người nhập hồ sơ.
+
+### Báo cáo G · Các mốc tuyển dụng và điều chuyển
+
+| Chỉ số | Mốc ghi nhận |
+| --- | --- |
+| Offer Accepted | Ứng viên nhận lời Offer. Chưa ghi nhận Successful Hire. |
+| Successful Hire | Ghi một lần cho mỗi lượt tuyển ngoài được xác nhận Joined. Tính vào kỳ của ngày đi làm thực tế kể cả khi xác nhận ở kỳ sau. Recruiter được ghi công theo phân công tại thời điểm xác nhận. Không tính người rút hoặc vắng mặt trước khi đi làm. Xác nhận lặp không cộng thêm. |
+| Internal Placement | Chỉ ghi khi xác nhận Joined cho điều chuyển nội bộ, theo kỳ của ngày đi làm thực tế. Mỗi lượt chỉ tính một lần vào HC thực nhận và không cộng Successful Hire. |
+| Passed Probation | Ghi riêng khi ứng viên đạt thử việc. Kết quả thử việc không thay đổi số Successful Hire đã ghi nhận. |
 
 ## Công thức tài chính chờ Finance xác nhận
 

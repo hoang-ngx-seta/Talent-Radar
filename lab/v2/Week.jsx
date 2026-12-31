@@ -3,7 +3,7 @@ import React from 'react';
 import { useLanguage } from './i18n.js';
 import { date } from './model.js';
 import { platforms } from './Rooms.jsx';
-import { dayOf } from './Schedule.jsx';
+import { dayOf, canMoveMeeting, moveMeeting } from './Schedule.jsx';
 import { conflictingIds } from './tones.js';
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -52,9 +52,10 @@ function blocks(list, key) {
   }
   return events;
 }
-function Grid({ list, days, select, book, focus, showDay, now, scrollTo }) {
+function Grid({ list, days, select, book, move, focus, showDay, now, scrollTo }) {
   const { tr, locale, lang } = useLanguage();
   const ref = React.useRef(null);
+  const dragged=React.useRef(null);
   const events = list.filter((m) => days.includes(dayOf(m.meeting)));
   const firstHour = events.length
     ? Math.min(...events.map((m) => new Date(m.meeting).getHours()))
@@ -127,6 +128,12 @@ function Grid({ list, days, select, book, focus, showDay, now, scrollTo }) {
                           type="button"
                           key={time}
                           className="slot"
+                          onDragOver={e=>{if(dragged.current && Date.parse(slot)>Date.now()) e.preventDefault()}}
+                          onDrop={e=>{
+                            e.preventDefault();
+                            if(dragged.current) move(dragged.current,slot);
+                            dragged.current=null;
+                          }}
                           tabIndex={key === focus && i === 18 ? 0 : -1}
                           disabled={Date.parse(slot) <= now}
                           aria-label={`${key} ${time}`}
@@ -152,6 +159,13 @@ function Grid({ list, days, select, book, focus, showDay, now, scrollTo }) {
                         type="button"
                         key={m.id}
                         className="appointment"
+                        draggable={!!move && canMoveMeeting(m)}
+                        onDragStart={e=>{
+                          dragged.current=m;
+                          e.dataTransfer.setData('text/plain',m.id);
+                          e.dataTransfer.effectAllowed='move';
+                        }}
+                        onDragEnd={()=>{dragged.current=null}}
                         title={info}
                         aria-label={info}
                         data-outcome={m.status}
@@ -167,7 +181,7 @@ function Grid({ list, days, select, book, focus, showDay, now, scrollTo }) {
                       >
                         <strong>
                           {m.conflict && '⚠ '}
-                          {m.name}
+                          {m.invitation?.subject || m.name}
                         </strong>
                         <span>{label}</span>
                         <span>
@@ -240,7 +254,7 @@ export function Calendar({ list, d, select, booking }) {
         const start = `${key}T${time || '09:00'}`;
         const next = new Date(Math.ceil((Date.now() + 60000) / 1800000) * 1800000);
         go({
-          modal: 'schedule',
+          modal: 'schedule', appointment:null,
           platform,
           id: null,
           slot: Date.parse(start) > Date.now() ? start : `${dayOf(next)}T${clock(next)}`,
@@ -528,6 +542,12 @@ export function Calendar({ list, d, select, booking }) {
               days={days}
               focus={focus}
               select={select}
+              move={canBook && !d.live ? async (m,slot)=>{
+                if(m.meeting===slot) return;
+                let roomId;
+                await d.write('Interview rescheduled',db=>{roomId=moveMeeting(db,m,slot)},
+                  ()=>go({day:slot.slice(0,10),booked:roomId,updated:1}));
+              } : null}
               book={book}
               now={now}
               showDay={(key) => jump(key, 'day')}
@@ -549,6 +569,7 @@ export function Calendar({ list, d, select, booking }) {
                       {days.slice(i * 7, i * 7 + 7).map((k) => (
                         <td
                           key={k}
+                          onClick={e=>{if(e.target===e.currentTarget && k>=date()) book?.(k);}}
                           className={at(k).getMonth() !== at(focus).getMonth() ? 'outside' : ''}
                         >
                           <button type="button" className="link" onClick={() => jump(k, 'day')}>
@@ -567,7 +588,7 @@ export function Calendar({ list, d, select, booking }) {
                                 onClick={() => select(m.id)}
                               >
                                 {m.conflict && '⚠ '}
-                                {clock(m.meeting)} {m.name}
+                                {clock(m.meeting)} {m.invitation?.subject || m.name}
                               </button>
                             ))}
                         </td>

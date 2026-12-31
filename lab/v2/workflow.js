@@ -129,10 +129,13 @@ export function confirmDelivery(db, id, identity, reason) {
 }
 export function transition(db, id, role, v) {
   const j = db.jobs.find((x) => x.id === id);
+  if (j?.cancelRequest || j?.revisionRequest || j?.returnedTo) throw Error("Review pending.");
   if (!j?.workflow || j.gate !== role || !['TA Manager', 'CEO', 'CPO'].includes(role))
     throw Error('Access denied.');
   if (['CPO','CEO'].includes(role) && [v.identity, v.actor].some(actor => actor &&
     [j.requesterId, j.submittedBy, role === 'CEO' ? j.recommendation?.by : null].includes(actor))) throw Error('Access denied.');
+  if(role==='TA Manager' && j.submittedBy && j.requesterId!==j.submittedBy && j.hmConfirmed===false &&
+    !['returnHM','return'].includes(v.decision)) throw Error('Awaiting HM confirmation');
   const update = { ...j, delegate: null };
   if (
     !(
@@ -163,7 +166,9 @@ export function transition(db, id, role, v) {
   if (v.decision === 'returnHM') {
     if (!v.reason?.trim()) throw Error('Reason required');
     if (!j.requesterId) throw Error('Missing requester');
+    if(v.identity===j.requesterId || v.actor===j.requesterId)throw Error('Access denied.');
     update.gate = 'Hiring Manager';
+    update.hmConfirmed=false;
     update.reason = v.reason.trim();
   } else if (v.decision === 'returnTA' && role === 'CEO') {
     if (!v.reason?.trim()) throw Error('Reason required');
@@ -306,9 +311,10 @@ export function transition(db, id, role, v) {
       )
         throw Error('Check the budget.');
       const term = limits(db, update, f);
-      const margin = requestApproval(db, update).gm;
+      const route = requestApproval(db, update, v.oppose).route;
+      if (route === 'blocked') throw Error('Check financial policy.');
       if (
-        (requestApproval(db, update).route === 'blocked' || (margin != null && margin < term.targetGM) ||
+        (route === 'ceo' ||
           (f.revenue &&
             v.costRows?.some(
               (row) => row.cost > (f.revenue / f.count) * (1 - term.targetGM / 100),
@@ -496,6 +502,9 @@ export function transition(db, id, role, v) {
         until: date(expiryDays(db,{...update,kind:s.kind})),
       }));
     update.salaryLimit = approvedPayroll(update);
+    update.approvalRecord.budget=update.salaryLimit;
+    if(j.requestGroup && !j.parent && db.jobs.some(x=>x!==j && !x.parent && x.requestGroup===j.requestGroup))
+      update.recruitmentOpen=false;
     if (
       db.rules?.payrollLimit &&
       portfolio({ ...db, jobs: db.jobs.map((row) => (row.id === id ? update : row)) }, date())

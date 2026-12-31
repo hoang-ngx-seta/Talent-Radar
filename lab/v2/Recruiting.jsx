@@ -1,10 +1,14 @@
+import { RadarTable } from './RadarTable.jsx';
+import {resolveIdentity} from './identityReview.js';
+import {needsJoining} from './joining.js';
 import { gateLabel } from './workflow.js';
 import { usd } from './money.js';
-import { deadlineFor, nextStep } from './hiringSteps.js';
+import { deadlineFor, visibleNextStep } from './hiringSteps.js';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
-import { date } from './model.js';
+import { date, dueLabel } from './model.js';
 import {
+  transferApplications,
   identity,
   roster,
   monthStats,
@@ -72,7 +76,7 @@ function Performance({ d, people, team, apps, jobs }) {
         />
       </div>
       <div className="hireScroll">
-        <table>
+        <RadarTable>
           <thead>
             <tr>
               {[
@@ -135,7 +139,7 @@ function Performance({ d, people, team, apps, jobs }) {
               );
             })}
           </tbody>
-        </table>
+        </RadarTable>
       </div>
       {team && person && (
         <div className="targetForm">
@@ -248,7 +252,7 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
         <p>{tr('No open positions.')}</p>
       ) : (
         <div className="hireScroll">
-          <table>
+          <RadarTable>
             <thead>
               <tr>
                 {[
@@ -362,14 +366,14 @@ function Positions({ d, jobs, team, people, apps, risks, scope }) {
                 );
               })}
             </tbody>
-          </table>
+          </RadarTable>
         </div>
       )}
     </section>
   );
 }
 export function Recruiting({ d, team }) {
-  const { tr } = useLanguage();
+  const { tr, lang } = useLanguage();
   const me = identity(d);
   const people = team ? roster(d.db) : [me];
   const scope = d.jobs.filter((j) => team || j.owner === me || j.support?.includes(me) || d.candidates.some(c=>c.job===j.id && c.owner===me));
@@ -409,15 +413,15 @@ export function Recruiting({ d, team }) {
   const review = team
     ? d.pending.map((j) => ({
         label: j.title,
-        note: tr(gateLabel(j)),
+        note: [tr(gateLabel(j)), j.due && dueLabel(j.due)].filter(Boolean).join(', '),
         run: job(j, 'approvals'),
       }))
     : [];
   const waiting = scope
-    .filter((j) => ['CPO', 'CEO'].includes(j.gate))
+    .filter((j) => ['CPO', 'CEO'].includes(j.gate) && !d.pending.some(p => p.id === j.id))
     .map((j) => ({
       label: j.title,
-      note: tr(gateLabel(j)),
+      note: [tr(gateLabel(j)), j.due && dueLabel(j.due)].filter(Boolean).join(', '),
       run: job(j, 'demand'),
     }));
   const follow = jobs.flatMap((j) =>
@@ -440,7 +444,7 @@ export function Recruiting({ d, team }) {
       })),
     ...active.map((c) => {
       const j = d.jobBy(c.job),
-        step = nextStep(c, j);
+        step = visibleNextStep(d, c, j);
       const followDate = ['Attached', 'Screening'].includes(c.stage) && c.screen?.follow;
       const deadline =
         followDate ||
@@ -460,7 +464,7 @@ export function Recruiting({ d, team }) {
     }),
     ...apps
       .filter(
-        (c) => c.stage === 'Hired' && c.onboarding?.status === 'Pending' && d.allowed('onboarding'),
+        (c) => !d.live && needsJoining(d.access,d.position(c),c),
       )
       .map((c) => ({
         label: c.name,
@@ -470,6 +474,17 @@ export function Recruiting({ d, team }) {
   ].sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
   return (
     <div className="recruiting">
+      {team&&d.access.can('ta')&&scope.filter(j=>j.recruitmentOpen===false&&j.gate==='Approved').map(j=>
+        <button type="button" key={j.id} onClick={()=>d.nav('demand',{modal:'job',id:j.id,tab:'manage'})}>
+          {lang==='vi'?'Chưa mở tuyển':'Not yet open'} / {j.title} / {j.qty} HC</button>)}
+      {team && d.identityQueue?.map(row=><details key={row.id} className="panel">
+        <summary>{tr('CV')} / {lang==='vi'?'Xác minh thông tin trùng':'Review conflicting contacts'}</summary>
+        {row.matches.map(x=><button type="button" key={x.id} onClick={()=>d.open('candidate',x.id)}>{x.name} — {x.fields.join(', ')}</button>)}
+        <Action label={lang==='vi'?'Ghi kết quả xác minh':'Record verification'} run={v=>d.write('Identity checked',db=>resolveIdentity(db,d.access,{id:row.id,action:'resolve',note:v.note}))}>
+          <Field name="note" label={lang==='vi'?'Kết quả đối chiếu':'Verification result'}/>
+        </Action>
+      </details>)}
+
       {team ? (
         <div className="hirePair">
           <Queue
@@ -478,11 +493,13 @@ export function Recruiting({ d, team }) {
               ...review,
               ...jobs
                 .filter((j) => !j.owner)
-                .map((j) => ({ label: j.title, run: job(j) })),
-              ...(d.allowed('demand') ? waiting : []),
+                .map((j) => ({ label: j.title, note: lang === 'vi' ? 'Phân công chuyên viên' : 'Assign recruiter', run: job(j) })),
             ]}
           />
           <Queue title="Recruitment alerts" items={risks} />
+          {waiting.length > 0 && d.allowed('demand') && (
+            <Queue title={lang === 'vi' ? 'Đang theo dõi' : 'Tracking approvals'} items={waiting} />
+          )}
         </div>
       ) : (
         <>
@@ -526,6 +543,7 @@ export function Recruiting({ d, team }) {
       {!team && !d.allowed('positions') && <Pipeline d={d} apps={apps} mine={me} />}
       {d.allowed('positions') && <Positions {...{ d, team, jobs, people, apps, risks, scope }} />}
       <Performance {...{ d, team, people, apps, jobs }} />
+      {!d.live && (d.access.can('ta') || d.rec) && <Handover d={d} apps={apps.filter(current)}/>}
       {team &&
         d.allowed('demand') &&
         d.jobs.some((j) => j.changeSource || j.approvedSources?.released || j.amendment) && (
@@ -545,4 +563,80 @@ export function Recruiting({ d, team }) {
         )}
     </div>
   );
+}
+
+function Handover({d,apps}) {
+  const {lang}=useLanguage();
+  const t=(vi,en)=>lang==='vi'?vi:en;
+  const manager=d.access.can('ta');
+  const [result,report]=useState(null);
+  const [recipient,filterRecipient]=useState('');
+  const [owners,set]=useState({});
+  const submit=(changes,action,note)=>{
+    let skipped;
+    d.write('Transfer applications',db=>{
+      skipped=transferApplications(db,d.access,{changes,action,note});
+    },()=>{
+      report({count:changes.length,skipped});
+      set({});
+      filterRecipient('');
+    });
+  };
+  const [job,filterJob]=useState('');
+  const [stage,filterStage]=useState('');
+  const selected=apps.filter(c=>owners[c.id]);
+  const jobs=[...new Set(apps.map(c=>c.job))];
+  return <details className="panel">
+    <summary>{t('Bàn giao đơn ứng tuyển','Transfer applications')}</summary>
+    {result && <div role="status">
+      <p>{t('Đã xử lý','Processed')} {result.count-result.skipped.length}/{result.count} — {t('Chưa xử lý','Skipped')} {result.skipped.length}</p>
+      {result.skipped.map(x=><p key={x.id}>{x.id} — {x.reason==='owner'?t('Người phụ trách đã đổi','Owner changed'):t('Đơn hoặc người nhận không còn hợp lệ','Application or recipient no longer eligible')}</p>)}
+    </div>}
+    {apps.filter(c=>c.transferRequest).map(c=>{
+      const r=c.transferRequest;
+      return <section key={c.id}>
+        <strong>{c.name} — {d.jobBy(c.job)?.title} — {r.from} → {r.owner}</strong>
+        <p>{t('Chờ TAM duyệt','Awaiting TA manager review')} — {r.note}</p>
+        {manager && ['approve','reject'].map(action=><Action key={action}
+          label={action==='approve'?t('Duyệt bàn giao','Approve transfer'):t('Từ chối bàn giao','Reject transfer')}
+          run={v=>submit([{id:c.id,owner:r.owner,from:r.from,requestAt:r.at}],action,v.note)}>
+          <Field name="note" label={t('Lý do quyết định','Decision reason')}/>
+        </Action>)}
+      </section>
+    })}
+    <select aria-label={t('Lọc người nhận','Filter recipient')} value={recipient} onChange={e=>filterRecipient(e.target.value)}>
+      <option value="">{t('Tất cả người nhận','All recipients')}</option>
+      {[...new Set(selected.map(c=>owners[c.id].owner))].map(name=><option key={name}>{name}</option>)}
+    </select>
+    <select aria-label={t('Lọc Job','Filter job')} onChange={e=>filterJob(e.target.value)}>
+      <option value="">{t('Tất cả Job','All jobs')}</option>
+      {jobs.map(id=><option key={id} value={id}>{d.jobBy(id)?.title}</option>)}
+    </select>
+    <select aria-label={t('Lọc trạng thái','Filter stage')} onChange={e=>filterStage(e.target.value)}>
+      <option value="">{t('Tất cả trạng thái','All stages')}</option>
+      {[...new Set(apps.map(c=>c.stage))].map(x=><option key={x}>{x}</option>)}
+    </select>
+    <Action label={manager?t('Xác nhận bàn giao','Confirm transfer'):t('Đề nghị bàn giao','Request transfer')} disabled={!selected.length} run={v=>
+      submit(selected.map(c=>({id:c.id,...owners[c.id]})),manager?'assign':'propose',v.note)}>
+      {apps.filter(c=>(manager||!c.transferRequest)&&(!recipient||owners[c.id]?.owner===recipient)&&(!job||c.job===job)&&(!stage||c.stage===stage)).map(c=>{
+        const j=d.jobBy(c.job);
+        return <label key={c.id}>{c.name} — {j.title} — {c.owner||j.owner}
+          <select value={owners[c.id]?.owner||''} onChange={e=>{
+            filterRecipient('');
+            set({...owners,[c.id]:e.target.value?{owner:e.target.value,from:c.owner||j.owner}:null});
+          }}>
+            <option value="">{t('Giữ nguyên','Unchanged')}</option>
+            {roster(d.db,j).filter(x=>x!==(c.owner||j.owner)&&x!=='TA Manager').map(x=><option key={x}>{x}</option>)}
+          </select>
+        </label>
+      })}
+      <strong>{t('Tổng số đơn','Total applications')} {selected.length} — {selected.filter(c=>c.meeting && c.status==='Scheduled').length} {t('lịch','appointments')} — {selected.filter(c=>c.offer).length} Offer</strong>
+      {[...new Set(selected.map(c=>owners[c.id].owner))].map(name=>{
+        const rows=selected.filter(c=>owners[c.id].owner===name);
+        return <p key={name}>{name} — {rows.length} {t('đơn','applications')}, {rows.filter(c=>c.meeting && c.status==='Scheduled').length} {t('lịch','appointments')}, {rows.filter(c=>c.offer).length} Offer</p>
+      })}
+      <button type="button" onClick={()=>{set({});filterRecipient('')}}>{t('Bỏ lựa chọn','Clear selection')}</button>
+      <Field name="note" label={t('Lý do bàn giao','Transfer reason')}/>
+    </Action>
+  </details>
 }

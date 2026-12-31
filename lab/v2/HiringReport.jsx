@@ -1,3 +1,4 @@
+import { RadarTable } from './RadarTable.jsx';
 import { closeMonth } from './reportPeriods.js';
 import { date } from './model.js';
 import React, { useState } from 'react';
@@ -160,7 +161,7 @@ export function HiringReport({ d }) {
         ))}
       </div>
       <div className="radarScroll">
-        <table>
+        <RadarTable>
           <thead>
             <tr>
               {labels.map((l) => (
@@ -184,7 +185,7 @@ export function HiringReport({ d }) {
               {counts(total)}
             </tr>
           </tfoot>
-        </table>
+        </RadarTable>
       </div>
     </details>
   );

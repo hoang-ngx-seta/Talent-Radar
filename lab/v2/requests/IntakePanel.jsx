@@ -4,7 +4,7 @@ import { Upload } from 'lucide-react';
 import { resumeText } from '../insights.js';
 import { Candidates } from './Tables.jsx';
 import {hybrid} from '../hybrid.js';
-import { choices, settings, normalizeFields, ParseStatus } from '../Intake.jsx';
+import { choices, settings, normalizeFields } from '../Intake.jsx';
 import { matches } from '../workflow.js';
 import { talent } from '../decision.js';
 import { gap, split } from '../model.js';
@@ -98,13 +98,15 @@ export function Attachment({ file, t }) {
 export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
   const ref = useRef(null),
     [error, warn] = useState(''),
+    [dragging, drag] = useState(false),
     pending = v.pending,
-    preview = (pending) => patch({ pending });
+    undo = Object.fromEntries(Object.entries(pending?.auto || {})
+      .filter(([key,value])=>v[key]===value).map(([key])=>[key,'']));
   async function read(file) {
     if (!file || busy) return;
     wait(true);
     warn('');
-    preview(null);
+
     try {
       if (file.size > 1048576) throw Error('Maximum file size is 1 MB.');
       if (!/\.(txt|pdf|docx)$/i.test(file.name))
@@ -126,8 +128,11 @@ export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
       const parsed=normalizeFields(db,values);
       attachment.parsed=parsed;
       attachment.parsing=meta;
-      if (v.attachment || Object.keys(parsed).some((k) => String(v[k] ?? '').trim()))
-        preview(attachment);
+      if (pending || v.attachment || Object.keys(parsed).some((k) => String(v[k] ?? '').trim())) {
+        const auto = Object.fromEntries(Object.entries(parsed).filter(([key,value]) =>
+          Object.hasOwn(jdLabels,key) && value && !String(undo[key] ?? v[key] ?? '').trim()));
+        patch({pending:{...attachment,auto},...undo,...auto});
+      }
       else apply(false, attachment, parsed);
     } catch (e) {
       warn(
@@ -143,7 +148,8 @@ export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
   }
   const fields = pending ? pending.parsed || readJD(pending.text) : {};
   function apply(replace, attachment = pending, parsed = fields) {
-    const next = { attachment };
+    const {auto,...file} = attachment;
+    const next = { attachment:file };
     for (const [k, val] of Object.entries(parsed))
       if (val.trim() && (replace || !String(v[k] ?? '').trim())) next[k] = val;
     if (next.client && (replace || !v.am)) next.am = managers[next.client] || '';
@@ -151,10 +157,12 @@ export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
   }
   return (
     <div
-      className="drop"
-      onDragOver={(e) => e.preventDefault()}
+      className="drop jdUpload" data-dragging={dragging}
+      onDragOver={e=>{e.preventDefault();drag(true);}}
+      onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget)) drag(false);}}
       onDrop={(e) => {
         e.preventDefault();
+        drag(false);
         read(e.dataTransfer.files[0]);
       }}
     >
@@ -163,7 +171,7 @@ export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
           <Upload size={16} />
           {busy
             ? t('Đang đọc…', 'Reading…')
-            : v.attachment
+            : (pending || v.attachment)
               ? t('Thay JD', 'Replace JD')
               : t('Tải JD', 'Upload JD')}
         </button>
@@ -178,9 +186,7 @@ export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
             e.target.value = '';
           }}
         />
-        {!v.attachment && !pending && (
-          <span>{t('hoặc thả tệp', 'or drop a file')} PDF, DOCX, TXT ≤ 1 MB</span>
-        )}
+        <span>{t('hoặc kéo thả JD vào đây', 'or drop a JD here')} PDF, DOCX, TXT ≤ 1 MB</span>
         <a
           href={'data:text/plain;charset=utf-8,' + encodeURIComponent(demo)}
           download="demo-jd.txt"
@@ -189,12 +195,12 @@ export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
         </a>
       </div>
       {error && <p role="alert">{error}</p>}
-      {(pending||v.attachment)?.parsing && <ParseStatus meta={(pending||v.attachment).parsing} t={t}/> }
       {pending ? (
         <>
+          <div className="jdChanges">
           <Attachment file={pending} t={t} />
-          <p>
-            {t('Áp dụng sẽ thay các trường nhận diện được', 'Apply replaces the detected fields')}{' '}
+          <details className="jdDetected">
+            <summary>{t(`Xem ${Object.keys(fields).length} trường sẽ cập nhật`, `Review ${Object.keys(fields).length} detected fields`)}</summary>
             {Object.keys(fields)
               .map((k) =>
                 l.tr(
@@ -209,7 +215,8 @@ export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
                 ),
               )
               .join(', ')}
-          </p>
+          </details>
+          </div>
           <div className="tools">
             <button type="button" className="primary" onClick={() => apply(true)}>
               {t('Áp dụng JD', 'Apply JD')}
@@ -217,7 +224,7 @@ export function UploadJD({ db={}, v, patch, t, l, busy, wait }) {
             <button type="button" onClick={() => apply(false)}>
               {t('Chỉ điền ô trống', 'Fill blanks only')}
             </button>
-            <button type="button" onClick={() => preview(null)}>
+            <button type="button" onClick={() => patch({pending:null,...undo})}>
               {t('Hủy', 'Cancel')}
             </button>
           </div>
@@ -258,7 +265,7 @@ export function IntakePanel(props) {
     <>
       <UploadJD {...props} />
       <section>
-        <h2>{t('Nhu cầu nhân sự', 'Staffing needs')}</h2>
+        <h2>{t('Nhu cầu tuyển dụng', 'Hiring needs')}</h2>
         <div className="pair">
           {field('client', t('Dự án', 'Project'), projects, {
             onChange: (e) => patch({ client: e.target.value, am: managers[e.target.value] || '' }),
@@ -269,8 +276,13 @@ export function IntakePanel(props) {
             min: 1,
             readOnly: v.kind === 'backfill',
           })}
-          {field('requiredPct',t('Phân bổ mỗi người (%)','Effort per person (%)'),'number',{min:1,max:100,value:v.requiredPct??100})}
-          <small>{+v.qty * +(v.requiredPct || 100)/100} FTE</small>
+          <div className="effortField">
+                {field('requiredPct',t('Effort mỗi người (%)','Effort per person (%)'),'number',{min:1,max:100,value:v.requiredPct??100})}
+                <output aria-label={t('Tổng FTE','Total FTE')}>
+                  {+v.qty > 0 && +(v.requiredPct ?? 100) > 0 && +(v.requiredPct ?? 100) <= 100
+                    ? +(+v.qty * +(v.requiredPct ?? 100) / 100).toFixed(2) + ' FTE' : '—'}
+                </output>
+              </div>
           {+v.qty>1 && field('staffing',t('Điều kiện triển khai','Staffing requirement'),['','Flexible','Minimum','All'])}
           {+v.qty>1 && v.staffing==='Minimum' && field('minPeople',t('Tối thiểu','Minimum people'),'number',{min:1,max:v.qty})}
           {field('due', t('Cần trước ngày', 'Start date'), 'date', { min: props.today })}
@@ -410,6 +422,7 @@ export function IntakePanel(props) {
           {open > 0 && check('external', t('Đề nghị tuyển ngoài', 'Request external recruitment'))}
         </div>
         {field('hmReason', t('Lý do đề xuất nguồn', 'Reason for this sourcing'), 'area', {
+          disabled: !v.external || open <= 0,
           required: !!v.external && open > 0 && staff.length > internal.length,
         })}
       </section>

@@ -120,12 +120,12 @@ it('routes two remaining seats back to TAM after partial CEO approval', () => {
   click('Xem 2 vị trí còn lại');
   expect(screen.getByLabelText('Đã kiểm tra nhân sự nội bộ')).toBeTruthy();
 });
-it('accepts a negative recommendation with a rationale and returns to TAM', () => {
+it('accepts a CEO referral with a rationale and returns to TAM', () => {
   render(<Preview />);
   click('CPO');
   change('Số người được duyệt', '1');
   chooseRemainder();
-  fireEvent.click(screen.getByLabelText('Không đồng ý và trình CEO'));
+  fireEvent.click(screen.getByLabelText('Gửi CEO'));
   change('Lý do của CPO', 'Duyệt ngoại lệ');
   click('Trình CEO');
   expect(screen.getByText('Duyệt đề xuất')).toBeTruthy();

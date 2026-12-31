@@ -1,4 +1,4 @@
-// Screens switched off for now. They stay in the menu with a lock, so people know they exist,
-// and a direct link lands on the first screen that is open.
-export const defaultLocks = Object.freeze(['bench', 'allocation']);
+// People screens stay available for the standalone workforce tests.
+export const peoplePages = Object.freeze(['bench', 'allocation', 'skills', 'mobility']);
+export const defaultLocks = peoplePages;
 export const lockedPages = new Set(defaultLocks);

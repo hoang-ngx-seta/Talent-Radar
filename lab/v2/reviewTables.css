@@ -1,0 +1,60 @@
+.app main .tablepanel > .scroll[role='region'] > table.dataTable {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.app main .tablepanel > .scroll[role='region'] > table.dataTable :is(td, th) {
+  padding-inline: clamp(5px, 0.65vw, 10px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1080px) {
+  .app main :is(.hireScroll, .radarScroll) > table {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .app main :is(.hireScroll, .radarScroll) > table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .app main :is(.hireScroll, .radarScroll) > table :is(tbody, tfoot, tr) {
+    display: block;
+  }
+  .app main :is(.hireScroll, .radarScroll) > table tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .app main :is(.hireScroll, .radarScroll) > table tr > :is(td, tfoot th) {
+    display: grid;
+    grid-template-columns: 42% minmax(0, 1fr);
+    gap: 4px 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    width: 100%;
+    padding: 5px 0;
+    text-align: right;
+    border: 0;
+  }
+  .app main :is(.hireScroll, .radarScroll) > table td::before {
+    content: attr(data-column);
+    grid-row: 1 / span 5;
+    color: var(--secondary);
+    text-align: left;
+  }
+  .app main :is(.hireScroll, .radarScroll) > table td > * {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+  }
+}
+
+@media (min-width: 801px) and (max-width: 1340px) {
+  .app main .tablepanel:has(.radarTools) table.dataTable:has(th[data-col='Progress']) :is(th[data-col], td) {
+    white-space: normal;
+    padding-inline: 9px;
+  }
+}

@@ -45,6 +45,7 @@ export function nextStep(c, j) {
       return 'Offer expired';
     return (
       {
+        Proposed: 'Review proposed offer',
         Draft: offerNeedsCEO(o)
           ? 'Awaiting CEO approval'
           : o?.route === 'cpo'
@@ -62,6 +63,17 @@ export function nextStep(c, j) {
   }
   return 'View profile';
 }
+export function canDraftOffer(d,c) {
+  return !!(d.manage && d.allowed('offers') && (d.access.can('ta') || (d.rec && !c?.offer)) && d.access.field('offer') === 2);
+}
+
+export function visibleNextStep(d, c, j) {
+  const step = nextStep(c, j);
+  if (step==='Review proposed offer' && !d.access.can('ta')) return 'Waiting for TA Manager';
+  if (['Prepare offer', 'Revise offer', 'Review counteroffer', 'Offer expired'].includes(step) &&
+      !canDraftOffer(d,c)) return 'Waiting for TA Manager';
+  return step;
+}
 export function acknowledge(db, id, owner) {
   const j = db.jobs.find((x) => x.id === id);
   if (!j || j.gate !== 'Approved' || gap(j) < 1 || j.owner !== owner || j.receivedBy === owner)
@@ -69,6 +81,11 @@ export function acknowledge(db, id, owner) {
   j.receivedBy = owner;
   j.receivedAt = Date.now();
 }
+export function shortlisted(c) {
+  return !!c.job && !c.pool && !c.standby && !c.reconfirm && !c.suspended && !c.blacklist &&
+    ['Attached', 'Screening'].includes(c.stage) && c.screen?.decision === 'Proceed' && (!c.screen.job || c.screen.job === c.job) && permitted(c);
+}
+
 export function saveScreen(db, id, v, actor) {
   const c = db.candidates.find((x) => x.id === id);
   const j = db.jobs.find((x) => x.id === c?.job);
@@ -78,6 +95,7 @@ export function saveScreen(db, id, v, actor) {
     throw Error('Reason required');
   const skills = (j?.skills || c.skills || []).filter((s, i) => v['verified' + i]);
   c.screen = {
+    job: c.job || null,
     decision: v.decision,
     skills,
     summary: v.summary.trim(),

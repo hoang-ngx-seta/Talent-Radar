@@ -62,7 +62,8 @@ export function initialValues(d, j) {
     low: j.low ?? '',
     high: j.high ?? '',
     funded,
-    status: j.status || 'Budgeted',
+    // The approval screens no longer ask for a budget source: every request counts as budgeted.
+    status: 'Budgeted',
     approvedLow: j.approvedLow ?? j.low ?? '',
     budget: j.budget ?? j.high ?? '',
     cost: j.cost ?? '',
@@ -91,7 +92,7 @@ export function saveIntake(db, row, v, t, d, creating) {
     'priority',
     'kind',
     'customerApprovalRequired','dispute','vacancy','commercialStatus','backfillCount','vacancyReason','leaveDate','languageScale','languageLevel','languageUse','certificate','costCenter','investmentOwner','investmentBudget','planRef','planSeats','planStatus','reviewDate','pricingModel','contractValue',
-    'title',
+    'title','rounds',
     'grade',
     'qty','staffing','requiredPct','minPeople',
     'due',
@@ -166,6 +167,7 @@ export function saveIntake(db, row, v, t, d, creating) {
     requestedBy: d.role,
     requesterName: actor,
     hmConfirmed: !creating,
+    specVersion: (row.specVersion||0)+1,
   });
   if (creating)
     Object.assign(updated, { filled: 0, funded: 0, owner: null, requesterId: d.access.identity });

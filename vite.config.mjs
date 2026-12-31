@@ -1,10 +1,11 @@
+import {interviewMail} from './integration/interview-mail.mjs';
 import {localParser} from './integration/local-parser.mjs';
 import {defineConfig} from 'vite';
 import {resolve} from 'node:path';
 const root = resolve('lab/v2');
 export default defineConfig({
   root,
-  plugins: [{name:'local-parser',configureServer:localParser,configurePreviewServer:localParser}],
+  plugins: [{name:'interview-mail',configureServer:interviewMail,configurePreviewServer:interviewMail},{name:'local-parser',configureServer:localParser,configurePreviewServer:localParser}],
   server: {
     port: 5176,
     strictPort: true,

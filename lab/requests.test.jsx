@@ -39,7 +39,9 @@ it('TC1 keeps return available without a separate discussion in CEO approval', (
   fireEvent.change(panel.getByLabelText('Số người được duyệt'), { target: { value: '1' } });
   expect(body.contains(panel.getByLabelText('Xử lý phần dư'))).toBe(true);
   expect(panel.getAllByText('Biên dự kiến dưới 30%, cần CEO duyệt.')).toHaveLength(1);
-  fireEvent.click(panel.getByRole('tab', { name: 'Nhân sự' }));
+  // The CEO has no people tab: both proposals are on the decision tab.
+  expect(panel.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Quyết định', 'Yêu cầu', 'Lịch sử']);
+  fireEvent.click(panel.getByRole('tab', { name: 'Yêu cầu' }));
   expect(body.querySelector('.decisionContext').hidden).toBe(true);
   fireEvent.click(panel.getByRole('tab', { name: 'Quyết định' }));
   expect(panel.getByLabelText('Số người được duyệt').value).toBe('1');
@@ -109,7 +111,12 @@ it('TC7 separates gaps from unknowns and clears only the confirmed draft group',
     await answer(false);
     expect(form.elements.title.value).toBe('Second');
     button('Xóa tất cả thông tin');
+    const reason = await waitFor(()=>{const el=document.querySelector('.askBox input');expect(el).toBeTruthy();return el;});
+    expect(reason.closest('.askBox').querySelector('button.primary').disabled).toBe(true);
+    fireEvent.change(reason,{target:{value:'Dừng tuyển'}});
     await answer(true);
+    expect(JSON.parse(localStorage.getItem('seta-hiring-draft-v3/hiring_manager/new/history'))[0])
+      .toMatchObject({reason:'Dừng tuyển',count:2,state:'Cancelled',by:'hiring_manager'});
     expect(form.querySelector('.jdSwitch')).toBeNull();
     expect(form.elements.title.value).toBe('');
     expect(form.querySelector('.jdPeople')).toBeNull();
@@ -137,12 +144,16 @@ it('lets the CEO approve fewer people, or decline the whole request, and keeps t
   fireEvent.change(panel.getByLabelText('Xử lý phần dư'),{target:{value:'TA Manager'}});
   expect(panel.queryByLabelText('Lý do duyệt một phần')).toBeNull();
   expect(panel.queryByLabelText('Giải trình của CEO khi có ngoại lệ')).toBeNull();
-  const summary = panel.getByText('Đề xuất phê duyệt').parentElement;
-  expect([...summary.querySelectorAll('dt')].map(el => el.textContent)).toEqual([
-    'Số vị trí', 'Chi phí hàng tháng', 'Biên lợi nhuận gộp', 'Biên lợi nhuận trực tiếp',
-  ]);
-  expect(summary.querySelector('.approvalNotes').open).toBe(false);
-  expect(summary.querySelector('.approvalBasis').textContent).toContain('Trong ngân sách');
+  // One table: both proposals sit under an option row, none in a table of their own.
+  expect(document.querySelectorAll('table.decPairs')).toHaveLength(0);
+  const [tam, cpo] = document.querySelectorAll('table.optionTable tr.proposalLine');
+  expect(tam.dataset.by).toBe('TAM');
+  expect(tam.textContent).toContain('(nội bộ)');
+  // The CPO line keeps the submitted headcount while the CEO tries one person.
+  expect(cpo.dataset.by).toBe('CPO');
+  expect(cpo.textContent).toContain('2/2');
+  expect(cpo.textContent).toContain('Biên lợi nhuận gộp dưới mức yêu cầu 30%');
+  expect(panel.getByRole('tabpanel').textContent).not.toMatch(/(Trong|Ngoài|Nguồn) ngân sách/);
   fireEvent.click(panel.getByRole('button', { name: 'Duyệt 1 người' }));
   const saved = JSON.parse(localStorage.getItem(key));
   expect(saved.jobs.find((x) => x.id === 'j7')).toMatchObject({ gate: 'Approved', qty: 1 });
@@ -254,7 +265,7 @@ it('TC8 request list card shows the title, one status tag, project with headcoun
   );
   expect(card.querySelector('.railJob').textContent).toBe('Cloud');
   expect(card.querySelectorAll('.railState').length).toBe(1);
-  expect(card.querySelector('.railState').textContent).toBe('Chờ TAM tiếp nhận');
+  expect(card.querySelector('.railState').textContent).toBe('Chờ TAM xem xét');
   expect(card.querySelector('.railMeta span').textContent).toBe('Aeris, 2 người');
   expect(card.querySelector('time').textContent).toBe('07/01/27');
   expect(card.querySelector('.pendingEdit')).toBeNull();

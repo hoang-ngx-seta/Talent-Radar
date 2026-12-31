@@ -358,9 +358,8 @@
   font-size: 13px;
   font-weight: 400;
   text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .workItem .workNote + svg {
   margin-left: 4px;
@@ -382,3 +381,4 @@ form.assignRow button {
   height: 36px;
   width: auto;
 }
+.recruiting .hirePair > .hiringQueue:nth-child(3) { grid-column: 1 / -1; }

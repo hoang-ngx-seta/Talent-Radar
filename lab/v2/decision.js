@@ -1,4 +1,6 @@
+import {hiringBlocked} from './requestControls.js';
 import {restoreHiringPlan} from './hiringLimits.js';
+import {projectJob} from './projectScope.js';
 import {forecast} from './forecast.js';
 import {fallbackAllowed,portfolio,approvedPayroll} from './commitments.js';
 import { matchable } from './candidateFlow.js';
@@ -29,7 +31,7 @@ export const nearTalent = (db, j) =>
         c.pool &&
         matchable(c) &&
         j.skills.some((s) => c.skills?.some((x) => x.toLowerCase() === s.toLowerCase())) &&
-        !j.skills.every((s) => c.skills?.some((x) => x.toLowerCase() === s.toLowerCase())),
+        rank(c, j).missing.length > 0,
     )
     .map((c) => ({ ...c, fit: rank(c, j), partial: true }));
 // Everyone worth reading for a request: full matches, people free too late, and people or
@@ -96,7 +98,7 @@ export function requestApproval(db, j, opposed = false) {
   const dm = term.revenue > 0 && term.costDuration > 0 && f.total > 0
     ? 100 * (term.revenue - f.total * term.costDuration) / term.revenue
     : f.margin;
-  const exception = opposed || j.status !== 'Budgeted' || j.escalate ||
+  const exception = (!projectJob(j) && !f.revenue && !j.contractValue) || opposed || j.status !== 'Budgeted' || j.escalate ||
     db.rules?.types?.includes(j.demandType) ||
     (f.revenue > 0 && j.costRows?.slice(0, f.count).some(r => r.cost > f.revenue / f.count));
   return forecast(db,j,policy,exception) ?? { gm, dm, route: approvalRoute(policy, gm, dm, exception) };
@@ -289,7 +291,7 @@ export function startPool(db, id, origin) {
   const j = db.jobs.find((x) => x.id === id),
     c = db.candidates.find((x) => x.id === origin);
   if (
-    j?.gate !== 'Approved' ||
+    j?.gate !== 'Approved' || hiringBlocked(j) ||
     j.filled >= j.qty ||
     !c?.pool ||
     !matchable(c)

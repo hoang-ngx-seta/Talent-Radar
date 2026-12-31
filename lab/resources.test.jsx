@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { seed, book, release, date, gap, eligible, applyMove, reviewMove } from './v2/model.js';
-import { dayCapacity, capacityWindow, forecastCapacity, holdsFor } from './v2/capacity.js';
+import { dayCapacity, capacityWindow, forecastCapacity, holdsFor, workday } from './v2/capacity.js';
 import { opportunity } from './v2/Resources.jsx';
 import { matches } from './v2/workflow.js';
 import { policyFor, assertWrite } from './v2/access.js';
@@ -26,6 +26,9 @@ it('uses a free interval before a later full booking in both sourcing and mobili
   expect(matches(db, j).find((x) => x.id === p.id).free).toBe(j.due);
   const m = applyMove(db, j.id, p.id, 'Growth');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
+  expect(m.state).toBe('Member confirmation');
+  expect(()=>reviewMove(db,m.id,'CPO','policy')).toThrow();
+  reviewMove(db,m.id,'Member','confirm');
   expect(m.state).toBe('Policy review');
   reviewMove(db,m.id,'CPO','policy');
   expect(m.override).toBe(false);
@@ -35,19 +38,20 @@ it('prevents double booking a reserved interval until expiry while leaving other
   const db = seed(),
     p = db.people[0],
     j = db.jobs[0];
+  const overlap = workday(date(4));
   const hold = Object.assign(db.jobs[6], {
     selected: [p.id],
-    due: date(4),
+    due: overlap,
     endDate: date(6),
     holdUntil: Date.now() + 60000,
   });
-  j.endDate = date(4);
+  j.endDate = overlap;
   expect(opportunity(p, j, holdsFor(db.jobs, p.id))).toBeNull();
-  expect(() => book(db, p.id, { job: j.id, start: j.due, pct: 100 })).toThrow();
+  expect(() => book(db, p.id, { job: j.id, start: j.due, pct: 100 })).toThrow('This match is no longer available.');
   book(db, p.id, { project: 'Later', start: date(7), pct: 100 });
   hold.holdUntil = Date.now() - 1;
   book(db, p.id, { job: j.id, start: j.due, pct: 100 });
-  expect(p.assignments.at(-1).end).toBe(date(4));
+  expect(p.assignments.at(-1).end).toBe(overlap);
 });
 it('offers the minimum free effort and never suggests splitting a funded whole seat', () => {
   const db = seed(),

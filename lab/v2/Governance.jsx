@@ -5,7 +5,7 @@ import { contractDecision, contractStates } from './poPolicy.js';
 import React, { useState } from 'react';
 import { portfolio, expiry, extendApproval, moveSaving } from './commitments.js';
 import { answerQuestion, profileKey, pendingInternal } from './workflow.js';
-import { settleOffer, date, receiveHire } from './model.js';
+import { settleOffer, date } from './model.js';
 import { useLanguage } from './i18n.js';
 import {
   demandSummary,
@@ -412,7 +412,7 @@ export function FollowUps({ d, jobs = d.jobs, tasks }) {
             </span>
             <button
               type="button"
-              onClick={() => d.write('Receive hire', (db) => receiveHire(db, c.id, a), close)}
+              onClick={() => d.nav('onboarding',{modal:'onboard',id:c.id})}
             >
               {t('Xác nhận tiếp nhận', 'Confirm receipt')}
             </button>

@@ -68,7 +68,8 @@ it('C04 C06 only permits a versioned counter within an approved negotiation rang
   act('Sent', 'Recruiter', evidence);
   act('Counter', 'Recruiter');
   expect(() => act('Draft', 'Recruiter', { ...terms, salary: 2200, high: 2200 })).toThrow();
-  act('Draft', 'Recruiter', { ...terms, salary: 2000 });
+  expect(()=>act('Draft','Recruiter',{...terms,salary:2000,reason:'Counter'})).toThrow();
+  act('Draft', 'TA Manager', { ...terms, salary: 2000,reason:'Counter' });
   expect(c.offer).toMatchObject({ state: 'Approved', version: 2 });
   expect(() => act('Sent', 'Recruiter', evidence)).toThrow(/version/);
   expect(c.versions[0].salary).toBe(1900);

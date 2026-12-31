@@ -103,7 +103,7 @@ export function metrics(apps, jobs) {
       .map(([k, v]) => [k, v.length])
       .sort((a, b) => b[1] - a[1]),
     finders: group(
-      apps.filter((c) => c.finder),
+      [...new Map(apps.filter(c=>c.finder).map(c=>[c.person||c.id,c])).values()],
       (c) => c.finder,
     ).map(([name, list]) => ({ name, ...stats(list) })),
     sources: group(apps, (c) => c.source).map(([name, list]) => ({ name, ...stats(list) })),

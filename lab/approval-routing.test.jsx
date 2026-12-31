@@ -67,6 +67,7 @@ function offer(db, j, salary) {
     consent: 'Granted',
   };
   db.candidates.push(c);
+  prepareInterview(db,c.id);
   offerDecision(db, c.id, 'Draft', { salary, expires: date(3), start: date(8) }, 'TA Manager');
   return c;
 }
@@ -192,6 +193,7 @@ const openAs = (role, id, db) => {
   render(<App />);
   return document.querySelector('dialog');
 };
+
 const choose = (panel, kind) => fireEvent.click(panel.querySelector(`tr[data-option=${kind}] input`));
 
 it('TC5 the option table compares three ways to staff and marks the TAM proposal', () => {
@@ -214,6 +216,35 @@ it('TC5 the option table compares three ways to staff and marks the TAM proposal
   expect(rows[2].querySelector('input').disabled).toBe(true);
   expect(rows[2].textContent).toContain('Chỉ 1/3 người nội bộ khớp và rảnh');
   expect(panel.querySelector('table.ledger')).toBeTruthy();
+});
+
+it('lets the CPO refer a decision to the CEO with a reason, without recording opposition', () => {
+  localStorage.clear();
+  const panel = openAs('cpo', 'j6', seed());
+  const toggle = within(panel).getByLabelText('Gửi CEO');
+  const submit = panel.querySelector('form footer button.primary');
+  expect(panel.textContent).not.toContain('Không đồng ý');
+  fireEvent.click(toggle);
+  expect(submit.textContent).toContain('Trình CEO');
+  expect(panel.querySelector('[name=cpoNote]').required).toBe(true);
+  fireEvent.click(toggle);
+  expect(submit.textContent).toContain('Duyệt yêu cầu');
+  fireEvent.click(toggle);
+  fireEvent.change(panel.querySelector('[name=cpoNote]'), { target: { value: 'Xin ý kiến CEO' } });
+  fireEvent.click(submit);
+  const j = read().jobs.find(x => x.id === 'j6');
+  expect(j.gate).toBe('CEO');
+  expect(j.recommendation).toMatchObject({ opposed: false, reason: 'Xin ý kiến CEO' });
+});
+
+it('allows the CEO to return the submitted plan directly to CPO', () => {
+  localStorage.clear();
+  const panel = openAs('ceo', 'j7', seed());
+  expect(panel.querySelector('.reqCheck')).toBeNull();
+  fireEvent.change(within(panel).getByLabelText('Trả về'), { target: { value: 'return' } });
+  fireEvent.change(panel.querySelector('footer input[required]'), { target: { value: 'Kiểm tra lại ngân sách' } });
+  fireEvent.click(within(panel).getByRole('button', { name: 'Xác nhận' }));
+  expect(read().jobs.find(x => x.id === 'j7').gate).toBe('CPO');
 });
 
 it('TC6 choosing another option sends the request back to TAM with that option', () => {
@@ -270,4 +301,21 @@ it('TC8 the CEO choosing another option returns the request to the CPO', () => {
   const j = read().jobs.find((x) => x.id === 'j7');
   expect(j.gate).toBe('CPO');
   expect(j.askedOption).toMatchObject({ kind: 'external', by: 'CEO' });
+});
+
+it('prices all staffing options using the same billed effort', () => {
+  localStorage.clear();
+  const db = seed();
+  db.jobs.find(j => j.id === 'j6').requiredPct = 50;
+  const panel = openAs('cpo', 'j6', db);
+  const external = panel.querySelector('[data-option=external]');
+  expect(external.textContent).toContain('23%');
+  expect(external.textContent).not.toContain('38,5%');
+});
+
+it('rejects an invalid negotiation ceiling before it reaches the CEO', () => {
+  const { db, j } = approved();
+  const c = offer(db,j,2800);
+  expect(() => offerDecision(db,c.id,'Approved',{high:2700},'CPO')).toThrow('Check the budget.');
+  expect(c.offer.recommendation).toBeUndefined();
 });

@@ -20,6 +20,30 @@
         ],
         "createdAt": "2026-12-17T03:25:55.671Z",
         "reason": "Codex review: .stepTrack li has border-radius 0 at line 294. The 3px top edge marks progress on the square-ended application timeline."
+      },
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-18T02:12:25.194Z",
+        "reason": "Project design system: lab/v2/DESIGN.md line 4 specifies Geist as the app typeface, committed before this session; logo wordmark follows it"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "lab/v2/overviewCharts.css"
+        ],
+        "createdAt": "2026-12-30T15:39:10.107Z",
+        "reason": "Codex review: line 385 is the active overview tab underline on a square button with border-radius 0. CEO screenshots confirm a straight underline."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "outputs/deep-qa/index.html"
+        ],
+        "createdAt": "2026-12-30T15:53:03.905Z",
+        "reason": "Codex review: the flagged section has padding: clamp(16px,2vw,28px) on all four sides in report.py and the generated HTML. The static detector reports zero for this valid shorthand."
       }
     ]
   }

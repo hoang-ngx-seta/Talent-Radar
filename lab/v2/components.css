@@ -573,11 +573,12 @@
   }
 }
 @media (max-width: 930px) {
-  /* These tables scroll sideways on narrow screens; a fixed width keeps the same columns in both languages. */
+  /* Request rows become cards below 621px. */
   .app main .taQueue > .taScroll > table:has(> thead > tr:first-child > th:nth-child(7):last-child) {
     table-layout: fixed;
     width: 900px;
     min-width: 900px;
+    @media (max-width: 620px) { width: 100%; min-width: 0; }
   }
   .app main .skillBoard table.skillTable:has(> thead > tr:first-child > th:nth-child(7):last-child) {
     table-layout: fixed;
@@ -669,7 +670,7 @@
 .app main table > thead th[data-col='Progress'] {
   width: 15%;
 }
-.app main table > thead th:is([data-col='Applicants'], [data-col='AI score'], [data-col='Action']) {
+.app main table > thead th:is([data-col='Applicants'], [data-col='Match score'], [data-col='Action']) {
   width: 9%;
 }
 .app main table > thead th[data-col='Recruiter'] {
@@ -791,3 +792,65 @@
   .app .settingsTabs {flex-wrap:wrap;gap:4px 12px}
   .app .settingsTabs button {font-size:12px;white-space:normal;height:auto;padding-block:8px}
 }
+
+@media (max-width: 600px) {
+  .app main .pagehead .hiringCreate { width: 40px; padding: 0; justify-content: center; }
+  .app main .pagehead .hiringCreate span { display: none; }
+}
+
+.panel:has(.filterDropdown[open]) {overflow:visible}
+.radarTools {position:relative}
+.radarTools .filterDropdown[open] {flex-basis:auto;order:0}
+.radarTools .filterDropdown[open] summary {padding:0 12px;border:1px solid var(--line);background:var(--soft)}
+.filterDropdown summary::-webkit-details-marker {display:none}
+.filterDropdown[open] summary > svg:last-child {transform:rotate(180deg)}
+.filterDropdown .radarOptions {
+  position:absolute;
+  z-index:10;
+  top:calc(100% + 4px);
+  right:16px;
+  width:min(312px, 100% - 32px);
+  max-height:min(62dvh, 540px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  grid-template-columns:minmax(0,1fr);
+  padding:12px;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:10px;
+  box-shadow:0 8px 24px #15263b22;
+}
+
+.app main .tablepanel .listEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 16px;
+  text-align: center;
+}
+.app main .interviewPanel .radarTools > .search { margin-left: 0; }
+.app main .tablepanel > .result .link { flex-shrink: 0; }
+
+.app main table.dataTable th button.sortColumn {
+  display:inline-flex; gap:5px; color:inherit; font:inherit; background:none; border:0; padding:0; min-height:0; height:auto; text-align:left;
+}
+.sortColumn span { opacity:.45 }
+.app main table.dataTable th:is([aria-sort],:hover) .sortColumn { color:var(--accent) }
+th[aria-sort] .sortColumn span { opacity:1 }
+.interviewPanel .switcher button { white-space:nowrap; width:auto; flex-shrink:0 }
+.candidateTabs .fitReview .leadMetrics { padding:14px 16px; background:var(--canvas); border-radius:10px; align-items:center }
+.fitReview .leadMetrics .profileScore { font-size:23px; color:var(--accent) }
+.sortColumn span::before { content:'↕' }
+th[aria-sort=ascending] .sortColumn span::before { content:'↑' }
+th[aria-sort=descending] .sortColumn span::before { content:'↓' }
+.boardHelp { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 18px; font-size:12px; color:var(--small-text) }
+.pipeline section[data-over=true] { background:#edf1ff; outline:2px dashed var(--accent); outline-offset:-3px }
+.pipeline button[draggable=true] { cursor:grab }
+.pipeline button[draggable=true]:active { cursor:grabbing }
+.inviteActions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 0; overflow-wrap:anywhere }
+.inviteActions small { width:100% }
+.scheduleEditor textarea { resize:vertical; min-height:72px }
+.scheduleEditor .workpair { grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)) }
+.scheduleEditor input { min-width:0 }

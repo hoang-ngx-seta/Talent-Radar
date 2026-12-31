@@ -44,8 +44,7 @@ export function MatchReasons({ t, met, gaps, unknown }) {
           items.length > 0 && (
             <div key={kind} data-kind={kind}>
               <dt>{label}</dt>
-              {/* One sentence per verdict instead of a bullet list. */}
-              <dd>{items.join(', ')}.</dd>
+              <dd><ul>{items.map((item,i)=><li key={i}>{item}</li>)}</ul></dd>
             </div>
           ),
       )}
@@ -81,6 +80,7 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
     if (p.fit.bonus.length) met.push('+ ' + p.fit.bonus.join(', '));
     if (missing.length) gaps.push(t('Thiếu ', 'Missing ') + missing.join(', '));
     if (p.fit.verify.length) unknown.push(p.fit.verify.join(', '));
+    const skills = { met: [...met], gaps: [...gaps], unknown: [...unknown] };
     const free = p.free || p.available;
     if (!free) unknown.push(t('Ngày bắt đầu', 'Start date'));
     else if (p.late || (j.due && free > j.due))
@@ -116,7 +116,7 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
         : t('Phỏng vấn ', 'Interview ') +
           short(last.meeting) +
           (last.result ? ', ' + l.tr(last.result) : '');
-    return { p, k, internal, full, kind, origin, free, blocked, history, verdict: { met, gaps, unknown } };
+    return { p, k, internal, full, kind, origin, free, blocked, history, skills, verdict: { met, gaps, unknown } };
   }
   const rows = [
     ...staff.map((p) => describe(p, 'selected')),
@@ -193,7 +193,8 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                   <th scope="row">
                     {read ? (
                       <>
-                        {who}
+                        {app ? <button type="button" className="link profileName" onClick={() => view(r)}
+                          title={t('Xem hồ sơ', 'View profile')}>{p.name}</button> : who}
                         {active && <em className="proposedTag">{t('Được đề xuất', 'Proposed')}</em>}
                       </>
                     ) : (
@@ -218,7 +219,7 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                         {who}
                       </label>
                     )}
-                    {app && (
+                    {app && !read && (
                       <button type="button" className="link taDetails" onClick={() => view(r)}>
                         {t('Xem hồ sơ', 'View profile')}
                       </button>
@@ -228,11 +229,14 @@ export function Candidates({ staff, pool, v, patch, t, l, j, app, mode = 'tam' }
                   <td>{origin}</td>
                   <td>
                     <b>{p.fit.score}%</b>
+                    {read && <span className="fitMeter" aria-hidden="true"><span style={{width: p.fit.score + '%'}} /></span>}
                   </td>
                   <td>
-                    <MatchReasons t={t} {...verdict} />
+                    <MatchReasons t={t} {...(read ? r.skills : verdict)} />
                   </td>
-                  <td>{free ? l.fullDate(free) : '—'}</td>
+                  <td>{free ? l.fullDate(free) : '—'}
+                    {read && free && !p.late && j.due && free > j.due && <small className="taBlocked">{t('Sau hạn', 'After deadline')}</small>}
+                  </td>
                   <td>{history}</td>
                   <td>{picks.join(', ') || '—'}</td>
                 </tr>

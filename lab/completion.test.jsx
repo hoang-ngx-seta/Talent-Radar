@@ -1,9 +1,10 @@
 import {prepareInterview,approvedExample} from './offerFixture.js';
 import { it, expect } from 'vitest';
-import { seed, date, upgrade, offerDecision, finishOnboarding } from './v2/model.js';
+import { seed, date, upgrade, advance, finishOnboarding, startOffer, offerDecision } from './v2/model.js';
 import { transition } from './v2/workflow.js';
 import { assertWrite, policyFor } from './v2/access.js';
 import { approvalCounts } from './v2/HiringReport.jsx';
+import { applyJoining, jobCounts } from './v2/joining.js';
 import { offerStatus } from './v2/candidateFlow.js';
 
 it('counts approved mixed seats by approval month, BU and project without treating missing data as new', () => {
@@ -63,7 +64,7 @@ it('TC5 keeps an unconfirmed legacy replacement blocked until CPO confirms the c
   offerDecision(next, c.id, 'Sent', prepareInterview(next,c.id), 'Recruiter');
   expect(next.candidates[2].offer.state).toBe('Sent');
 });
-it('carries one HM request through TAM, CPO, offer, acceptance and onboarding', () => {
+it.each(['Budgeted', 'Unbudgeted'])('carries a %s HM request through REC, TAM, CPO, exceptions and onboarding', status => {
   const db = seed(),
     j = {
       id: 'end-to-end',
@@ -90,28 +91,59 @@ it('carries one HM request through TAM, CPO, offer, acceptance and onboarding', 
     reason: 'Capacity',
     talentIds: [],
   });
-  transition(db, j.id, 'CPO', { funded: 1, status: 'Budgeted', cost: 2300 });
+  transition(db, j.id, 'CPO', { funded: 1, status, cost: 2300, cpoNote: 'Review budget' });
+  if (status === 'Unbudgeted') {
+    expect(j.gate).toBe('CEO');
+    transition(db, j.id, 'CEO', {reason:'Additional budget approved'});
+  }
   expect(j.gate).toBe('Approved');
   const c = {
     id: 'new-hire',
     job: j.id,
     name: 'New hire',
     skills: j.skills,
-    stage: 'Offer',
+    stage: 'Attached',
     events: [],
     seat: 1,
     consent: 'Granted',
     rights: { application: true },
   };
   db.candidates.push(c);
-  offerDecision(db, c.id, 'Draft', { salary: 1900, start: date(), expires: date() }, 'TA Manager');
+  advance(db, c.id, 'Screening');
+  advance(db, c.id, 'Interview');
+  prepareInterview(db,c.id);
+  const pay = { salary: 1900, start: date(), expires: date() };
+  startOffer(db, c.id, pay, 'Recruiter');
+  expect(c.offer.state).toBe('Proposed');
+  offerDecision(db, c.id, 'Draft', { ...pay, high: 2000 }, 'TA Manager');
   offerDecision(db, c.id, 'Approved', {}, 'CPO');
-  offerDecision(db, c.id, 'Sent', prepareInterview(db,c.id), 'Recruiter');
+  if (status === 'Unbudgeted') {
+    expect(c.offer.route).toBe('ceo');
+    expect(c.offer.state).toBe('Draft');
+    offerDecision(db, c.id, 'Approved', {reason:'Budget confirmed'}, 'CEO');
+  }
+  expect(c.offer.state).toBe('Approved');
+  const delivery = {reference:'sample-letter', version:c.offer.version};
+  offerDecision(db, c.id, 'Reserve', delivery, 'Recruiter');
+  offerDecision(db, c.id, 'Delivered', delivery, 'Recruiter');
   offerDecision(db, c.id, 'Accepted', {}, 'Recruiter');
-  finishOnboarding(db, c.id, { documents: true });
-  expect(c.onboarding.status).toBe('Completed');
+  expect(jobCounts(db,j)).toMatchObject({ joined: 0, commitments: 1, ready: false });
+  // The legacy completion path creates a worker locally. The HM flow queues a handoff.
+  const legacy = structuredClone(db);
+  finishOnboarding(legacy, c.id, { documents: true });
+  const worker = legacy.candidates.find(a => a.id === c.id).workerId;
+  expect(legacy.people.filter(p => p.id === worker)).toHaveLength(1);
+  const join = { action: 'join', id: c.id, day: date(), note: 'Arrival confirmed' };
+  expect(() => applyJoining(db, policyFor(db,'recruiter'), join)).toThrow();
+  const hm = policyFor(db,'hiring_manager');
+  applyJoining(db, hm, join);
+  expect(() => applyJoining(db, hm, join)).toThrow();
+  expect(c.onboarding).toMatchObject({ status:'Completed', workVerity:{status:'Pending'} });
+  expect(jobCounts(db,j)).toMatchObject({ joined: 1, commitments: 0, ready: true });
+  applyJoining(db, policyFor(db,'ta_manager'), {action:'close',id:j.id});
+  expect(j.gate).toBe('Filled');
   expect(j.filled).toBe(1);
-  expect(db.people.filter((p) => p.id === c.workerId)).toHaveLength(1);
+  expect(c.workerId).toBeUndefined();
 });
 import { closeJob, settleOffer, finalizeCancellation } from './v2/model.js';
 import { importMarket } from './v2/governance.js';

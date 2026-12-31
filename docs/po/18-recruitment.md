@@ -1,5 +1,7 @@
 # Recruitment · 36 quyết định PO
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
 [Số người còn cần tuyển và số Offer có thể gửi thêm](recruitment-headcount.md)
 
 Áp dụng cho bảy vai trò hiện có. Bảng này thay thế phần mâu thuẫn trong C01–C15. Mã 01.1–09.4 dùng chung cho PRD, code, ca QA và biên bản UAT. Kết quả trong bảng là kỳ vọng, chưa phải nghiệm thu.
@@ -55,7 +57,7 @@ flowchart TD
 |---|---|---|
 | 02.1 | TAM đổi Talent Pool ↔ tuyển ngoài trong phương án đã duyệt. Đổi giữa nội bộ và tuyển ngoài cần CPO rà chi phí, kể cả chi phí bench. Nhận người nội bộ áp dụng 07–08. CEO xử lý ngoại lệ. | Đổi nguồn trong ngân sách, GM và DM đạt → không ép trình CEO. |
 | 02.2 | Cho phép tìm và phỏng vấn nhiều ứng viên. Khi ghi Offer hoặc điều chuyển, kiểm tra lại số lượng còn được cam kết theo Job và nhóm điều kiện. | Nếu chỉ còn được tuyển một người, hai TA gửi cùng lúc thì chỉ một lần gửi thành công. |
-| 02.3 | Có người nội bộ phù hợp thì báo TAM, HM so sánh, CPO rà chi phí. Tạm chặn gửi Offer đã duyệt đến khi TAM và HM xác nhận lại. | Offer đã gửi → giữ nguyên cam kết. |
+| 02.3 | Có người nội bộ phù hợp thì báo TAM, HM so sánh, CPO rà chi phí. Theo HC2, việc có ứng viên nội bộ hoặc giữ người tạm thời không tự chặn Offer đã đủ điều kiện và không yêu cầu TAM, HM xác nhận lại chỉ vì giữ người. | Offer đã gửi → giữ nguyên cam kết. |
 | 02.4 | CPO chọn không dự phòng, dự phòng có điều kiện hoặc giữ sẵn ngân sách. Khi kích hoạt kiểm tra lại hạn, tiền khả dụng và biên lợi nhuận. | Kích hoạt phương án thay thế → chỉ tính chi phí một lần cho cùng nhu cầu. |
 
 ## 03 · Dự án trọn gói
@@ -109,7 +111,7 @@ flowchart TD
 | Mã | Quyết định | QA và UAT |
 |---|---|---|
 | 07.1 | HM nhận xác nhận từng người, có thể miễn phỏng vấn. Đề xuất đích danh chỉ tính nếu đã xác nhận đủ căn cứ. | TAM chọn người khớp 100% → chưa tự phân bổ. |
-| 07.2 | Phân công thông thường ghi nhận đã nhận tin. Điều chuyển cần xác nhận trước khi liên hệ HM nguồn. Thay đổi điều kiện cần đồng thuận. Ý kiến phản đối chuyển TAM và CPO. | Đã nhận thông tin không thay cho đồng ý. |
+| 07.2 | Phân công thông thường ghi nhận đã nhận tin. Điều chuyển cần xác nhận trước khi liên hệ HM nguồn. Khi nhân viên từ chối điều chuyển, ghi nhận lý do để TAM trao đổi lại. CPO xem xét phương án khác nếu vẫn chưa đồng thuận. Giữ nguyên phân bổ hiện tại và không tính cam kết HC. Nếu điều kiện thay đổi, cần nhân viên đồng ý lại trước khi tiếp tục. | Đã nhận thông tin không thay cho đồng ý. |
 | 07.3 | Xét cam kết, hợp đồng, tiến độ, JD, tài chính, khả năng thay thế, nguyện vọng và ưu tiên công ty. CPO quyết định, CEO phân xử tranh chấp. | Hai HM cùng đánh giá được, không cam kết trùng công suất. |
 | 07.4 | Gợi ý và đánh giá chưa giữ chỗ. TAM đề nghị giữ, mặc định 3 ngày làm việc, nhắc trước hạn. TAM xin gia hạn kèm lý do, CPO duyệt. | Hết hạn → giải phóng, giữ kết quả đánh giá. |
 
@@ -132,7 +134,7 @@ flowchart TD
 |---|---|---|
 | 09.1 | Tách Cần quyết định, Đang theo dõi và Cảnh báo. Ghi các sự kiện từ HM, báo ngay khi TAM trình, CPO quyết định, đổi ngân sách, điều chuyển hoặc phát sinh rủi ro. | CPO trình ngoại lệ Offer còn ở Draft → có nhật ký và việc chờ CEO. |
 | 09.2 | CPO duyệt có hiệu lực ngay. CEO có thể hỏi, yêu cầu giải trình, xem lại, tạm dừng, điều chỉnh hoặc yêu cầu hủy kèm lý do. Giữ cam kết cũ. | Hỏi không chặn. Yêu cầu xem lại chặn cam kết mới. |
-| 09.3 | Cấu hình người nhận, sự kiện, gửi ngay hoặc tổng hợp qua Talent Radar, Tesa và email. Tesa dùng API theo cùng quyền vai trò và phạm vi. | Không được xem tiền trên web → Tesa cũng không được trả về. |
+| 09.3 | Cấu hình người nhận và kênh theo từng loại sự kiện. Việc của tôi hiển thị ngay trong Talent Radar. Microsoft Teams và email có thể gửi ngay hoặc tổng hợp theo cấu hình. Tesa dùng API theo cùng quyền vai trò và phạm vi. | Không được xem tiền trên web → Tesa cũng không được trả về. |
 | 09.4 | Lưu người, vai trò, thời gian, phiên bản, thay đổi, căn cứ, lựa chọn, tài chính, chính sách, thông báo, nguồn và liên kết. Đính chính bằng bản ghi mới. Tuân thủ hạn lưu dữ liệu cá nhân. | Kể cả Super Admin không được sửa trực tiếp quyết định cũ. |
 
 ## Đối chiếu các quy tắc giao nhau
@@ -142,10 +144,10 @@ flowchart TD
 | 01.3, 05.4, 09.2 | Hỏi thêm vẫn tiếp tục. Giữ chặn trong phạm vi ảnh hưởng cho tới khi mọi lý do chặn đã được xử lý. |
 | 02.1, 02.4, 05.3 | Dự phòng đủ điều kiện chỉ cho phép đổi nguồn. Offer từng người vẫn cần duyệt. |
 | 03.3, 04.2 | CPO duyệt trong kế hoạch theo vai trò. Riêng chuyển tiết kiệm cần quyền điều chuyển. |
-| 03.4, 05.1 | CEO duyệt tài chính không mở chặn hợp đồng. O02 vẫn mở. Nội bộ phải xác nhận không áp dụng hợp đồng. |
+| 03.4, 05.1 | O02 · PO chốt ngày 29/12/2026. Khi ngân sách yêu cầu tuyển dụng đã được duyệt và còn đủ, hợp đồng chính chưa ký vẫn cho phép gửi Offer và xác nhận điều chuyển chính thức nếu đủ các điều kiện khác. Không cần CEO duyệt riêng vì chưa ký. Giữ quy định 03.4 nếu phụ thuộc phụ lục chưa ký. |
 | 05.2, 05.4 | Khi duyệt tính theo trần, khi gửi tính theo giá trị thực và kiểm tra còn trong phạm vi duyệt. |
 | 07.1, 08.1 | Không có dự án nguồn vẫn cần HM nhận. Trùng HM lưu cả hai trách nhiệm. CPO duyệt phải khác người. |
 | 07.4, 08.4 | Hạn giữ người, hạn phê duyệt tuyển dụng và hạn phản hồi độc lập. Không tự gia hạn khi chuyển bước. |
-| 09.1, 09.3 | Sự kiện xuất hiện ngay trong Talent Radar. Tesa và email có thể tổng hợp theo cấu hình. |
+| 09.1, 09.3 | Sự kiện xuất hiện ngay trong Talent Radar. Microsoft Teams, Tesa và email có thể tổng hợp theo cấu hình. Với các nhắc việc V28, áp dụng [bảng người nhận](Requirement/V28-discussion.md). |
 
 Ghi kết quả UAT theo mã, phiên bản build, vai trò, dữ liệu thử, kết quả thực tế, bằng chứng đã che thông tin cá nhân và người xác nhận.

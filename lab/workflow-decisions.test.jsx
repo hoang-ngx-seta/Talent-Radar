@@ -213,7 +213,7 @@ it('checks time boundaries and releases only the cancelled allocation', () => {
   expect(p.allocationHistory.at(-1).job).toBe(j.id);
 });
 it('keeps submitted scorecards and requires independent review for unanimous no hire', () => {
-  const j = { id: 'job', requesterId: 'HM' },
+  const j = { id: 'job', project:'Aeris', requesterId: 'HM' },
     m = {
       criteria: ['Java'],
       panel: [{ user_id: 'a' }, { user_id: 'b' }, { user_id: 'c', optional: true, due: date(-1) }],
@@ -350,22 +350,10 @@ it('requires explicit rights for a CV even before an ID exists', () => {
   expect(() => rejectTo(db, c.id, 'Not selected', 'Talent Pool')).toThrow();
   expect(c.stage).toBe('Interview');
 });
-it('erases scores and contact data atomically and marks linked records for review', () => {
-  const db = seed(),
-    c = db.candidates[0];
-  Object.assign(c, {
-    email: 'applicant@example.test',
-    person: 'P1',
-    fit: { score: 98 },
-    cvText: 'private',
-  });
-  db.candidates[1].person = 'P1';
-  const next = structuredClone(db);
-  rejectTo(next, c.id, 'Request', 'Erase data');
-  assertWrite(db, next, policyFor(db, 'ta_manager'));
-  expect(next.candidates[1].erasureReview.owner).toBe('HR Operations');
-  for (const key of ['email', 'cvText', 'fit', 'person', 'cards'])
-    expect(next.candidates[0][key]).toBeUndefined();
+it('blocks direct erasure even for TA managers',()=>{
+  const db=seed(),next=structuredClone(db);
+  next.candidates[0].erased=date();
+  expect(()=>assertWrite(db,next,policyFor(db,'ta_manager'))).toThrow();
 });
 it('requires HM to consider a different team at equal FTE before approval', () => {
   const { db, j } = request();

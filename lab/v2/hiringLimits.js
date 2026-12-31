@@ -1,4 +1,5 @@
-import { committedOffer, hiringGroups } from './hiringGroups.js';
+import {hiringBlocked} from './requestControls.js';
+import { sendingOffer, committedOffer, hiringGroups } from './hiringGroups.js';
 import { date } from './seatDates.js';
 
 export function hiringLimit(db, job, except, today = date()) {
@@ -11,7 +12,7 @@ export function hiringLimit(db, job, except, today = date()) {
     return hiringLimit(restored, restored.jobs[0], except, today);
   }
   const offers = (db.candidates || []).filter(
-    (c) => c.job === job.id && c.id !== except && committedOffer(c, today),
+    (c) => c.job === job.id && c.id !== except && (committedOffer(c, today)||sendingOffer(c)),
   );
   const remaining = Math.max(0, job.qty - (job.filled || 0));
   const unavailable = new Set(job.taken || []);
@@ -27,9 +28,10 @@ export function hiringLimit(db, job, except, today = date()) {
   return {
     groups,
     remaining,
-    committed: offers.length,
+    committed: offers.filter(c=>committedOffer(c,today)).length,
+    sending: offers.filter(c=>sendingOffer(c)&&!committedOffer(c,today)).length,
     sendable:
-      job.gate === 'Approved'
+      job.gate === 'Approved' && !hiringBlocked(job)
         ? Math.max(0, Math.min(capacity, Math.floor(remaining) - offers.length))
         : 0,
   };

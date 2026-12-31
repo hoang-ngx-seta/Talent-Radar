@@ -1,4 +1,5 @@
-import { ScoreTable } from './ScoreTable.jsx';
+import {interviewName} from './roundCredit.js';
+import { ScoreTable, scoreRows } from './ScoreTable.jsx';
 import { ScoreHint } from './ScoreHint.jsx';
 import { Facts, Metrics } from './ProfileUI.jsx';
 import React from 'react';
@@ -98,11 +99,8 @@ function bandName(t, band) {
     unmet: t('Chưa đáp ứng', 'Below requirements'),
   }[band];
 }
-export function MatchDetails({ person }) {
-  const { lang, fullDate } = useLanguage();
-  const t = (vi,en) => lang === 'vi' ? vi : en;
-  const m = person.match;
-  const reasons = {
+function matchReasons(m,t){
+  return {
     skills:t('Thiếu kỹ năng hoặc cấp độ','Missing skills or level') + ' · ' + m.missing.join(', '),
     evidence:t('Cần xác minh','Verify') + ' · ' + m.verify.join(', '),
     capacity:t('Cần xem lại lịch phân bổ','Review allocation dates'),
@@ -111,6 +109,12 @@ export function MatchDetails({ person }) {
     grade:t('Chưa đạt cấp bậc yêu cầu','Grade requirement not met'),
     requirements:t('Cần bổ sung tiêu chí','Review requirements'),
   };
+}
+export function MatchDetails({ person }) {
+  const { lang, fullDate } = useLanguage();
+  const t = (vi,en) => lang === 'vi' ? vi : en;
+  const m = person.match;
+  const reasons = matchReasons(m,t);
   return (
     <details data-band={m.band}>
       <summary>
@@ -146,15 +150,26 @@ export function MatchDetails({ person }) {
 export function MatchList({ ranking }) {
   const { lang } = useLanguage();
   const t = (vi,en) => lang === 'vi' ? vi : en;
-  const groups = ['ready','potential','unmet'].map(band => ({
-    band, rows: ranking.filter(p=>p.match.band===band),
-  }));
+  const title=t('Đánh giá nội bộ','Internal assessment');
   return <details className="forecastSettings" data-matches="internal">
-    <summary>{t('Đánh giá nội bộ','Internal assessment')}</summary>
-    {groups.map(({band,rows})=>rows.length > 0 && <details key={band} open={band!=='unmet'}>
-      <summary>{bandName(t,band)} ({rows.length})</summary>
-      {rows.map(p=><MatchDetails key={p.id} person={p}/>)}
-    </details>)}
+    <summary>{title}</summary>
+    <div className="internalMatrix">
+      <table aria-label={title}>
+        <thead><tr>{[t('Họ tên','Name'),t('Điểm','Score'),t('Tiêu chí','Criteria'),t('Lý do','Reasons')].map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead>
+        <tbody>{ranking.map(({id,name,match:m})=>{
+          const reasons=matchReasons(m,t);
+          return <tr key={id} data-band={m.band}>
+            <th scope="row">{name}<small>{t('Rảnh','Free')} {m.free}% · {t('Cần','Needed')} {m.requiredPct}%</small></th>
+            <td><strong>{m.score}%</strong><small>{bandName(t,m.band)}</small></td>
+            <td>{scoreRows(m,t).map(row=><div key={row.key}>
+              <b>{row.label}</b> · {row.points} / {row.weight}<small>{row.result}</small>
+            </div>)}</td>
+            <td>{m.reasons.length ? <ul>{m.reasons.map(key=><li key={key}>{reasons[key]}</li>)}</ul>
+              : t('Đủ điều kiện và có thể tham gia đúng hạn','Meets requirements and available on time')}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
   </details>;
 }
 
@@ -191,6 +206,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
       !review && j.gate !== 'Approved' && can('rate') && (j.monthly || j.hmRate) > 0 &&
         usd(j.monthly || j.hmRate),
     ],
+    [tr('Monthly salary (USD)'), staffing && !d?.live && (j.publicSalary || d?.plan || d?.role === 'CEO') && j.salary && usd(j.salary)],
     [staffing ? t('Hạn cần nhân sự', 'Required by') : tr('Required by'), fmt(j.due)],
     !staffing && [
       t('Số người cần', 'Headcount'),
@@ -218,7 +234,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
         [tr('Priority'), tr(j.priority)],
         [tr('Demand type'), tr(j.demandType)],
         [t('Hạn tuyển xong', 'Hire by'), j.targetDate && j.targetDate !== j.due && fmt(j.targetDate)],
-        [tr('Interview rounds'), j.rounds?.map(tr).join(' → ')],
+        [tr('Interview type'), j.rounds?.map(key=>interviewName(key,lang)).join(' → ')],
         [tr('Vacant position ID'), j.vacancy],
         ...reviewFields,
       ],
@@ -346,6 +362,12 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
     [t('Mô tả công việc', 'Job description'), texts.map(([k, x]) => [k, prose(x)])],
     ...groups,
   ].filter(([, rows]) => rows.length);
+  const description = t('Mô tả công việc','Job description');
+  const side = [t('Phụ trách','People in charge'),t('Tuyển dụng','Recruitment')];
+  const split = sheet.some(([name])=>name===description) && sheet.some(([name])=>side.includes(name));
+  const detailColumn = names => <div>{sheet.filter(([name])=>names.includes(name)).map(([name,rows])=>
+    <section key={name}><h3>{name}</h3><dl>{rows.map(([label,value],index)=>
+      <div key={index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>)}</div>;
   // Short facts sit two to a line (label, value, label, value); long ones take the line.
   const long = (x) => (typeof x === 'string' ? x.length > 40 : typeof x !== 'number');
   const lines = (rows) => {
@@ -540,7 +562,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
       {!staffing && (!section || section === 'summary') && (
         <>
           <table className="decTable jobTable" aria-label={t('Yêu cầu', 'Request')}>
-            {sheet.map(([name, rows]) => (
+            {sheet.filter(([name])=>!split || (name!==description && !side.includes(name))).map(([name, rows]) => (
               <tbody key={name}>
                 {name !== sheet[0][0] && (
                   <tr className="decGroup">
@@ -562,6 +584,7 @@ export function JobSummary({ j, d, review = false, reviewFields = [], funded, se
               </tbody>
             ))}
           </table>
+          {split && <div className="requestColumns">{detailColumn([description])}{detailColumn(side)}</div>}
         </>
       )}
       {(!section || section === 'sources') && (j.workflow || j.hmInternal || j.selected) && (

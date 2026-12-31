@@ -135,10 +135,9 @@ it('blocks secondary access and moving a request past TA even when a recruiter c
     gate: 'TA Manager',
   });
   assertWrite(db, draft, policyFor(db, 'recruiter'));
-  // Sent on the Hiring Manager's behalf: it waits at the TA Manager, unassigned.
   expect(draft.jobs.at(-1)).toMatchObject({
-    gate: 'TA Manager',
-    owner: null,
+    gate: 'Hiring Manager',
+    owner: 'Linh Pham',
     requesterId: 'hiring_manager',
     submittedBy: 'recruiter',
   });

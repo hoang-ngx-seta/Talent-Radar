@@ -16,7 +16,7 @@ flowchart LR
     O --> K{Đủ điều kiện gửi?}
     K -->|Chưa| W[Chờ xác nhận]
     K -->|Có| S[Gửi và ghi nhận ứng viên đồng ý]
-    S --> M[TAM ghi nhận đi làm]
+    S --> M[HM xác nhận Joined, Recruiter xác nhận nếu chưa có dự án]
     M --> R[HM xác nhận tiếp nhận]
 ```
 

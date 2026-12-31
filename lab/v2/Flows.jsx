@@ -1,20 +1,27 @@
+import { RadarTable } from './RadarTable.jsx';
+import {hiringBlocked} from './requestControls.js';
+import {RequestActions,requestOptions} from './RequestActions.jsx';
+
+import {remindersFor} from './reminders.js';
+import {ProfileDecisions} from './ProfileDecisions.jsx';
+import {decisionOwner,projectJob,confirmRequest} from './projectScope.js';
+import {needsJoining,completionSummary} from './joining.js';
 import {hiringLimit,groupLabel} from './hiringLimits.js';
-import {committedOffer,hiringGroups} from './hiringGroups.js';
+import {hiringGroups} from './hiringGroups.js';
 import {holdDeadline} from './capacity.js';
 import {reminder} from './poPolicy.js';
 
 import {verifySkills} from './evidence.js';
 import {extendHold,decideExtension} from './workflow.js';
-import { permitted } from './candidateFlow.js';
-import {List as ListIcon, Kanban} from 'lucide-react';
+import { permitted,cvWeights,setWeights } from './candidateFlow.js';
+import {List as ListIcon, Kanban, FilePenLine, SlidersHorizontal} from 'lucide-react';
 import { DecisionBar } from './requests/DecisionParts.jsx';
 import { usd } from './money.js';
 import { Notifications } from './Notifications.jsx';
-import { nextStep } from './hiringSteps.js';
+import { visibleNextStep } from './hiringSteps.js';
 import { timing } from './ta.js';
 import { alerts } from './recruiting.js';
 import { proposeEdit,submitContent,reviewContent } from './amendments.js';
-import { historyEntry } from './evaluation.js';
 import { sourceCapacity } from './decision.js';
 import React from 'react';
 import { RecordFields, RecruitmentPlan } from './Intake.jsx';
@@ -26,14 +33,12 @@ import {
   closed,
   openStages,
   outcomes,
-  closeJob, finalizeCancellation,
+  finalizeCancellation,
   date,
   gap,
   moveCapacity,
   matchedSkills,
-  openSeats,
   pendingMove,
-  resizeOpenings,
   reviewMove,
   samePerson,
   scoreRound,
@@ -53,7 +58,7 @@ export function Mobility({ d }) {
     .filter(
       (j) =>
         (!j.plans?.vi || ['PUBLIC', 'INTERNAL'].includes(j.plans.vi.visibility)) &&
-        j.gate === 'Approved' &&
+        j.gate === 'Approved' && !hiringBlocked(j) &&
         gap(j) >= 1 &&
         d.search(j.title, j.client, j.skills),
     )
@@ -335,7 +340,7 @@ export function Cards({ d, m }) {
       d.returnToRounds ? () => d.returnToRounds() : stay,
     );
   const job=d.jobs.find(j=>j.id===d.candidate?.job);
-  const owner=job && d.hm && d.access.identity===(job.decisionOwner||job.requesterId||'hiring_manager');
+  const owner=job && (projectJob(job)?d.hm:d.access.has('cpo')||!!job.decisionOwner) && d.access.identity===decisionOwner(job);
   const missing = m.panel?.filter((p) => !m.cards?.[p.user_id] && !m.waivers?.[p.user_id]) || [];
   return (
     <section className="flow">
@@ -483,9 +488,10 @@ export function Layout({ d }) {
     </div>
   );
 }
-export function Board({ d, rows, positions = false }) {
+export function Board({ d, rows, positions = false, groupBy }) {
   const { tr, fmt } = useLanguage();
   const phase = (r) => {
+    if (groupBy) return groupBy(r);
     if (!positions) return r.stage;
     if (r.gate !== 'Approved') return r.gate;
     if (!gap(r)) return 'Filled';
@@ -497,27 +503,60 @@ export function Board({ d, rows, positions = false }) {
   };
   const groups = [
     ...new Set([
-      ...(positions
+      ...(groupBy ? [] : positions
         ? ['Sourcing', 'Screening', 'Interview', 'Offer']
         : ['Attached', 'Screening', 'Interview', 'Offer', 'Hired']),
       ...rows.map(phase),
     ]),
   ];
-  return (
+  const { lang } = useLanguage();
+  const key = ['board',d.access.identity,d.page,d.route.sample || '',lang].join(':');
+  const [placements,setPlacements] = React.useState(()=>{
+    try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+  });
+  const [hover,over] = React.useState(null);
+  const column = r => placements[r.id]?.from===phase(r) && groups.includes(placements[r.id].to)
+    ? placements[r.id].to : phase(r);
+  function place(id,to){
+    const row=rows.find(r=>r.id===id);
+    if(!row || !groups.includes(to)) return;
+    const next={...placements};
+    if(to===phase(row)) delete next[id];
+    else next[id]={from:phase(row),to};
+    localStorage.setItem(key,JSON.stringify(next));
+    setPlacements(next);
+    over(null);
+  }
+  return (<>
+    <div className="boardHelp">
+      {lang==='vi'?'Kéo thẻ hoặc dùng Alt + ← → để xếp bảng cá nhân. Trạng thái tuyển dụng vẫn giữ nguyên.':'Drag cards or use Alt + ← → to arrange your board. Hiring status stays unchanged.'}
+      {Object.keys(placements).length>0 && <button type="button" className="link" onClick={()=>{localStorage.removeItem(key);setPlacements({});}}>{lang==='vi'?'Xếp lại theo trạng thái':'Reset to actual stages'}</button>}
+    </div>
     <div className="pipeline">
       {groups.map((k) => {
-        const items = rows.filter((x) => phase(x) === k);
+        const items = rows.filter((x) => column(x) === k);
         return (
-          <section key={k}>
+          <section key={k} data-over={hover===k}
+            onDragOver={e=>{e.preventDefault();over(k);}}
+            onDrop={e=>{e.preventDefault();place(e.dataTransfer.getData('application/x-radar-card'),k);}}>
             <strong>
               {tr(k)} ({items.length})
             </strong>
             {items.map((r) => (
               <button
-                key={r.id}
+                key={r.id} draggable
+                onDragStart={e=>{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-radar-card',r.id);}}
+                onDragEnd={()=>over(null)}
+                onKeyDown={e=>{
+                  if(e.altKey && ['ArrowRight','ArrowLeft'].includes(e.key)){
+                    e.preventDefault();
+                    place(r.id,groups[groups.indexOf(k)+(e.key==='ArrowRight'?1:-1)]);
+                  }
+                }}
                 type="button"
                 onClick={() => d.open(positions ? 'job' : 'candidate', r.id)}
               >
+                {phase(r)!==k && <small>{lang==='vi'?'Thực tế':'Actual'} — {tr(phase(r))}</small>}
                 <b>{positions ? r.title : r.name}</b>
                 <small>{positions ? r.client : d.position(r).title}</small>
                 <small>
@@ -530,7 +569,7 @@ export function Board({ d, rows, positions = false }) {
           </section>
         );
       })}
-    </div>
+    </div></>
   );
 }
 export function Profile({ d, c }) {
@@ -549,6 +588,7 @@ export function Profile({ d, c }) {
     .sort((a, b) => matchedSkills(c, b).length - matchedSkills(c, a).length);
   return (
     <section className="flow">
+      <ProfileDecisions d={d} c={c}/>
       <RecordFields
         data={c}
         labels={{
@@ -597,6 +637,7 @@ export function Profile({ d, c }) {
           CV ({c.cv.name})
         </a>
       )}
+      {c.cvVersions?.map((v,i)=><a key={i} href={v.data} download={v.name}>CV {i+1} — {v.name}</a>)}
       {c.tags && <small>{c.tags.join(', ')}</small>}
       {/* An open application changes position from the stage bar; this reopens a closed one. */}
       {d.manage && permitted(c,'future') && targets.length > 0 && !c.pool && outcomes.includes(c.stage) && (
@@ -685,68 +726,90 @@ export function Profile({ d, c }) {
 export function HiringQuantities({job,db}) {
   const {lang}=useLanguage();
   const vi=lang==='vi';
-  const {remaining,sendable,groups}=hiringLimit(db,job);
-  return <div className="notice">
-    <strong>{vi?'Còn cần tuyển':'Still needed'} {remaining}</strong>
-    {' / '}{vi?'Có thể gửi thêm Offer':'Additional offers allowed'} {sendable}
+  const {remaining,sendable,groups,sending,committed}=hiringLimit(db,job);
+  const pending=db.candidates.filter(c=>c.job===job.id && c.onboarding?.status==='Pending').length+
+    (db.moves||[]).filter(m=>m.job===job.id && m.state==='Approved' && !m.joined).length;
+  return <div className="offerCapacity">
+    <div><span>{vi?'Còn cần tuyển':'Still needed'}</span> <strong>{remaining+pending}</strong></div>
+    <div><span>{vi?'Đã cam kết':'Commitments'}</span> <strong>{committed+pending}</strong></div>
+    {!!sending && <div><span>{vi?'Đang gửi':'Sending'}</span> <strong>{sending}</strong></div>}
+    <div><span>{vi?'Có thể gửi thêm Offer':'Additional offers allowed'}</span> <strong>{sendable}</strong></div>
     {groups.length>1 && <ul>{groups.map(g=><li key={g.members[0]}>{groupLabel(g,vi)}</li>)}</ul>}
   </div>;
 }
 
-export function JobPlan({ d, j }) {
+export function jobOptions(d, j) {
+  const ta = d.access.has('ta_manager');
+  const hold = j.holdUntil > Date.now();
+  const request = requestOptions(d, j);
+  const options = {
+    linked: j.linkedRequest && d.jobs.some(x => x.id === j.linkedRequest),
+    confirm: j.gate === 'TA Manager' && j.submittedBy && !j.hmConfirmed && projectJob(j) && j.requesterId === d.access.identity,
+    weights: ta && ['TA Manager', 'Approved'].includes(j.gate),
+    review: !!j.contentReview,
+    question: d.role !== 'CEO' && j.ceoMessage?.action === 'question',
+    decideHold: d.access.forJob(j).has('cpo') && j.holdExtension && !j.holdExtension.decision && hold,
+    extend: ta && hold && !j.holdExtension,
+    finalize: !j.cancelRequest && d.access.can('budget') && j.gate === 'Cancellation Pending',
+    edit: d.plan && !j.cancelRequest && ['Approved', 'Paused'].includes(j.gate),
+    listing: d.plan && d.access.field('offer') === 2 && j.gate === 'Approved' && gap(j) >= 1,
+    assign: d.canAllocate && j.gate === 'Approved' && gap(j) > 0,
+    changeState: !j.amendment && !j.changeSource &&
+      (d.access.can('ta') || (d.hm && (!j.requesterId || j.requesterId === d.access.identity))) &&
+      ['Approved', 'Paused', 'Declined'].includes(j.gate),
+  };
+  const actions = Object.values(options).filter(Boolean).length;
+  const extra = d.connected || Object.values(request).some(Boolean);
+  if (!extra && !actions) return null;
+  return { ...options, request, editOnly: !extra && actions === 1 && options.edit };
+}
+
+export function JobPlan({ d, j, options }) {
   const { tr, lang } = useLanguage();
-  const can = d.plan;
   const owns=d.hm && d.access.identity===(j.requesterId||'hiring_manager');
   return (
-    <section className="flow">
-      <RecordFields
-        data={j}
-        labels={{
-
-          ...(j.publicSalary || can || d.role === 'CEO' ? { salary: 'Monthly salary (USD)' } : {}),
-        }}
-      />
-      {j.linkedRequest && d.jobs.some(x=>x.id===j.linkedRequest) &&
+    <section className="flow jobChanges">
+      {options.linked &&
         <button onClick={()=>d.open('job',j.linkedRequest)}>{tr('Original request')} · {j.linkedRequest}</button>}
-      {j.gate==='Approved' && <HiringQuantities job={j} db={d.db}/>}
-      <RecruitmentPlan d={d} j={j} />
-      {j.contentReview && <details open><summary>JD · {tr(j.contentReview.gate)}</summary>
+      {options.confirm &&
+        <button type="button" onClick={()=>d.write('Confirm hiring request',db=>confirmRequest(db,d.access,j.id))}>{tr('Confirm hiring request')}</button>}
+      {options.listing && <RecruitmentPlan d={d} j={j} />}
+      {options.weights && <details>
+        <summary><SlidersHorizontal size={18}/>{lang==='vi'?'Điều chỉnh cách chấm CV':'CV score weights'}</summary>
+        <Action label={lang==='vi'?'Lưu trọng số':'Save weights'} run={v=>d.write('CV weights',db=>setWeights(db,d.access,j.id,v))}>
+          {Object.entries(cvWeights).map(([key,n],i)=><Field key={key} name={key} type="number" min={0} max={100} step="0.01"
+            label={(lang==='vi'?['Kỹ năng','Kinh nghiệm','Cấp độ','Lĩnh vực','Ngoại ngữ'][i]:key)+' (%)'} defaultValue={j.cvWeights?.[key]??n}/>)}
+          <Field name="reason" label={lang==='vi'?'Lý do đổi trọng số':'Reason for changing weights'}/>
+        </Action>
+      </details>}
+      {options.review && <details open><summary>JD · {tr(j.contentReview.gate)}</summary>
         {Object.entries(j.contentReview.changes).map(([key,value])=><p key={key}>{tr(key)} · {String(value)}</p>)}
         {(j.contentReview.gate==='Hiring Manager'?owns:d.access.can('ta')) &&
           <Action label="Approve changes" run={v=>d.write('JD',db=>reviewContent(db,db.jobs.find(x=>x.id===j.id),d.access,v.reason,!v.reject))}>
             <Field label="Reason" name="reason"/><label><input type="checkbox" name="reject"/>{tr('Decline')}</label>
           </Action>}
       </details>}
-      {d.role !== 'CEO' && j.ceoMessage?.action === 'question' && <p className="notice">CEO · {j.ceoMessage.reason}</p>}
-      {d.access.forJob(j).has('cpo') && j.holdExtension && !j.holdExtension.decision && j.holdUntil>Date.now() &&
+      {options.question && <p className="notice">CEO · {j.ceoMessage.reason}</p>}
+      {options.decideHold &&
         <details open><summary>{tr('Extend hold')} · {j.holdExtension.reason}</summary>
         <DecisionBar approveLabel={tr('Approve')} rejectLabel={tr('Decline')} reason="required" reasonLabel={tr('Reason')}
           approve={reason=>d.write('Extend hold',db=>decideExtension(db.jobs.find(x=>x.id===j.id),d.access,true,reason))}
           reject={reason=>d.write('Decline',db=>decideExtension(db.jobs.find(x=>x.id===j.id),d.access,false,reason))}/>
         </details>}
-      {d.access.has('ta_manager') && j.holdUntil>Date.now() && !j.holdExtension &&
+      {options.extend &&
         <Action label="Extend hold" run={v=>d.write('Extend hold',db=>extendHold(db,db.jobs.find(x=>x.id===j.id),+v.days,d.access,v.reason))}>
           <Field name="days" label="Working days" type="number" min="1" max="2"/><Field name="reason" label="Reason"/>
         </Action>}
-      {d.hm && (!j.requesterId || j.requesterId===d.access.identity) && ['Approved','Paused'].includes(j.gate) &&
-        <details><summary>{tr('Cancel position')}</summary>
-          <Action label="Cancel position" danger run={v=>d.write(n=>n.jobs.find(x=>x.id===j.id).gate,n=>closeJob(n,j.id,'Cancelled',v.reason))}><Field label="Reason" name="reason"/></Action>
-        </details>}
-      {d.access.can('budget') && j.gate==='Cancellation Pending' && <Action label="Confirm cancellation" run={v=>d.write('Cancelled',n=>finalizeCancellation(n,j.id,'CPO',v.end))}>
+      <RequestActions d={d} j={j} options={options.request}/>
+      {options.finalize && <Action label="Confirm cancellation" run={v=>d.write('Cancelled',n=>finalizeCancellation(n,j.id,'CPO',v.end))}>
         <p>{j.reason} · {j.cancellation.offers.length} Offer · {j.cancellation.allocations.length} Allocation</p><Field label="Billing end" type="date" name="end"/>
       </Action>}
-      {d.db.moves
-        .filter((m) => m.job === j.id)
-        .map((m) => (
-          <p key={m.id}>
-            {d.db.people.find((x) => x.id === m.pid)?.name}{' '}
-            <span className="metaValue">{tr(m.state)}</span>
-          </p>
-        ))}
-      {can && ['Approved', 'Paused'].includes(j.gate) && (
-        <>
-          <details>
-            <summary>{tr('Edit role and interview plan')}</summary>
+      {options.edit && (
+          <details open={options.editOnly} className={options.editOnly ? "singleEdit" : undefined}>
+            <summary><FilePenLine size={18}/><span>
+              {lang === 'vi' ? 'Sửa JD và các vòng phỏng vấn' : tr('Edit role and interview plan')}
+              <small>{[j.grade, j.rounds?.length && j.rounds.length + (lang === 'vi' ? ' vòng phỏng vấn' : ' interview rounds')].filter(Boolean).join(', ')}</small>
+            </span></summary>
             <Action
               label={j.workflow ? 'Request changes' : 'Save changes'}
               run={(v) => {
@@ -804,87 +867,6 @@ export function JobPlan({ d, j }) {
               />
             </Action>
           </details>
-        </>
-      )}
-      {owns && ['Approved','Paused'].includes(j.gate) && (
-        <>
-          <details>
-            <summary>{tr('Manage openings')}</summary>
-            <Action
-              label="Save openings"
-              run={(v) => {
-                if (+v.qty > j.funded) throw Error('More openings than were approved.');
-                if (+v.qty < Math.max(1, Math.ceil(j.filled)))
-                  throw Error('Fewer openings than people already placed.');
-                if (+v.qty === j.qty) throw Error('The number of openings has not changed.');
-                if (+v.qty < j.qty && !v.reason?.trim())
-                  throw Error('Enter a reason for reducing the openings.');
-                d.write(
-                  'Manage openings',
-                  (db) => {
-                    const job = db.jobs.find((x) => x.id === j.id),
-                      before = { ...job };
-                    resizeOpenings(db, j.id, +v.qty);
-                    // Keep the change, who made it and why in the position history.
-                    job.history = [
-                      ...(job.history || []),
-                      historyEntry(
-                        before,
-                        job,
-                        d.role,
-                        d.access.user?.name || d.role,
-                        v.reason?.trim() || '',
-                      ),
-                    ];
-                  },
-                  stay,
-                );
-              }}
-            >
-              <Field
-                key={j.qty}
-                name="qty"
-                label="People needed"
-                type="number"
-                defaultValue={j.qty}
-              />
-              <Field
-                name="reason"
-                label="Reason (required when reducing)"
-                required={false}
-              />
-            </Action>
-            {gap(j) >= 1 && j.qty > 1 && (
-              <Action
-                danger
-                label="Close opening"
-                run={(v) =>
-                  d.write(
-                    'Close opening',
-                    (db) => resizeOpenings(db, j.id, j.qty - 1, +v.seat, v.reason),
-                    stay,
-                  )
-                }
-              >
-                <label>
-                  {tr('Opening')}
-                  <select required name="seat">
-                    {hiringLimit(d.db,j).groups.map(g=>{
-                      const k=g.members.find(n=>openSeats(j).includes(n) && !d.db.candidates.some(c=>
-                        c.job===j.id && c.seat===n && committedOffer(c)));
-                      return k && <option key={k} value={k}>{groupLabel(g,lang==='vi')}</option>;
-                    })}
-                  </select>
-                </label>
-                <small>
-                  {tr('Closing this opening cancels its active applications and interviews.')}
-                </small>
-                <Field label="Reason" name="reason" />
-              </Action>
-            )}
-          </details>
-
-        </>
       )}
     </section>
   );
@@ -933,6 +915,9 @@ export function attention(d) {
       );
   }
   for (const j of d.jobs) {
+    if(j.returnedTo===d.access.identity)add('Returned for revision',j.title,'demand',{modal:'job',id:j.id,tab:'manage'},j.requestHistory?.at(-1)?.at);
+    const request=j.revisionRequest||j.cancelRequest;
+    if(request?.by===d.access.identity&&request.status==='clarify')add('Clarification requested',j.title,'demand',{modal:'job',id:j.id,tab:'manage'},request.at);
     const last=j.history?.at(-1);
     if(last?.role==='Recruiter' && (d.canReview('TA Manager') || (d.hm && j.requesterId===d.access.identity)))
       add(last.kind==='clarify'?'Clarification requested':'Returned to HM',j.title,'demand',{modal:'job',id:j.id},last.time);
@@ -977,7 +962,8 @@ export function attention(d) {
         { modal: 'job', id: j.id },
         j.history?.length,
       );
-    if (j.gate === 'Hiring Manager' && j.requesterId === d.access.identity)
+    if(j.cancelRequest?.status==='pending' && d.access.has(j.cancelRequest.reviewer)) add('Cancel position',j.title,'demand',{modal:'job',id:j.id},j.cancelRequest.at);
+    if ((j.gate==='Hiring Manager' || (j.gate==='TA Manager' && j.submittedBy && !j.hmConfirmed && projectJob(j))) && j.requesterId===d.access.identity)
       add(
         j.submittedBy && !j.hmConfirmed && !j.reason ? 'Confirm hiring request' : 'Revise request',
         j.title,
@@ -1044,7 +1030,20 @@ export function attention(d) {
     for (const [client, state] of Object.entries(d.db.grants))
       if (state === 'Requested') add('Request access', client, 'demand', { modal: 'access' });
   for (const c of d.candidates) {
-    if (c.stage === 'Hired' && c.onboarding?.status === 'Pending' && d.access.can('onboard'))
+    if(!d.live && d.manage) {
+      const opts={modal:'candidate',id:c.id};
+      const label=(vi,en)=>d.lang==='vi'?vi:en;
+      if(c.profileRequest && d.access.can('ta')) add(label('Duyệt đề nghị hồ sơ','Review profile request'),c.name,'candidates',opts,c.profileRequest.at);
+      const labels={
+        follow:label('Liên hệ lại','Follow up'),blacklist:label('Rà soát Blacklist','Review blacklist'),
+        offer:label('Offer sắp hết hạn','Offer expiring'),joining:label('Sắp nhận việc','Upcoming arrival'),
+        feedback:label('Chờ phản hồi phỏng vấn','Interview feedback due'),
+      };
+      for(const event of remindersFor(c,d)) add(labels[event.type],c.name,'candidates',opts,event.at);
+    }
+    if(!d.live && c.offer?.recall && d.access.has(c.offer.approver==='CEO'?'ceo':'cpo'))
+      add(d.lang==='vi'?'Duyệt thu hồi Offer':'Review recall',c.name,'offers',{modal:'candidate',id:c.id},c.offer.recall.at);
+    if (!d.live && needsJoining(d.access,d.position(c),c))
       add(
         'Review onboarding',
         c.name,
@@ -1061,7 +1060,7 @@ export function attention(d) {
       (c.offer.state !== 'Accepted' || d.access.can('ta'))
     )
       add(
-        nextStep(c, d.jobBy(c.job)),
+        visibleNextStep(d, c, d.jobBy(c.job)),
         c.name,
         'offers',
         { modal: 'candidate', id: c.id },
@@ -1203,6 +1202,21 @@ export function Analytics({ d, apps, Table }) {
   const active = apps.filter((c) => !closed(c));
   return (
     <>
+      {!d.live && d.access.can('ta') && <section className="panel tablepanel">
+        <h2>{lang==='vi'?'Thực nhận theo Job':'Joined by job'}</h2>
+        <div className="radarScroll"><RadarTable>
+          <thead><tr>{(lang==='vi'?['Job','Trạng thái','Theo HC gốc','Theo HC hiệu lực','Đã hủy','Còn thiếu']:
+            ['Job','Status','Original plan','Effective plan','Cancelled','Remaining']).map(k=><th key={k}>{k}</th>)}</tr></thead>
+          <tbody>{d.jobs.filter(j=>['Approved','Filled','Cancellation Pending','Cancelled'].includes(j.gate)).map(j=>{
+            const r=completionSummary(d.db,j);
+            const ratio=n=>n?r.joined+'/'+n+' ('+pct(r.joined,n)+')':lang==='vi'?'Không áp dụng':'Not applicable';
+            const labels=lang==='vi'?{partial:'Dừng một phần',cancelled:'Hủy toàn bộ',filled:'Đã đủ người'}:
+              {partial:'Partially stopped',cancelled:'Fully cancelled',filled:'Filled'};
+            return <tr key={j.id}><td>{j.title}</td><td>{labels[r.state]||tr(j.gate)}</td>
+              <td>{ratio(r.original)}</td><td>{ratio(r.effective)}</td><td>{r.closed}</td><td>{r.remaining}</td></tr>
+          })}</tbody>
+        </RadarTable></div>
+      </section>}
       <section className="panel tablepanel">
         <div className="title">
           <h2>{tr('Hiring funnel')}</h2>
@@ -1305,6 +1319,7 @@ export function Analytics({ d, apps, Table }) {
             <h2>{tr(title)}</h2>
           </div>
           <Table
+            region={tr(title)}
             head={[
               title,
               'Candidates',

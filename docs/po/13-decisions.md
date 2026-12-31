@@ -1,5 +1,7 @@
 # 13. Các quyết định về sản phẩm
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
 [Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
 
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
@@ -8,7 +10,7 @@ Cột căn cứ dẫn đến 71 câu hỏi đã trao đổi với PO. V là tầ
 
 | Mã | Căn cứ | Quyết định và hệ quả |
 |---|---|---|
-| Q01 | V1–5 | Xây mới và kiểm chứng tại SETA trước khi bán SaaS. Tích hợp Workverity và Tesa, phát triển EMS đầy đủ |
+| Q01 | V1–5 | Hiring, Radar ở giai đoạn sau và AI Service. WorkVerity quản lý nhân viên và dự án |
 | Q02 | V6–10 | Ưu tiên gia công phần mềm, sau đó mở rộng sang dịch vụ nhân sự. Bán theo phân hệ, tích hợp AI chuyên ngành và dữ liệu có phép |
 | Q03 | V11, S29 | Đo thành công theo nhiều giai đoạn. Chỉ số chính kết hợp đúng hạn, năng lực và tài chính |
 | Q04 | B1–6 | Tìm nguồn song song. HR tìm người nội bộ, HM đánh giá. DM theo chi phí trực tiếp là phương án tạm |

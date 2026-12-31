@@ -59,14 +59,13 @@ it('both approvers see the same request with its cost, risk, rationale and staff
   await userEvent.click(panel.querySelectorAll('.finTabs button')[0]);
   await userEvent.clear(panel.querySelector('[name=cost-0]'));
   await userEvent.type(panel.querySelector('[name=cost-0]'), '2460');
-  await userEvent.click(panel.querySelector('[name=oppose]'));
+  await userEvent.click(panel.querySelector('[name=escalate]'));
   await userEvent.type(panel.querySelector('[name=cpoNote]'), 'Confirm AVIA pipeline');
   await userEvent.click(panel.querySelector('form button[type=submit]'));
   panel = open('ceo');
   for (const text of [
     'Liam Pham',
     'Confirm AVIA pipeline',
-    'Không đồng ý',
     'Lãi gộp',
     '38,5%',
   ])
@@ -77,7 +76,7 @@ it('both approvers see the same request with its cost, risk, rationale and staff
   expect(ta.textContent).not.toContain('38,5%');
   expect(ta.textContent).not.toContain('Confirm AVIA pipeline');
 });
-it('handles N/A, contact-redacted talent matching and HM revision without losing the original ID', async () => {
+it('handles N/A, contact-redacted talent matching and creator revision without losing the original ID', async () => {
   window.scrollTo = vi.fn();
   localStorage.clear();
   const key = 'seta-workforce-sandbox-v2';
@@ -87,7 +86,7 @@ it('handles N/A, contact-redacted talent matching and HM revision without losing
     render(<App />);
     return document.querySelector('dialog');
   };
-  const form = open('/demand?role=hiring_manager&modal=create&lang=en');
+  const form = open('/demand?role=ta_manager&modal=create&lang=en');
   await userEvent.selectOptions(form.querySelector('[name=client]'), 'N/A');
   await userEvent.selectOptions(form.querySelector('[name=city]'), 'Hà Nội');
   for (const [name, value] of Object.entries({
@@ -119,7 +118,7 @@ it('handles N/A, contact-redacted talent matching and HM revision without losing
   });
   transition(db, j.id, 'CPO', { decision: 'returnHM', reason: 'Confirm pipeline' });
   localStorage.setItem(key, JSON.stringify(db));
-  const revise = open('/demand?role=hiring_manager&lang=en&modal=job&id=' + j.id);
+  const revise = open('/demand?role=ta_manager&lang=en&modal=job&id=' + j.id);
   expect(revise.textContent).toContain('Confirm pipeline');
   const title = revise.querySelector('[name=title]');
   await userEvent.type(title, ' UX');

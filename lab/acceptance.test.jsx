@@ -1,5 +1,5 @@
 import {prepareInterview} from './offerFixture.js';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { policyFor as accessForJD, assertWrite as checkJD } from './v2/access.js
 import { metrics, parseResume } from './v2/insights.js';
 import { App } from './v2/main.jsx';
 import {
-  advance,
+  advance, decideInterview,
   applyMove,
   book,
   closeJob, finalizeCancellation,
@@ -51,7 +51,7 @@ it('QA15/51: blocks direct send and self approval, keeps counters and requires n
   expect(() => offerDecision(db, 'c2', 'Sent', terms, 'Recruiter')).toThrow();
   issue(db);
   offerDecision(db, 'c2', 'Counter', {}, 'Recruiter');
-  offerDecision(db, 'c2', 'Draft', { ...terms, salary: 2800 }, 'TA Manager');
+  offerDecision(db, 'c2', 'Draft', { ...terms, salary: 2800,reason:'Counter' }, 'TA Manager');
   expect(() => offerDecision(db, 'c2', 'Approved', {}, 'Recruiter')).toThrow();
   expect(() => offerDecision(db, 'c2', 'Sent', {}, 'Recruiter')).toThrow();
   expect(db.candidates[2].versions[0].salary).toBe(2100);
@@ -106,6 +106,9 @@ it('QA19–23/42/47: enforces ordered approvals, fills only one seat, stops the 
   const m = applyMove(db, 'j0', 'p0', 'Growth');
   expect(() => reviewMove(db, m.id, 'CPO', 'release')).toThrow();
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
+  expect(m.state).toBe('Member confirmation');
+  expect(()=>reviewMove(db,m.id,'CPO','policy')).toThrow();
+  reviewMove(db,m.id,'Member','confirm');
   expect(m.state).toBe('Policy review');
   reviewMove(db,m.id,'CPO','policy');
   expect(gap(db.jobs[0])).toBe(2);
@@ -259,14 +262,14 @@ it('QA24: overdue demand has an actionable alert', () => {
   render(React.createElement(App));
   expect(screen.getByRole('button', { name: /Overdue.*Platform Engineer/ })).toBeTruthy();
 });
-it('QA40: decline leaves other candidates and supports a revised offer', () => {
+it('QA40: decline closes only that application and blocks a new offer on it', () => {
   const db = seed();
   issue(db);
   const n = gap(db.jobs[2]);
   offerDecision(db, 'c2', 'Declined', {}, 'Recruiter');
   expect(gap(db.jobs[2])).toBe(n);
-  issue(db);
-  expect(db.candidates[2].versions[0].state).toBe('Declined');
+  expect(db.candidates[2].stage).toBe('OfferDeclined');
+  expect(()=>issue(db)).toThrow();
 });
 it('QA42: withdrawing an internal bid prevents further approval', () => {
   const db = seed(),
@@ -385,7 +388,7 @@ it('QA49: a fractional allocation leaves a partial vacancy until fully staffed',
   expect(gap(j)).toBe(1);
   expect(db.candidates[0].stage).toBe('Interview');
 });
-it('QA39: scoring one booked round enables the offer transition in the UI', async () => {
+it('QA39: scoring a round and confirming Hire enables the offer transition', async () => {
   history.replaceState({}, '', '/interviews?modal=interview&id=c0&appointment=c0&lang=en');
   render(React.createElement(App));
   // The interviewer's own scorecard is already open, with a labelled 1 to 5 scale.
@@ -398,7 +401,14 @@ it('QA39: scoring one booked round enables the offer transition in the UI', asyn
   await userEvent.click(screen.getByRole('button', { name: 'Submit scorecard' }));
   await userEvent.click(screen.getByRole('button', { name: 'Complete round' }));
   await userEvent.click(screen.getByRole('button', { name: 'View profile' }));
-  // The offer step asks for the position and the amount before it moves.
+  await userEvent.click(screen.getByRole('button', { name: 'Move to Offer' }));
+  expect(screen.getByText('HM approval required.')).toBeTruthy();
+  const db = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
+  decideInterview(db.candidates[0],db.jobs[0],'hiring_manager','Hire','Ready');
+  localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(db));
+  cleanup();
+  history.replaceState({}, '', '/candidates?role=ta_manager&modal=candidate&id=c0&lang=en');
+  render(<App />);
   await userEvent.click(screen.getByRole('button', { name: 'Move to Offer' }));
   expect(JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates[0].stage).toBe(
     'Interview',
@@ -411,7 +421,7 @@ it('QA39: scoring one booked round enables the offer transition in the UI', asyn
     offer: { salary: 1500 },
   });
 });
-it('QA19/20: bench transfer awaits CPO after receipt', async () => {
+it('QA19/20: bench transfer needs employee consent after receipt', async () => {
   const db = seed();
   applyMove(db, 'j0', 'p0', 'Growth');
   localStorage.setItem('seta-workforce-sandbox-v2', JSON.stringify(db));
@@ -421,7 +431,7 @@ it('QA19/20: bench transfer awaits CPO after receipt', async () => {
   expect(screen.queryByRole('button',{name:'Approve release'})).toBeNull();
   await click('Approve receipt');
   const state = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
-  expect(state.moves[0].state).toBe('Policy review');
+  expect(state.moves[0].state).toBe('Member confirmation');
   expect(state.jobs[0].filled).toBe(2);
   expect(state.log[0].role).toBe('Hiring Manager');
   expect(JSON.stringify(state)).not.toContain('PMO');
@@ -434,7 +444,7 @@ it('QA10/19: books an internal applicant, blocks self interview and hides panel 
   const app = render(React.createElement(App));
   await userEvent.click(screen.getByRole('button', { name: 'Schedule interview' }));
   expect(screen.queryByRole('button', { name: 'Quang Le ×' })).toBeNull();
-  await userEvent.selectOptions(screen.getByLabelText('Interview panel'), 'p1');
+  await userEvent.type(screen.getByLabelText('Interview panel'), 'Tuan Vu');
   await userEvent.click(screen.getByRole('button', { name: 'Save sample interview' }));
   const data = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2'));
   expect(data.moves[0].meeting).toBeTruthy();
@@ -532,24 +542,28 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');
   await userEvent.selectOptions(screen.getByLabelText('Project'), 'AVIA');
   await userEvent.click(screen.getByRole('tab', { name: /Matching people/ }));
-  await click('Send to TA Manager');
+  await click('Send to hiring manager');
   const read = () => JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs.at(-1);
-  // TC4 A request the recruiter sends goes straight to the TA Manager.
   expect(read()).toMatchObject({
-    gate: 'TA Manager',
+    gate: 'Hiring Manager',
     submittedBy: 'recruiter',
     requesterId: 'hiring_manager',
-    owner: null,
+    owner: 'Linh Pham',
     grade: 'Senior',
     vacancy: 'HEAD-28',
     responsibilities: 'Interview users',
   });
   await click('Close');
+  await userEvent.selectOptions(screen.getByLabelText('Test role'), 'hiring_manager');
+  await click('Notifications');
+  await click(/Confirm hiring request.*UX researcher/);
+  await click('Confirm hiring request');
+  expect(read().hmConfirmed).toBe(true);
   await userEvent.selectOptions(screen.getByLabelText('Test role'), 'ta_manager');
   await click('Notifications');
   await click(/Review staffing request.*UX researcher/);
   await userEvent.click(screen.getByLabelText('I reviewed internal availability'));
-  await userEvent.click(screen.getByRole('button', { name: 'Choose Linh Pham' }));
+  expect(screen.getByRole('button',{name:'Selected Linh Pham'})).toBeTruthy();
   const reason = screen.getByLabelText('Reason');
   if (reason) await userEvent.type(reason, 'Client requires bilingual support');
   await userEvent.type(screen.getByLabelText('Proposed salary – min (USD)'), '1800');
@@ -560,7 +574,7 @@ it('QA1/49: recruiter submits a specific backfill, CPO sets a headcount ceiling'
   await click(/UX researcher/);
   await userEvent.click(screen.getByRole('tab',{name:'Decision'}));
   expect(screen.getByLabelText('Approved headcount').value).toBe('1');
-  await userEvent.selectOptions(screen.getByLabelText('Budget source'), 'Unbudgeted');
+  expect(screen.queryByLabelText('Budget source')).toBeNull();
   await userEvent.clear(screen.getByLabelText(/^Maximum offer salary/));
   await userEvent.type(screen.getByLabelText(/^Maximum offer salary/), '2250');
   expect(screen.getAllByText('$2,700')[0]).toBeTruthy();
@@ -598,6 +612,9 @@ it('QA47: records title and grade on the effective date and retains movement his
   j.due = date();
   const m = applyMove(db, j.id, p.id, 'Growth');
   reviewMove(db, m.id, 'Hiring Manager', 'receive');
+  expect(m.state).toBe('Member confirmation');
+  expect(()=>reviewMove(db,m.id,'CPO','policy')).toThrow();
+  reviewMove(db,m.id,'Member','confirm');
   expect(m.state).toBe('Policy review');
   reviewMove(db,m.id,'CPO','policy');
   expect(p.grade).toBe('L4');
@@ -644,7 +661,8 @@ it('Dev CV: phone-only, linked location, source attribution and consent before t
     expected: '3000 USD',
     stage: 'Attached',
   });
-  expect(c.fit).toMatchObject({ job: 'j0', low: true });
+  expect(c.fit).toMatchObject({ job: 'j0',weightVersion:1 });
+  expect(c.fit.coverage).toBeLessThan(100);
 });
 it('Dev JD: import into a reviewable request, keep AM, priority, benefits and location', async () => {
   history.replaceState({}, '', '/demand?modal=create&lang=en');
@@ -664,7 +682,7 @@ it('Dev JD: import into a reviewable request, keep AM, priority, benefits and lo
   await userEvent.selectOptions(screen.getByLabelText('Priority'), 'High');
   await userEvent.selectOptions(screen.getByLabelText('Work location'), 'Hà Nội');
   await userEvent.click(screen.getByRole('tab', { name: /Matching people/ }));
-  await userEvent.click(screen.getByRole('button', { name: 'Send to TA Manager' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Send to hiring manager' }));
   expect(JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).jobs.at(-1)).toMatchObject({
     region: 'North',
     priority: 'High',
@@ -704,7 +722,7 @@ it('Dev interview: saves the contact and invitation settings, reserves the onsit
   await userEvent.selectOptions(screen.getByLabelText('Meeting platform'), 'onsite');
   await userEvent.type(screen.getByLabelText('Location'), 'A4');
   await userEvent.click(screen.getByLabelText('Reserve room'));
-  await userEvent.type(screen.getByLabelText('Interview message'), 'Reception');
+  await userEvent.type(screen.getByLabelText('Email message'), 'Reception');
   await userEvent.click(screen.getByLabelText('Candidate survey'));
   await userEvent.click(screen.getByRole('button', { name: 'Save sample interview' }));
   const x = JSON.parse(localStorage.getItem('seta-workforce-sandbox-v2')).candidates[1];

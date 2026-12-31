@@ -24,7 +24,7 @@
   animation: talentRadarWord 6.5s ease-out infinite;
 }
 .talentRadar b {
-  color: #087f78;
+  color: #07726c;
   font-weight: inherit;
 }
 /* Runs in step with the 6.5s loop inside logo-mark.svg. */
@@ -32,12 +32,10 @@
   0%,
   12%,
   100% {
-    opacity: 0.38;
     transform: translateX(-4px);
   }
   40%,
   92% {
-    opacity: 1;
     transform: none;
   }
 }

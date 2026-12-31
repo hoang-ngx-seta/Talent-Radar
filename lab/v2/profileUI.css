@@ -92,3 +92,16 @@
   .candidateTabs table.scoreGrid .scoreTotal td {width:auto;white-space:nowrap}
   .candidateTabs .profileScroll {padding:0 1px 1px 0}
 }
+
+.fitSummary { display:inline-grid; gap:2px; }
+.fitSummary .fitScore.partial { color:var(--ink); }
+.fitSummary .fitCoverage, .leadMetrics .fitCoverage {
+  display:block;
+  color:var(--secondary);
+  letter-spacing:0;
+  font-size:12px;
+  line-height:1.4;
+  font-weight:500;
+}
+.fitReview[data-partial="true"] .profileAxis { --axis-color:var(--muted); }
+.profileOffer .notice:not(.warn), .fitReview .fitCaution { color:var(--secondary); }

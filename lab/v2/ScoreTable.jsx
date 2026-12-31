@@ -1,7 +1,7 @@
 import React from 'react';
 import './scoreTable.css';
 
-export function ScoreTable({ fit, t }) {
+export function scoreRows(fit,t) {
   const labels = {
     required: t('Kỹ năng bắt buộc', 'Required skills'),
     experience: t('Kinh nghiệm', 'Experience'),
@@ -25,6 +25,9 @@ export function ScoreTable({ fit, t }) {
     }
     return format(row.fraction * 100) + '%';
   }
+  return (fit.breakdown||[]).map(row=>({...row,label:labels[row.key],result:evidence(row),points:format(row.points),weight:format(row.weight)}));
+}
+export function ScoreTable({ fit, t }) {
   if (!fit.breakdown?.length) return <p>{t('Chưa có tiêu chí tính điểm', 'No scoring criteria')}</p>;
   return <div className="scoreBreakdown">
     <table aria-label={t('Điểm theo tiêu chí', 'Points by criterion')}>
@@ -33,10 +36,10 @@ export function ScoreTable({ fit, t }) {
         <th scope="col">{t('Kết quả', 'Result')}</th>
         <th scope="col">{t('Điểm', 'Points')}</th>
       </tr></thead>
-      <tbody>{fit.breakdown.map(row => <tr key={row.key}>
-        <th scope="row">{labels[row.key]}</th>
-        <td>{evidence(row)}</td>
-        <td><strong>{format(row.points)}</strong> / {format(row.weight)}</td>
+      <tbody>{scoreRows(fit,t).map(row => <tr key={row.key}>
+        <th scope="row">{row.label}</th>
+        <td>{row.result}</td>
+        <td><strong>{row.points}</strong> / {row.weight}</td>
       </tr>)}</tbody>
     </table>
     {(fit.required?.length > 0 || fit.requiredGrade) && <small>{t('Cấp độ hiện tại / yêu cầu', 'Current level / requirement')}</small>}

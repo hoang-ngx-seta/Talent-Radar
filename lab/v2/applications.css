@@ -35,3 +35,81 @@
   height: 16px;
   flex: none;
 }
+
+.applicationPicker .matchHeading {
+  text-align: right;
+  font-size: 12px;
+  color: #596579;
+}
+.applicationPicker label {
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+.applicationPicker label:is(:hover,:has(:checked)) { background: #eaf0ff; }
+.applicationPicker label strong {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #596579;
+}
+.applicationPicker label strong[data-scored=true] { color: #243bc5; }
+
+.workspace > main.listingPage {
+  padding-top: 14px;
+  row-gap: 14px;
+}
+.listPager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 9px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+.listPager .result { padding: 0; margin: 0 auto 0 0; }
+.listPager label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.listPager span { margin: 0 12px; }
+.listPager :is(button, select) { width: auto; height: 32px; min-height: 32px; padding: 0 7px; }
+.listPager select { padding-right: 24px; }
+@media (max-width: 500px) {
+  .listPager { padding-inline: 8px; font-size: 12px; gap: 4px; }
+  .listPager span { margin: 0 auto; }
+}
+
+/* Read-only shortlist in the approval workspace */
+.finBody .candidateList[data-read] { display: flex; flex-direction: column; gap: 12px; }
+.finBody .candidateList[data-read] h2 { margin: 0; font-size: 16px; }
+.finBody .candidateList[data-read] .sourceFilter { margin: 0; gap: 4px; }
+.requestWorkspace .finBody .candidateList[data-read] .sourceFilter button {
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  padding: 0 10px;
+}
+.finBody .candidateList[data-read] .sheet.talent { border: 1px solid var(--line); border-radius: 9px; overflow: auto; }
+.finBody .candidateList[data-read] .sheet.talent :is(th,td) {
+  min-width: 0;
+  width: auto;
+  vertical-align: middle;
+  padding: 11px 10px;
+  white-space: nowrap;
+}
+.finBody .candidateList[data-read] .sheet.talent :is(th,td):is(:first-child,:nth-child(4),:nth-child(6)) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.finBody .candidateList[data-read] .sheet.talent :is(th,td):nth-child(4) { width: 23%; min-width: 120px; }
+.finBody .candidateList[data-read] .sheet.talent table { min-width: 670px; table-layout: auto; }
+.finBody .candidateList[data-read] .sheet.talent tbody tr { background: white; }
+.finBody .candidateList[data-read] .sheet.talent tbody tr:hover { background: #f8faff; }
+.finBody .candidateList[data-read] .sheet.talent tbody tr:last-child > * { border-bottom: none; }
+.requestWorkspace .finBody button.profileName { height: auto; padding: 0; font-weight: 600; text-align: left; }
+.finBody .candidateList[data-read] .fitMeter { display: block; margin-top: 5px; width: 48px; background: #e8edf4; border-radius: 4px; overflow: hidden; }
+.fitMeter > span { display: block; height: 4px; background: #168369; }
+.finBody .candidateList[data-read] .jdReasons dt { font-size: 11px; }
+.finBody .candidateList[data-read] .jdReasons ul { padding: 0; list-style: none; }
+.finBody .candidateList[data-read] .jdReasons ul:has(li + li) { padding-left: 14px; list-style: disc; }

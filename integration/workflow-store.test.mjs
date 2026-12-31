@@ -147,14 +147,21 @@ test('TC6 US07 two TA sessions submit the final approved offer, US14 scoped snap
     }
     assert.equal(b.snapshot('ta2').revision,rev);
     const send=id=>({type:'send',id,reference:'ref-'+id,version:1});
-    a.run('ta1',rev,send(c.id));
-    assert.throws(()=>b.run('ta2',rev,send(other.id)),/Stale/);
+    const delivery=state=>({...send(c.id),type:'delivery',state});
+    a.run('ta1',rev,delivery('Reserve'));
     assert.throws(()=>b.run('ta2',rev+1,send(other.id)),/seat|committed/i);
+    a.run('ta1',rev+1,delivery('Unknown'));
+    assert.throws(()=>b.run('ta2',rev+2,send(other.id)),/seat|committed/i);
+    a.run('ta1',rev+2,delivery('FailedSend'));
+    b.run('ta2',rev+3,{...delivery('Reserve'),id:other.id});
+    b.run('ta2',rev+4,{...delivery('Delivered'),id:other.id});
+    assert.throws(()=>a.run('ta1',rev+5,send(c.id)),/seat|committed/i);
+    assert.throws(()=>b.run('ta2',rev,send(other.id)),/Stale/);
     assert.equal(b.snapshot('ta2').candidates.filter(x=>x.job===j.id && x.offer?.state==='Sent').length,1);
   } finally {a.close();b.close();rmSync(dir,{recursive:true,force:true});}
 });
 
-test('US09 receiving HM confirms only the assigned hire, CPO records billing separately', async () => {
+test('JN1 receiving HM confirms Joined once without creating an employee', async () => {
   const {date} = await import('../lab/v2/model.js');
   const db = seed(), c = db.candidates[2], j = db.jobs[2];
   j.requesterId = 'receiver';
@@ -167,19 +174,14 @@ test('US09 receiving HM confirms only the assigned hire, CPO records billing sep
   const s = workflowStore(':memory:',db);
   const run = (id,cmd)=>s.run(id,s.snapshot(id).revision,{id:c.id,...cmd});
   try {
-    run('tam',{type:'arrival',start:date(-15),reference:'HR-1',tasks:{documents:true}});
-    run('receiver',{type:'receipt'});
-    const confirm = {type:'handoff',step:'pm',day:date(-11)};
-    const bill = {type:'handoff',step:'finance',day:date(-1)};
-    assert.throws(()=>run('other',{...confirm,actor:'receiver'}));
-    assert.throws(()=>run('budget',bill));
-    assert.throws(()=>run('receiver',{...confirm,day:'2026-02-30'}));
-    run('receiver',confirm);
-    assert.throws(()=>run('receiver',confirm));
-    assert.throws(()=>run('receiver',bill));
-    run('budget',bill);
-    assert.deepEqual(s.snapshot('budget').candidates.find(x=>x.id===c.id).handoff,
-      {hr:date(-15),pm:date(-11),finance:date(-1)});
+    const command={type:'joining',action:'join',day:date(-15),note:'HR-1'};
+    assert.throws(()=>run('tam',command));
+    assert.throws(()=>run('other',command));
+    const before=s.snapshot('receiver').people;
+    run('receiver',command);
+    assert.throws(()=>run('receiver',command));
+    assert.deepEqual(s.snapshot('receiver').people,before);
+    assert.equal(s.snapshot('receiver').candidates.find(x=>x.id===c.id).onboarding.completed,date(-15));
   } finally {s.close();}
 });
 
@@ -206,7 +208,7 @@ test('two TA sessions cannot start offers for the same person on different jobs'
     a.run('one', rev, draft('c0'));
     assert.throws(() => b.run('two', rev, draft(other.id)), /Stale/);
     assert.throws(() => b.run('two', rev + 1, draft(other.id)), /committed/);
-    assert.equal(b.snapshot('two').candidates.find((x) => x.id === other.id).stage, 'Paused');
+    assert.equal(b.snapshot('two').candidates.find((x) => x.id === other.id).stage, 'Interview');
   } finally {
     a.close();
     b.close();

@@ -1,5 +1,9 @@
 # Recruitment R1 · Bàn giao cho dev, QA và TA
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
+> Cập nhật 29/12/2026. [Quyết định O02](18-recruitment.md) thay thế quy tắc chặn do hợp đồng chính chưa ký trong bản này. Khi ngân sách yêu cầu tuyển dụng đã được duyệt và còn đủ, hợp đồng chính chưa ký vẫn cho phép gửi Offer và xác nhận điều chuyển chính thức nếu đủ các điều kiện khác. Không cần CEO duyệt riêng vì chưa ký.
+
 [Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
 
 [Biên bản UAT](https://seta-talentradar.atlassian.net/wiki/spaces/SE/pages/3309761) · [Quyết định PO](16-quyet-dinh.md) · [Phân quyền](08-access.md)
@@ -52,7 +56,7 @@ flowchart TD
   V -->|Chưa| W[Chờ hợp đồng hoặc xử lý điều kiện thiếu]
   W --> V
   V -->|Đủ| Y[Ghi bằng chứng gửi và nhận lời]
-  Y --> U[TAM ghi ngày đi làm] --> J[HM tiếp nhận và ghi ngày vào dự án]
+  Y --> U[HM xác nhận Joined, Recruiter xác nhận nếu chưa có dự án] --> J[TAM đối chiếu và bàn giao WorkVerity]
   J --> K[CPO ghi ngày tính phí]
   K --> Q[Đối soát số lượng và nghĩa vụ trước khi đóng]
   C --> Q
@@ -81,7 +85,7 @@ Có thể tìm song song từ hai nguồn. Mỗi người chỉ được tính m
 | 05 · Tuyển ngoài | Alex Le → sàng lọc → phỏng vấn theo lịch mẫu. Chấm 4/5, nhập căn cứ, chọn đạt và tuyển. Kết thúc vòng rồi trình 1.500 USD. | Thiếu đồng ý xử lý CV thì dừng sàng lọc. Thiếu phiếu bắt buộc thì dừng trình Offer. HM chốt tuyển trước khi gửi. |
 | 06 · Chờ ký | CPO duyệt khoảng lương của Ben Vu. TAM mở Offer. | Hiện chờ ký, không cho ghi nhận gửi. Thiếu mã hợp đồng phải chờ xác minh. |
 | 07 · Đã ký | CPO duyệt 1.900–2.000 USD. TAM ghi mã gửi DEMO-01 rồi ghi nhận ứng viên đồng ý. | Kiểm tra phiên bản, thời hạn và số lượng. Khi chỉ còn được gửi thêm một Offer, hai tab gửi đồng thời thì chỉ một lần gửi được ghi. Chưa đến ngày thì không cho xác nhận đi làm. |
-| 08 · Nhận việc | TAM ghi chứng từ HR-01 ngày 01/03. HM tiếp nhận, ghi vào dự án 05/03. CPO tính phí từ 15/03 theo chứng từ Finance. | Có mã nhân viên sau khi HM tiếp nhận. Ba ngày được lưu độc lập. Kiểm tra kỳ công và bản sửa. |
+| 08 · Nhận việc | HM xác nhận Joined ngày 01/03 theo chứng từ HR-01. Ngày vào dự án 05/03. CPO tính phí từ 15/03 theo chứng từ Finance. | Liên kết mã nhân viên khi WorkVerity xác nhận bàn giao. Ba ngày được lưu độc lập. Kiểm tra kỳ công và bản sửa. |
 
 ## Đối chiếu kỹ thuật
 

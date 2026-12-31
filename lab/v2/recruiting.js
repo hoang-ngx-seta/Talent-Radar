@@ -1,3 +1,4 @@
+import {hiringBlocked} from './requestControls.js';
 import { deadlineFor } from './hiringSteps.js';
 import { date, gap } from './model.js';
 import { events } from './kpi.js';
@@ -50,7 +51,7 @@ export function roster(db, j) {
     ]),
   ];
 }
-export const openJob = (j) => j.gate === 'Approved' && gap(j) > 0;
+export const openJob = (j) => j.gate === 'Approved' && !hiringBlocked(j) && gap(j) > 0;
 export const current = (c) => ['Attached', 'Screening', 'Interview', 'Offer'].includes(c.stage);
 export function assign(db, j, owner, actor = 'TA Manager',support=j.support) {
   if (j.gate !== 'Approved' || !roster(db, j).includes(owner)) throw Error('Choose a recruiter.');
@@ -153,4 +154,54 @@ export function alerts(d) {
     }
   }
   return out.filter((a) => d.allowed(a.page));
+}
+
+export function transferApplications(db,a,{changes,note,action='assign',at=Date.now()}) {
+  const deny=()=>{throw Error('Access denied.')};
+  if(!changes?.length || !note?.trim() || !['assign','propose','approve','reject'].includes(action) ||
+    new Set(changes.map(x=>x.id)).size!==changes.length) deny();
+  const by=a.identity, skipped=[], rows=[];
+  for(const {id,owner,from,requestAt} of changes){
+    const c=db.candidates.find(x=>x.id===id);
+    const j=db.jobs.find(x=>x.id===c?.job);
+    if(!j || !a.includesJob(j) || !a.data.candidates.some(x=>x.id===id)) deny();
+    const grant=a.forJob(j), actual=c.owner||j.owner, pending=c.transferRequest;
+    if(action==='propose'){
+      if(!grant.has('recruiter') || !grant.can('manage') || pending ||
+        actual!==(a.user?.name || (by==='recruiter'?'Linh Pham':null))) deny();
+    } else if(!grant.has('ta_manager') || !grant.can('ta')) deny();
+    if(['approve','reject'].includes(action) &&
+        (!pending || pending.by===by || pending.owner!==owner || pending.at!==requestAt || pending.from!==from)) deny();
+    if(action!=='reject'){
+      if(from!==undefined && actual!==from){
+        skipped.push({id,reason:'owner'});
+        continue;
+      }
+      const user=db.directory?.find(x=>x.name===owner);
+      if(!current(c) || owner===actual || !roster(db,j).includes(owner) ||
+        (user?!user.roles?.includes('recruiter'):owner==='TA Manager') ||
+        (user?.roleProjects?.recruiter?.length && !user.roleProjects.recruiter.includes(j.project||j.client))){
+        if(from===undefined) throw Error('Choose a recruiter.');
+        skipped.push({id,reason:'ineligible'});
+        continue;
+      }
+    }
+    rows.push({c,owner,from:actual});
+  }
+  for(const {c,owner,from} of rows) {
+    const event={from,owner,at,by,note:note.trim(),action};
+    if(action==='propose') c.transferRequest=event;
+    else {
+      if(c.transferRequest){
+        (c.transferReviews??=[]).push({request:c.transferRequest,decision:event});
+        delete c.transferRequest;
+      }
+      if(action==='reject') continue;
+      (c.ownerHistory??=[]).push(event);
+      c.owner=owner;
+      if(c.followUp && !c.followUp.done) c.followUp.owner=owner;
+    }
+  }
+  db.transferEvent={changes,action,note:note.trim(),at,by,skipped};
+  return skipped;
 }

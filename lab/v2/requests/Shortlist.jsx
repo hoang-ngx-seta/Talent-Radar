@@ -74,6 +74,10 @@ export function Shortlist({ d, v, patch, t, l, rows, used }) {
         gaps.push(t('Thiếu ', 'Missing ') + skill);
         return;
       }
+      if ((p.skillEvidence?.[skill] ?? p.skillEvidence?.[name]) === 'Not Met') {
+        gaps.push(t('Chưa đạt ', 'Not met: ') + skill);
+        return;
+      }
       const rank = p.levels?.[name],
         min = requirements.minimum[skill];
       if (rank == null) unknown.push(t('Mức ', 'Level for ') + skill);

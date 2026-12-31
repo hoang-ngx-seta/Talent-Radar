@@ -1,15 +1,18 @@
 # 14. Các vấn đề cần xác nhận
 
+[15 quyết định PO ngày 29/12/2026](Requirement/PO-V28-2026-12-29.md) được ưu tiên khi có khác biệt về Hiring và phạm vi sản phẩm.
+
 [Quyết định PO 01.1–09.4 và ca kiểm thử](18-recruitment.md) được ưu tiên nếu có khác biệt.
 
 [Quyết định C01–C15 ngày 22/12/2026](16-quyet-dinh.md) được ưu tiên khi có khác biệt.
 
-Cả 13 vấn đề đang chờ xác nhận. Người phụ trách dưới đây là đề xuất.
+O02 đã chốt ngày 29/12/2026. Khi ngân sách yêu cầu tuyển dụng đã được duyệt và còn đủ, hợp đồng chính chưa ký vẫn cho phép gửi Offer và xác nhận điều chuyển chính thức nếu đủ các điều kiện khác. Không cần CEO duyệt riêng vì chưa ký.
+
+Còn 12 vấn đề chờ xác nhận. Người phụ trách dưới đây là đề xuất.
 
 | ID | Cần xác nhận | Đầu mối | Hạn xác nhận | Trong khi chờ |
 |---|---|---|---|---|
 | O01 | Danh mục chi phí DM/GM, ngưỡng, phân bổ chi phí chờ dự án, OT, chi phí chung, kỳ và tỷ giá | Finance, CPO, CEO | UAT tài chính R1 | Chỉ dùng dữ liệu minh họa. Chưa áp dụng trần lương vào tuyển dụng |
-| O02 | Điều kiện gửi Offer khi hợp đồng chưa ký | PO, anh Hùng | Trước khi cho phép ngoại lệ | Lưu kết quả duyệt nhưng chặn gửi Offer |
 | O03 | Pháp nhân tham gia đợt đầu, ngôn ngữ mặc định, đơn vị tiền báo cáo | PO, Finance | Cấu hình R1 | Hỗ trợ Anh/Việt và VND/USD. Đề xuất mặc định tiếng Anh |
 | O04 | SSO, tài khoản, tổ chức và người có quyền xác nhận trạng thái hợp đồng | IT, PO, phụ trách thương mại | Pilot R1 | Xác minh quyền từng người trước khi cấp tài khoản |
 | O05 | Kiểm kê yêu cầu đang tuyển, ngân sách, Offer, CV gốc, OneDrive/SharePoint và công cụ HR dùng trên máy cá nhân | HR, TAM, IT | Chuyển dữ liệu R1–R2 | Đánh dấu hồ sơ cần xác minh và đối soát số lượng từng nhóm trước khi chuyển |
@@ -28,3 +31,7 @@ Cả 13 vấn đề đang chờ xác nhận. Người phụ trách dưới đây
 | --- | --- |
 | [Demo 22/12](../../lab/v2/WORKFLOW-UPDATE.vi.md) | Kiểm tra xác thực, nhiều người dùng, thông báo nền, dữ liệu HRM và nhập chi phí |
 | [Thiết kế cũ](../../lab/v2/WORKFLOW-DECISIONS.vi.md) | Dùng Q05 và BR11 thay phân công COO/Resource Manager |
+
+## Xác minh trước tích hợp Hiring
+
+Nguồn nhân viên và dự án đã chốt là WorkVerity. IT xác minh dữ liệu, bàn giao và kết quả thử việc. Nhóm AI kiểm tra API theo câu 11. Pháp chế xác nhận chính sách câu 13 theo O06.

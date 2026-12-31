@@ -117,12 +117,16 @@ it('records a sent offer and starts the onboarding queue without creating a work
   localStorage.setItem('seta-workforce-sandbox-v2',JSON.stringify(db));
   history.replaceState({}, '', '/offers?role=ta_manager&modal=candidate&id=c2&lang=en');
   render(React.createElement(App));
-  await userEvent.type(screen.getByLabelText('Sending evidence'),'mail-001');
-  for (const name of ['Record sent offer', 'Record acceptance', 'Review onboarding']) {
+  await userEvent.type(screen.getByLabelText('Delivery reference'),'mail-001');
+  await userEvent.click(screen.getByRole('button',{name:'Reserve for sending'}));
+  await userEvent.selectOptions(screen.getByLabelText('Delivery result'),'Delivered');
+  await userEvent.type(screen.getByLabelText('Reconciliation evidence'),'mail-001');
+  for (const name of ['Save delivery result', 'Record acceptance', 'Review onboarding']) {
     await userEvent.click(screen.getByRole('button', { name }));
   }
   expect(screen.getByLabelText('Documents verified')).toBeTruthy();
-  expect(screen.getByLabelText('Confirm arrival').disabled).toBe(true);
+  expect(screen.queryByRole('button',{name:'Confirm arrival'})).toBeNull();
+  expect(screen.getByText('Receiving HM confirms arrival.')).toBeTruthy();
   expect(screen.getByText('Verify documents and arrival on or after the start date.')).toBeTruthy();
 });
 it('lets the author withdraw an offer that is still waiting for approval', async () => {
@@ -170,7 +174,7 @@ it('accepts an interview panel and prevents overlapping assignments for the same
   history.replaceState({}, '', '/interviews?modal=schedule&id=c3');
   render(React.createElement(App));
   expect(screen.getByLabelText('Interview panel')).toBeTruthy();
-  await userEvent.selectOptions(screen.getByLabelText('Interview panel'), 'p1');
+  await userEvent.type(screen.getByLabelText('Interview panel'), 'Tuan Vu');
   expect(screen.getByRole('button', { name: 'Tuan Vu ×' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Save sample interview' }));
   expect(

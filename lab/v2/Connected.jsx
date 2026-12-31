@@ -1,3 +1,4 @@
+import { moveMeeting } from './Schedule.jsx';
 import React, { useState } from 'react';
 import { useLanguage } from './i18n.js';
 import { date, gap, stages } from './model.js';
@@ -454,6 +455,15 @@ export function InterviewActions({ d, m }) {
       label="Save outcome"
       run={async (v) => {
         const scheduled = op === 'reschedule';
+        if (scheduled && !d.live) {
+          let roomId;
+          return d.write('Interview rescheduled', db => {
+            roomId = moveMeeting(db, m, v.start, Number(v.duration));
+          }, () => d.returnToRounds ? d.returnToRounds() : d.nav('interviews', {
+            day: v.start.slice(0, 10), booked: roomId, updated: 'yes',
+            span: d.route.span === 'work' ? 'week' : d.route.span,
+          }));
+        }
         if (scheduled) {
           if (!(Date.parse(v.start) > Date.now())) throw Error('Choose a future time.');
           if (
@@ -475,32 +485,18 @@ export function InterviewActions({ d, m }) {
             throw Error('An attendee has an overlapping interview.');
         }
         if (!d.live) {
-          d.edit(
-            d.candidate,
-            scheduled ? 'Interview rescheduled' : 'Outcome recorded',
-            (c) => {
-              const target = m.app ? c.previousMeetings.find((i) => i.id === m.id) : c;
-              if (scheduled) Object.assign(target, { meeting: v.start, duration: +v.duration });
-              else
-                Object.assign(target, {
-                  status:
-                    op === 'complete' ? 'Completed' : op === 'cancel' ? 'Cancelled' : 'NoShow',
-                  result: v.result,
-                  feedback: op === 'complete' ? v.note : null,
-                  reason: op === 'complete' ? null : v.note,
-                });
-            },
-            d.returnToRounds ? () => d.returnToRounds() : scheduled
-              ? () =>
-                  d.nav('interviews', {
-                    day: v.start.slice(0, 10),
-                    booked: m.roomId,
-                    updated: 'yes',
-                    span: d.route.span === 'work' ? 'week' : d.route.span,
-                  })
-              : undefined,
-          );
-          return;
+          return d.edit(d.candidate, 'Outcome recorded', c => {
+            const target = m.app ? c.previousMeetings.find(i => i.id === m.id) : c;
+            if (!target || target.meeting !== m.meeting || (target.status && target.status !== 'Scheduled'))
+              throw Error('Record changed or unavailable. Refresh and review.');
+            target.status = op === 'cancel' ? 'Cancelled' : 'NoShow';
+            target.reason = v.note;
+            if (op === 'cancel' && target.invitation)
+              target.invitation.sequence = (target.invitation.sequence || 0) + 1;
+          }, d.returnToRounds ? () => d.returnToRounds() :
+            op === 'cancel' && m.invitation?.subject && m.roomId
+              ? () => d.nav('interviews', { booked: m.roomId, view: d.route.view, day: d.route.day })
+              : undefined);
         }
         const input = scheduled
           ? {

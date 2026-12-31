@@ -550,3 +550,120 @@ table.logTable .logChanges li > div {
     text-align: left;
   }
 }
+
+.jobSummary {container-type:inline-size}
+.requestColumns {display:grid;grid-template-columns:1.35fr 1fr;gap:28px}
+.requestColumns section h3 {font-size:14px;margin:0 0 10px}
+.jobSummary .requestColumns section {border:none;box-shadow:none;padding:14px 0 0;margin:0}
+.requestColumns dl,.requestColumns dd {margin:0}
+.requestColumns dl > div {display:grid;grid-template-columns:32% minmax(0,1fr);gap:10px;border-top:1px solid var(--line,#e5e9ef);padding:10px 0;overflow-wrap:anywhere}
+.requestColumns dt {color:var(--secondary,#596579);font-size:13px}
+.requestColumns dd {white-space:pre-line;font-size:14px}
+.requestColumns dd ul,.internalMatrix ul {margin:0;padding-left:16px;list-style:disc}
+@container (max-width:680px){.requestColumns{grid-template-columns:minmax(0,1fr);gap:0}}
+.internalMatrix {overflow:auto;max-height:55vh;margin:10px 0}
+.internalMatrix table {width:100%;min-width:610px;table-layout:fixed;border-collapse:collapse}
+.internalMatrix table tr > :is(th,td) {text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;padding:10px;border-bottom:1px solid #e2e7ee;font-size:13px}
+.internalMatrix table thead th {position:sticky;top:0;background:#f4f6f9;z-index:1}
+.internalMatrix thead th:first-child {width:20%}
+.internalMatrix thead th:nth-child(2) {width:15%}
+.internalMatrix table small {display:block;font-weight:400;color:#596579;margin:3px 0}
+.internalMatrix table td div+div {margin-top:8px}
+.internalMatrix table td strong {font-size:16px}
+.internalMatrix [data-band=ready] strong {color:#126a56}
+.taTeam .taScroll table thead tr th {position:static}
+
+.requestWorkspace div.taTeam {grid-template-columns:minmax(0,1fr)}
+.requestWorkspace .taTeam .internalMatrix table :is(td,th) {white-space:normal;position:static;text-align:left;vertical-align:top}
+.requestWorkspace .taTeam .taScroll table thead th {position:static}
+.jdBuilder .jdOptions details:not([open]) summary {margin:0}
+.staffingDetail .jobPipeline .tools { flex-wrap: wrap; gap: 10px; }
+.staffingDetail .jobPipeline .tools select { margin-right: auto; width: auto; max-width: 100%; }
+.jobPipeline .pipelineScroll { min-width: 0; overflow-x: auto; }
+@media (max-width: 580px) {
+  .staffingDetail .jobPipeline .pipelineScroll .pipelineTable { min-width: 510px; }
+  .staffingDetail .jobPipeline .pipelineTable :is(td,th):first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+    z-index: 1;
+  }
+  .staffingDetail .jobPipeline .pipelineTable td.nowrap { white-space: nowrap; }
+}
+
+.staffingDetail .offerCapacity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: var(--small-text);
+  font-size: 13px;
+}
+.offerCapacity strong { color: var(--ink); margin-left: 3px; }
+.offerCapacity ul { flex-basis: 100%; margin: 0; padding-left: 18px; }
+.staffingDetail [data-pane=manage] > .jobChanges {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 0;
+}
+.staffingDetail [data-pane=manage] > .jobChanges > details {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.staffingDetail .jobChanges > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 14px 10px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #21304b;
+  list-style: none;
+}
+.jobChanges > details > summary::-webkit-details-marker { display: none; }
+.jobChanges > details > summary > svg { flex: none; color: #55658a; }
+.jobChanges > details > summary small {
+  display: block;
+  color: #596880;
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 400;
+}
+.jobChanges > details > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin: 0 5px 0 auto;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(-45deg);
+}
+.jobChanges > details[open] > summary::after { transform: rotate(45deg); }
+.staffingDetail .jobChanges > details > summary:hover,
+.staffingDetail .jobChanges > details[open] > summary { background: #f5f7fc; color: #283cc7; }
+.staffingDetail .jobChanges > details > :is(form,label) { margin: 14px 10px 18px; }
+.staffingDetail .jobChanges > details > summary.cancelJob,
+.staffingDetail .cancelJob > svg { color: #a5382d; }
+.staffingDetail [data-pane=manage] .jobActions { margin: 0; }
+.staffingDetail .jobChanges > details.singleEdit > summary { display: none; }
+.staffingDetail .jobChanges > details.singleEdit > form { margin: 0 0 14px; }
+.staffingDetail .jobChanges > details > form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.staffingDetail .jobChanges > details > form > :is(label:has(textarea),label:has([type=checkbox]),label:has([name=reason]),label:has([name=note]),button,section,fieldset,div) { grid-column: 1/-1; }
+.staffingDetail .jobChanges > details > form > button { justify-self: end; }
+.staffingDetail .jobChanges > details > form > label:has([type=checkbox]) { display: flex; align-items: center; gap: 8px; }
+.staffingDetail .jobChanges > details > form textarea { min-height: 72px; }
+@container (max-width:520px) {
+  .staffingDetail .jobChanges > details > form { grid-template-columns: minmax(0,1fr); }
+  .staffingDetail .jobTabs button { white-space: normal; }
+}

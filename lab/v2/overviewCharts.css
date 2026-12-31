@@ -1,0 +1,145 @@
+.oc {
+  container-type: inline-size;
+  color: #16213d;
+  font-variant-numeric: tabular-nums;
+}
+.ocNav {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+main .hiringQueue > button.link {
+  min-height: 32px;
+}
+main > .ocNav {
+  margin: 0;
+  gap: 20px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+main > .ocNav button {
+  padding: 0 0 10px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  color: #53607a;
+  font-size: 14px;
+  white-space: nowrap;
+  height: 38px;
+}
+main > .ocNav button[aria-pressed='true'],
+main > .ocNav button:hover {
+  color: #3448df;
+  border-bottom-color: currentColor;
+}
+.executiveWork {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.executiveWork h2,
+.executiveWork .execReview,
+.execReview b {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.executiveWork h2 {
+  font-size: 18px;
+  margin: 0 0 16px;
+}
+.executiveWork h2 b {
+  background: #fff1d6;
+  color: #914708;
+  padding: 2px 9px;
+  border-radius: 20px;
+  font-size: 14px;
+}
+.executiveWork h2 button {
+  margin-left: auto;
+}
+.executiveWork .execReview {
+  background: #f7f8ff;
+  border: 1px solid #dbe0fa;
+  box-shadow: none;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  padding: 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: #23304c;
+  margin-top: 10px;
+}
+.executiveWork .execReview:hover {
+  border-color: #4355da;
+}
+.execReview strong,
+.execReview small {
+  display: block;
+}
+.execReview small {
+  font-weight: 400;
+  color: #54627d;
+  font-size: 12px;
+}
+.execReview strong {
+  font-size: 16px;
+  margin: 4px 0;
+}
+.execReview b {
+  background: #3043cd;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+.execAmount {
+  color: #53607a;
+  margin-top: 16px;
+}
+.execAmount strong {
+  color: #172440;
+  font-size: 26px;
+  letter-spacing: -0.03em;
+}
+@media (max-width: 600px) {
+  main > .ocNav {
+    gap: 12px;
+  }
+  main > .ocNav button {
+    font-size: 12px;
+  }
+  .execReview b {
+    width: 100%;
+    justify-content: center;
+  }
+}
+.execReview .belowMargin strong {
+  color: #b04414;
+}
+.executiveWork .workItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 14px;
+  white-space: normal;
+  text-align: left;
+  min-height: 52px;
+  height: auto;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 10px 0;
+}
+.executiveWork .workItem span {
+  margin-left: auto;
+  color: #53607a;
+}
+.executiveWork .workItem:hover {
+  color: #3448df;
+}

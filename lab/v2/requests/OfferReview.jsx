@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../i18n.js';
 import { offerDecision } from '../model.js';
-import { offerNeedsCEO, offerReview, permittedCeiling } from '../candidateFlow.js';
+import { offerNeedsCEO, offerReview, offerRoute, permittedCeiling } from '../candidateFlow.js';
 import { policyFor, hasFinancialPolicy, hasOverhead } from '../poPolicy.js';
 import { terms } from '../seats.js';
 import { Compare, DecisionBar, Margin, usd } from './DecisionParts.jsx';
@@ -35,7 +35,8 @@ export function OfferReview({ d, c }) {
     overhead = hasOverhead(policy) ? policy.overhead : NaN,
     cost = ((o.requestedHigh || o.salary) * (100 + overhead)) / 100 + (o.charges?.allowance || 0),
     rate = (Number(j.monthly) * (j.requiredPct ?? 100)) / 100 || null,
-    margin = o.margin ?? (rate ? (100 * (rate - cost)) / rate : null),
+    margin = o.margin,
+    baseline = limit ? offerRoute(d.db,j,limit,limit,0,{},c.seat) : null,
     floor = hasFinancialPolicy(policy) ? policy.targetGM : null,
     approvedCost = limit && hasOverhead(policy) ? Math.round((limit * (100 + overhead)) / 100) : null;
   const escalate = !d.access.has('ceo') &&
@@ -55,9 +56,11 @@ export function OfferReview({ d, c }) {
     );
   return (
     <div className="decPane">
-      <h2>{c.name + ': offer'}</h2>
+      <h2>{c.name + ' · Offer'}</h2>
+      <p>{t('Chi phí, GM và DM được tính theo trần thương lượng.', 'Costs, GM and DM use the negotiation ceiling.')}</p>
       {o.route === 'blocked' && <p role="alert">{t('Kiểm tra chính sách GM, DM và dữ liệu chi phí trước khi trình lại.', 'Check the margin policy and costs before resubmitting.')}</p>}
-      {d.access.has('cpo') && o.route!=='blocked' &&
+      {j.status === 'Unbudgeted' && <p className="finWarning">{t('Yêu cầu ngoài ngân sách cần CEO duyệt.', 'Unbudgeted requests require CEO approval.')}</p>}
+      {d.access.has('cpo') && o.route!=='blocked' && j.status !== 'Unbudgeted' &&
         <p>{t('Trần theo điều kiện tài chính','Financial ceiling')} · {usd(permittedCeiling(d.db,j,c))}</p>}
       <Compare
         label={t('Offer cần duyệt', 'Offer to approve')}
@@ -80,9 +83,9 @@ export function OfferReview({ d, c }) {
           ],
           [
             t('Biên trực tiếp (DM)', 'Direct margin (DM)'),
-            '—',
+            <Margin value={baseline?.dm ?? null} floor={policy.targetDM} locale={locale} />,
             !hasOverhead(policy) ? t('Thiếu tỷ lệ chi phí', 'Missing overhead rate') :
-              Number.isFinite(o.dm) ? o.dm.toFixed(2) + '%' : '—',
+              o.status==='budget' ? t('Không áp dụng','Not applicable') : <Margin value={o.dm ?? null} floor={policy.targetDM} locale={locale} />,
           ],
           [
             t('Trần thương lượng', 'Negotiation ceiling'),
@@ -92,7 +95,7 @@ export function OfferReview({ d, c }) {
           [
             t('Biên lợi nhuận gộp (GM)', 'Gross margin (GM)'),
             <Margin
-              value={floor != null && rate && approvedCost ? (100 * (rate - approvedCost)) / rate : null}
+              value={baseline?.margin ?? null}
               floor={floor}
               locale={locale}
             />,
@@ -115,11 +118,11 @@ export function OfferReview({ d, c }) {
               usd(j.chargeLimits?.[key] || 0),
               usd(amount),
             ]),
-          ...(o.bonus ? [[t('Thưởng ký hợp đồng', 'Signing bonus'), usd(0), usd(o.bonus)]] : []),
+          ...(o.bonus ? [[t('Thưởng ký hợp đồng', 'Signing bonus'), usd(j.bonusLimit || 0), usd(o.bonus)]] : []),
           [t('Chi phí / tháng', 'Cost / month'), usd(approvedCost), usd(Number.isFinite(cost) ? Math.round(cost) : null)],
           [t('Giá bán cho khách / tháng', 'Client rate / month'), usd(rate), usd(rate)],
           [
-            t('Lãi gộp / tháng', 'Gross profit / month'),
+            t('Doanh thu trừ chi phí định kỳ / tháng', 'Monthly revenue less recurring costs'),
             usd(rate && approvedCost ? rate - approvedCost : null),
             usd(rate && Number.isFinite(cost) ? Math.round(rate - cost) : null),
           ],

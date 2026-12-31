@@ -41,10 +41,12 @@ export function hiringGroups(job) {
   return [...groups.values()];
 }
 
+export const sendingOffer=c=>c.stage==='Offer' && c.offer?.state==='Approved' && !!c.offer.delivery;
 export function committedOffer(c, today = date()) {
   return (
     c.stage === 'Offer' &&
-    (c.offer?.state === 'Accepted' || (c.offer?.state === 'Sent' && !(c.offer.expires < today)))
+    (c.offer?.state==='Accepted' || c.offer?.priorExpires>=today ||
+      (['Sent','Counter'].includes(c.offer?.state) && !(c.offer.expires<today)))
   );
 }
 

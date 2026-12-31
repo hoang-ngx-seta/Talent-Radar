@@ -1,32 +1,31 @@
+import {recall} from './recall.js';
 import {choices, settings} from './Intake.jsx';
-import {resumeSiblings} from './candidateFlow.js';
 import { regions } from './locations.js';
 import { usd } from './money.js';
 import { MD_PER_MM, workdays } from './requests/matching.js';
 import { CheckWindow } from './Resources.jsx';
 import { plus } from './capacity.js';
 import {rubric,verifySkills} from './evidence.js';
+import { canDraftOffer } from './hiringSteps.js';
 import React from 'react';
 import { useLanguage } from './i18n.js';
-import { useFilterTypes } from './filters.jsx';
+import { FilterDropdown, ListEmpty, useFilterTypes } from './filters.jsx';
 import {
   book,
   date,
-  recordArrival,
   forecast,
   gap,
   matchedSkills,
-  offerDecision,
+  offerDecision, reopenOffer, hireConfirmed,
   onboardingTasks,
   release,
-  withdrawHire,
 } from './model.js';
 import { mutate, createAllocations, monthRanges, updateAllocation } from './operations.js';
 import { finance, gateLabel } from './workflow.js';
 import { PayLevel } from './CandidateReview.jsx';
 import { Facts, Metrics, RangeAxis, Records } from './ProfileUI.jsx';
-import {attendance} from './governance.js';
-import { offerReview, offerStatus, pendingContract, hasContractEvidence, offerNeedsCEO, rateChangePending, declineToPool } from './candidateFlow.js';
+import {applyJoining,joiningRights,jobCounts,projectJob} from './joining.js';
+import { offerReview, offerStatus, pendingContract, hasContractEvidence, offerNeedsCEO, rateChangePending } from './candidateFlow.js';
 
 export function Action({
   label,
@@ -811,7 +810,9 @@ function OfferSummary({ d, c }) {
       [t('Mức lương offer','Offer pay level'),c.payCheck?.offer && <PayLevel level={c.payCheck.offer.level}/>],
       [t('Lương mong muốn','Expected salary'),can('expected') && c.expected],
       [t('Giá bán cho khách mỗi tháng','Monthly client rate'),can('rate') && j.monthly>0 && usd(j.monthly)],
-      [t('Biên lợi nhuận','Margin'),can('margin') && o.margin != null && o.margin+'%'],
+      [t('Trần thương lượng','Negotiation ceiling'),o.state!=='Proposed' && o.requestedHigh>0 && usd(o.authority?.high || o.requestedHigh)],
+      [t('Biên gộp tại trần (GM)','Gross margin at ceiling'),can('margin') && Number.isFinite(o.margin) && o.margin.toFixed(2)+'%'],
+      [t('Biên trực tiếp tại trần (DM)','Direct margin at ceiling'),can('margin') && Number.isFinite(o.dm) && o.dm.toFixed(2)+'%'],
     ]}/>
     <Records title={t('Điều khoản làm việc','Employment terms')}
       columns={[t('Điều khoản','Term'),t('Nội dung','Value'),tr('Source')]} rows={terms}/>
@@ -859,12 +860,91 @@ export function ExpenseFields({offer}) {
     ].map(([key,v,e])=><Field key={key} label={vi?v:e} name={key} type="number" required={false} min="0" defaultValue={offer?.charges?.[key]||0}/>)}</div>
   </details>
 }
+export function OfferFields({d,job,offer:o}) {
+  const {lang,tr} = useLanguage();
+  const t = (vi,en) => lang==='vi' ? vi : en;
+  const [typed,setTyped] = React.useState(o?.salary ?? '');
+  const [expires,setExpires] = React.useState(o?.expires >= date() ? o.expires : date(3));
+  const typedLevel = job && d.payLevelOf?.(job.id,typed);
+  const [cost,setCost] = React.useState({...o?.charges, bonus:o?.bonus, high:o?.authority?.high || (o?.requestedHigh > o?.salary ? o.requestedHigh : undefined)});
+  const monthly = Number(typed) + Number(cost.allowance || 0);
+  const once = ['bonus','earlyStart','relocation','agency','referral'].reduce((sum,k)=>sum+Number(cost[k]||0),0);
+  return <div className="flow offerTerms" onChange={e=>{
+    const {name,value} = e.target;
+    if (e.target.type==='number') setCost(prev=>({...prev,[name]:value}));
+  }}>
+  <div className="payInput">
+    <Field
+      name="salary"
+      label="Proposed salary / month (USD)"
+      type="number"
+      min="1"
+      defaultValue={o?.salary}
+      onChange={(e) => setTyped(e.target.value)}
+    />
+    <span role="status">{typedLevel && <PayLevel level={typedLevel} />}</span>
+  </div>
+  <div className="workpair">
+    {d.access.can('ta') && <Field name="high" required={false} label={t('Trần thương lượng (USD)','Negotiation ceiling (USD)')} type="number" min={typed || 1} placeholder={typed || undefined} defaultValue={o?.authority?.high || (o?.requestedHigh > o?.salary ? o.requestedHigh : undefined)} />}
+    <Field
+      name="bonus" label="Signing bonus (USD)" type="number" min="0" defaultValue={o?.bonus??0} />
+    <Field
+      name="expires"
+      label="Valid until"
+      type="date"
+      min={date()}
+      defaultValue={expires} onChange={e=>setExpires(e.target.value)}
+    />
+    <Field
+      name="start"
+      label="Start date"
+      type="date"
+      min={expires || date()} max={job?.endDate || undefined}
+      defaultValue={o?.start || date(7)}
+    />
+  </div>
+  <ExpenseFields offer={o}/>
+  <div className="workpair">
+  {Object.entries({
+    contract: 'Contract type',
+    location: 'Work location',
+    schedule: 'Work schedule',
+    benefits: 'Benefits',
+  }).map(([k, label]) => (
+    <Field
+      key={k}
+      label={label}
+      name={k}
+      catalogue={d.db}
+      places={['location','contract'].includes(k) ? choices(d.db,label) : []}
+      required={false}
+      defaultValue={
+        o?.[k] ??
+        job?.plans?.[lang]?.[k] ?? job?.plans?.vi?.[k] ??
+        job?.[k] ??
+        (k === 'location' ? job?.city : '')
+      }
+    />
+  ))}
+  </div>
+  <label className="tick">
+    <input type="checkbox" name="checks" defaultChecked={o?.checks} />
+    {tr('Require reference check')}
+  </label>
+    {typed>0 && <div className="notice" role="status">
+      <div>{t('Lương và phụ cấp mỗi tháng','Monthly salary and allowance')} <b>{usd(monthly)}</b></div>
+      <div>{t('Chi phí một lần','One-time costs')} <b>{usd(once)}</b></div>
+      {d.access.can('ta') && <div>{t('Trần lương trình duyệt','Salary ceiling for approval')} <b>{usd(cost.high || typed)}</b></div>}
+    </div>}
+  </div>;
+}
+
 export function Offer({ d, c }) {
   const { tr, lang } = useLanguage(),
     t = (vi, en) => (lang === 'vi' ? vi : en),
     o = d.access.can('approveOffer') ? offerReview(d.db, d.position(c), c) : c.offer,
-    [typed, setTyped] = React.useState(o?.salary ?? ''),
-    typedLevel = d.payLevelOf?.(c.job, typed),
+    confirmed = hireConfirmed(c,d.position(c)),
+    canPrepare = canDraftOffer(d,c) && !o?.recall && (!o || ['Proposed','Counter','Expired','Returned'].includes(o.state)),
     canApprove =
       d.access.can('approveOffer') && d.allowed('approvals') && o?.authorId !== d.access.identity;
   const decide = (state, v = {}) =>
@@ -880,8 +960,6 @@ export function Offer({ d, c }) {
             ? 'Recruiter'
             : 'TA Manager';
         offerDecision(n, c.id, state, {...v,actor:d.access.identity,version:o?.version}, actor);
-        if (state === 'Draft')
-          n.candidates.find((x) => x.id === c.id).offer.authorId = d.access.identity;
       },
       () => {
         if ((state === 'Accepted' && !o.checks) || ['Passed', 'Waived'].includes(state))
@@ -890,7 +968,7 @@ export function Offer({ d, c }) {
     );
   return (
     <section className="flow profileOffer">
-      {!o && d
+      {(!o || canPrepare) && d
         .position(c)
         .offerBands?.filter((b) => !b.seat || b.seat === c.seat)
         .map((b) => (
@@ -898,74 +976,33 @@ export function Offer({ d, c }) {
             {t('Lương offer được duyệt', 'Approved salary')}: {usd(b.low)} – {usd(b.high)}
           </p>
         ))}
-      {o?.bonus>0 && <p>{t('Thưởng ký hợp đồng','Signing bonus')} {usd(o.bonus)}</p>}
-      {o && <OfferSummary d={d} c={c} />}
+      {!canPrepare && o?.bonus>0 && <p>{t('Thưởng ký hợp đồng','Signing bonus')} {usd(o.bonus)}</p>}
+      {o && (canPrepare && confirmed ?
+        <details>
+          <summary>{tr(o.state)} · {usd(o.salary)} · {t('Xem chi tiết','View details')}</summary>
+          <OfferSummary d={d} c={{...c,offer:o}} />
+        </details> : <OfferSummary d={d} c={{...c,offer:o}} />)}
+      {o?.state==='Proposed' && canPrepare && confirmed &&
+        <p>{t('Rà soát lương, phụ cấp và trần thương lượng trước khi trình CPO.', 'Review salary, allowances and the negotiation ceiling before submitting to CPO.')}</p>}
       {d.manage &&
         d.access.field('offer') === 2 &&
-        (d.access.can('ta') || o?.state==='Counter') && (!o || ['Counter', 'Expired', 'Returned', 'Declined'].includes(o.state)) && (
+        d.access.can('ta') && o?.state==='Returned' && o.approver && o.priorExpires>=date() &&
+          <Action label={t('Mở lại quyền nhận lời bản đã gửi','Reopen last sent offer')}
+            run={v=>d.write('Reopen offer',db=>reopenOffer(db,d.access,{id:c.id,version:o.version,note:v.note}))}>
+            <Field name="note" label={t('Lý do mở lại','Reason to reopen')}/>
+          </Action>}
+      {c.stage==='Offer' && !o?.recall && (!o || ['Counter', 'Expired', 'Returned'].includes(o.state)) && !canPrepare && (
+        <p role="status">{t('Quản lý tuyển dụng phụ trách soạn và trình duyệt offer. Bạn có thể theo dõi trạng thái tại đây.', 'The TA Manager prepares and submits the offer. You can track its status here.')}</p>
+      )}
+      {c.stage==='Offer' && canPrepare && !confirmed && <p role="status">{tr('HM approval required.')}</p>}
+      {c.stage==='Offer' && canPrepare && confirmed && (
           <Action
             key={o?.version}
-            label="Submit offer for approval"
-            run={(v) => decide('Draft', v)}
+            label={d.rec ? t('Gửi TAM rà soát','Send to TA Manager') : 'Submit offer for approval'}
+            run={(v) => decide(d.rec ? 'Proposed' : 'Draft', v)}
           >
-            <ExpenseFields offer={o}/>
-            <div className="payInput">
-              <Field
-                name="salary"
-                label="Proposed salary / month (USD)"
-                type="number"
-                min="1"
-                defaultValue={o?.salary}
-                onChange={(e) => setTyped(e.target.value)}
-              />
-              <span role="status">{typedLevel && <PayLevel level={typedLevel} />}</span>
-            </div>
-            <div className="workpair">
-              {d.access.can('ta') && <Field name="high" required={false} label={t('Trần thương lượng (USD)','Negotiation ceiling (USD)')} type="number" min="1" defaultValue={o?.authority?.high||o?.salary} />}
-              <Field
-                name="bonus" label="Signing bonus (USD)" type="number" min="0" defaultValue={o?.bonus??0} />
-              <Field
-                name="expires"
-                label="Valid until"
-                type="date"
-                min={date()}
-                defaultValue={date(3)}
-              />
-              <Field
-                name="start"
-                label="Start date"
-                type="date"
-                min={date()}
-                defaultValue={date(7)}
-              />
-            </div>
-            <div className="workpair">
-            {Object.entries({
-              contract: 'Contract type',
-              location: 'Work location',
-              schedule: 'Work schedule',
-              benefits: 'Benefits',
-            }).map(([k, label]) => (
-              <Field
-                key={k}
-                label={label}
-                name={k}
-                catalogue={d.db}
-                places={['location','contract'].includes(k) ? choices(d.db,label) : []}
-                required={false}
-                defaultValue={
-                  o?.[k] ??
-                  d.position(c).plans?.vi?.[k] ??
-                  d.position(c)[k] ??
-                  (k === 'location' ? d.position(c).city : '')
-                }
-              />
-            ))}
-            </div>
-            <label className="tick">
-              <input type="checkbox" name="checks" defaultChecked={o?.checks} />
-              {tr('Require reference check')}
-            </label>
+            {(o?.state==='Counter'||o?.priorExpires) && <Field name="reason" label={t('Lý do sửa Offer','Reason for revision')}/>}
+            <OfferFields d={d} job={d.position(c)} offer={o} />
           </Action>
         )}
       {o?.state === 'Draft' && (o.overLimit || o.route) && (
@@ -976,7 +1013,7 @@ export function Offer({ d, c }) {
       {o?.state === 'Draft' &&
         (canApprove && offerNeedsCEO(o)===d.access.has('ceo') ? (
           <>
-            {o.route==='blocked' ? null : (d.access.has('ceo') || !o.exception)?<Action label="Approve offer" run={v=>decide('Approved',v)}><Field label="Reason" name="reason"/></Action>:
+            {o.route==='blocked' ? null : (d.access.has('ceo') || !o.exception)?<Action label="Approve offer" run={v=>decide('Approved',v)}><Field label="Reason" name="reason" required={d.access.has('ceo') || o.status==='explain'}/></Action>:
               <button type="button" onClick={()=>decide('Approved')}>{tr('Send to CEO')}</button>}
             <Action label="Return for revision" run={(v) => decide('Returned', v)}>
               <Field label="Reason" name="reason" />
@@ -984,19 +1021,30 @@ export function Offer({ d, c }) {
           </>
         ) : (
           <div className="row">
-            <p>{tr('Awaiting CPO or CEO approval')}</p>
-            {d.manage && d.access.field('offer') === 2 && (
+            {!o.route && <p>{tr('Awaiting CPO or CEO approval')}</p>}
+            {d.manage && o.authorId===d.access.identity && d.access.field('offer') === 2 && (
               <button type="button" onClick={() => decide('Withdrawn')}>
                 {tr('Withdraw to edit')}
               </button>
             )}
           </div>
         ))}
-      {d.manage && o?.state === 'Approved' && (
+      {d.manage && o?.delivery && <section className="notice">
+        <p>{t('Đang giữ chỗ. Đối chiếu kết quả trước khi gửi lại.','Seat held. Reconcile delivery before retrying.')}</p>
+        <Action label={t('Lưu kết quả gửi','Save delivery result')} run={v=>decide(v.result,v)}>
+          <select name="result" aria-label={t('Kết quả gửi','Delivery result')}>
+            <option value="Unknown">{t('Chưa rõ kết quả','Unknown')}</option>
+            <option value="Delivered">{t('Đã gửi thành công','Delivered')}</option>
+            <option value="FailedSend">{t('Đã xác minh gửi thất bại','Confirmed failure')}</option>
+          </select>
+          <Field name="reference" label={t('Bằng chứng đối chiếu','Reconciliation evidence')}/>
+        </Action>
+      </section>}
+      {d.manage && o?.state === 'Approved' && !o.delivery && (
         <>
           <small>{tr('Sample record only. No email is sent.')}</small>
           <ul>
-            <li>{t('Kết luận HM','HM decision')} / {c.decisions?.at(-1)?.decision==='Hire'?t('Đạt','Passed'):t('Chờ HM chốt kết quả','Awaiting HM')}</li>
+            <li>{t('Kết luận HM','HM decision')} / {confirmed?t('Đạt','Passed'):t('Chờ HM chốt kết quả','Awaiting HM')}</li>
             {d.position(c).customerApprovalRequired && <li>{t('Khách hàng','Customer')} / {c.customerApproval?.reference?t('Đã xác nhận','Confirmed'):t('Chờ HM bổ sung','Awaiting HM')}</li>}
             <li>{t('Hợp đồng','Contract')} / {(pendingContract(d.position(c)) || !hasContractEvidence(d.position(c)))?tr(offerStatus(d.position(c),o)):t('Đủ điều kiện','Confirmed')}</li>
             <li>{t('Phiên bản','Version')} {o.version} / {t('Hạn','Expiry')} {o.expires}</li>
@@ -1017,15 +1065,34 @@ export function Offer({ d, c }) {
               {tr('A client rate change is awaiting approval.')}
             </p>
           ) : (
-            c.decisions?.at(-1)?.decision!=='Hire'||(d.position(c).customerApprovalRequired && !c.customerApproval?.reference) ?
+            !confirmed||(d.position(c).customerApprovalRequired && !c.customerApproval?.reference) ?
               <p role="status">{t('Chờ HM bổ sung kết quả','Waiting for HM decision')}</p> :
-            <Action label="Record sent offer" run={v=>decide('Sent',v)}>
-              <Field name="reference" label={t('Bằng chứng gửi Offer','Sending evidence')}/>
+            <Action label={t('Giữ chỗ để gửi','Reserve for sending')} run={v=>decide('Reserve',v)}>
+              <Field name="reference" label={t('Mã lần gửi','Delivery reference')}/>
             </Action>
           )}
         </>
       )}
-      {d.manage && o?.state === 'Sent' && (
+      {o?.recall && <section className="notice">
+        <p>{t('Chờ duyệt thu hồi','Recall pending')} — {o.recall.note}</p>
+        {d.access.has(o.approver==='CEO'?'ceo':'cpo') && ['approve','reject'].map(action=>
+          <Action key={action} label={action==='approve'?t('Duyệt thu hồi','Approve recall'):t('Từ chối thu hồi','Reject recall')}
+            run={v=>d.write('Recall',db=>recall(db,d.access,{id:c.id,action,note:v.note,version:o.version}))}>
+            <Field name="note" label={t('Căn cứ quyết định','Decision rationale')}/>
+          </Action>)}
+      </section>}
+      {d.access.can('ta') && !o?.recall && ['Sent','Counter'].includes(o?.state) && <details>
+        <summary>{t('Thu hồi Offer','Recall offer')}</summary>
+        <Action label={t('Đề nghị thu hồi','Request recall')} run={v=>d.write('Recall',db=>
+          recall(db,d.access,{id:c.id,action:v.reasonType,note:v.note,version:o.version}))}>
+          <select name="reasonType" aria-label={t('Loại thu hồi','Recall type')}>
+            <option value="correction">{t('Sai thông tin','Incorrect details')}</option>
+            <option value="unsuitable">{t('Không phù hợp','Unsuitable')}</option>
+          </select>
+          <Field name="note" label={t('Lý do thu hồi','Reason for recall')}/>
+        </Action>
+      </details>}
+      {d.manage && !o?.recall && o?.state === 'Sent' && (
         <>
           <div className="row">
             <button className="primary" type="button" onClick={() => decide('Accepted')}>
@@ -1060,46 +1127,22 @@ export function Offer({ d, c }) {
           )}
         </>
       )}
-      {o?.state === 'Declined' && d.manage && (
-        <button
-          type="button"
-          onClick={() =>
-            d.write(['Offer declined', c.name], (db) => declineToPool(db, c.id, o.reason), () => {})
-          }
-        >
-          {tr('Offer another position')}
-        </button>
-      )}
-      {o?.state === 'Declined' && d.manage && (
-        <Action
-          label="Close application"
-          run={(v) =>
-            d.write('OfferDeclined', (db) => {
-              const item = db.candidates.find((x) => x.id === c.id);
-              resumeSiblings(db,item.id);
-              item.stage = 'OfferDeclined';
-              item.since = date();
-              item.rejectedAt = 'Offer';
-              item.rejection = v.reason;
-              item.events.unshift('Declined');
-            })
-          }
-        >
-          <Field label="Reason" name="reason" />
-        </Action>
-      )}
       {(o || c.versions?.length > 0) && <OfferHistory c={c}/>}
     </section>
   );
 }
 export function Onboarding({ d }) {
-  const { tr, fmt } = useLanguage();
-  const hires = d.candidates.filter(
-    (c) =>
-      c.stage === 'Hired' &&
-      d.search(c.name, d.position(c).title, c.skills) &&
-      (!d.route.job || c.job === d.route.job),
-  );
+  const { tr, fmt, lang } = useLanguage();
+  const allHires = d.candidates.filter(c => c.stage === 'Hired');
+  const allTransfers = d.live ? [] : (d.db.moves || []).filter(m =>
+    m.state === 'Approved' && d.jobs.some(j => j.id === m.job));
+  const inJob = c => !d.route.job || c.job === d.route.job;
+  const hires = allHires.filter(c => inJob(c) && d.search(c.name, d.position(c).title, c.skills));
+  const transfers = allTransfers.filter(m => {
+    const job = d.jobs.find(j => j.id === m.job);
+    const person = d.people.find(p => p.id === m.pid);
+    return inJob(m) && d.search(person?.name || m.pid, job.title, person?.skills);
+  });
   const bar = useFilterTypes('onboarding', d.role, [
     {
       key: 'job',
@@ -1108,21 +1151,30 @@ export function Onboarding({ d }) {
       clear: () => d.route.job && d.filt('job', null),
     },
   ]);
-  const hiredJobs = [
-    ...new Map(
-      d.candidates.filter((c) => c.stage === 'Hired').map((c) => [c.job, d.position(c)]),
-    ).values(),
-  ].filter((j) => j.id);
+  const jobsFor = (candidates, moves) => [
+    ...new Map([
+      ...candidates.map(c => [c.job, d.position(c)]),
+      ...moves.map(m => [m.job, d.jobs.find(j => j.id === m.job)]),
+    ]).values(),
+  ].filter(j => j?.id);
+  const hiredJobs = jobsFor(hires, transfers);
+  const filtered = !!(d.route.job || d.route.q);
+  const count = hires.length + transfers.length;
   return (
     <section className="panel tablepanel">
-      <div className="tools">
+      <div className="tools radarTools">
         {d.query('Name, position or skill')}
-        {bar.has('job') && d.select('job', 'All positions', hiredJobs)}
-        {d.reset}
-        {bar.chooser}
+        <FilterDropdown active={Number(!!d.route.job)}>
+          {bar.has('job') && d.select('job', 'All positions', jobsFor(allHires, allTransfers))}
+          {React.cloneElement(bar.chooser, { customize: true })}
+          {filtered && d.reset}
+        </FilterDropdown>
       </div>
-      <div className="scroll">
-        <table>
+      {count>0 && <div className="result">
+        <small>{count} {lang === 'vi' ? 'hồ sơ' : count === 1 ? 'record' : 'records'}</small>
+      </div>}
+      {hires.length > 0 && <div className="scroll">
+        <table className="dataTable">
           <thead>
             <tr>
               {['Candidate', 'Position', 'Start date', 'Status', 'Action'].map((s) => (
@@ -1143,22 +1195,17 @@ export function Onboarding({ d }) {
                   <td>
                     <strong>{c.name}</strong>
                   </td>
-                  <td>{d.position(c).title}</td>
-                  <td>{fmt(c.onboarding?.start || worker?.start)}</td>
-                  <td>
-                    {tr(worker ? 'Completed' : d.live ? 'Verify worker record' : 'Pending')}
-                    {!worker && c.onboarding && (
-                      <small>
-                        {Object.keys(onboardingTasks).filter((k) => c.onboarding[k]).length}/
-                        {Object.keys(onboardingTasks).length}
-                      </small>
-                    )}
+                  <td data-label={tr('Position')}>{d.position(c).title}</td>
+                  <td data-label={tr('Start date')}>{fmt(c.onboarding?.start || worker?.start)}</td>
+                  <td data-label={tr('Status')}>
+                    {tr(worker || c.onboarding?.status==='Completed' ? 'Completed' : d.live ? 'Verify worker record' : 'Pending')}
+                    {c.onboarding?.incident && <small>{incidentLabel(c.onboarding.incident,lang)}</small>}
                   </td>
-                  <td>
+                  <td data-label={tr('Action')}>
                     <button
                       type="button"
                       onClick={() =>
-                        worker ? d.open('worker', worker.id) : d.open('onboard', c.id)
+                        !worker ? d.open('onboard', c.id) : d.recruitmentOnly ? d.open('candidate', c.id) : d.open('worker', worker.id)
                       }
                     >
                       {tr(worker ? 'View profile' : 'Review onboarding')}
@@ -1169,159 +1216,102 @@ export function Onboarding({ d }) {
             })}
           </tbody>
         </table>
-      </div>
-      {!hires.length && <p className="empty">{tr('No hires in this view.')}</p>}
+      </div>}
+      {transfers.map(m=>{
+        const j=d.jobs.find(x=>x.id===m.job);
+        if(!j) return null;
+        return <details key={m.id}>
+          <summary>{j.title} — {d.people.find(p=>p.id===m.pid)?.name||m.pid} — {m.joined?.day|| (lang==='vi'?'Chờ nhận việc':'Pending arrival')}</summary>
+          {!m.joined && m.receiver===d.access.identity && <Action label={lang==='vi'?'Xác nhận điều chuyển':'Confirm internal placement'}
+            run={v=>d.write('Internal Placement',db=>applyJoining(db,d.access,{id:m.id,action:'internal',day:v.day,note:v.note}))}>
+            <Field name="day" label={lang==='vi'?'Ngày bắt đầu thực tế':'Actual start date'} type="date" max={date()}/>
+            <Field name="note" label={lang==='vi'?'Bằng chứng':'Evidence'}/>
+          </Action>}
+        </details>
+      })}
+      {!d.live && hiredJobs.map(j=>{
+        if(!joiningRights(d.access,j,{}).manager) return null;
+        const {joined,commitments,scheduled,ready}=jobCounts(d,j);
+        return <div className="row" key={j.id}>
+          <strong>{j.title}</strong>
+          <span>{lang==='vi'?'Đã đi làm':'Joined'} {joined}/{j.qty} · {lang==='vi'?'Đã cam kết':'Commitments'} {commitments}</span>
+          {scheduled && <span>{lang==='vi'?'Còn lịch phỏng vấn':'Open interviews'}</span>}
+          {j.gate==='Filled'? <span>{j.requestStatus || tr('Filled')}</span> :
+            <Action label={lang==='vi'?'Đối chiếu và đóng Job':'Reconcile and close job'} disabled={!ready}
+              run={()=>d.write('Position filled',db=>applyJoining(db,d.access,{action:'close',id:j.id}))}/>}
+        </div>
+      })}
+      {!hires.length && !transfers.length && <ListEmpty filtered={filtered} reset={d.reset}>{tr('No hires in this view.')}</ListEmpty>}
     </section>
   );
 }
-export function Checklist({ d, c }) {
-  const { tr, fullDate,lang } = useLanguage();
-  const o = c.onboarding;
-  const keys = Object.keys(onboardingTasks);
-  const [tasks, setTasks] = React.useState(() =>
-    Object.fromEntries(keys.map((k) => [k, !!o?.[k]])),
+
+function incidentLabel(issue,lang) {
+  const labels={
+    verify:['Chờ Recruiter xác minh','Awaiting recruiter verification'],
+    delay:['Chờ TAM duyệt ngày mới','Awaiting new date approval'],
+    release:['Chờ TAM xác nhận trả chỗ','Awaiting release approval'],
+  };
+  return labels[issue.status]?.[lang==='vi'?0:1];
+}
+
+export function Checklist({d,c}) {
+  const {lang,fullDate,tr}=useLanguage();
+  const t=(vi,en)=>lang==='vi'?vi:en;
+  const o=c.onboarding,j=d.position(c);
+  if(d.live || !o) return <p>{t('Chưa kết nối với WorkVerity để xác nhận ngày đi làm.','WorkVerity handoff is unavailable.')}</p>;
+  const r=joiningRights(d.access,j,c);
+  const issue=o.incident;
+  const form=(action,label,field,extra)=>(
+    <Action key={action} label={label} run={v=>d.write(label,db=>applyJoining(db,d.access,
+      {id:c.id,action,day:v.day,note:v.note}))}>
+      {extra}
+      <Field name="note" label={field||t('Lý do','Reason')} required/>
+    </Action>
   );
-  const [start, setStart] = React.useState(o?.start || date());
-  const can = d.live
-    ? d.permit('people.worker.create') && d.server.rosterReady
-    : o?.status === 'Pending' && d.access.can('onboard');
-  return (
-    <>
-      <h2>{c.name}</h2>
-      <p>
-        {d.position(c).title} <time>{fullDate(o?.start)}</time>
-        {o?.arrival && !o.receivedBy && <strong>{lang==='vi'?' Chờ HM tiếp nhận':' Awaiting HM receipt'}</strong>}
-      </p>
-      {!can ? (
-        <>
-          <p>{tr('View only')}</p>
-          {!d.live && o && (
-            <ul className="onboardRead">
-              {keys.map((k) => (
-                <li key={k}>
-                  <span>{tr(onboardingTasks[k])}</span>
-                  <b>{tr(o[k] ? 'Completed' : 'Pending')}</b>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ) : (
-        <Action
-          label={d.live ? 'Create employee record' : 'Complete onboarding'}
-          run={async (v) => {
-            if (d.live) {
-              if (
-                d.people.some(
-                  (p) =>
-                    p.employeeNo === `HIRE-${c.id}` ||
-                    p.email?.toLowerCase() === v.email.trim().toLowerCase(),
-                )
-              )
-                throw Error('Employee already exists.');
-              await mutate('/people/v1/workers', {
-                full_name: c.name,
-                job_title: d.position(c).title,
-                start_date: v.start,
-                work_email: v.email,
-                employee_no: `HIRE-${c.id}`,
-                employment_type: 'full_time',
-              });
-              d.saved('onboarding');
-            } else
-              d.write(['Onboarding completed', c.name], (n) => {
-                const record = n.candidates.find((x) => x.id === c.id);
-                if (d.position(c).endDate && start > d.position(c).endDate)
-                  throw Error('Start date exceeds assignment end.');
-                if(!v.arrived) throw Error('Confirm arrival.');
-                recordArrival(n,record.id,d.access,start,v.hrEvidence,tasks);
-              });
-          }}
-        >
-          {d.live && (
-            <>
-              <small>
-                {tr('Check the directory before creating a new employee.')}
-                <br />
-                HIRE-{c.id}
-              </small>
-              <Field label="Work email" name="email" type="email" />
-              <Field
-                name="start"
-                label="Start date"
-                type="date"
-                max={date()}
-                defaultValue={date()}
-              />
-            </>
-          )}
-          {!d.live && (
-            <Field
-              label="Start date"
-              name="planned"
-              max={d.position(c).endDate || undefined}
-              type="date"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          )}
-          {!d.live && <Field name="hrEvidence" label={lang==='vi'?'Bằng chứng từ HR':'HR evidence'} />}
-          {!d.live && <label className="row"><input type="checkbox" required name="arrived" disabled={start>date()}/>{tr('Confirm arrival')}</label>}
-          {keys.map((k) => (
-            <label key={k} className="row">
-              <input
-                required={d.live || k==='documents'}
-                type="checkbox"
-                name={k}
-                checked={tasks[k]}
-                onChange={(e) => setTasks({ ...tasks, [k]: e.target.checked })}
-              />
-              {tr(onboardingTasks[k])}
-            </label>
-          ))}
-          {!d.live && (
-            <button
-              type="button"
-              disabled={!start || (tasks.access && start>date())}
-              onClick={() =>
-                d.write(['Progress saved', c.name], (n) => {
-                  if (d.position(c).endDate && start > d.position(c).endDate)
-                    throw Error('Start date exceeds assignment end.');
-                  Object.assign(n.candidates.find((x) => x.id === c.id).onboarding, {
-                    ...tasks,
-                    start,
-                  });
-                })
-              }
-            >
-              {tr('Save progress')}
-            </button>
-          )}
-          {!d.live && start > date() && (
-            <p>{tr('Verify documents and arrival on or after the start date.')}</p>
-          )}
-        </Action>
-      )}
-      {!d.live && can && o.start<=date() && <details open={!!o.noShow}>
-        <summary>{lang==='vi'?'Xác minh vắng mặt':'Verify no-show'}</summary>
-        {o.noShow && <p>{o.noShow.reason} / {new Date(o.noShow.due).toLocaleString(lang)}</p>}
-        <Action label="Confirm" run={v=>d.write('No-show',db=>attendance(db,c.id,v.event,v.reason,d.access))}>
-        <select name="event">{o.noShow?<><option value="arrived">{lang==='vi'?'Đã có mặt':'Arrived'}</option><option value="confirmed">{lang==='vi'?'Xác nhận không gia nhập':'Confirmed no-show'}</option></>:<option value="verify">{lang==='vi'?'Chờ xác minh':'Pending verification'}</option>}</select>
-        <Field label="Reason" name="reason"/></Action>
+  return <>
+    <h2>{c.name}</h2>
+    <p>{j.title} / {fullDate(o.start)}</p>
+    {o.status==='Completed' ? <>
+      <p>{[t('Đã đi làm','Joined'), o.receivedBy, o.placement?.type === 'Internal Placement'
+        ? t('Điều chuyển nội bộ','Internal placement') : o.placement?.type && t('Tuyển mới','New hire')].filter(Boolean).join(' · ')}</p>
+      {o.workVerity && <p>WorkVerity / {o.workVerity.status==='Linked'?t('Đã bàn giao','Linked'):o.workVerity.status==='Verify identity'?
+        t('Chờ HR xác minh trùng hồ sơ','Awaiting HR identity review'):t('Chờ bàn giao','Handoff pending')}</p>}
+    </>:<>
+      <p>{projectJob(j)?t('Quản lý tiếp nhận xác nhận ngày đi làm.','Receiving HM confirms arrival.'):
+        t('Recruiter phụ trách xác nhận ngày đi làm.','Assigned recruiter confirms arrival.')}</p>
+      {issue && <p>{incidentLabel(issue,lang)} / {issue.reason} {issue.proposed && fullDate(issue.proposed)}</p>}
+      {r.manager && !issue && <Action label="Save progress" run={values=>d.write('Progress saved',db=>{
+        const record=db.candidates.find(x=>x.id===c.id).onboarding;
+        if(record.status!=='Pending') throw Error('Access denied.');
+        for(const key of Object.keys(onboardingTasks)) record[key]=!!values[key];
+      })}>
+        {Object.entries(onboardingTasks).map(([key,label])=><label key={key}>
+          <input type="checkbox" name={key} defaultChecked={!!o[key]}/>{tr(label)}
+        </label>)}
+        {o.start>date() && <p>{tr('Verify documents and arrival on or after the start date.')}</p>}
+      </Action>}
+      {r.join && !issue && !o.noShow && form('join',t('Xác nhận đi làm','Confirm arrival'),t('Bằng chứng nhận việc','Arrival evidence'),
+        <Field name="day" type="date" max={date()} defaultValue={o.start<=date()?o.start:''} label={t('Ngày đi làm thực tế','Actual start date')}/>)}
+      {r.recruiter && !issue && !o.noShow && <details>
+        <summary>{t('Rút hoặc vắng mặt','Withdrawal or absence')}</summary>
+        {form('withdraw',t('Báo rút','Report withdrawal'))}
+        {o.start<=date() && form('absent',t('Báo vắng','Report absence'))}
       </details>}
-      {c.resolution?.withdrawal && <p>{lang==='vi'?'Chờ đối soát trước khi cập nhật số lượng':'Awaiting settlement before release'}</p>}
-      {!d.live && can && !o.noShow && !c.resolution?.withdrawal && (
-        <details>
-          <summary>{tr('Withdraw before start')}</summary>
-          <Action
-            label="Reconcile withdrawal"
-            danger
-            run={(v) => d.write(['Withdrawn', c.name], (n) => withdrawHire(n, c.id, v.reason))}
-          >
-            <Field label="Reason" name="reason" />
-          </Action>
-        </details>
-      )}
-    </>
-  );
+      {r.recruiter && (issue?.status==='verify'||o.noShow) && <>
+        {form('resume',t('Tiếp tục nhận việc','Resume onboarding'))}
+        {issue?.type==='absent' && form('delay',t('Đề nghị lùi ngày','Request delay'),null,
+          <Field name="day" type="date" min={date()} label={t('Ngày đề nghị','Proposed date')}/>)}
+        {issue && form('verified',t('Gửi TAM xác nhận','Submit to TAM'),t('Bằng chứng đã xử lý nghĩa vụ','Evidence of resolved obligations'))}
+      </>}
+      {r.manager && issue?.status==='delay' && <>
+        {form('approve',t('Duyệt lùi ngày','Approve delay'))}
+        {form('reject',t('Từ chối lùi ngày','Reject delay'))}
+      </>}
+      {r.manager && issue?.status==='release' && <>
+        <p>{issue.evidence}</p>
+        {form('release',t('Xác nhận hoàn tất và trả chỗ','Confirm resolution and release'))}
+      </>}
+    </>}
+  </>;
 }

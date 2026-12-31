@@ -1,3 +1,6 @@
+import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
+import {saveTA,transfers} from '../ta.js';
+import {projectJob} from '../projectScope.js';
 import {settings} from '../Intake.jsx';
 import {hiringGroups} from '../hiringGroups.js';
 import {groupLabel} from '../hiringLimits.js';
@@ -6,16 +9,14 @@ import { marketReference } from '../governance.js';
 import { returnedBy, seatOrder } from '../workflow.js';
 import { FinanceReview } from './FinanceReview.jsx';
 import { price } from '../approvalFinance.js';
-import { optionName, proposedKind, sourcingOptions } from '../sourcingOptions.js';
 import { flushSync } from 'react-dom';
-import { DraftButton } from '../TA.jsx';
 import React from 'react';
 import { ArrowRight, Check, ChevronRight, CornerUpLeft } from 'lucide-react';
 import { IntakePanel, submitHM } from './IntakePanel.jsx';
 import { Economics, Decision, Candidates } from './Tables.jsx';
 import { Dossier, Sourcing, RecruiterProposal } from './ReviewPanel.jsx';
 import { delegates } from '../access.js';
-import { requestApproval, scenario, proposal, reasons, talent } from '../decision.js';
+import { requestApproval, scenario, proposal, talent } from '../decision.js';
 import { matches, transition } from '../workflow.js';
 import { date } from '../model.js';
 import { saveIntake } from './submission.js';
@@ -32,7 +33,6 @@ const labels = {
   low: 'Proposed salary – min (USD)',
   high: 'Proposed salary – max (USD)',
   cost: 'Monthly cost per head (USD)',
-  status: 'Budget source',
   cpoNote: 'CPO reason',
 };
 export function Editor({
@@ -97,11 +97,13 @@ export function Editor({
   const pool = app ? app.talentMatches(j) : talent(db, j),
     staff = matches(db, j);
   const f = scenario(draft),
-    flags = cpo || i === 3 ? reasons(db, draft) : [],
     outside = f.outside;
   // A missing cost has to be filled in first; it is not a reason to involve the CEO.
-  const route = cpo ? requestApproval(db, draft, v.oppose).route : null;
+  const route = cpo || i === 3 ? requestApproval(db, draft).route : null;
   const needsCEO = route === 'ceo';
+  const pendingTransfers = ta && app ? transfers(app.db,j,v.selected || []).filter(r=>r.state==='pending') : [];
+  const awaitingTransfer = pendingTransfers.length>0 && pendingTransfers.every(r=>app.db.releases?.some(x=>x.key===r.key));
+  const waitingForHM=ta && j.submittedBy && j.requesterId!==j.submittedBy && j.hmConfirmed===false;
   const unpriced =
     cpo &&
     (!(draft.monthly > 0 || j.investmentBudget > 0 || j.contractValue > 0) ||
@@ -200,7 +202,6 @@ export function Editor({
     l,
     f,
     draft,
-    flags,
     needsCEO,
     ta,
     cpo,
@@ -227,6 +228,11 @@ export function Editor({
     if (finance && !action && section !== 'finance') {
       flushSync(() => select('finance'));
       e.currentTarget.reportValidity();
+      return;
+    }
+    if (!action && pendingTransfers.length) {
+      if (!awaitingTransfer && !waitingForHM) app.write(['TA',j.title],
+        db=>saveTA(db,j.id,v,app.access.identity),app.onDraftSaved);
       return;
     }
     try {
@@ -326,7 +332,7 @@ export function Editor({
             j.id,
             j.gate,
             action
-              ? { decision: action, reason: note, actor, count: v.revisedCount, pct: v.revisedPct }
+              ? { decision: action, reason: note, actor, identity:app?.access.identity, count: v.revisedCount, pct: v.revisedPct }
               : i === 3
                 ? {
                     funded: Number(v.funded),
@@ -350,40 +356,45 @@ export function Editor({
       warn(l.tr(err.message));
     }
   }
+  // The CEO picks how many seats of each hiring group to approve.
+  const seats = i === 3 && !action && j.seatPlan?.length > 1 && (() => {
+    const groups=hiringGroups({...j,funded:j.seatPlan.length});
+    if(groups.length<2)return null;
+    const selected=v.seatIds || j.seatPlan.slice(0,+v.funded).map(x=>x.id);
+    const required=j.selected.length+(j.talentIds?.length||0);
+    return <details className="seatPicker">
+      <summary>{t('Số người duyệt theo nhóm','Approved headcount by group')} · {v.funded}/{j.qty}</summary>
+      {groups.map(g=>{
+        const ids=g.members.map(n=>j.seatPlan[n-1].id);
+        const minimum=g.members.filter(n=>n<=required).length;
+        return <label key={ids[0]}>{groupLabel(g,l.lang==='vi')}
+          <input type="number" min={minimum} max={ids.length}
+            value={ids.filter(id=>selected.includes(id)).length}
+            onChange={e=>{
+              const count=e.target.valueAsNumber;
+              if(!Number.isInteger(count)||count<minimum||count>ids.length)return;
+              const next=[...selected.filter(id=>!ids.includes(id)),...ids.slice(0,count)];
+              if(next.length)patch({seatIds:next,funded:next.length});
+            }}/>
+        </label>;
+      })}
+    </details>;
+  })();
+  // In the app the CEO reads the TAM and CPO proposals inside the finance review itself.
   const reviewControls = (
     <>
-      {i === 3 && (finance || !action) && (
+      {i === 3 && (finance ? seats : !action) && (
         <section className="widePanel approvalOverview">
-          <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} flags={finance ? flags : undefined} />
-          {!action && j.seatPlan?.length > 1 && (() => {
-            const groups=hiringGroups({...j,funded:j.seatPlan.length});
-            if(groups.length<2)return null;
-            const selected=v.seatIds || j.seatPlan.slice(0,+v.funded).map(x=>x.id);
-            const required=j.selected.length+(j.talentIds?.length||0);
-            return <details className="seatPicker">
-              <summary>{t('Số người duyệt theo nhóm','Approved headcount by group')} · {v.funded}/{j.qty}</summary>
-              {groups.map(g=>{
-                const ids=g.members.map(n=>j.seatPlan[n-1].id);
-                const minimum=g.members.filter(n=>n<=required).length;
-                return <label key={ids[0]}>{groupLabel(g,l.lang==='vi')}
-                  <input type="number" min={minimum} max={ids.length}
-                    value={ids.filter(id=>selected.includes(id)).length}
-                    onChange={e=>{
-                      const count=e.target.valueAsNumber;
-                      if(!Number.isInteger(count)||count<minimum||count>ids.length)return;
-                      const next=[...selected.filter(id=>!ids.includes(id)),...ids.slice(0,count)];
-                      if(next.length)patch({seatIds:next,funded:next.length});
-                    }}/>
-                </label>;
-              })}
-            </details>;
-          })()}
+          {!finance && <ApprovalSummary db={db} j={j} draft={draft} access={app?.access} />}
+          {seats}
         </section>
       )}
       {!action &&
         cpo &&
         !finance &&
-        check('oppose', t('Không đồng ý và trình CEO', 'Oppose and submit to CEO'))}
+        <>
+          {check('escalate', t('Gửi CEO', 'Request CEO review'))}
+        </>}
       {!action && (cpo || i === 3) && +v.funded < j.qty && (
         <section className="widePanel remainingSeats">
           {field('remainder', t('Xử lý phần dư', 'Remaining positions'), [
@@ -679,10 +690,6 @@ export function Editor({
                               disabled: app && app.access.field('rate') !== 2,
                               min: 0.01,
                             })}
-                            {field('status', t('Nguồn ngân sách', 'Budget source'), [
-                              'Budgeted',
-                              'Unbudgeted',
-                            ])}
                           </>
                         )}
                       </div>
@@ -699,7 +706,7 @@ export function Editor({
                         )}
                       {cpo &&
                         field('cpoNote', t('Lý do của CPO', 'CPO reason'), 'area', {
-                          required: v.oppose || f.margin == null || f.margin < 35,
+                          required: needsCEO,
                         })}
                     </section>
                   )}
@@ -725,8 +732,7 @@ export function Editor({
                     j.qty - Math.max(1, j.selected?.length || 0)
                       ? t(' / Sẽ từ chối toàn bộ yêu cầu', ' / This declines the entire request')
                       : ''),
-                  reshape: t('Đề xuất cùng FTE', 'Propose same FTE'),
-                  returnHM: t('Trả về HM', 'Return to HM'),
+                  returnHM: projectJob(j)?t('Trả về HM', 'Return to HM'):t('Trả người tạo','Return to creator'),
                   return: t('Trả về', 'Return to') + ' ' + (cpo ? 'TAM' : 'CPO'),
                   returnTA: 'TAM',
                   decline: t('Từ chối', 'Decline'),
@@ -757,20 +763,6 @@ export function Editor({
                   ))}
                 </select>
               </label>
-            )}
-            {ta && action === 'reshape' && (
-              <div className="pair">
-                {field('revisedCount', t('Số người đề xuất', 'Proposed headcount'), 'number', {
-                  min: 1,
-                })}
-                {field(
-                  'revisedPct',
-                  t('Effort mỗi người (%)', 'Effort per person (%)'),
-                  'number',
-                  { min: 1, max: 100 },
-                )}
-                <small>{t('Tổng cần giữ', 'Required total')} · {(j.qty * (j.requiredPct ?? 100)) / 100} FTE</small>
-              </div>
             )}
             {ta && action === 'returnHM' && (
               <span>
@@ -821,7 +813,7 @@ export function Editor({
             )}
             {finance ? (
               <>
-                {reviewers.length > 0 && (
+                {!ta && reviewers.length > 0 && (
                   <button type="button" onClick={() => act('assign')}>
                     {t('Giao người khác duyệt', 'Assign review')}
                   </button>
@@ -835,7 +827,7 @@ export function Editor({
                     <option value="" disabled>
                       {t('Trả về', 'Return to')}
                     </option>
-                    <option value="returnHM">HM</option>
+                    <option value="returnHM">{projectJob(j)?'HM':t('Người tạo','Creator')}</option>
                     {!cpo && <option value="returnTA">TAM</option>}
                     <option value="return">{cpo ? 'TAM' : 'CPO'}</option>
                   </select>
@@ -854,6 +846,7 @@ export function Editor({
                   <button
                     type="submit"
                     name="approveFull"
+                    disabled={section === 'finance' && route === 'blocked'}
                     className="primary"
                     aria-label={
                       l.lang === 'en' && section === 'finance' && +v.funded === j.qty
@@ -874,20 +867,14 @@ export function Editor({
             ) : (
               <>
                 {' '}
-                {reviewers.length > 0 && (
+                {!ta && reviewers.length > 0 && (
                   <button type="button" onClick={() => act('assign')}>
                     {t('Giao người khác duyệt', 'Assign review')}
                   </button>
                 )}
-                {ta && app && <DraftButton {...common} />}
-                {ta && j.requesterId && (
-                  <button type="button" onClick={() => act('reshape')}>
-                    {t('Đề xuất cùng FTE', 'Propose same FTE')}
-                  </button>
-                )}
                 {(cpo || ta) && j.requesterId && (
                   <button type="button" onClick={() => act('returnHM')}>
-                    {t('Trả về HM', 'Return to HM')}
+                    {projectJob(j)?t('Trả về HM', 'Return to HM'):t('Trả người tạo','Return to creator')}
                   </button>
                 )}
                 {(cpo || i === 3) && (
@@ -904,13 +891,14 @@ export function Editor({
                 <ArrowRight size={16} />
               </button>
             )}
+            {waitingForHM && <small>{t('HM cần xác nhận yêu cầu được tạo thay trước khi trình CPO.','The hiring manager must confirm this request before CPO review.')}</small>}
             {i !== 3 && !(cpo && other && section === 'finance') && (
               <button
                 type="submit"
-                disabled={busy || !!v.pending || (route === 'blocked' && section === 'finance') || (unpriced && (!finance || section === 'finance'))}
+                disabled={awaitingTransfer || waitingForHM || busy || !!v.pending || (route === 'blocked' && section === 'finance') || (unpriced && (!finance || section === 'finance'))}
                 className="primary"
                 aria-label={
-                  app && l.lang === 'en'
+                  !pendingTransfers.length && app && l.lang === 'en'
                     ? finance && section !== 'finance'
                       ? 'Go to decision'
                       : hm
@@ -921,7 +909,9 @@ export function Editor({
                     : undefined
                 }
               >
-                {finance && section !== 'finance'
+                {pendingTransfers.length
+                  ? awaitingTransfer ? t('Chờ xác nhận điều chuyển','Awaiting transfer confirmation') : t('Trình xác nhận điều chuyển','Submit transfer request')
+                  : finance && section !== 'finance'
                   ? t('Xem quyết định', 'Go to decision')
                   : app && hm
                     ? l.tr('Send to TA Manager')

@@ -2,7 +2,7 @@ main:has(> .financeMode) {
   padding-top: 14px;
   gap: 12px;
 }
-main:has(> .financeMode) > .pagehead {
+main:has(> .financeMode, > .ceoMonitor) > .pagehead {
   display: none;
 }
 main > .financeMode {
@@ -463,9 +463,35 @@ table.decSheet[aria-label] tbody th:first-child {
   }
 }
 
-/* People tab for approvers: TAM's proposal, then everyone who fits. */
+/* People tab for the CPO: TAM's proposal, then everyone who fits. */
 .finBody .tamProposal {
   margin-bottom: 20px;
+}
+/* CEO decision tab: what TAM and the CPO proposed, under the option they chose. */
+table.optionTable tr.proposalLine :is(th, td) {
+  padding-block: 8px;
+  background: #f8f9fd;
+  vertical-align: top;
+  white-space: normal;
+}
+table.optionTable tr.proposalLine th {
+  padding-left: 36px;
+  color: var(--small-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+table.optionTable .proposalFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+table.optionTable .proposalFacts .warn {
+  color: var(--warning);
+  font-weight: 500;
+}
+table.optionTable tr.proposalLine p {
+  margin: 4px 0 0;
+  color: var(--small-text);
 }
 table.decPairs {
   table-layout: auto;
@@ -530,7 +556,7 @@ table.decPairs td {
   padding: 1px 8px;
 }
 
-/* Decision tab: headcount typed in the People column, budget source beside the note. */
+/* Decision tab: headcount typed in the People column. */
 table.ledger td.num :is(input, select) {
   width: 84px;
   margin-left: auto;
@@ -540,15 +566,6 @@ table.ledger td.num select {
   width: 104px;
   padding-inline: 12px 28px;
   text-align: left;
-}
-.finActions .finSource {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 10px 14px;
-}
-.finActions .finSource label {
-  flex: 0 1 260px;
 }
 .finBody .decPane > table.decPairs {
   margin-bottom: 18px;
@@ -715,52 +732,6 @@ table.optionTable tbody th .proposedTag {
   gap: 8px;
   min-width: 0;
 }
-.decisionContext .approvalSummary {
-  position: relative;
-  display: grid;
-  gap: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-.decisionContext .approvalSummary > details {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  gap: 8px;
-}
-.decisionContext .approvalFigures {
-  display: grid;
-  grid-template-columns: .65fr 1fr 1fr 1.2fr;
-  gap: 10px 16px;
-  margin: 0;
-}
-.approvalFigures dt, .approvalBasis, .approvalNotes { font-size: 13px; color: #52617a; }
-.approvalFigures dd {
-  margin: 2px 0 0;
-  font-size: 17px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.approvalBasis {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-}
-.approvalSummary :is(.approvalBasis, .approvalNotes) p, .approvalSummary .approvalWarning { margin: 0; }
-.approvalSummary .approvalWarning {
-  color: #924900;
-  font-weight: 500;
-}
-.approvalSummary .approvalNotes summary {
-  color: #405575;
-  font-weight: 500;
-  padding: 0;
-}
-.approvalSummary .approvalNotes[open] summary { margin-bottom: 6px; }
-@container (max-width: 680px) {
-  .decisionContext .approvalFigures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 .decisionContext summary {
   width: fit-content;
   color: var(--accent);
@@ -779,5 +750,8 @@ table.optionTable tbody th .proposedTag {
 .requestWorkspace .finBody table.decPairs :is(th, td) { padding-block: 6px; }
 @container (max-width: 560px) {
   .requestDialog .requestWorkspace article.finBody { padding-inline: 12px; }
-  .decisionContext .approvalFigures dd { font-size: 16px; }
 }
+
+.reqBreakdown { min-width: 0; border-bottom: 1px solid #dde4ec; }
+.reqBreakdown summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--accent); }
+.reqBreakdown[open] { padding-bottom: 12px; }

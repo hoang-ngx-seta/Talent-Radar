@@ -24,7 +24,8 @@ export function fitProfile(p, j) {
     const k = key(s),
       min = j.minimum?.[s] || 1,
       n = +j['years' + i] || 0;
-    if (!k || (p.levels?.[k] != null && p.levels[k] < min)) missing.push(s);
+    const failed = (p.skillEvidence?.[s] ?? p.skillEvidence?.[k]) === 'Not Met';
+    if (failed || !k || (p.levels?.[k] != null && p.levels[k] < min)) missing.push(s);
     else if (p.levels?.[k] == null) verify.push(s);
     else matched.push(s);
     if (n) {
@@ -42,7 +43,7 @@ export function fitProfile(p, j) {
     const k = key(s),
       req = j.bonusCriteria?.[s];
     return (
-      k && p.levels?.[k] >= (req?.level || 1) && (!req?.years || p.experience?.[k] >= req.years)
+      k && (p.skillEvidence?.[s] ?? p.skillEvidence?.[k]) !== 'Not Met' && p.levels?.[k] >= (req?.level || 1) && (!req?.years || p.experience?.[k] >= req.years)
     );
   });
   const free = p.free || p.available;
